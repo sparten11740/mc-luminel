@@ -23,6 +23,7 @@ import dev.luminel.backend.BackendSelector;
 import dev.luminel.client.Colours;
 import dev.luminel.client.LightGrid;
 import dev.luminel.compat.Sable;
+import dev.luminel.render.DepthLights;
 import dev.luminel.render.HalfResolution;
 import dev.luminel.render.MovingLights;
 import dev.luminel.render.PassTiming;
@@ -64,6 +65,7 @@ public final class PlayTestCommands {
     /** The settings reading a texel of the game light's grids once for the blocks sharing it, or once for each. */
     private static final String ONCE = "once";
     private static final String EACH = "each";
+    private static final String WHOLE = "whole";
     /** The prefix of the names a grid's lights are placed by: grid0, grid1, ... */
     private static final String GRID_NAME = "grid";
     /** The words that draw the lights under a shader pack, or leave them out under one. */
@@ -459,11 +461,13 @@ public final class PlayTestCommands {
             .example("luminel:texels each"));
         BlockpilotApi.register(Luminel.MOD_ID, CommandSpec.query("surfaces", commands::surfaces)
             .group(HELP_GROUP)
-            .keyword("setting", ONCE, EACH)
+            .keyword("setting", ONCE, EACH, WHOLE)
             .help("from the next frame has Luminel's own renderer work a pixel's surface out once in a frame with a"
-                + " light standing in whose lights show on every surface alike, as players have it, or for each"
-                + " light, as before, so that the two can be seen to draw alike")
-            .field("setting", "once or each, as asked")
+                + " light standing in whose lights show on every surface alike, and once near the camera in one whose"
+                + " lights show alike there, as players have it; for each light, as before, so that the two can be"
+                + " seen to draw alike; or once throughout, wrong far off where lights hang in other light, which"
+                + " such a frame must be seen to draw apart")
+            .field("setting", "once, each or whole, as asked")
             .example("luminel:surfaces each"));
         BlockpilotApi.register(Luminel.MOD_ID, CommandSpec.query("pause", commands::pause)
             .group(HELP_GROUP)
@@ -1069,11 +1073,11 @@ public final class PlayTestCommands {
         return Result.ok(new Fields().put("setting", once ? ONCE : EACH));
     }
 
-    /** What luminel:surfaces answers: a stand-in pixel's surface is worked out once, or for each light. */
+    /** What luminel:surfaces answers: how a stand-in pixel's surface is worked out. */
     private Result surfaces(CommandContext context, Args args) {
-        boolean once = args.word("setting").equals(ONCE);
-        client.depthLights().surfacesOnce(once);
-        return Result.ok(new Fields().put("setting", once ? ONCE : EACH));
+        String setting = args.word("setting");
+        client.depthLights().surfaceWork(DepthLights.SurfaceWork.valueOf(setting.toUpperCase(Locale.ROOT)));
+        return Result.ok(new Fields().put("setting", setting));
     }
 
     /** What luminel:pause answers: the game paused without its menu, or going on, and whether it is paused now. */

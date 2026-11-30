@@ -12,6 +12,9 @@
 // is worked out from through them, for a frame whose lights show on every surface alike
 // (render.LightBlocks.surfacesAlike); SURFACE_PER_LIGHT, beside STAND_IN, works it out again for a light hanging in
 // light that changes it (surfaceKey), as the other variants do, so it draws such a frame to the bit as without.
+// A frame whose lights show alike only near the camera is split by distance: the once variant draws the pixels nearer
+// than LUMINEL_SURFACE_ONCE_WITHIN, marking them in a depth of their own, then the per-light variant the rest, short of
+// the marks (render.DepthGpu.Pass).
 // HALF_LIGHT shades every other pixel of every other row into a target half the size, keeping the light each adds over
 // its surface's colour; HALF_COMPOSITE then gives a kept pixel its own light and every other pixel its picture with the
 // light of the kept pixels round it that lie on its own surface, marking in the depth it writes a pixel where none
@@ -40,6 +43,14 @@ const float LUMINEL_TRANSLUCENT_STRENGTH = 0.4;
 // The least a translucent surface lies before what was drawn behind it, in blocks: nearer is a block's outline or a
 // decal on it, drawn a hair before the surface, and keeps the surface's light.
 const float LUMINEL_TRANSLUCENT_LEAST_GAP = 1.0 / 32.0;
+#endif
+
+#ifdef STAND_IN
+#ifndef SURFACE_PER_LIGHT
+// The once variant's mark on each pixel it writes, for a frame split by distance: the depth 0.
+#define LUMINEL_SPLIT_NEAR
+const float LUMINEL_SPLIT_DRAWN = 0.0;
+#endif
 #endif
 
 vec2 screenSize() {
@@ -822,6 +833,12 @@ Shaded shade(ivec2 pixel) {
         discard;
     }
     vec3 position = viewPosition(pixel, depth);
+#ifdef LUMINEL_SPLIT_NEAR
+    // A frame split by distance leaves the pixels this far off to the per-light variant.
+    if ((Frame[1].z & LUMINEL_SURFACES_SPLIT) != 0 && length(position) >= LUMINEL_SURFACE_ONCE_WITHIN) {
+        discard;
+    }
+#endif
 #endif
     // The lights the pixel's tile and depth's bin hold, and the first of them in reach.
     LuminelLightWords lights = luminelLightsAt(position);
@@ -1193,6 +1210,9 @@ void main() {
     fragColor = vec4(light, float(code));
 #else
     fragColor = vec4(shade(ivec2(gl_FragCoord.xy)).written, 1.0);
+#endif
+#ifdef LUMINEL_SPLIT_NEAR
+    gl_FragDepth = LUMINEL_SPLIT_DRAWN;
 #endif
 #endif
 #endif

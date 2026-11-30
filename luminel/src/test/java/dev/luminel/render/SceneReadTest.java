@@ -21,8 +21,9 @@ import org.junit.jupiter.api.Test;
  * The two rules that make the light pass's read of the main colour it draws into defined behind a texture barrier
  * ({@link TextureBarrier}): every read of the scene in the shaders is a texelFetch of the pixel's own texel, and a
  * lit frame readies the scene once, just before the one draw that reads it, each tree's barrier run before that draw,
- * and at half the resolution again before the draw filling in what the one putting the kept pixels together left;
- * and the overlay quads alone drawing against the depth's copy, through a view of the main colour closed with it.
+ * and at half the resolution again before the draw filling in what the one putting the kept pixels together left; a
+ * frame split by distance draws its near pixels and then the rest, apart, so no barrier parts the two; and the overlay
+ * quads alone drawing against the depth's copy, through a view of the main colour closed with it.
  * Read from the shaders this node's jar holds and from the sources, as no GPU is to be had here.
  */
 class SceneReadTest {
@@ -107,12 +108,18 @@ class SceneReadTest {
             "1.21.1 runs the barrier before either way of drawing the pass");
         assertEquals(1, count(firstPass, "draw(frame.target(), pass, shader,"),
             "1.21.1's first pass at full resolution draws the quad once");
+        int near = firstPass.indexOf("draw(frame.target(), pass, near, markFramebuffer, Written.NEAR)");
+        assertTrue(count(firstPass, "draw(frame.target(), pass, near,") == 1 && near > barrier && near < drawn
+            && firstPass.indexOf("near." + offShader) > near && firstPass.indexOf("near." + offShader) < drawn,
+            "or a frame split by distance its near pixels first, the scene taken off that shader too");
         assertTrue(count(half, "lightTarget") == 0 && count(half, "Written.MARKING") == 1
             && count(half, "Written.FILLING") == 1, "at half the resolution two draws write the scene, in turn");
-        int keptAt = half.indexOf("drawKept(target, pass, kept);");
-        assertTrue(keptAt >= 0 && keptAt < together
-            && body(renderer, "private void drawKept(").contains("halfFramebuffer, Written.KEPT"),
-            "at half the resolution the kept pixels, which write no scene, come before the draws writing it");
+        int keptAt = half.indexOf("drawKept(target, pass, kept,");
+        int keptNear = half.indexOf("drawKept(target, pass, half.keptNear(), Written.KEPT_NEAR)");
+        assertTrue(keptAt >= 0 && keptAt < together && keptNear >= 0 && keptNear < keptAt
+            && body(renderer, "private void drawKept(").contains("halfFramebuffer, written"),
+            "at half the resolution the kept pixels, which write no scene, come before the draws writing it, those near"
+                + " the camera first in a frame split by distance");
         String newer = Files.readString(sources().resolve("1.21.11/java/dev/luminel/render/DepthLightRenderer.java"));
         String newerFirstPass = body(newer, "public boolean draw(Frame frame, Pass pass) {");
         String drawFirstPass = body(newer, "private void drawFirstPass(Frame frame, Pass pass) {");
@@ -131,10 +138,12 @@ class SceneReadTest {
         assertEquals(1, count(newer, "ShaderContract.SCENE_SAMPLER"), "1.21.11 binds the scene in one place alone");
         String order = body(newer, "private List<RenderPipeline> firstPass(Pass pass) {");
         int keeping = order.indexOf("pass.reads(), DepthGpu.HalfStep.KEEP)");
+        int splitting = order.indexOf("LightPipelines.split(pass.shading(), pass.reads(), half)");
         int putting = order.indexOf("pass.reads(), DepthGpu.HalfStep.COMPOSITE)");
         int filling = order.indexOf("pass.reads(), DepthGpu.HalfStep.FILL)");
-        assertTrue(keeping >= 0 && keeping < putting && putting < filling,
-            "at half the resolution 1.21.11's kept pixels come before the draws writing the scene, the fill last");
+        assertTrue(keeping >= 0 && splitting >= 0 && keeping < putting && splitting < putting && putting < filling,
+            "at half the resolution 1.21.11's kept pixels, a frame split by distance's too, come before the draws"
+                + " writing the scene, the fill last");
         String passes = body(newer, "private void draw(RenderTarget target, Pass pass, RenderPipeline pipeline,");
         String lightsPass = body(newer, "private RenderPass lightsPass(");
         assertTrue(passes.contains("lightsPass(encoder, target, pipeline)")
@@ -154,8 +163,8 @@ class SceneReadTest {
     /**
      * The overlay quads alone draw against the depth's copy, and into a view of the main colour of Luminel's own,
      * closed before the copy and as soon as the target's colour changes, so the framebuffer 1.21.11's view keeps for
-     * the copy's GL name goes with it; the half resolution's marks, the one other depth attachment, are drawn against
-     * through a view of their own closed with them likewise.
+     * the copy's GL name goes with it; the marks, the one other depth attachment, are drawn against through a view of
+     * their own closed with them likewise: the target's, and the half target's, closed with its own view.
      */
     @Test
     void theOverlayAloneDrawsAgainstTheDepthCopyThroughAViewClosedWithIt() throws IOException {
@@ -165,7 +174,8 @@ class SceneReadTest {
         String lightsPass = body(renderer, "private RenderPass lightsPass(");
         assertEquals(count(renderer, "OptionalDouble."), count(quadsPass, "OptionalDouble.")
             + count(lightsPass, "OptionalDouble."), "the quads' pass and the marks' alone have a depth attachment");
-        assertEquals(count(lightsPass, "OptionalDouble.empty()"), count(lightsPass, "fillMarks.marks(target)"),
+        assertEquals(count(lightsPass, ", marksCleared)"), count(lightsPass, "fillMarks.marks(target), marksCleared)")
+            + count(lightsPass, "halfLight.marks(target), marksCleared)"),
             "the marks' passes draw against the marks alone");
         assertEquals(count(lightsPass, "fillMarks.marks(target)"), count(lightsPass, "fillMarks.colour(target)"),
             "through their own view of the main colour");
@@ -176,6 +186,12 @@ class SceneReadTest {
             && body(marks, "GpuTextureView marks(RenderTarget target) {").contains("close();")
             && body(renderer, "public void releaseCopies() {").contains("fillMarks.close();"),
             "that view is closed before the marks, as they are made again and as the copies are freed");
+        String half = Files.readString(sources().resolve("1.21.11/java/dev/luminel/render/HalfLightTarget.java"));
+        String closeHalf = body(half, "void close() {");
+        assertTrue(closeHalf.contains("marksView.close();") && closeHalf.contains("view.close();")
+            && body(half, "GpuTextureView view(RenderTarget target) {").contains("marks.getFormat()")
+            && !body(half, "GpuTextureView marks(RenderTarget target) {").contains("close"),
+            "the half target's marks are closed with its view, never made again while it lives");
         assertEquals(2, count(renderer, "quadsPass("), "the quads' pass is drawn from one place");
         String drawQuads = body(renderer, "public void drawQuads(");
         assertTrue(drawQuads.contains("depth == depthCopyView ? overlayColour(frame.target())")

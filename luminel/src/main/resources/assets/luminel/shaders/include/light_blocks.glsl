@@ -26,6 +26,9 @@
 // entry is looked up for either only where the frame holds any (render.VisibilityVolumes.entryBits).
 #define LUMINEL_VOLUMES_COLOURED 128
 #define LUMINEL_SHIP_ENTRIES 256
+// The bit saying a stand-in frame is split by distance: its once variant draws only pixels nearer than
+// LUMINEL_SURFACE_ONCE_WITHIN, marking them, and the per-light variant the rest (depth_lights.glsl).
+#define LUMINEL_SURFACES_SPLIT 512
 
 // The alpha Luminel's particle shader gives an opaque particle drawn before the lights' pass, as from 26.1 or under
 // Iris without a pack, which that pass then leaves alone: 254 of 255, where the game's opaque geometry writes 255.

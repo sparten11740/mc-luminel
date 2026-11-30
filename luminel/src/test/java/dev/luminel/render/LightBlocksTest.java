@@ -200,6 +200,27 @@ class LightBlocksTest {
     }
 
     @Test
+    void lightsShowAlikeNearTheCameraButAboardAShip() {
+        Ship ship = new Ship(UUID.randomUUID(), 0, 0, 0, 1, 1, 1, new Matrix4d());
+        ToIntFunction<DrawnLight> bySide = light -> light.z1() > CAMERA.z ? 37 : 200;
+        LightBlocks apart = written(List.of(point(35, 0, -6), point(35, 0, 6), point(36, 0, 0)), bySide);
+        assertTrue(!apart.surfacesAlike() && apart.surfacesAlikeNear(),
+            "far lights hanging apart whose reach meets show alike near the camera all the same");
+        assertFalse(written(List.of(point(1, 0, 0), point(2, 0, 0).aboard(ship)), light -> 37).surfacesAlikeNear(),
+            "a light aboard a ship takes its own light near the camera too");
+    }
+
+    @Test
+    void theSurfaceIsWorkedOutOnceWithinAMarginOfWhereTheGridsLightFades() throws IOException {
+        assertEquals(GameLightGrid.FADES_FROM - LightBlocks.SURFACE_MARGIN, LightBlocks.ONCE_WITHIN);
+        try (InputStream in = getClass().getResourceAsStream("/assets/luminel/shaders/include/game_light_grid.glsl")) {
+            assertNotNull(in, "game_light_grid.glsl is in the jar");
+            assertTrue(new String(in.readAllBytes(), StandardCharsets.UTF_8).contains(
+                "const float LUMINEL_SURFACE_ONCE_WITHIN = " + LightBlocks.ONCE_WITHIN + ";"));
+        }
+    }
+
+    @Test
     void farLightsEachInLightOfItsOwnAreJudgedApartCheaply() {
         List<Light> lights = new ArrayList<>();
         for (int at = 0; at < LightBlocks.MAX_LIGHTS; at++) {
@@ -474,6 +495,8 @@ class LightBlocksTest {
         assertTrue(blocks.contains("#define LUMINEL_VOLUMES_COLOURED " + LightBlocks.VOLUMES_COLOURED + "\n")
             && blocks.contains("#define LUMINEL_SHIP_ENTRIES " + LightBlocks.SHIP_ENTRIES + "\n"),
             "the bits saying a coloured volume or a ship entry is written are the shader's");
+        assertTrue(blocks.contains("#define LUMINEL_SURFACES_SPLIT " + LightBlocks.SURFACES_SPLIT + "\n"),
+            "the bit splitting a frame by distance is the shader's");
     }
 
     @Test

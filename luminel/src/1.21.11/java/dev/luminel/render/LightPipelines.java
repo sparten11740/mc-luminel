@@ -93,7 +93,8 @@ public final class LightPipelines {
     private static final Map<DepthGpu.Shading, Variants> FIRST = byShading("", List.of());
     /** The pipelines of the second pass, screened into the translucent geometry drawn since the first. */
     private static final Variants TRANSLUCENTS = variants("_translucent",
-        List.of(ShaderContract.TRANSLUCENT_DEFINE), translucentSamplers(ShaderContract.translucentSamplers()));
+        List.of(ShaderContract.TRANSLUCENT_DEFINE), translucentSamplers(ShaderContract.translucentSamplers()),
+        Marks.NONE);
     /**
      * The pipelines of the second pass at half the resolution: keeping every other pixel as the first pass's do; and
      * putting them together, screened into the translucent geometry, shading whole the pixels it cannot give, against
@@ -101,10 +102,10 @@ public final class LightPipelines {
      */
     private static final Variants TRANSLUCENT_HALF = variants("_translucent_half",
         List.of(ShaderContract.TRANSLUCENT_DEFINE, ShaderContract.HALF_LIGHT_DEFINE),
-        translucentSamplers(ShaderContract.translucentSamplers()));
+        translucentSamplers(ShaderContract.translucentSamplers()), Marks.NONE);
     private static final Variants TRANSLUCENT_COMPOSITE = variants("_translucent_composite",
         List.of(ShaderContract.TRANSLUCENT_DEFINE, ShaderContract.HALF_COMPOSITE_DEFINE),
-        translucentSamplers(ShaderContract.translucentCompositeSamplers()));
+        translucentSamplers(ShaderContract.translucentCompositeSamplers()), Marks.NONE);
     /**
      * The pipelines of the first pass at half the resolution, by the frame's shader: keeping every other pixel of every
      * other row in the half target, all four channels written as they are; putting them together into the main colour,
@@ -117,9 +118,22 @@ public final class LightPipelines {
     private static final RenderPipeline HALF_COMPOSITE = pipeline("_composite",
         List.of(ShaderContract.HALF_COMPOSITE_DEFINE), samplers(ShaderContract.compositeSamplers(),
             ShaderContract.LIGHTMAP_SAMPLER, ShaderContract.GAME_LIGHT_SAMPLER, ShaderContract.VOLUME_SAMPLER,
-            ShaderContract.TILE_SAMPLER, ShaderContract.SURFACE_SAMPLER, ShaderContract.SURFACE_PALETTE_SAMPLER));
+            ShaderContract.TILE_SAMPLER, ShaderContract.SURFACE_SAMPLER, ShaderContract.SURFACE_PALETTE_SAMPLER),
+        Marks.WRITTEN);
     private static final Map<DepthGpu.Shading, Variants> FILL = byShading("_fill",
         List.of(ShaderContract.HALF_FILL_DEFINE));
+    /**
+     * The pipelines of a first pass split by distance ({@link DepthGpu.Pass#split}), by the frame's shader, unblended:
+     * its once variant's, writing the marks' depth where it draws, every pixel passing; and its per-light variant's,
+     * where the quad lies short of every mark, writing none; each whole and keeping every other pixel at half the
+     * resolution, as {@link #HALF}'s.
+     */
+    private static final Map<DepthGpu.Shading, Variants> NEAR = splitFamily(true, "_near", List.of());
+    private static final Map<DepthGpu.Shading, Variants> FAR = splitFamily(false, "_far", List.of());
+    private static final Map<DepthGpu.Shading, Variants> HALF_NEAR = splitFamily(true, "_half_near",
+        List.of(ShaderContract.HALF_LIGHT_DEFINE));
+    private static final Map<DepthGpu.Shading, Variants> HALF_FAR = splitFamily(false, "_half_far",
+        List.of(ShaderContract.HALF_LIGHT_DEFINE));
     //? if <26.1 {
     /** The pipelines lighting the items in their own target with Fabulous graphics, by the frame's shader. */
     private static final Map<DepthGpu.Shading, Variants> ITEMS = byShading("_items",
@@ -155,12 +169,31 @@ public final class LightPipelines {
     private static Map<DepthGpu.Shading, Variants> byShading(String form, List<String> formDefines) {
         Map<DepthGpu.Shading, Variants> family = new EnumMap<>(DepthGpu.Shading.class);
         for (DepthGpu.Shading shading : DepthGpu.Shading.values()) {
-            List<String> defines = new ArrayList<>(shading.defines);
-            defines.addAll(formDefines);
-            family.put(shading, variants(shading.program + form, defines,
-                samplers(ShaderContract.samplers(shading.standsIn()))));
+            family.put(shading, inForm(shading, form, formDefines, marksOf(formDefines)));
         }
         return family;
+    }
+
+    /**
+     * The pipelines of a frame split by distance in a form, by the shader of the frame's first pass, a per-light
+     * stand-in variant: drawing its pixels near the camera by its once variant, or the rest by itself.
+     */
+    private static Map<DepthGpu.Shading, Variants> splitFamily(boolean near, String form, List<String> formDefines) {
+        Map<DepthGpu.Shading, Variants> family = new EnumMap<>(DepthGpu.Shading.class);
+        for (DepthGpu.Shading shading : DepthGpu.Shading.values()) {
+            if (shading.standsIn() && shading.once() != shading) {
+                family.put(shading, inForm(near ? shading.once() : shading, form, formDefines,
+                    near ? Marks.WRITTEN : Marks.SHORT_OF));
+            }
+        }
+        return family;
+    }
+
+    /** A shader's pipelines in a form, meeting the marks so. */
+    private static Variants inForm(DepthGpu.Shading shading, String form, List<String> formDefines, Marks marks) {
+        List<String> defines = new ArrayList<>(shading.defines);
+        defines.addAll(formDefines);
+        return variants(shading.program + form, defines, samplers(ShaderContract.samplers(shading.standsIn())), marks);
     }
 
     /** Whether a pipeline is one of a family's. */
@@ -178,9 +211,9 @@ public final class LightPipelines {
         List<RenderPipeline> all = new ArrayList<>(List.of(FOGGED_QUADS, PLAIN_QUADS, OPAQUE_PARTICLES,
             TRANSLUCENT_PARTICLES, PARTICLES_BEFORE_LIGHTS, HAND_LIGHT, HALF_COMPOSITE));
         List<Variants> variants = new ArrayList<>(List.of(TRANSLUCENTS, TRANSLUCENT_HALF, TRANSLUCENT_COMPOSITE));
-        variants.addAll(FIRST.values());
-        variants.addAll(HALF.values());
-        variants.addAll(FILL.values());
+        for (Map<DepthGpu.Shading, Variants> family : List.of(FIRST, HALF, FILL, NEAR, FAR, HALF_NEAR, HALF_FAR)) {
+            variants.addAll(family.values());
+        }
         //? if <26.1
         variants.addAll(ITEMS.values());
         variants.forEach(each -> all.addAll(List.of(each.plain(), each.partial(), each.wrapping())));
@@ -353,14 +386,38 @@ public final class LightPipelines {
         };
     }
 
-    /** Whether a pipeline keeps every other pixel of every other row, drawing into the half target. */
-    public static boolean keepsHalf(RenderPipeline pipeline) {
-        return among(HALF, pipeline) || TRANSLUCENT_HALF.has(pipeline);
+    /**
+     * The pipelines of a first pass split by distance, by its shader, a per-light stand-in variant, reading the volumes
+     * as it asks: the one drawing its pixels near the camera, then the one drawing the rest; whole or at half the
+     * resolution, keeping every other pixel.
+     */
+    public static List<RenderPipeline> split(DepthGpu.Shading shading, DepthGpu.VolumeRead reads, boolean half) {
+        return List.of((half ? HALF_NEAR : NEAR).get(shading).pick(reads),
+            (half ? HALF_FAR : FAR).get(shading).pick(reads));
     }
 
-    /** Whether a pipeline draws against the marks: the one putting the kept pixels together, or one filling them in. */
+    /** Whether a pipeline keeps every other pixel of every other row, drawing into the half target. */
+    public static boolean keepsHalf(RenderPipeline pipeline) {
+        return among(HALF, pipeline) || TRANSLUCENT_HALF.has(pipeline) || splitsHalf(pipeline);
+    }
+
+    /** Whether a pipeline draws a frame split by distance at half the resolution, into the half target. */
+    private static boolean splitsHalf(RenderPipeline pipeline) {
+        return among(HALF_NEAR, pipeline) || among(HALF_FAR, pipeline);
+    }
+
+    /**
+     * Whether a pipeline draws against marks, the half target's where it keeps pixels there, else the target's: the one
+     * putting the kept pixels together, one filling them in, or one of a frame split by distance.
+     */
     public static boolean drawsAgainstMarks(RenderPipeline pipeline) {
-        return pipeline == HALF_COMPOSITE || fillsHalf(pipeline);
+        return pipeline == HALF_COMPOSITE || fillsHalf(pipeline) || among(NEAR, pipeline) || among(FAR, pipeline)
+            || splitsHalf(pipeline);
+    }
+
+    /** Whether a pipeline writes the marks, cleared first: the one putting the kept pixels together, or a near one. */
+    public static boolean writesMarks(RenderPipeline pipeline) {
+        return pipeline == HALF_COMPOSITE || among(NEAR, pipeline) || among(HALF_NEAR, pipeline);
     }
 
     /** Whether a pipeline shades whole the pixels the one putting the kept pixels together marked. */
@@ -433,31 +490,45 @@ public final class LightPipelines {
     }
 
     /**
-     * The pipelines of the light shader's variant the defines name: plain, with the partial volumes' define, and with
-     * the side shares' beside it.
+     * The pipelines of the light shader's variant the defines name, meeting the marks so: plain, with the partial
+     * volumes' define, and with the side shares' beside it.
      */
-    private static Variants variants(String suffix, List<String> defines, Samplers samplers) {
+    private static Variants variants(String suffix, List<String> defines, Samplers samplers, Marks marks) {
         List<String> partial = new ArrayList<>(defines);
         partial.add(ShaderContract.PARTIAL_DEFINE);
         List<String> wrapping = new ArrayList<>(partial);
         wrapping.add(ShaderContract.WRAPPING_DEFINE);
-        return new Variants(pipeline(suffix, defines, samplers), pipeline(suffix + "_partial", partial, samplers),
-            pipeline(suffix + "_wrapping", wrapping, samplers));
+        return new Variants(pipeline(suffix, defines, samplers, marks),
+            pipeline(suffix + "_partial", partial, samplers, marks),
+            pipeline(suffix + "_wrapping", wrapping, samplers, marks));
+    }
+
+    /** How the first pass's pipelines in a form meet the marks: the fill passes past them, any other has none. */
+    private static Marks marksOf(List<String> formDefines) {
+        return formDefines.contains(ShaderContract.HALF_FILL_DEFINE) ? Marks.PAST : Marks.NONE;
+    }
+
+    /** How a pipeline of the light shader meets the marks' depth, where it draws against them. */
+    private enum Marks {
+        /** It draws against none. */
+        NONE,
+        /** It writes them, every pixel passing. */
+        WRITTEN,
+        /** It passes where the quad lies past a mark. */
+        PAST,
+        /** It passes where the quad lies short of every mark. */
+        SHORT_OF
     }
 
     /**
-     * A pipeline of the light shader's variant the defines name, or of its plain one: screened, but unblended where its
-     * shader writes the finished colour, as the stand-ins', the sky path's, the first pass's composite's and the fill's
-     * do; a pass keeping pixels at half the resolution writes alpha too, into the half target's format; the first
-     * pass's composite writes the marks' depth, every pixel passing, and the fill passes where the quad lies past a
-     * mark; the second pass's composite, screened, draws against no marks.
+     * A pipeline of the light shader's variant the defines name, or of its plain one, meeting the marks so: screened,
+     * but unblended where its shader writes the finished colour, as the stand-ins', the sky path's, the first pass's
+     * composite's and the fill's do; a pass keeping pixels at half the resolution writes alpha too, into the half
+     * target's format.
      */
-    private static RenderPipeline pipeline(String suffix, List<String> defines, Samplers samplers) {
+    private static RenderPipeline pipeline(String suffix, List<String> defines, Samplers samplers, Marks marks) {
         boolean kept = defines.contains(ShaderContract.HALF_LIGHT_DEFINE);
-        boolean marks = defines.contains(ShaderContract.HALF_COMPOSITE_DEFINE)
-            && !defines.contains(ShaderContract.TRANSLUCENT_DEFINE);
-        boolean fills = defines.contains(ShaderContract.HALF_FILL_DEFINE);
-        boolean screened = !kept && !marks && !fills && !defines.contains(ShaderContract.STAND_IN_DEFINE)
+        boolean screened = !kept && marks == Marks.NONE && !defines.contains(ShaderContract.STAND_IN_DEFINE)
             && !defines.contains(ShaderContract.SKY_YIELD_DEFINE);
         RenderPipeline.Builder builder = RenderPipeline.builder()
             .withLocation(Identifier.fromNamespaceAndPath(Luminel.MOD_ID, "pipeline/depth_lights" + suffix))
@@ -472,10 +543,12 @@ public final class LightPipelines {
         } else {
             builder.withoutBlend();
         }
-        builder.withDepthWrite(marks)
-            .withDepthTestFunction(marks ? DepthTestFunction.LEQUAL_DEPTH_TEST
-                : fills ? DepthTestFunction.GREATER_DEPTH_TEST : DepthTestFunction.NO_DEPTH_TEST)
-            .withColorWrite(true, kept);
+        builder.withDepthWrite(marks == Marks.WRITTEN).withDepthTestFunction(switch (marks) {
+            case NONE -> DepthTestFunction.NO_DEPTH_TEST;
+            case WRITTEN -> DepthTestFunction.LEQUAL_DEPTH_TEST;
+            case PAST -> DepthTestFunction.GREATER_DEPTH_TEST;
+            case SHORT_OF -> DepthTestFunction.LESS_DEPTH_TEST;
+        }).withColorWrite(true, kept);
         //?}
         //? if >=26.1 && <26.2 {
         /*builder.withColorTargetState(new ColorTargetState(screened ? Optional.of(SCREENED) : Optional.empty(),
@@ -486,9 +559,12 @@ public final class LightPipelines {
             kept ? HALF_FORMAT : TARGET_FORMAT, kept ? ColorTargetState.WRITE_ALL : ColorTargetState.WRITE_COLOR));
         *///?}
         //? if >=26.1 {
-        /*if (marks || fills) {
-            builder.withDepthStencilState(new DepthStencilState(marks ? CompareOp.ALWAYS_PASS : CompareOp.GREATER_THAN,
-                marks));
+        /*if (marks != Marks.NONE) {
+            builder.withDepthStencilState(new DepthStencilState(switch (marks) {
+                case PAST -> CompareOp.GREATER_THAN;
+                case SHORT_OF -> CompareOp.LESS_THAN;
+                default -> CompareOp.ALWAYS_PASS;
+            }, marks == Marks.WRITTEN));
         }
         *///?}
         return named(builder.build(), samplers);

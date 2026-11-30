@@ -1,6 +1,8 @@
 package dev.luminel.render;
 
 import com.mojang.blaze3d.pipeline.RenderTarget;
+import com.mojang.blaze3d.systems.GpuDevice;
+import com.mojang.blaze3d.systems.RenderSystem;
 import com.mojang.blaze3d.textures.GpuTexture;
 import com.mojang.blaze3d.textures.GpuTextureView;
 //? if <26.2 {
@@ -12,16 +14,14 @@ import java.nio.ByteBuffer;
 import org.lwjgl.opengl.GL11;
 import org.lwjgl.opengl.GL12;
 import org.lwjgl.opengl.GL30;
-//?} else {
-/*import com.mojang.blaze3d.systems.GpuDevice;
-import com.mojang.blaze3d.systems.RenderSystem;
-*///?}
+//?}
 
 /**
  * The target the first pass keeps every other pixel of every other row in at half the resolution, half the main
  * target's size rounded up: RGBA16F, as the light a kept pixel adds over its picture runs past 1 and below 0 and its
  * alpha holds a code up to 511. The GPU API names that format from 26.2; before, OpenGL, its one device then, makes the
  * texture and hands it to the API as one of its own, which reads no format of a texture it only draws into and samples.
+ * Beside it, the depth a frame split by distance marks its kept pixels in.
  */
 final class HalfLightTarget {
     private static final String LABEL = "Luminel half light";
@@ -30,16 +30,34 @@ final class HalfLightTarget {
 
     private GpuTexture texture;
     private GpuTextureView view;
+    /** The marks, in the main depth's format, made as first asked for and closed with the target. */
+    private GpuTexture marks;
+    private GpuTextureView marksView;
 
-    /** The target at half that one's size, made again as that changes. */
+    /** The target at half that one's size, made again as that changes or its depth's format does. */
     GpuTextureView view(RenderTarget target) {
         int width = (target.width + 1) / 2;
         int height = (target.height + 1) / 2;
-        if (texture == null || texture.getWidth(0) != width || texture.getHeight(0) != height) {
+        if (texture == null || texture.getWidth(0) != width || texture.getHeight(0) != height
+            || marks != null && marks.getFormat() != target.getDepthTexture().getFormat()) {
             close();
             make(width, height);
         }
         return view;
+    }
+
+    /**
+     * The marks beside the target last made for that one, never made again while the target lives: its view keeps the
+     * framebuffer of each depth it was drawn against by its GL name, which marks made later may be given again.
+     */
+    GpuTextureView marks(RenderTarget target) {
+        if (marks == null) {
+            GpuDevice device = RenderSystem.getDevice();
+            marks = device.createTexture(() -> LABEL + " marks", GpuTexture.USAGE_RENDER_ATTACHMENT,
+                target.getDepthTexture().getFormat(), texture.getWidth(0), texture.getHeight(0), 1, 1);
+            marksView = device.createTextureView(marks);
+        }
+        return marksView;
     }
 
     //? if <26.2 {
@@ -81,8 +99,14 @@ final class HalfLightTarget {
     }
     *///?}
 
-    /** Frees the target, made again when next drawn into. */
+    /** Frees the target and its marks, made again when next drawn into. */
     void close() {
+        if (marksView != null) {
+            marksView.close();
+            marks.close();
+            marksView = null;
+            marks = null;
+        }
         if (view != null) {
             view.close();
             view = null;

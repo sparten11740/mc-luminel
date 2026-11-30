@@ -16,6 +16,9 @@ const int LUMINEL_GAME_LIGHT_SECTION_TEXELS = 64;
 // where it is gone: the grid holds every block within 48.
 const float LUMINEL_GAME_LIGHT_FADE_FROM = 40.0;
 const float LUMINEL_GAME_LIGHT_GONE_AT = 48.0;
+// Within how far of the camera, in blocks, a surface takes the grid's light alone whatever light a light hangs in: a
+// block short of where it fades, against the floats' rounding (render.LightBlocks.ONCE_WITHIN).
+const float LUMINEL_SURFACE_ONCE_WITHIN = 39.0;
 
 // Where a block's byte lies in the grid's texture: x y its texel, z which of its four bytes.
 ivec3 luminelGameLightPlace(ivec3 block) {

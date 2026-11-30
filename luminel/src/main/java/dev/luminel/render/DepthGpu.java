@@ -69,6 +69,15 @@ public interface DepthGpu {
         boolean standsIn() {
             return defines.contains(ShaderContract.STAND_IN_DEFINE);
         }
+
+        /** Its variant working a pixel's surface out once, which draws the near pixels of a frame split by distance. */
+        public Shading once() {
+            return switch (this) {
+                case STAND_IN_PER_LIGHT -> STAND_IN;
+                case STAND_IN_FADING_PER_LIGHT -> STAND_IN_FADING;
+                default -> this;
+            };
+        }
     }
 
     /**
@@ -85,11 +94,13 @@ public interface DepthGpu {
     /**
      * The textures a pass reads besides the scene, the depth and the game's lightmap, the game's light without the
      * blocks lights stand in for read by the stand-in shader alone; surfaces and palette are the blocks' own colours
-     * ({@link LevelSurfaces}); how it reads the lights' volumes; which shader draws its first pass; and whether the
-     * pass shades at half the resolution ({@link HalfResolution}).
+     * ({@link LevelSurfaces}); how it reads the lights' volumes; which shader draws its first pass; whether its first
+     * pass is split by distance ({@code split}): the pixels its shader's once variant draws ({@link Shading#once}),
+     * those nearer than {@link LightBlocks#ONCE_WITHIN}, marked in a depth of their own, and the rest by the shader
+     * itself where none is marked; and whether the pass shades at half the resolution ({@link HalfResolution}).
      */
     record Pass(Texture volumes, Texture tiles, Texture gameLight, Texture gameLightWithout, Texture surfaces,
-        Texture palette, VolumeRead reads, Shading shading, boolean half) {
+        Texture palette, VolumeRead reads, Shading shading, boolean split, boolean half) {
         /** Whether the frame has a light standing in, drawn unblended by the stand-in shader. */
         public boolean standIn() {
             return shading.standsIn();

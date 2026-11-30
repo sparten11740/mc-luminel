@@ -39,6 +39,9 @@ class LightPipelinesTest {
     private static final String HAND_SHADER = "hand_light.fsh";
     /** The uniform blocks the game's includes the light shader imports declare. */
     private static final Map<String, Set<String>> GAME_BLOCKS = Map.of("fog.glsl", Set.of(LightPipelines.FOG_UNIFORM));
+    /** The stand-in shaders working a pixel's surface out for each light, the ones a frame split by distance takes. */
+    private static final List<DepthGpu.Shading> SPLIT_SHADINGS = List.of(DepthGpu.Shading.STAND_IN_PER_LIGHT,
+        DepthGpu.Shading.STAND_IN_FADING_PER_LIGHT);
 
     @Test
     void eachVariantNamesWhatItsShaderDeclares() throws IOException {
@@ -133,13 +136,49 @@ class LightPipelinesTest {
         /*assertEquals(LightPipelines.TARGET_FORMAT, colourTarget(composite).format(), name);*/
         assertTranslucentHalfWritesWhatItsTargetsHold();
         long keeping = LightPipelines.all().stream().filter(LightPipelines::keepsHalf).count();
-        assertEquals((DepthGpu.Shading.values().length + 1) * DepthGpu.VolumeRead.values().length, keeping,
-            "those and the second pass's alone draw into the half target");
+        assertEquals((DepthGpu.Shading.values().length + 1 + 2 * SPLIT_SHADINGS.size())
+            * DepthGpu.VolumeRead.values().length, keeping,
+            "those, the second pass's and a frame split by distance's alone draw into the half target");
         for (RenderPipeline pipeline : LightPipelines.all()) {
             if (pipeline.getLocation().getPath().startsWith(VARIANTS) && !LightPipelines.drawsAgainstMarks(pipeline)) {
                 assertEquals("none", depthTest(pipeline), pipeline.getLocation().toString());
             }
         }
+    }
+
+    /**
+     * A frame split by distance draws its near pixels by the once variant, writing the marks every pixel passing, then
+     * the rest by the per-light variant short of every mark, writing none, both unblended, at full into the target and
+     * at half keeping every other pixel into the half target, writing alpha there.
+     */
+    @Test
+    void aFrameSplitByDistanceDrawsNearOnceThenTheRestShortOfTheMarks() {
+        for (DepthGpu.Shading shading : SPLIT_SHADINGS) {
+            for (DepthGpu.VolumeRead reads : DepthGpu.VolumeRead.values()) {
+                assertSplit(shading, reads, false);
+                assertSplit(shading, reads, true);
+            }
+        }
+    }
+
+    /** Holds the two pipelines of a frame split by distance by that shader to what the test above says. */
+    private static void assertSplit(DepthGpu.Shading shading, DepthGpu.VolumeRead reads, boolean half) {
+        List<RenderPipeline> split = LightPipelines.split(shading, reads, half);
+        RenderPipeline near = split.get(0);
+        RenderPipeline far = split.get(1);
+        for (RenderPipeline pipeline : split) {
+            String name = pipeline.getLocation().toString();
+            assertTrue(LightPipelines.drawsAgainstMarks(pipeline) && !blended(pipeline)
+                && LightPipelines.keepsHalf(pipeline) == half && writesAlpha(pipeline) == half
+                && defines(pipeline).contains(ShaderContract.HALF_LIGHT_DEFINE) == half, name);
+        }
+        assertTrue(LightPipelines.writesMarks(near) && depthTest(near).equals("every pixel, written"),
+            near.getLocation().toString());
+        assertTrue(!LightPipelines.writesMarks(far) && depthTest(far).equals("less, unwritten")
+            && defines(far).containsAll(shading.defines), far.getLocation().toString());
+        assertEquals(Set.copyOf(shading.once().defines), defines(near).stream()
+            .filter(define -> define.startsWith("STAND_IN") || define.startsWith("SURFACE"))
+            .collect(Collectors.toSet()), near.getLocation().toString());
     }
 
     /** The half target is cleared to no light and a code of 0, so a pixel no pass keeps reads as no light reached. */
@@ -213,6 +252,7 @@ class LightPipelinesTest {
             case NO_DEPTH_TEST -> "none";
             case LEQUAL_DEPTH_TEST -> "every pixel";
             case GREATER_DEPTH_TEST -> "greater";
+            case LESS_DEPTH_TEST -> "less";
             default -> pipeline.getDepthTestFunction().toString();
         };
         return test.equals("none") ? test : test + (pipeline.isWriteDepth() ? ", written" : ", unwritten");
@@ -224,6 +264,7 @@ class LightPipelinesTest {
         String test = switch (state.depthTest()) {
             case ALWAYS_PASS -> "every pixel";
             case GREATER_THAN -> "greater";
+            case LESS_THAN -> "less";
             default -> state.depthTest().toString();
         };
         return test + (state.writeDepth() ? ", written" : ", unwritten");

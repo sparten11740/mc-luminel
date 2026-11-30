@@ -118,6 +118,12 @@ public final class LightBlocks {
      */
     static final float SURFACE_MARGIN = 1F;
     /**
+     * How near the camera, in blocks, a pixel shows every light not aboard a ship on one surface, whatever light each
+     * hangs in: {@link #SURFACE_MARGIN} short of {@link GameLightGrid#FADES_FROM}; the shader's
+     * {@code LUMINEL_SURFACE_ONCE_WITHIN}.
+     */
+    static final float ONCE_WITHIN = GameLightGrid.FADES_FROM - SURFACE_MARGIN;
+    /**
      * The play tests' bit having the pass read every block's texel of the game light's grids, as before neighbours
      * sharing a texel shared its read; the shader's {@code LUMINEL_EVERY_TEXEL}.
      */
@@ -129,6 +135,11 @@ public final class LightBlocks {
     static final int VOLUMES_COLOURED = 128;
     /** A bit saying a light this frame has a ship entry, looked up only then; the shader's LUMINEL_SHIP_ENTRIES. */
     static final int SHIP_ENTRIES = 256;
+    /**
+     * A bit saying a stand-in frame is split by distance ({@link #surfacesAlikeNear}): its once variant draws only the
+     * pixels nearer than {@link #ONCE_WITHIN}; the shader's {@code LUMINEL_SURFACES_SPLIT}.
+     */
+    static final int SURFACES_SPLIT = 512;
 
     /** A far light's box ({@link #farBoxes}): its least corner, then its most, each along the world's three axes. */
     private static final int AXES = 3;
@@ -376,6 +387,14 @@ public final class LightBlocks {
      */
     public boolean surfacesAlike() {
         return surfacesAlike;
+    }
+
+    /**
+     * Whether the lights written last show alike on every surface nearer the camera than {@link #ONCE_WITHIN}, where
+     * the shader gives every light the grid's light: none lies aboard a ship.
+     */
+    public boolean surfacesAlikeNear() {
+        return !aboardShip;
     }
 
     /**

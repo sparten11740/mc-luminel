@@ -158,13 +158,11 @@ public final class DepthLights implements Backend {
     private boolean depthBinsOn = true;
     /** Whether neighbours in the game light's grids sharing a texel share its read; the play tests read every one. */
     private boolean texelsShared = true;
-    /**
-     * Whether a stand-in frame whose lights show on every surface alike works a pixel's surface out once, as players
-     * have it; the play tests have it worked out for each light.
-     */
-    private boolean surfacesOnce = true;
-    /** The shader the frame last lit was drawn by, for the status; null before any. */
+    /** How a stand-in frame works a pixel's surface out: as players have it, or as a play test holds it. */
+    private SurfaceWork surfaceWork = SurfaceWork.ONCE;
+    /** The shader the frame last lit was drawn by, and whether split by distance, for the status; null before any. */
     private DepthGpu.Shading lastShading;
+    private boolean lastSplit;
     /** How many frames the pass was drawn in, for the play tests' watch. */
     private long litFrames;
     /** When the first pass shades at half the resolution; the play tests hold it on or off. */
@@ -287,21 +285,24 @@ public final class DepthLights implements Backend {
         }
         long drawFrom = System.nanoTime();
         copies.lit(drawFrom);
-        writeBlocks(frame, count, markedParticles);
+        boolean alike = surfaceWork == SurfaceWork.WHOLE || surfaceWork == SurfaceWork.ONCE && blocks.surfacesAlike();
+        boolean split = surfaceWork == SurfaceWork.ONCE && !alike && blocks.surfacesAlikeNear();
+        writeBlocks(frame, count, markedParticles, split);
         uploadVolumes();
         uploadTiles();
         uploadSurfaces(surfaceGrid);
         DepthGpu.Texture without = withoutFor(taken);
-        lastShading = without != null ? standInShading(taken, surfacesOnce && blocks.surfacesAlike())
+        lastShading = without != null ? standInShading(taken, alike)
             : moonYields ? DepthGpu.Shading.SKY_YIELD : DepthGpu.Shading.PLAIN;
+        lastSplit = without != null && split;
         litFrames++;
         boolean half = halfResolution.at(frame.target().width, frame.target().height);
         DepthGpu.Pass pass = new DepthGpu.Pass(volumeTexture, tileTexture, gameLightTexture, without, surfaceTexture,
-            paletteTexture, volumes.read(), lastShading, half);
+            paletteTexture, volumes.read(), lastShading, lastSplit, half);
         gpu.clock().begin();
         gpu.readyScene(frame);
         drewHalf = gpu.draw(frame, pass);
-        shadings.count(lastShading, drewHalf);
+        shadings.count(lastShading, drewHalf, lastSplit);
         awaitTranslucents(frame, taken);
         gpu.clock().end();
         if (lightsParticles() && !frame.shaderPack()) {
@@ -366,7 +367,7 @@ public final class DepthLights implements Backend {
         }
         translucentFrame = frame;
         translucentPass = new DepthGpu.Pass(volumeTexture, tileTexture, gameLightTexture, null, surfaceTexture,
-            paletteTexture, volumes.read(), DepthGpu.Shading.PLAIN, drewHalf && translucentHalfOn);
+            paletteTexture, volumes.read(), DepthGpu.Shading.PLAIN, false, drewHalf && translucentHalfOn);
         if (depthCopied) {
             gpu.copyDepth(frame);
         }
@@ -508,14 +509,15 @@ public final class DepthLights implements Backend {
 
     /**
      * Writes the frame's block and the quad's, and hands the GPU every block, the lights' as written already; the pass
-     * leaves particles marked as lit alone only where {@code markedParticles} says any were drawn.
+     * leaves particles marked as lit alone only where {@code markedParticles} says any were drawn, and is split by
+     * distance where {@code split} says.
      */
-    private void writeBlocks(Frame frame, int count, boolean markedParticles) {
+    private void writeBlocks(Frame frame, int count, boolean markedParticles, boolean split) {
         int scene = (gameFogOn && !frame.shaderPack() ? LightBlocks.SCENE_FOGGED : 0)
             | (markedParticles ? LightBlocks.SCENE_MARKED : 0) | (faceNormalsOn ? 0 : LightBlocks.NORMALS_REBUILT)
             | (coarseDepth ? LightBlocks.DEPTH_COARSE : 0) | (moonYields ? LightBlocks.MOON_YIELD : 0)
             | (moonYieldOn ? 0 : LightBlocks.SKY_KEPT) | (texelsShared ? 0 : LightBlocks.EVERY_TEXEL)
-            | volumes.entryBits();
+            | (split ? LightBlocks.SURFACES_SPLIT : 0) | volumes.entryBits();
         blocks.writeFrame(frameBlock.clear(), frame.target().width, frame.target().height, count,
             gpu.depthZeroToOne(), gpu.farDepth(), frame.shadows(), scene, frame.modelView(), frame.cameraPos(),
             faceShade(false), faceShade(true), tiled, volumes, gpu.facts().planeSnap());
@@ -884,22 +886,19 @@ public final class DepthLights implements Backend {
         texelsShared = on;
     }
 
-    /**
-     * Has a stand-in frame whose lights show on every surface alike work a pixel's surface out once from the next
-     * frame, or for each light, as before.
-     */
-    public void surfacesOnce(boolean on) {
-        surfacesOnce = on;
+    /** Has a stand-in frame work a pixel's surface out that way from the next frame. */
+    public void surfaceWork(SurfaceWork work) {
+        surfaceWork = work;
     }
 
     /**
      * The shader the frame last lit was drawn by: {@code plain}, screened into the scene; {@code sky}, the sky path;
      * {@code stand-in}, the stand-in shader, or {@code stand-in fading}, its variant while a light standing in fades,
-     * each followed by {@code per light} for its variant working a pixel's surface out for each light; {@code none}
-     * before any.
+     * each followed by {@code per light} for its variant working a pixel's surface out for each light, and that by
+     * {@code split} where the once variant drew the pixels near the camera; {@code none} before any.
      */
     public String shadingSummary() {
-        return lastShading == null ? "none" : lastShading.said;
+        return lastShading == null ? "none" : lastShading.said + (lastSplit ? ShadingCounts.SPLIT : "");
     }
 
     /**
@@ -1128,5 +1127,19 @@ public final class DepthLights implements Backend {
         NONE,
         DRAWN,
         LEFT_OUT
+    }
+
+    /** How a stand-in frame works a pixel's surface out. */
+    public enum SurfaceWork {
+        /**
+         * As players have it: once where the frame's lights show on every surface alike; else once for the pixels near
+         * the camera and for each light past them where they show alike near ({@link LightBlocks#surfacesAlikeNear}),
+         * or for each light throughout.
+         */
+        ONCE,
+        /** For each light throughout, as before. */
+        EACH,
+        /** Once throughout, alike or not: wrong past {@link LightBlocks#ONCE_WITHIN}, the play tests' control. */
+        WHOLE
     }
 }

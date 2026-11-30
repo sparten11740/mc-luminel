@@ -17,6 +17,7 @@ import dev.luminel.backend.Frame;
 import dev.luminel.render.ShaderContract.Block;
 import java.nio.ByteBuffer;
 import java.nio.ByteOrder;
+import java.util.ArrayList;
 import java.util.EnumMap;
 import java.util.List;
 import java.util.Map;
@@ -550,16 +551,24 @@ public final class DepthLightRenderer implements DepthGpu {
     }
 
     /**
-     * The first pass's pipelines in the order drawn, by its shader: the one, or at half the resolution the one keeping
-     * every other pixel, the one putting them together and the one shading whole the pixels that leaves.
+     * The first pass's pipelines in the order drawn, by its shader: the one, or the two of a frame split by distance;
+     * at half the resolution those keeping every other pixel, then the one putting them together and the one shading
+     * whole the pixels that leaves.
      */
     private List<RenderPipeline> firstPass(Pass pass) {
-        if (halfView == null) {
-            return List.of(LightPipelines.firstPass(pass.shading(), pass.reads()));
+        boolean half = halfView != null;
+        List<RenderPipeline> pipelines = new ArrayList<>();
+        if (pass.split()) {
+            pipelines.addAll(LightPipelines.split(pass.shading(), pass.reads(), half));
+        } else {
+            pipelines.add(half ? LightPipelines.half(pass.shading(), pass.reads(), DepthGpu.HalfStep.KEEP)
+                : LightPipelines.firstPass(pass.shading(), pass.reads()));
         }
-        return List.of(LightPipelines.half(pass.shading(), pass.reads(), DepthGpu.HalfStep.KEEP),
-            LightPipelines.half(pass.shading(), pass.reads(), DepthGpu.HalfStep.COMPOSITE),
-            LightPipelines.half(pass.shading(), pass.reads(), DepthGpu.HalfStep.FILL));
+        if (half) {
+            pipelines.add(LightPipelines.half(pass.shading(), pass.reads(), DepthGpu.HalfStep.COMPOSITE));
+            pipelines.add(LightPipelines.half(pass.shading(), pass.reads(), DepthGpu.HalfStep.FILL));
+        }
+        return pipelines;
     }
     //? if <26.1 {
 
@@ -650,30 +659,39 @@ public final class DepthLightRenderer implements DepthGpu {
 
     /**
      * The render pass a pipeline of the light shader's draws in: one keeping pixels at half the resolution into the
-     * half target, cleared first, which the one putting them together reads; that one, which clears the marks, and
-     * those filling in the pixels it marks against the marks, through their own view of the target's colour; any
-     * other into the target's colour.
+     * half target, which the one putting them together reads, cleared first unless it draws a frame split by distance
+     * past the marks, where its marks lie beside it; that one, which clears the marks, and those filling in the pixels
+     * it marks against the marks, through their own view of the target's colour, as does a frame split by distance at
+     * full; any other into the target's colour. Marks drawn into are cleared first.
      */
     private RenderPass lightsPass(CommandEncoder encoder, RenderTarget target, RenderPipeline pipeline) {
+        boolean marked = LightPipelines.drawsAgainstMarks(pipeline);
+        OptionalDouble marksCleared = LightPipelines.writesMarks(pipeline) ? OptionalDouble.of(NOTHING_MARKED)
+            : OptionalDouble.empty();
+        boolean keptCleared = !marked || LightPipelines.writesMarks(pipeline);
         //? if <26.2 {
+        OptionalInt cleared = keptCleared ? OptionalInt.of(NOTHING_KEPT) : OptionalInt.empty();
         if (LightPipelines.keepsHalf(pipeline)) {
-            return encoder.createRenderPass(() -> "Luminel depth lights", halfView, OptionalInt.of(NOTHING_KEPT));
+            return marked ? encoder.createRenderPass(() -> "Luminel depth lights", halfView, cleared,
+                halfLight.marks(target), marksCleared)
+                : encoder.createRenderPass(() -> "Luminel depth lights", halfView, cleared);
         }
-        if (LightPipelines.drawsAgainstMarks(pipeline)) {
+        if (marked) {
             return encoder.createRenderPass(() -> "Luminel depth lights", fillMarks.colour(target),
-                OptionalInt.empty(), fillMarks.marks(target), LightPipelines.fillsHalf(pipeline)
-                    ? OptionalDouble.empty() : OptionalDouble.of(NOTHING_MARKED));
+                OptionalInt.empty(), fillMarks.marks(target), marksCleared);
         }
         return encoder.createRenderPass(() -> "Luminel depth lights", target.getColorTextureView(),
             OptionalInt.empty());
         //?} else {
-        /*if (LightPipelines.keepsHalf(pipeline)) {
-            return encoder.createRenderPass(() -> "Luminel depth lights", halfView, Optional.of(NOTHING_KEPT));
+        /*Optional<Vector4fc> cleared = keptCleared ? Optional.of(NOTHING_KEPT) : Optional.empty();
+        if (LightPipelines.keepsHalf(pipeline)) {
+            return marked ? encoder.createRenderPass(() -> "Luminel depth lights", halfView, cleared,
+                halfLight.marks(target), marksCleared)
+                : encoder.createRenderPass(() -> "Luminel depth lights", halfView, cleared);
         }
-        if (LightPipelines.drawsAgainstMarks(pipeline)) {
+        if (marked) {
             return encoder.createRenderPass(() -> "Luminel depth lights", fillMarks.colour(target), Optional.empty(),
-                fillMarks.marks(target), LightPipelines.fillsHalf(pipeline)
-                    ? OptionalDouble.empty() : OptionalDouble.of(NOTHING_MARKED));
+                fillMarks.marks(target), marksCleared);
         }
         return encoder.createRenderPass(() -> "Luminel depth lights", target.getColorTextureView(), Optional.empty());
         *///?}
