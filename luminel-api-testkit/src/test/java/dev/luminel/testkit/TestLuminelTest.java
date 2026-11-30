@@ -227,18 +227,19 @@ class TestLuminelTest {
         LuminelApi.drawAfterLights(TestLuminelTest::quadAndACornerLeftShort);
         LitFrame frame = new LitFrame(new Matrix4f(), 4, 70, -2, 0.5F);
         luminel.callAfterLights(frame);
-        assertEquals(1, frame.quads().size(), "the quad left short is dropped, as in Luminel");
-        assertEquals(new Corner(5, 70, -1, 0xFFFF0000), TestLuminel.corners(frame).get(2), "the third corner");
-        assertEquals(4, TestLuminel.corners(frame).size());
+        assertEquals(1, frame.beforeTranslucents().size(), "the quad left short is dropped, as in Luminel");
+        assertEquals(new Corner(5, 70, -1, 0xFFFF0000), TestLuminel.cornersBeforeTranslucents(frame).get(2),
+            "the third corner");
+        assertEquals(4, TestLuminel.cornersBeforeTranslucents(frame).size());
     }
 
     /** A red quad from 4 to 5 east and -2 to -1 south, then the first corner of another, left short. */
     private static void quadAndACornerLeftShort(LitFrame frame) {
-        frame.quads().corner(4, 70, -2, 0xFFFF0000);
-        frame.quads().corner(4, 70, -1, 0xFFFF0000);
-        frame.quads().corner(5, 70, -1, 0xFFFF0000);
-        frame.quads().corner(5, 70, -2, 0xFFFF0000);
-        frame.quads().corner(9, 70, -2, 0xFFFF0000);
+        frame.beforeTranslucents().corner(4, 70, -2, 0xFFFF0000);
+        frame.beforeTranslucents().corner(4, 70, -1, 0xFFFF0000);
+        frame.beforeTranslucents().corner(5, 70, -1, 0xFFFF0000);
+        frame.beforeTranslucents().corner(5, 70, -2, 0xFFFF0000);
+        frame.beforeTranslucents().corner(9, 70, -2, 0xFFFF0000);
     }
 
     @Test
@@ -250,31 +251,41 @@ class TestLuminelTest {
         drawing.remove();
         assertEquals(List.of(new Corner(4.5, 71, -2.25, 0xFFFF0000), new Corner(4.5, 71, -1.25, 0xFFFF0000),
             new Corner(5.5, 71, -1.25, 0xFFFF0000), new Corner(5.5, 71, -2.25, 0xFFFF0000)),
-            TestLuminel.corners(frame), "the camera added back, as for a corner given in the world");
+            TestLuminel.cornersBeforeTranslucents(frame), "the camera added back, as for a corner given in the world");
     }
 
     /** A red quad, three of its corners given from the frame's camera and one in the world. */
     private static void quadMostlyFromTheCamera(LitFrame frame) {
-        frame.quads().cornerFromCamera(0.5F, 1, -0.25F, 0xFFFF0000);
-        frame.quads().corner(4.5, 71, -1.25, 0xFFFF0000);
-        frame.quads().cornerFromCamera(1.5F, 1, 0.75F, 0xFFFF0000);
-        frame.quads().cornerFromCamera(1.5F, 1, -0.25F, 0xFFFF0000);
+        frame.beforeTranslucents().cornerFromCamera(0.5F, 1, -0.25F, 0xFFFF0000);
+        frame.beforeTranslucents().corner(4.5, 71, -1.25, 0xFFFF0000);
+        frame.beforeTranslucents().cornerFromCamera(1.5F, 1, 0.75F, 0xFFFF0000);
+        frame.beforeTranslucents().cornerFromCamera(1.5F, 1, -0.25F, 0xFFFF0000);
     }
 
     @Test
     void aCornerReadsTheColourLuminelDrawsTimesItsAlphaAndNoAlphaWhereItAdds() {
         LitFrame frame = new LitFrame(new Matrix4f(), 0.25, 64, 0, 0F);
-        square(frame.quads(), 0x60FFAA33);
-        square(frame.additiveQuads(), 0x60FFAA33);
-        square(frame.overlayQuads(), 0x8000FF00);
-        List<Corner> corners = TestLuminel.corners(frame);
+        square(frame.beforeTranslucents(), 0x60FFAA33);
+        square(frame.additiveBeforeTranslucents(), 0x60FFAA33);
+        square(frame.afterTranslucents(), 0x8000FF00);
+        List<Corner> corners = TestLuminel.cornersBeforeTranslucents(frame);
         assertEquals(0x60604013, corners.get(0).argb(), "blended: each channel times alpha 96");
         assertEquals(0x60604013, Corner.blended(0x60FFAA33));
         assertEquals(0x00604013, corners.get(4).argb(), "added: the colour it adds, alpha 0");
         assertEquals(0x00604013, Corner.added(0x60FFAA33));
         assertEquals(1.5, corners.get(6).x(), 1e-6, "at its place in the world");
-        assertEquals(List.of(Corner.blended(0x8000FF00)), TestLuminel.overlayCorners(frame).stream()
+        assertEquals(List.of(Corner.blended(0x8000FF00)), TestLuminel.cornersAfterTranslucents(frame).stream()
             .map(Corner::argb).distinct().toList(), "the overlay quads apart");
+    }
+
+    @Test
+    @SuppressWarnings("deprecation")
+    void theOldNamesReadTheSameCorners() {
+        LitFrame frame = new LitFrame(new Matrix4f(), 0.25, 64, 0, 0F);
+        square(frame.beforeTranslucents(), 0x60FFAA33);
+        square(frame.afterTranslucents(), 0x8000FF00);
+        assertEquals(TestLuminel.cornersBeforeTranslucents(frame), TestLuminel.corners(frame));
+        assertEquals(TestLuminel.cornersAfterTranslucents(frame), TestLuminel.overlayCorners(frame));
     }
 
     /** A square on the ground from 0.5 to 1.5 east and south, in one colour. */
@@ -291,21 +302,21 @@ class TestLuminelTest {
         LitFrame frame = new LitFrame(new Matrix4f(), 4, 70, -2, 0.5F);
         luminel.callAfterLights(frame);
         drawing.remove();
-        List<Corner> overlay = TestLuminel.overlayCorners(frame);
-        assertEquals(4, overlay.size(), "one whole quad, apart from those of quads()");
+        List<Corner> overlay = TestLuminel.cornersAfterTranslucents(frame);
+        assertEquals(4, overlay.size(), "one whole quad, apart from those before translucents");
         assertEquals(8, overlay.get(0).x(), "its first corner");
-        assertEquals(6, overlay.get(1).x(), "its second, as a corner of quads() between takes none of its place");
+        assertEquals(6, overlay.get(1).x(), "its second, as the other batch's corner between takes none of its place");
         assertEquals(0x80008000, overlay.get(1).argb(), "green times its alpha");
     }
 
-    /** A green overlay quad from 6 to 7 east, a corner at 8 before it and one of quads() among its corners. */
+    /** A green quad after translucents from 6 to 7 east, a corner at 8 before it and the other batch's among them. */
     private static void overlayQuadAroundACorner(LitFrame frame) {
-        frame.overlayQuads().corner(8, 71, -2, 0x8000FF00);
-        frame.quads().corner(4, 70, -2, 0xFFFF0000);
-        frame.overlayQuads().corner(6, 71, -2, 0x8000FF00);
-        frame.overlayQuads().corner(6, 71, -1, 0x8000FF00);
-        frame.overlayQuads().corner(7, 71, -1, 0x8000FF00);
-        frame.overlayQuads().corner(7, 71, -2, 0x8000FF00);
+        frame.afterTranslucents().corner(8, 71, -2, 0x8000FF00);
+        frame.beforeTranslucents().corner(4, 70, -2, 0xFFFF0000);
+        frame.afterTranslucents().corner(6, 71, -2, 0x8000FF00);
+        frame.afterTranslucents().corner(6, 71, -1, 0x8000FF00);
+        frame.afterTranslucents().corner(7, 71, -1, 0x8000FF00);
+        frame.afterTranslucents().corner(7, 71, -2, 0x8000FF00);
     }
 
     @Test

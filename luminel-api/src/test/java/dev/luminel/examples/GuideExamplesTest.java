@@ -241,14 +241,14 @@ class GuideExamplesTest {
         assertFalse(LuminelHalos.drawnInOwnPass());
         LitFrame frame = new LitFrame(new Matrix4f(), 4, 64, -2, 0.5F);
         luminel.callAfterLights(frame);
-        assertEquals(4, frame.quads().size(), "a strip each side of the lamp");
-        assertEquals(Corner.blended(0x30FFAA33), TestLuminel.corners(frame).get(0).argb(),
+        assertEquals(4, frame.beforeTranslucents().size(), "a strip each side of the lamp");
+        assertEquals(Corner.blended(0x30FFAA33), TestLuminel.cornersBeforeTranslucents(frame).get(0).argb(),
             "blended, recolouring the game light the halo shows over");
         luminel.status(LuminelApi.status().afterLights(false));
         assertTrue(LuminelHalos.drawnInOwnPass(), "Luminel does not call, so the mod's own hook draws");
         LitFrame uncalled = new LitFrame(new Matrix4f(), 4, 64, -2, 0.5F);
         luminel.callAfterLights(uncalled);
-        assertEquals(0, uncalled.quads().size());
+        assertEquals(0, uncalled.beforeTranslucents().size());
     }
 
     @Test
@@ -265,8 +265,8 @@ class GuideExamplesTest {
     @Test
     void aHaloIsFullByItsLampAndGoneAtItsEdge() {
         LitFrame frame = new LitFrame(new Matrix4f(), 4, 64, -2, 0F);
-        LuminelHalos.floor(frame.quads(), 4.5, 64.5, -1.5, 0xFFAA33, 0.5F);
-        List<Corner> corners = TestLuminel.corners(frame);
+        LuminelHalos.floor(frame.beforeTranslucents(), 4.5, 64.5, -1.5, 0xFFAA33, 0.5F);
+        List<Corner> corners = TestLuminel.cornersBeforeTranslucents(frame);
         assertEquals(new Corner(4, 64.5, -2, Corner.blended(0x30FFAA33)), corners.get(0),
             "the first corner half a block north-west of the lamp, alpha 96 at half strength");
         assertEquals(new Corner(3, 64.5, -3, 0), corners.get(3), "the fourth at the halo's edge, clear");
@@ -275,24 +275,24 @@ class GuideExamplesTest {
     @Test
     void aHaloIsDrawnWholeOrNotAtAll() {
         LitFrame frame = new LitFrame(new Matrix4f(), 4, 64, -2, 0F);
-        fill(frame.quads(), LitQuads.max() - 3);
-        LuminelHalos.floor(frame.quads(), 4.5, 64.5, -1.5, 0xFFAA33, 0.5F);
-        assertEquals(LitQuads.max() - 3, frame.quads().size(), "no room for its four strips");
+        fill(frame.beforeTranslucents(), LitQuads.max() - 3);
+        LuminelHalos.floor(frame.beforeTranslucents(), 4.5, 64.5, -1.5, 0xFFAA33, 0.5F);
+        assertEquals(LitQuads.max() - 3, frame.beforeTranslucents().size(), "no room for its four strips");
     }
 
     @Test
     void aPlacementPreviewDrawsTheFacesTheCameraSeesWholeOrNotAtAll() {
         LitFrame frame = new LitFrame(new Matrix4f(), 0, 70, 0, 0F);
         PlacementPreview.draw(frame, new BlockPos(4, 64, -2), 0x6033AAFF);
-        ByteBuffer corners = frame.overlayQuads().corners();
+        ByteBuffer corners = frame.afterTranslucents().corners();
         assertEquals(3 * 4 * 16, corners.remaining(), "three faces, as overlay quads");
         assertEquals(3.998F, corners.getFloat(0), CLOSE_FLOAT, "the west face first, as the camera lies west");
         assertEquals(-4.998F, corners.getFloat(4 * 16 + 4), CLOSE_FLOAT, "then the top, as the camera lies above");
         assertEquals(-0.998F, corners.getFloat(8 * 16 + 8), CLOSE_FLOAT, "then the south face, the camera south");
         LitFrame full = new LitFrame(new Matrix4f(), 0, 70, 0, 0F);
-        fill(full.quads(), LitQuads.max() - 2);
+        fill(full.beforeTranslucents(), LitQuads.max() - 2);
         PlacementPreview.draw(full, new BlockPos(4, 64, -2), 0x6033AAFF);
-        assertEquals(0, full.overlayQuads().corners().remaining(), "no room for all three faces, so none");
+        assertEquals(0, full.afterTranslucents().corners().remaining(), "no room for all three faces, so none");
     }
 
     /** That many quads, each a square on the ground. */

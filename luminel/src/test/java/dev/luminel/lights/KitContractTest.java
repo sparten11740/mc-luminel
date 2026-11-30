@@ -246,8 +246,8 @@ class KitContractTest {
         assertFalse(throwing.called());
         assertFalse(removed.called());
         assertTrue(kept.called());
-        assertEquals(1, frame.quads().size(), "the kept drawing's square alone");
-        assertEquals(frame.quads().corners(), kitFrame.quads().corners());
+        assertEquals(1, frame.beforeTranslucents().size(), "the kept drawing's square alone");
+        assertEquals(frame.beforeTranslucents().corners(), kitFrame.beforeTranslucents().corners());
     }
 
     /** A white square a block wide, that many blocks east. */
@@ -258,10 +258,10 @@ class KitContractTest {
     }
 
     private static void square(LitFrame frame, double east) {
-        frame.quads().corner(east, 0, 0, 0xFFFFFFFF);
-        frame.quads().corner(east, 0, 1, 0xFFFFFFFF);
-        frame.quads().corner(east + 1, 0, 1, 0xFFFFFFFF);
-        frame.quads().corner(east + 1, 0, 0, 0xFFFFFFFF);
+        frame.beforeTranslucents().corner(east, 0, 0, 0xFFFFFFFF);
+        frame.beforeTranslucents().corner(east, 0, 1, 0xFFFFFFFF);
+        frame.beforeTranslucents().corner(east + 1, 0, 1, 0xFFFFFFFF);
+        frame.beforeTranslucents().corner(east + 1, 0, 0, 0xFFFFFFFF);
     }
 
     /** A group the script plays, compared after each step. */

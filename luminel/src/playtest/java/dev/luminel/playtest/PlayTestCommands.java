@@ -600,7 +600,7 @@ public final class PlayTestCommands {
             .option("quads", "how many such squares, side by side in a square centred at <at>; 1 unless given",
                 ArgType.NUMBER)
             .option("blend", "alpha to blend the glow over the picture, add to add it, overlay to draw it once"
-                + " translucent blocks are (LitFrame.overlayQuads); alpha unless given")
+                + " translucent blocks are (LitFrame.afterTranslucents); alpha unless given")
             .option("strength", "how much of the glow shows, from 0 to 1; 0.35 unless given", ArgType.NUMBER)
             .option("facing", "up for squares lying flat, west for one standing upright with its middle at <at>,"
                 + " facing west and east; up unless given")

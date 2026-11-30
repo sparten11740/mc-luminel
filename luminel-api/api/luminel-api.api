@@ -114,10 +114,13 @@ public final class dev.luminel.api.LitDrawing {
 }
 
 public final class dev.luminel.api.LitFrame {
+  @Deprecated public dev.luminel.api.LitQuads additiveQuads();
+  @Deprecated public dev.luminel.api.LitQuads overlayQuads();
+  @Deprecated public dev.luminel.api.LitQuads quads();
   public dev.luminel.api.LitFrame(org.joml.Matrix4fc, double, double, double, float);
-  public dev.luminel.api.LitQuads additiveQuads();
-  public dev.luminel.api.LitQuads overlayQuads();
-  public dev.luminel.api.LitQuads quads();
+  public dev.luminel.api.LitQuads additiveBeforeTranslucents();
+  public dev.luminel.api.LitQuads afterTranslucents();
+  public dev.luminel.api.LitQuads beforeTranslucents();
   public double cameraX();
   public double cameraY();
   public double cameraZ();

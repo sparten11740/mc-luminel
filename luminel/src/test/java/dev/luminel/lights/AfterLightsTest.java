@@ -119,12 +119,12 @@ class AfterLightsTest {
     @Test
     void aQuadOneModLeavesShortTakesNoCornerOfTheNextMods() {
         LuminelApi.drawAfterLights(AfterLightsTest::cornerThenMistake);
-        LuminelApi.drawAfterLights(frame -> frame.quads().corner(1, 0, 0, 0xFFFF0000));
+        LuminelApi.drawAfterLights(frame -> frame.beforeTranslucents().corner(1, 0, 0, 0xFFFF0000));
         LuminelApi.drawAfterLights(AfterLightsTest::blueQuad);
         LitFrame frame = new LitFrame(new Matrix4f(), 0, 0, 0, 0F);
         registry.announce(frame);
-        assertEquals(1, frame.quads().size());
-        assertEquals(5F, frame.quads().corners().getFloat(0), "the whole quad is the third mod's own");
+        assertEquals(1, frame.beforeTranslucents().size());
+        assertEquals(5F, frame.beforeTranslucents().corners().getFloat(0), "the whole quad is the third mod's own");
         assertThrows(IllegalStateException.class, () -> blueQuad(frame), "the calls over, the frame takes no more");
     }
 
@@ -134,9 +134,9 @@ class AfterLightsTest {
         LuminelApi.drawAfterLights(AfterLightsTest::quadAndOverlayThenMistake);
         LitFrame frame = new LitFrame(new Matrix4f(), 0, 0, 0, 0F);
         registry.announce(frame);
-        assertEquals(1, frame.quads().size(), "the first mod's quad alone");
-        assertEquals(5F, frame.quads().corners().getFloat(0));
-        assertEquals(0, frame.overlayQuads().corners().remaining());
+        assertEquals(1, frame.beforeTranslucents().size(), "the first mod's quad alone");
+        assertEquals(5F, frame.beforeTranslucents().corners().getFloat(0));
+        assertEquals(0, frame.afterTranslucents().corners().remaining());
     }
 
     /** A drawing that notes its call, then fails as a mod's mistake would. */
@@ -153,32 +153,32 @@ class AfterLightsTest {
 
     /** One corner of a quad, then a mod's mistake. */
     private static void cornerThenMistake(LitFrame frame) {
-        frame.quads().corner(0, 0, 0, 0xFFFF0000);
+        frame.beforeTranslucents().corner(0, 0, 0, 0xFFFF0000);
         throw new IllegalStateException("a mod's mistake");
     }
 
     /** A red quad and a red overlay quad, then a mod's mistake, its box half drawn. */
     private static void quadAndOverlayThenMistake(LitFrame frame) {
         redQuad(frame);
-        frame.overlayQuads().corner(2, 0, 0, 0xFFFF0000);
-        frame.overlayQuads().corner(2, 0, 1, 0xFFFF0000);
-        frame.overlayQuads().corner(3, 0, 1, 0xFFFF0000);
-        frame.overlayQuads().corner(3, 0, 0, 0xFFFF0000);
+        frame.afterTranslucents().corner(2, 0, 0, 0xFFFF0000);
+        frame.afterTranslucents().corner(2, 0, 1, 0xFFFF0000);
+        frame.afterTranslucents().corner(3, 0, 1, 0xFFFF0000);
+        frame.afterTranslucents().corner(3, 0, 0, 0xFFFF0000);
         throw new IllegalStateException("a mod's mistake, its box half drawn");
     }
 
     private static void redQuad(LitFrame frame) {
-        frame.quads().corner(1, 0, 0, 0xFFFF0000);
-        frame.quads().corner(1, 0, 1, 0xFFFF0000);
-        frame.quads().corner(2, 0, 1, 0xFFFF0000);
-        frame.quads().corner(2, 0, 0, 0xFFFF0000);
+        frame.beforeTranslucents().corner(1, 0, 0, 0xFFFF0000);
+        frame.beforeTranslucents().corner(1, 0, 1, 0xFFFF0000);
+        frame.beforeTranslucents().corner(2, 0, 1, 0xFFFF0000);
+        frame.beforeTranslucents().corner(2, 0, 0, 0xFFFF0000);
     }
 
     private static void blueQuad(LitFrame frame) {
-        frame.quads().corner(5, 0, 0, 0xFF0000FF);
-        frame.quads().corner(5, 0, 1, 0xFF0000FF);
-        frame.additiveQuads().corner(6, 0, 1, 0xFF0000FF);
-        frame.additiveQuads().corner(6, 0, 0, 0xFF0000FF);
+        frame.beforeTranslucents().corner(5, 0, 0, 0xFF0000FF);
+        frame.beforeTranslucents().corner(5, 0, 1, 0xFF0000FF);
+        frame.additiveBeforeTranslucents().corner(6, 0, 1, 0xFF0000FF);
+        frame.additiveBeforeTranslucents().corner(6, 0, 0, 0xFF0000FF);
     }
 
     @Test

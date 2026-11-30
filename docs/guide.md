@@ -1,7 +1,8 @@
 # Luminel for mod authors
 
 Luminel's build compiles and runs every example. Imports are left out, `Entity`, `BlockPos` and the like are the
-game's, and the mod id is `mymod`. Coming from Veil's lights or LambDynamicLights: [migrating.md](migrating.md).
+game's, and the mod id is `mymod`. Coming from Veil's lights, LambDynamicLights or an earlier alpha:
+[migrating.md](migrating.md).
 
 ## 1. Depending on Luminel
 
@@ -356,7 +357,7 @@ final class LuminelHalos {
 
     /** Called once as the client starts, where Luminel is in use. */
     static void register(Halos halos) {
-        drawing = LuminelApi.drawAfterLights(frame -> halos.draw(frame.quads()));
+        drawing = LuminelApi.drawAfterLights(frame -> halos.draw(frame.beforeTranslucents()));
     }
 
     /** Whether the mod's own render hook draws the halos this frame: whenever Luminel will not call. */
@@ -393,27 +394,29 @@ final class LuminelHalos {
   pose stack places it. Quads show from both sides and hide behind nearer blocks. One may lie exactly on a block's
   face: Luminel draws quads a hair nearer than they lie, at most a 32nd of a block, so at most that much of one behind
   a surface shows.
-- `quads()` blend by their alpha; `additiveQuads()` only add light, for a glow over dark surfaces. Blend the fallback
-  halo of a light that stands in: where it shows, the block's own game light is still on the floor, and blending
-  turns it the light's colour where adding washes it out towards white.
-- Both go under water and glass, which tint them; as they write no depth, even glass farther back covers a glow hung
-  in mid-air. `overlayQuads()`, for a placement preview or a selection box, show over water and glass.
+- `beforeTranslucents()` blend by their alpha; `additiveBeforeTranslucents()` only add light, for a glow over dark
+  surfaces. Blend the fallback halo of a light that stands in: where it shows, the block's own game light is still on
+  the floor, and blending turns it the light's colour where adding washes it out towards white.
+- Both are drawn before water and glass, which tint them; as they write no depth, even glass farther back covers a
+  glow hung in mid-air. `afterTranslucents()`, for a placement preview or a selection box, are drawn after them, so
+  they show over water and glass. Before 0.1.0-alpha.24 the three were `quads()`, `additiveQuads()` and
+  `overlayQuads()`, which still work.
 - Quads are drawn back to front by their middles, so split a long one that overlaps others. Past `LitQuads.max()` a
   frame, every mod's together, the last added are dropped: add those you want most first, and ask `room(n)` before a
   shape of n quads, as a placement preview asks `room(3)` for the faces of its block the camera sees.
 
 When Luminel's light and each batch go on:
 
-| Graphics | Luminel's light | `quads()` | `overlayQuads()` |
+| Graphics | Luminel's light | `beforeTranslucents()` | `afterTranslucents()` |
 |---|---|---|---|
 | Fast or Fancy | the opaque world, then water and glass | between the two | after water and glass |
 | Fabulous or improved transparency, 1.21.1 to 26.2 | the same | between the two | once the level is drawn |
 | Improved transparency, 26.3 | the opaque world, then water, glass and rain | between the two | after all three |
-| A shader pack, with `drawUnderShaderPacks` | the pack's finished picture | after it | right after `quads()` |
+| A shader pack, with `drawUnderShaderPacks` | the pack's finished picture | after it | right after the others |
 
 The opaque world is solid blocks, entities and block entities. Anything your mod draws itself before the light goes on
 is lit too, and so is anything drawn after water and glass that writes depth. Draw markers that must stay unlit as
-`overlayQuads()`.
+`afterTranslucents()`.
 
 ## 8. Shadows, fog, water and glass
 
@@ -516,8 +519,8 @@ Luminel's version (`./gradlew :luminel-api-testkit:publishToMavenLocal` until it
 takes Luminel's place: it keeps the lights your code places, `tick(n)` runs leases and flashes down, and `status(...)`
 and `shown(...)` set its answers. Call `start()` before each test, on one thread. `enterLevel(level)` and
 `leaveLevel()` move the client between levels, for groups made for one. `callAfterLights(frame)` calls your
-drawings, kept across `start()` until `dropAfterLights()`, and `TestLuminel.corners(frame)` reads their quads'
-corners back in the world.
+drawings, kept across `start()` until `dropAfterLights()`, and `TestLuminel.cornersBeforeTranslucents(frame)` reads
+their quads' corners back in the world.
 
 ```java
 class LuminelLampTest {

@@ -40,41 +40,41 @@ class QuadOrderTest {
     }
 
     private ByteBuffer sorted() {
-        return order.backToFront(frame.quads().corners(), frame.quads().size());
+        return order.backToFront(frame.beforeTranslucents().corners(), frame.beforeTranslucents().size());
     }
 
     @Test
     void twoOverlappingQuadsAddedNearFirstAreDrawnFarFirst() {
-        square(frame.quads(), 1, 1);
-        square(frame.quads(), 5, 2);
+        square(frame.beforeTranslucents(), 1, 1);
+        square(frame.beforeTranslucents(), 5, 2);
         ByteBuffer drawn = sorted();
         assertEquals(2 * QUAD_BYTES, drawn.remaining());
         assertEquals(ByteOrder.nativeOrder(), drawn.order());
         assertEquals(2, tag(drawn, 0), "the farther first");
         assertEquals(-5F, drawn.getFloat(Float.BYTES));
         assertEquals(1, tag(drawn, 4), "the nearer over it");
-        assertEquals(1, tag(frame.quads().corners(), 0), "the frame keeps them as added");
+        assertEquals(1, tag(frame.beforeTranslucents().corners(), 0), "the frame keeps them as added");
     }
 
     @Test
     void overlayQuadsAreSortedAmongThemselves() {
-        square(frame.overlayQuads(), 2, 1);
-        square(frame.quads(), 9, 7);
-        square(frame.overlayQuads(), 6, 2);
-        square(frame.overlayQuads(), 4, 3);
-        ByteBuffer overlay = frame.overlayQuads().corners();
+        square(frame.afterTranslucents(), 2, 1);
+        square(frame.beforeTranslucents(), 9, 7);
+        square(frame.afterTranslucents(), 6, 2);
+        square(frame.afterTranslucents(), 4, 3);
+        ByteBuffer overlay = frame.afterTranslucents().corners();
         ByteBuffer drawn = order.backToFront(overlay, overlay.remaining() / QUAD_BYTES);
         assertEquals(3 * QUAD_BYTES, drawn.remaining());
         assertEquals(2, tag(drawn, 0), "the farthest first");
         assertEquals(3, tag(drawn, 4));
-        assertEquals(1, tag(drawn, 8), "the nearest last, none of quads() among them");
+        assertEquals(1, tag(drawn, 8), "the nearest last, none of those before translucents among them");
     }
 
     @Test
     void aMixedBatchStaysGroupedByQuad() {
         int[] downs = {3, 9, 1, 6, 4};
         for (int quad = 0; quad < downs.length; quad++) {
-            LitQuads quads = quad % 2 == 0 ? frame.quads() : frame.additiveQuads();
+            LitQuads quads = quad % 2 == 0 ? frame.beforeTranslucents() : frame.additiveBeforeTranslucents();
             quads.corner(0, -downs[quad], 0, 0xFF000000 | quad << 16);
             quads.corner(0, -downs[quad], 2 * downs[quad], 0xFF000000 | quad << 16 | 1 << 8);
             quads.corner(1, -downs[quad], 0, 0xFF000000 | quad << 16 | 2 << 8);
@@ -95,7 +95,7 @@ class QuadOrderTest {
     @Test
     void quadsAsFarOffKeepTheOrderAdded() {
         for (int tag = 0; tag < 5; tag++) {
-            square(frame.quads(), 2, tag);
+            square(frame.beforeTranslucents(), 2, tag);
         }
         ByteBuffer drawn = sorted();
         for (int tag = 0; tag < 5; tag++) {
@@ -111,7 +111,7 @@ class QuadOrderTest {
             double down = random.nextInt(4) == 0 ? 20 : Math.exp(random.nextDouble() * 12 - 4);
             int argb = 0xFF000000 | quad;
             for (int corner = 0; corner < 4; corner++) {
-                frame.quads().corner(corner % 2 - 0.5, -down, corner / 2 - 0.5, argb);
+                frame.beforeTranslucents().corner(corner % 2 - 0.5, -down, corner / 2 - 0.5, argb);
             }
         }
         ByteBuffer drawn = sorted();
@@ -131,13 +131,13 @@ class QuadOrderTest {
         for (int quad = 0; quad < 200; quad++) {
             double down = Math.exp(random.nextDouble() * 8 - 2);
             for (int corner = 0; corner < 4; corner++) {
-                frame.quads().corner(corner % 2 - 0.5, -down, corner / 2 - 0.5, 0xFF000000 | quad);
+                frame.beforeTranslucents().corner(corner % 2 - 0.5, -down, corner / 2 - 0.5, 0xFF000000 | quad);
             }
         }
-        ByteBuffer corners = frame.quads().corners();
-        ByteBuffer asWritten = order.backToFront(corners, frame.quads().size());
+        ByteBuffer corners = frame.beforeTranslucents().corners();
+        ByteBuffer asWritten = order.backToFront(corners, frame.beforeTranslucents().size());
         ByteBuffer bigEndian = corners.duplicate().order(ByteOrder.BIG_ENDIAN);
-        assertEquals(asWritten, new QuadOrder().backToFront(bigEndian, frame.quads().size()),
+        assertEquals(asWritten, new QuadOrder().backToFront(bigEndian, frame.beforeTranslucents().size()),
             "a view reading in another order sorts the same, byte for byte");
     }
 
@@ -150,10 +150,10 @@ class QuadOrderTest {
     @Test
     void theCapStillKeepsTheFirstAdded() {
         for (int quad = 0; quad < LitQuads.max(); quad++) {
-            square(frame.quads(), 1 + quad % 50, 1);
+            square(frame.beforeTranslucents(), 1 + quad % 50, 1);
         }
-        frame.quads().corner(0, -100, 0, 0xFFFF0000);
-        assertFalse(frame.quads().corner(0, -100, 1, 0xFFFF0000), "a quad past the cap is dropped");
+        frame.beforeTranslucents().corner(0, -100, 0, 0xFFFF0000);
+        assertFalse(frame.beforeTranslucents().corner(0, -100, 1, 0xFFFF0000), "a quad past the cap is dropped");
         ByteBuffer drawn = sorted();
         assertEquals(LitQuads.max() * QUAD_BYTES, drawn.remaining());
         float farthest = drawn.getFloat(Float.BYTES);
@@ -166,8 +166,8 @@ class QuadOrderTest {
 
     @Test
     void aLoneQuadIsDrawnAsAdded() {
-        square(frame.quads(), 1, 1);
-        ByteBuffer corners = frame.quads().corners();
+        square(frame.beforeTranslucents(), 1, 1);
+        ByteBuffer corners = frame.beforeTranslucents().corners();
         assertSame(corners, order.backToFront(corners, 1));
         assertTrue(corners.isReadOnly());
     }

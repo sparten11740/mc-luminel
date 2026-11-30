@@ -13,7 +13,7 @@ final class PlacementPreview {
 
     /** Over the block at that place, as overlay quads, so it shows over water and glass. */
     static void draw(LitFrame frame, BlockPos pos, int argb) {
-        LitQuads quads = frame.overlayQuads();
+        LitQuads quads = frame.afterTranslucents();
         if (!quads.room(3)) {
             return;
         }

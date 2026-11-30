@@ -230,8 +230,8 @@ public final class TestLuminel {
      * Calls what mods handed {@link LuminelApi#drawAfterLights} with that frame, while
      * {@link LightStatus#afterLights()} is true. One that throws is not called again, its handle's {@code called()}
      * false from then on, and stops no other, as in Luminel; the kit throws the first failure once the rest have run,
-     * so the test sees it. The quads they added are read from the frame afterwards ({@link #corners},
-     * {@link #overlayCorners}).
+     * so the test sees it. The quads they added are read from the frame afterwards
+     * ({@link #cornersBeforeTranslucents}, {@link #cornersAfterTranslucents}).
      */
     public void callAfterLights(LitFrame frame) {
         Objects.requireNonNull(frame, "frame");
@@ -266,17 +266,41 @@ public final class TestLuminel {
     }
 
     /**
-     * The corners of the frame's {@code quads()} and {@code additiveQuads()}, which hold the same quads, as Luminel
-     * draws them: in the order added, four to a quad, whole quads only. A test tells which of the two a quad went to
-     * by its colour, {@link Corner#added} against {@link Corner#blended}: an additive quad's alpha is 0.
+     * The corners of the frame's {@code beforeTranslucents()} and {@code additiveBeforeTranslucents()}, which hold the
+     * same quads, as Luminel draws them: in the order added, four to a quad, whole quads only. A test tells which of
+     * the two a quad went to by its colour, {@link Corner#added} against {@link Corner#blended}: an additive quad's
+     * alpha is 0. From 0.1.0-alpha.24.
      */
-    public static List<Corner> corners(LitFrame frame) {
-        return corners(frame, frame.quads());
+    public static List<Corner> cornersBeforeTranslucents(LitFrame frame) {
+        return corners(frame, frame.beforeTranslucents());
     }
 
-    /** The corners of the frame's {@code overlayQuads()}, as {@link #corners} gives the others. */
+    /**
+     * The corners of the frame's {@code afterTranslucents()}, as {@link #cornersBeforeTranslucents} gives the others.
+     * From 0.1.0-alpha.24.
+     */
+    public static List<Corner> cornersAfterTranslucents(LitFrame frame) {
+        return corners(frame, frame.afterTranslucents());
+    }
+
+    /**
+     * The corners {@link #cornersBeforeTranslucents} gives.
+     *
+     * @deprecated Named for the batch's moment now: use {@link #cornersBeforeTranslucents}.
+     */
+    @Deprecated(since = "0.1.0-alpha.24")
+    public static List<Corner> corners(LitFrame frame) {
+        return cornersBeforeTranslucents(frame);
+    }
+
+    /**
+     * The corners {@link #cornersAfterTranslucents} gives.
+     *
+     * @deprecated Named for the batch's moment now: use {@link #cornersAfterTranslucents}.
+     */
+    @Deprecated(since = "0.1.0-alpha.24")
     public static List<Corner> overlayCorners(LitFrame frame) {
-        return corners(frame, frame.overlayQuads());
+        return cornersAfterTranslucents(frame);
     }
 
     private static List<Corner> corners(LitFrame frame, LitQuads quads) {
@@ -377,13 +401,13 @@ public final class TestLuminel {
      * quad's, whose alpha is 0, {@link #added added(0x60FFAA33)}, {@code 0x00604013}.
      */
     public record Corner(double x, double y, double z, int argb) {
-        /** What a corner of {@code quads()} or {@code overlayQuads()} given {@code argb} reads. */
+        /** What a corner of {@code beforeTranslucents()} or {@code afterTranslucents()} given {@code argb} reads. */
         public static int blended(int argb) {
             int alpha = argb >>> 24;
             return alpha << 24 | times(argb >> 16, alpha) << 16 | times(argb >> 8, alpha) << 8 | times(argb, alpha);
         }
 
-        /** What a corner of {@code additiveQuads()} given {@code argb} reads: the colour it adds, alpha 0. */
+        /** What an additive corner given {@code argb} reads: the colour it adds, alpha 0. */
         public static int added(int argb) {
             return blended(argb) & 0xFFFFFF;
         }

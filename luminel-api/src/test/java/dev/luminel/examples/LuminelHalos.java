@@ -18,7 +18,7 @@ final class LuminelHalos {
 
     /** Called once as the client starts, where Luminel is in use. */
     static void register(Halos halos) {
-        drawing = LuminelApi.drawAfterLights(frame -> halos.draw(frame.quads()));
+        drawing = LuminelApi.drawAfterLights(frame -> halos.draw(frame.beforeTranslucents()));
     }
 
     /** Whether the mod's own render hook draws the halos this frame: whenever Luminel will not call. */

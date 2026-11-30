@@ -248,8 +248,8 @@ public final class LuminelClient {
         LitFrame lit = new LitFrame(frame.modelView(), camera.x, camera.y, camera.z, (float) partialTick());
         Frame drawn = frame.drawnWith(false, shaderPackInUse);
         withLevelView(drawn, () -> announce(drawn, lit));
-        drawnQuads = lit.quads().size();
-        overlayCorners = lit.overlayQuads().corners();
+        drawnQuads = lit.beforeTranslucents().size();
+        overlayCorners = lit.afterTranslucents().corners();
         if (!overlayCorners.hasRemaining()) {
             return;
         }
@@ -263,7 +263,7 @@ public final class LuminelClient {
 
     private void announce(Frame frame, LitFrame lit) {
         registry.announce(lit);
-        ByteBuffer corners = lit.quads().corners();
+        ByteBuffer corners = lit.beforeTranslucents().corners();
         if (corners.hasRemaining()) {
             active.drawQuads(frame, corners, corners.remaining() / QUAD_BYTES, false);
         }

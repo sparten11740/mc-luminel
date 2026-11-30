@@ -50,7 +50,7 @@ final class AfterLights {
     }
 
     private void noteFull(LitFrame frame, Consumer<LitFrame> drawing) {
-        if (!warnedFull && frame.quads().size() == LitQuads.max()) {
+        if (!warnedFull && frame.beforeTranslucents().size() == LitQuads.max()) {
             warnedFull = true;
             Luminel.LOGGER.warn("A frame's quads reached the {} a frame draws in the call of {}; any past that are"
                 + " not drawn", LitQuads.max(), drawing);

@@ -62,7 +62,7 @@ public interface Backend {
     default void drawQuads(Frame frame, ByteBuffer corners, int quads, boolean overlay) {
     }
 
-    /** When a frame's overlay quads ({@code LitFrame.overlayQuads}) are drawn. */
+    /** When a frame's overlay quads ({@code LitFrame.afterTranslucents}) are drawn. */
     enum OverlayMoment {
         /** Right after the frame's other quads, where no later moment is handed over. */
         WITH_QUADS,

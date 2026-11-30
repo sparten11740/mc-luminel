@@ -41,9 +41,9 @@ final class Glow {
 
         LitQuads of(LitFrame frame) {
             return switch (this) {
-                case ALPHA -> frame.quads();
-                case ADD -> frame.additiveQuads();
-                case OVERLAY -> frame.overlayQuads();
+                case ALPHA -> frame.beforeTranslucents();
+                case ADD -> frame.additiveBeforeTranslucents();
+                case OVERLAY -> frame.afterTranslucents();
             };
         }
     }

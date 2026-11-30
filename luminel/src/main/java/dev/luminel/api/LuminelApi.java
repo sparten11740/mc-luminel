@@ -62,11 +62,12 @@ public final class LuminelApi {
 
     /**
      * Has {@code drawing} called each frame once Luminel has laid its light on the picture, even with no light placed,
-     * so a glow drawn there, as the frame's {@link LitFrame#quads()}, lies over the light instead of being lit as a
-     * surface. It is called on the client's main thread while the handle's {@link LitDrawing#called()} is true, and a
-     * mod draws its glow where it always did otherwise. Any thread may hand one over at any time; one that throws is
-     * logged and not called again. Geometry that glows of itself belongs there, over the light: what a mod draws itself
-     * between the opaque world and the translucent terrain takes the translucents' light only where Luminel sees it.
+     * so a glow drawn there, as the frame's {@link LitFrame#beforeTranslucents()}, lies over the light instead of being
+     * lit as a surface. It is called on the client's main thread while the handle's {@link LitDrawing#called()} is
+     * true, and a mod draws its glow where it always did otherwise. Any thread may hand one over at any time; one that
+     * throws is logged and not called again. Geometry that glows of itself belongs there, over the light: what a mod
+     * draws itself between the opaque world and the translucent terrain takes the translucents' light only where
+     * Luminel sees it.
      */
     public static LitDrawing drawAfterLights(Consumer<LitFrame> drawing) {
         Objects.requireNonNull(drawing, "drawing");

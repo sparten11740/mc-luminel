@@ -396,6 +396,12 @@ Older versions (1.20.1) and Forge after 1.20.1 come when asked.
   short, the thread and the call), and a quad may mix the two. A name of its own, not an overload of `corner`: ints
   would pick the float overload, a place in the world read as one from the camera. Not played in game: the floats
   Luminel draws are those `corner` stores for the same place, as the unit tests hold.
+- **Batches named by their moment** (30 November 2026, asked for by a consumer; 0.1.0-alpha.24). `quads()` and
+  `overlayQuads()` said nothing of when each is drawn, and a consumer restated it in three javadocs and renamed them
+  locally. They are now `LitFrame.beforeTranslucents()`, `additiveBeforeTranslucents()` and `afterTranslucents()`, and
+  the kit's readers `cornersBeforeTranslucents` and `cornersAfterTranslucents`; the old names stay, deprecated, not
+  for removal within 0.1. Rejected: under and over translucents, as a batch drawn after them still hides behind a
+  window nearer than it.
 - **Flashes** (decided 15 November 2026): `group.flash(light, ticks)` lights a light for a moment with no handle, for
   muzzle flashes, sparks and spells' impacts: drawn at full strength at once (the one light that does not fade in),
   it stays its ticks from the first frame that draws it, then fades out over three as a removed light does (counted
@@ -520,7 +526,9 @@ Older versions (1.20.1) and Forge after 1.20.1 come when asked.
   section 3). 0.1.0-alpha.17 adds groups kept for a key (`LightOwner.groupFor`, `keptGroup`, `forget`, section 3).
   0.1.0-alpha.23 adds lights kept by key (`LightGroup.set(Map)`, `shownFor`, `drawnFor`, `continued` and `shareKeys`,
   with `LightEngine`'s keyed calls and `GroupSettings.shareKeys`, and the kit's `keyedLights`, `shownFor` and
-  `Settings.shareKeys`, section 3).
+  `Settings.shareKeys`, section 3). 0.1.0-alpha.24 names the batches of quads by when they are drawn
+  (`LitFrame.beforeTranslucents` and the others, and the kit's corner readers alike), the old names deprecated
+  (section 3).
 - A compatibility gate (decided 15 November 2026): `luminel-api/api/luminel-api.api` holds the API's public and
   protected signatures, read from the compiled classes by the toolchain's javap with constants' values, a sealed
   class with what it permits and deprecations marked (javap's verbose text alone says them), each class's members
