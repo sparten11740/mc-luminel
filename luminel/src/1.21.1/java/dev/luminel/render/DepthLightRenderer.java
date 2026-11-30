@@ -756,7 +756,15 @@ public final class DepthLightRenderer implements DepthGpu {
             RenderSystem.blendFunc(GlStateManager.SourceFactor.ONE,
                 GlStateManager.DestFactor.ONE_MINUS_SRC_COLOR);
         }
-        drawVertices(shader, QUAD_VERTICES);
+        try {
+            drawVertices(shader, QUAD_VERTICES);
+        } finally {
+            restoreAfterDraw(near);
+        }
+    }
+
+    /** Puts back what a draw of the lights set, the depth range too after near pixels, even if the draw threw. */
+    private static void restoreAfterDraw(boolean near) {
         if (near) {
             GL11.glDepthRange(0.0, 1.0);
         }
