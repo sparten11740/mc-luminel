@@ -194,12 +194,22 @@ class TestLuminelTest {
         assertFalse(dropped.called(), "the mod's own pass takes over");
         assertEquals(List.of("after lights"), luminel.calls(), "Luminel dropping a drawing is no call of the mod's");
         LitDrawing later = LuminelApi.drawAfterLights(frame -> called.add("later"));
-        TestLuminel.start();
+        luminel.reset();
         assertFalse(dropped.called(), "a reset hands nothing back");
         assertTrue(later.called(), "a reset keeps the drawings");
         luminel.callAfterLights(new LitFrame(new Matrix4f(), 0, 0, 0, 0F));
         assertEquals(List.of("later"), called);
-        luminel.dropAfterLights();
+    }
+
+    @Test
+    void startingAgainDropsTheDrawingsOfTestsBefore() {
+        List<String> called = new ArrayList<>();
+        LitDrawing before = LuminelApi.drawAfterLights(frame -> called.add("before"));
+        assertSame(luminel, TestLuminel.start());
+        assertFalse(before.called(), "each test begins with none");
+        assertEquals(List.of(), luminel.calls(), "Luminel dropping a drawing is no call of the mod's");
+        luminel.callAfterLights(new LitFrame(new Matrix4f(), 0, 0, 0, 0F));
+        assertEquals(List.of(), called);
     }
 
     @Test
@@ -244,7 +254,6 @@ class TestLuminelTest {
 
     @Test
     void aCornerGivenFromTheCameraReadsBackAtItsPlaceInTheWorld() {
-        luminel.dropAfterLights();
         LitDrawing drawing = LuminelApi.drawAfterLights(TestLuminelTest::quadMostlyFromTheCamera);
         LitFrame frame = new LitFrame(new Matrix4f(), 4, 70, -2, 0.5F);
         luminel.callAfterLights(frame);

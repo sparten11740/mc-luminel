@@ -528,7 +528,7 @@ Older versions (1.20.1) and Forge after 1.20.1 come when asked.
   with `LightEngine`'s keyed calls and `GroupSettings.shareKeys`, and the kit's `keyedLights`, `shownFor` and
   `Settings.shareKeys`, section 3). 0.1.0-alpha.24 names the batches of quads by when they are drawn
   (`LitFrame.beforeTranslucents` and the others, and the kit's corner readers alike), the old names deprecated
-  (section 3).
+  (section 3), and the kit's `start()` drops the drawings after the lights (below).
 - A compatibility gate (decided 15 November 2026): `luminel-api/api/luminel-api.api` holds the API's public and
   protected signatures, read from the compiled classes by the toolchain's javap with constants' values, a sealed
   class with what it permits and deprecations marked (javap's verbose text alone says them), each class's members
@@ -565,7 +565,9 @@ Older versions (1.20.1) and Forge after 1.20.1 come when asked.
   so a mod's test sees its own pass take over, which it could not stage before: its drawing's handle is its own and
   its drawing never throws on cue; and its test classes start without the drawings of those before them, where each
   had handed over a drawing that did nothing and removed it after. `reset()` still keeps drawings, so code handing
-  its drawing over once a JVM, as the guide teaches, and the tests already written keep working. Rejected: a frame
+  its drawing over once a JVM, as the guide teaches, and the tests already written keep working. From 0.1.0-alpha.24
+  (30 November 2026, asked for by a consumer, every one of whose tests began with `dropAfterLights()`) a later
+  `start()` drops them too, and `reset()` alone keeps them; no test here needed them kept. Rejected: a frame
   whose corners throw, which tests the mod's catch rather than Luminel's and needs a hook in `LitFrame`.
   `TestLuminel.corners(frame)` and `overlayCorners(frame)` (17 November 2026, after a mod author with no prior
   knowledge decoded `LitQuads.corners()` by hand) read a frame's quads back as corners at their places in the world,

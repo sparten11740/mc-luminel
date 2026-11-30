@@ -74,3 +74,7 @@ Raise your range's lower bound to the alpha whose names you compile against.
 | `TestLuminel.corners(frame)`, `overlayCorners(frame)` | `cornersBeforeTranslucents`, `cornersAfterTranslucents` | 0.1.0-alpha.24 |
 
 The old names still work, deprecated.
+
+From 0.1.0-alpha.24 the test kit's `TestLuminel.start()` also drops what earlier tests handed to `drawAfterLights`, so
+a test no longer needs to begin with `dropAfterLights()`. If your code hands its drawing over once a JVM, keep the kit
+and call `reset()` on it between tests instead, which keeps the drawings.

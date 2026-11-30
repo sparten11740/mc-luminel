@@ -34,8 +34,8 @@ import java.util.function.Consumer;
  * client is in as the test sets them.
  *
  * <p>The API starts once in a JVM, so call {@code start()} before each test: the first call starts it, later ones reset
- * the one kit every test class shares. The thread that first calls it is the client's main thread from then on, so
- * tests placing lights run on it, not in parallel.
+ * the one kit every test class shares, dropping the drawings after the lights earlier tests handed over. The thread
+ * that first calls it is the client's main thread from then on, so tests placing lights run on it, not in parallel.
  *
  * <p>It draws no frames, so a flash's ticks run from its placing rather than its first frame, and a light taken away by
  * key shows at 0 at once and waits under its key three ticks, where Luminel waits until its fade out ends; it keeps
@@ -92,7 +92,8 @@ public final class TestLuminel {
 
     /**
      * The kit, started in Luminel's place: the first call in a JVM starts the API with it, handing it what was called
-     * before; every later call resets it ({@link #reset()}) and gives the same kit.
+     * before; every later call resets it ({@link #reset()}), drops every drawing after the lights
+     * ({@link #dropAfterLights}) and gives the same kit. Until 0.1.0-alpha.24 the drawings stayed.
      */
     public static synchronized TestLuminel start() {
         if (started == null) {
@@ -101,6 +102,7 @@ public final class TestLuminel {
             started = kit;
         } else {
             started.reset();
+            started.dropAfterLights();
         }
         return started;
     }
@@ -109,7 +111,8 @@ public final class TestLuminel {
      * Puts the kit back as a test begins: every light and flash taken away and handle removed, as leaving a level does,
      * the client in no level, no calls noted, and the status and fades back to their defaults. Groups keep their
      * settings and what was handed to {@link LuminelApi#drawAfterLights} stays, as the API hands both over only once;
-     * {@link #dropAfterLights} drops the drawings.
+     * {@link #start()} drops the drawings, so a test whose code hands its drawing over once a JVM resets the kit
+     * instead.
      */
     public void reset() {
         groups.values().forEach(this::clear);
@@ -257,8 +260,7 @@ public final class TestLuminel {
 
     /**
      * Drops every drawing handed to {@link LuminelApi#drawAfterLights}, as Luminel drops one that throws: its handle's
-     * {@code called()} is false from then on, so a test can see the mod's own pass take over, or start without the
-     * drawings of tests before it.
+     * {@code called()} is false from then on, so a test can see the mod's own pass take over.
      */
     public TestLuminel dropAfterLights() {
         afterLights.clear();

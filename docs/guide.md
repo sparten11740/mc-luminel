@@ -520,9 +520,9 @@ A block that needs only one fixed colour needs no Java: a file in your mod's ass
 Luminel's version (`./gradlew :luminel-api-testkit:publishToMavenLocal` until it is published). `TestLuminel.start()`
 takes Luminel's place: it keeps the lights your code places, `tick(n)` runs leases and flashes down, and `status(...)`
 and `shown(...)` set its answers. Call `start()` before each test, on one thread. `enterLevel(level)` and
-`leaveLevel()` move the client between levels, for groups made for one. `callAfterLights(frame)` calls your
-drawings, kept across `start()` until `dropAfterLights()`, and `TestLuminel.cornersBeforeTranslucents(frame)` reads
-their quads' corners back in the world.
+`leaveLevel()` move the client between levels, for groups made for one. `callAfterLights(frame)` calls the drawings
+handed over since `start()`, which drops those of earlier tests, and `TestLuminel.cornersBeforeTranslucents(frame)`
+reads their quads' corners back in the world.
 
 ```java
 class LuminelLampTest {
