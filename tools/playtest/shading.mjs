@@ -153,10 +153,12 @@ const TEXELS_READS = 2;
 const TEXELS_STILL = 0.5;
 const TEXELS_LIT_SHARE = 0.05;
 const TEXELS_STRIP = 5;
-// The surfaces check's second strip, fading in: its colour, and the seconds a frame is given to settle with the game
-// paused, as waits in ticks cannot run then, and the game to go on once let go.
+// The surfaces check's second strip, fading in: its colour, the seconds a frame is given to settle with the game
+// paused, as waits in ticks cannot run then, and the game to go on once let go, and how many times it is placed to
+// catch its fade, which a stall as its shader is first compiled can let get away before the pause.
 const FADING_COLOUR = "ff8040";
 const PAUSED_SETTLE_SECONDS = 1;
+const FADE_CATCH_TRIES = 3;
 
 /**
  * A blue lamp in a closed room of red wool, east of the start: how much bluer the floor under it turns, and its
@@ -667,18 +669,33 @@ function surfacesJudged(node, centre, where, shaders) {
 
 /**
  * Adds a second strip standing in over no light block and pauses the game a tick into its fade, so frames hold still
- * with it fading, for read to do its readings; the game going on and the strip taken away after.
+ * with it fading, for read to do its readings, placing it again where the fade got away; the game going on and the
+ * strip taken away after.
  */
 function pausedFading(node, centre, read) {
   try {
-    const { paused } = must(node, `${standingStrip(centre, "fading", -2.5, FADING_COLOUR)}; wait 1t; luminel:pause on`);
-    expect(paused, "the game pauses a tick into the strip's fade, holding it", `paused ${paused}`);
+    let caught = catchFading(node, centre);
+    let tries = 1;
+    for (; !caught.fading && tries < FADE_CATCH_TRIES; tries++) {
+      must(node, `luminel:pause off; luminel:light remove fading; wait ${SETTLE}`);
+      caught = catchFading(node, centre);
+    }
+    expect(caught.paused && caught.fading, "the game pauses a tick into the strip's fade, holding it",
+      `paused ${caught.paused}, drawn by ${caught.shader}, placed ${tries} times`);
     read();
   } finally {
     must(node, "luminel:pause off");
     send(node, "?luminel:light remove fading");
     spawnSync("sleep", [String(PAUSED_SETTLE_SECONDS)]);
   }
+}
+
+/** Places the fading strip and pauses the game a tick later: whether it paused, and the shader then and if it fades. */
+function catchFading(node, centre) {
+  const { paused } = must(node, `${standingStrip(centre, "fading", -2.5, FADING_COLOUR)}; wait 1t; luminel:pause on`);
+  spawnSync("sleep", [String(PAUSED_SETTLE_SECONDS)]);
+  const { shader } = must(node, "luminel:status");
+  return { paused, shader, fading: shader.startsWith("stand-in fading") };
 }
 
 /**
