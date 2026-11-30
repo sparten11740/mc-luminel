@@ -8,10 +8,10 @@
 // stand-in variant draws a pixel no light stands in at, unblended too, reading the first grid alone; TRANSLUCENT is the
 // second pass, over the translucent geometry drawn since the first, read with DepthBeforeSampler, and never comes with
 // STAND_IN or SKY_YIELD; ITEMS lights a target of the items' own, where it holds them whole, as the first pass does.
-// SURFACE_PER_LIGHT, beside STAND_IN, works a pixel's surface out again for each light hanging in other light, as the
-// other variants do; without it the stand-in variant works it out once a pixel, before the lights, for a frame whose
-// lights show on every surface alike (render.LightBlocks.surfacesAlike), and keeps none of what it is worked out from
-// through them.
+// The stand-in variant works a pixel's surface out before the lights, for the first in reach, and keeps none of what it
+// is worked out from through them, for a frame whose lights show on every surface alike
+// (render.LightBlocks.surfacesAlike); SURFACE_PER_LIGHT, beside STAND_IN, works it out again for a light hanging in
+// light that changes it (surfaceKey), as the other variants do, so it draws such a frame to the bit as without.
 // HALF_LIGHT shades every other pixel of every other row into a target half the size, keeping the light each adds over
 // its surface's colour; HALF_COMPOSITE then gives a kept pixel its own light and every other pixel its picture with the
 // light of the kept pixels round it that lie on its own surface, marking in the depth it writes a pixel where none
@@ -70,12 +70,14 @@ struct Lit {
     float faceShade;
     // The own colour of the pixel's block, read as its first light is added (blockOf).
     LuminelBlock block;
-    // The game's light the last light hung in (its colour's w, below 0 before any) and luminelSurface for it, worked
-    // out again only as that changes: lights crowding a pixel mostly hang in the same light.
+    // surfaceKey of the last light (below 0 before any) and luminelSurface for it, worked out again only as that
+    // changes: lights crowding a pixel mostly hang in the same light.
     float hangsIn;
     vec3 surface;
     // luminelNearSource of that surface.
     vec2 nearSource;
+    // Whether a light worked the surface out again (onSurface).
+    bool surfaceRedone;
     // What the lights are screened into: the scene, less stand-in blocks' game light as far as their lights cover it.
     vec3 base;
     // The lights so far, summed, and the sum of their fourth powers (luminelTogether).
@@ -331,10 +333,20 @@ LuminelBlock blockOf(vec3 position, vec3 normal, vec3 scene) {
         intBitsToFloat(Frame[7].xyz));
 }
 
+// What of a light's colour (w) its surface at a pixel depends on: the lightmap texel it hangs in and whether it is
+// aboard a ship; nothing off a ship where the grid's light is the pixel's whole (luminelGameLightUnder).
+float surfaceKey(vec4 colour, Lit lit) {
+    int hangs = int(colour.w + 0.5) % LUMINEL_STANDS_IN;
+    if (lit.near >= 1.0 && hangs < LUMINEL_ABOARD_SHIP) {
+        return 0.0;
+    }
+    return float(hangs);
+}
+
 // Works out the surface a light hanging in its colour's light (w) shows on (luminelSurface), with luminelNearSource of
 // it and, at half the resolution, how far it follows the picture.
 void surfaceUnder(vec4 colour, inout Lit lit) {
-    lit.hangsIn = colour.w;
+    lit.hangsIn = surfaceKey(colour, lit);
     vec3 hanging = texelFetch(LightmapSampler, luminelGameLightTexel(colour), 0).rgb;
     vec4 gameLight = luminelGameLightUnder(lit.fromGrid, lit.near, lit.faceShade, hanging, luminelAboardShip(colour));
     lit.surface = luminelSurface(lit.scene, gameLight.rgb, gameLight.a, lit.block);
@@ -347,15 +359,16 @@ void surfaceUnder(vec4 colour, inout Lit lit) {
 // What a light shows on a pixel's surface before it grows by the headroom the surface had filled: colour its colour
 // vec4, one what it delivers at distanceSquared.
 vec3 onSurface(vec4 colour, vec3 one, float distanceSquared, inout Lit lit) {
-    if (colour.w != lit.hangsIn) {
+    if (surfaceKey(colour, lit) != lit.hangsIn) {
         if (lit.hangsIn < 0.0) {
             lit.block = blockOf(lit.position, lit.normal, lit.scene);
         }
         surfaceUnder(colour, lit);
-#ifdef HALF_LIGHT
-        lit.pictureShare = lit.surfaceShare;
-#endif
+        lit.surfaceRedone = true;
     }
+#ifdef HALF_LIGHT
+    lit.pictureShare = lit.surfaceShare;
+#endif
     return luminelOnSurface(one, lit.surface, lit.nearSource, distanceSquared);
 }
 #endif
@@ -515,16 +528,21 @@ vec3 unblended(Lit lit, vec3 skyPart, vec3 mixed, vec3 shown, float clear) {
 // The square of a distance, in blocks, that no light in a pixel's own block lies beyond: two blocks.
 const float IN_BLOCK_SQUARED = 4.0;
 
-// What a light shows on a stand-in pixel's surface before it grows (onSurface): on the surface worked out before the
-// walk (addStandIns), unless the frame's lights may show on one surface apart (SURFACE_PER_LIGHT).
-vec3 onStandInSurface(vec4 colour, vec3 one, float distanceSquared, inout Lit lit) {
-#ifdef SURFACE_PER_LIGHT
-    return onSurface(colour, one, distanceSquared, lit);
-#else
+// What a light shows on a stand-in pixel's surface as worked out before the walk (addStandIns), before it grows.
+vec3 onFirstSurface(vec3 one, float distanceSquared, inout Lit lit) {
 #ifdef HALF_LIGHT
     lit.pictureShare = lit.surfaceShare;
 #endif
     return luminelOnSurface(one, lit.surface, lit.nearSource, distanceSquared);
+}
+
+// What a light shows on a stand-in pixel's surface before it grows: on the surface worked out before the walk, or with
+// SURFACE_PER_LIGHT as onSurface gives it.
+vec3 onStandInSurface(vec4 colour, vec3 one, float distanceSquared, inout Lit lit) {
+#ifdef SURFACE_PER_LIGHT
+    return onSurface(colour, one, distanceSquared, lit);
+#else
+    return onFirstSurface(one, distanceSquared, lit);
 #endif
 }
 
@@ -619,7 +637,7 @@ void sumStandIn(int light, inout Lit lit, inout StandIn sum, mat4 viewToWorld) {
 // Adds a light to a stand-in pixel grown by its base, as the plain path does: one standing in in its colour there
 // (colourStandingIn), or nothing on a face of a block a light standing in lies in, or anywhere where only those not
 // standing in are added (plainOnly).
-void growStandIn(int light, inout Lit lit, StandIn sum, bool plainOnly) {
+void growStandIn(int light, inout Lit lit, StandIn sum, bool plainOnly, bool perLight) {
     vec4 colour = colourAt(light, lit.position);
     float distanceSquared = 0.0;
     vec3 one = vec3(0.0);
@@ -629,8 +647,34 @@ void growStandIn(int light, inout Lit lit, StandIn sum, bool plainOnly) {
         one = colourStandingIn(colour, sum.gameHue) * delivery(light, lit, colour.rgb, distanceSquared);
     }
     if (max(max(one.r, one.g), one.b) > 0.0) {
-        addGrown(luminelHeadroomBoost(onStandInSurface(colour, one, distanceSquared, lit), lit.base,
-            LUMINEL_HEADROOM_BOOST), lit);
+        vec3 on;
+        if (perLight) {
+            on = onStandInSurface(colour, one, distanceSquared, lit);
+        } else {
+            on = onFirstSurface(one, distanceSquared, lit);
+        }
+        addGrown(luminelHeadroomBoost(on, lit.base, LUMINEL_HEADROOM_BOOST), lit);
+    }
+}
+
+// Adds each of a stand-in pixel's lights from the first in reach on (lights, first) grown by its base (growStandIn).
+// Where no light worked the surface out again, by the stand-in variant's own code in a loop that never writes it, as
+// the compiler rounds a product with a surface the loop may write a bit apart from one with a surface it cannot.
+void growEach(inout Lit lit, StandIn sum, LuminelLightWords lights, int first, bool plainOnly) {
+#ifdef SURFACE_PER_LIGHT
+    if (lit.surfaceRedone) {
+        for (int word = first / LUMINEL_WORD_BITS; word < luminelWords(); word++) {
+            for (int bits = luminelWordFrom(lights, word, first); bits != 0; bits &= bits - 1) {
+                growStandIn(word * LUMINEL_WORD_BITS + luminelLowestBit(bits), lit, sum, plainOnly, true);
+            }
+        }
+        return;
+    }
+#endif
+    for (int word = first / LUMINEL_WORD_BITS; word < luminelWords(); word++) {
+        for (int bits = luminelWordFrom(lights, word, first); bits != 0; bits &= bits - 1) {
+            growStandIn(word * LUMINEL_WORD_BITS + luminelLowestBit(bits), lit, sum, plainOnly, false);
+        }
     }
 }
 
@@ -661,12 +705,10 @@ void addStandIns(inout Lit lit, inout StandIn sum, bool standIns, LuminelLightWo
     if (standIns) {
         sum.gameHue = luminelStandInGameHue(gameLight);
     }
-#ifndef SURFACE_PER_LIGHT
-    // Worked out for the first light in reach: as the frame holds no light aboard a ship and every light reaching
-    // where the grid's light fades hangs in the same light, every light in reach shows on it alike.
+    // Worked out for the first light in reach. Without SURFACE_PER_LIGHT the frame holds no light aboard a ship and
+    // every light reaching where the grid's light fades hangs in the same light, so every light shows on it alike.
     lit.block = blockOf(lit.position, lit.normal, lit.scene);
     surfaceUnder(Lights[first * 4 + 2], lit);
-#endif
     for (int word = first / LUMINEL_WORD_BITS; word < luminelWords(); word++) {
         for (int bits = luminelWordFrom(lights, word, first); bits != 0; bits &= bits - 1) {
             sumStandIn(word * LUMINEL_WORD_BITS + luminelLowestBit(bits), lit, sum, viewToWorld);
@@ -679,10 +721,8 @@ void addStandIns(inout Lit lit, inout StandIn sum, bool standIns, LuminelLightWo
     if (!sum.onLightsBlock) {
         grown = grownWhole(lit, sum.shown);
     }
-    for (int word = first / LUMINEL_WORD_BITS; !grown && word < luminelWords(); word++) {
-        for (int bits = luminelWordFrom(lights, word, first); bits != 0; bits &= bits - 1) {
-            growStandIn(word * LUMINEL_WORD_BITS + luminelLowestBit(bits), lit, sum, false);
-        }
+    if (!grown) {
+        growEach(lit, sum, lights, first, false);
     }
 }
 
@@ -706,11 +746,7 @@ vec3 standInWritten(Lit lit, StandIn sum, vec3 written, vec3 shown, float clear,
     plain.base = lit.scene;
     plain.light = vec3(0.0);
     plain.fourths = vec3(0.0);
-    for (int word = first / LUMINEL_WORD_BITS; word < luminelWords(); word++) {
-        for (int bits = luminelWordFrom(lights, word, first); bits != 0; bits &= bits - 1) {
-            growStandIn(word * LUMINEL_WORD_BITS + luminelLowestBit(bits), plain, sum, true);
-        }
-    }
+    growEach(plain, sum, lights, first, true);
     vec3 without = unblended(plain, sum.skyPart, luminelTogether(plain.light, plain.fourths), shown, clear);
     return mix(without, written, fade);
 }
@@ -827,6 +863,7 @@ Shaded shade(ivec2 pixel) {
     lit.hangsIn = -1.0;
     lit.surface = vec3(1.0);
     lit.nearSource = vec2(0.0, 1.0);
+    lit.surfaceRedone = false;
     lit.light = vec3(0.0);
     lit.fourths = vec3(0.0);
     lit.pictureShare = 0.0;

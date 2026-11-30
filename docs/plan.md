@@ -947,7 +947,12 @@ Older versions (1.20.1) and Forge after 1.20.1 come when asked.
   any other the fading per-light variant (`STAND_IN_FADING_PER_LIGHT`): 0.62 to 0.68 of the pass at the dev window on
   1.21.11, 0.96 to 0.98 on 1.21.1, with Sable's Veil or without, and 0.97 to 0.99 at 3400 by 1964 on both, where half
   the resolution is drawn; never dearer. `surfaces` holds the two alike pixel by pixel with a light held part-way
-  through its fade, on 1.21.11 and on 1.21.1 under Veil (docs/checks.md, 29 November).
+  through its fade, on 1.21.11 and on 1.21.1 under Veil (docs/checks.md, 29 November). It read a code apart now and
+  then: the fading frame's re-grow of the lights not standing in multiplies each by the surface and the headroom, and
+  this Mac's compiler rounds that product a bit apart where its loop may write the surface. So since 30 November the
+  per-light variant works the surface out first as the stand-in variant does, again only for a light whose lightmap
+  texel or ship changes it (`surfaceKey`), and where none did re-grows by the stand-in variant's code in a loop that
+  never writes it: the two then draw such a frame to the bit (docs/checks.md, 30 November).
 - **Far lights in other light show on every surface alike where no place takes both** (29 November 2026, every tree):
   two runs in different light both reaching past 40 blocks, 32 blocks apart, drew every frame by the per-light variant,
   seen from the side or from above, though no pixel took both. A frame is now judged alike unless two such lights have
