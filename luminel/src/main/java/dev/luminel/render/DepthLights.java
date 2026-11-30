@@ -276,7 +276,7 @@ public final class DepthLights implements Backend {
         moonYields = standInsDrawn && lightGrid != null && lightGrid.showsSky();
         screen.take(gpu.levelProjection());
         int count = blocks.writeLights(lightsBlock.clear(), shadowsBlock.clear(), volumes, frame.modelView(), camera,
-            taken, GameLight::texelOf, this::standInTakenOver, tiled, screen);
+            taken, LightBlocks.Ends.AS_SET, GameLight::texelOf, this::standInTakenOver, tiled, screen);
         lastHanded = taken.size();
         lastWritten = count;
         if (count == 0) {
@@ -411,7 +411,7 @@ public final class DepthLights implements Backend {
         if (!gameDrawsTerrain || !translucentSkip) {
             return true;
         }
-        Reaches reaches = Reaches.of(translucentLights);
+        Reaches reaches = Reaches.of(translucentLights, LightBlocks.Ends.AS_SET);
         double[] box = reaches.all();
         return sable.mayMeet(box[0], box[1], box[2], box[3], box[4], box[5]) || gpu.translucentsNear(reaches);
     }

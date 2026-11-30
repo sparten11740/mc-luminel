@@ -1,5 +1,6 @@
 package dev.luminel.render;
 
+import static dev.luminel.render.LightBlocks.Ends.AS_SET;
 import static org.junit.jupiter.api.Assertions.assertArrayEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
@@ -15,7 +16,7 @@ import org.junit.jupiter.api.Test;
 class ReachesTest {
     @Test
     void aBoxMeetsAPointsReachAndNothingPastIt() {
-        Reaches reaches = Reaches.of(List.of(new TestLight(0, 64, 0, 0, 64, 0, 6)));
+        Reaches reaches = Reaches.of(List.of(new TestLight(0, 64, 0, 0, 64, 0, 6)), AS_SET);
         assertTrue(reaches.meet(5, 64, 0, 6, 65, 1), "within reach");
         assertTrue(reaches.meet(6, 64, 0, 7, 65, 1), "touching its reach");
         assertFalse(reaches.meet(6.01, 64, 0, 7, 65, 1), "just past it east");
@@ -25,7 +26,7 @@ class ReachesTest {
 
     @Test
     void aStretchReachesFromEitherEnd() {
-        Reaches reaches = Reaches.of(List.of(new TestLight(10, 64, 0, 0, 64, 0, 2)));
+        Reaches reaches = Reaches.of(List.of(new TestLight(10, 64, 0, 0, 64, 0, 2)), AS_SET);
         assertTrue(reaches.meet(11.5, 64, 0, 12, 64, 0), "past its first end");
         assertTrue(reaches.meet(-2, 64, 0, -1.5, 64, 0), "past its second end");
         assertFalse(reaches.meet(5, 67, 0, 6, 68, 0), "beside its middle, past its reach");
@@ -34,7 +35,7 @@ class ReachesTest {
     @Test
     void aBoxBetweenTwoLightsMeetsNeitherThoughTheBoxHoldingThemAllHoldsIt() {
         Reaches reaches = Reaches.of(List.of(new TestLight(0, 64, 0, 0, 64, 0, 2),
-            new TestLight(20, 64, 20, 20, 64, 20, 2)));
+            new TestLight(20, 64, 20, 20, 64, 20, 2)), AS_SET);
         assertFalse(reaches.meet(9, 63, 9, 11, 65, 11), "between them");
         assertTrue(reaches.meet(19, 63, 19, 21, 65, 21), "round the second");
         assertArrayEquals(new double[] {-2, 62, -2, 22, 66, 22}, reaches.all(), "the box holding them all");
@@ -42,7 +43,7 @@ class ReachesTest {
 
     @Test
     void noLightMeetsNothing() {
-        assertFalse(Reaches.of(List.of()).meet(-1e9, -1e9, -1e9, 1e9, 1e9, 1e9));
+        assertFalse(Reaches.of(List.of(), AS_SET).meet(-1e9, -1e9, -1e9, 1e9, 1e9, 1e9));
     }
 
     /** A light as a backend is handed it, facing every way. */

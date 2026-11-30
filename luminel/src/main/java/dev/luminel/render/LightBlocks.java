@@ -168,6 +168,23 @@ public final class LightBlocks {
         }
     }
 
+    /** Where a frame draws each light: its ends in world blocks, x, y, z, then x, y, z, into {@code ends}. */
+    @FunctionalInterface
+    public interface Ends {
+        /** Each light at its ends as set. */
+        Ends AS_SET = (light, ends) -> {
+            ends[0] = light.x1();
+            ends[1] = light.y1();
+            ends[2] = light.z1();
+            ends[3] = light.x2();
+            ends[4] = light.y2();
+            ends[5] = light.z2();
+        };
+
+        /** Puts where that light is drawn into {@code ends}. */
+        void into(DrawnLight light, double[] ends);
+    }
+
     private final LightVolume volume = new LightVolume();
     /** A light's facing in view space, and a spot light's aim, as it is measured and written. */
     private final Vector3f facing = new Vector3f();
@@ -177,7 +194,8 @@ public final class LightBlocks {
     private final boolean[] listed = new boolean[MAX_LIGHTS];
     /** The frame's lights reaching round the camera, by their places among its lights. */
     private final int[] roundCamera = new int[MAX_LIGHTS];
-    /** Each of the frame's lights' ends in view space, as measured. */
+    /** Each of the frame's lights' ends in world blocks and in view space, as measured. */
+    private final double[][] worldEnds = new double[MAX_LIGHTS][2 * AXES];
     private final Vector3f[] viewFirst = vectors();
     private final Vector3f[] viewSecond = vectors();
     /** How near and how far in front of the camera each of the frame's lights reaches, in blocks, as measured. */
@@ -253,10 +271,11 @@ public final class LightBlocks {
      * for a light not placed standing in, {@link #STANDS_IN} times its marks for standing in), (facing, zero for
      * every way, outer cone's cosine); both cosines are {@link #OPEN_CONE_COSINE} without a cone. A segment whose
      * colour runs has its brighter end's colour written, and the other end in its second w ({@link #runningColours}).
-     * Ends are taken relative to {@code camera} in doubles first, so a light far out keeps its place.
+     * Each light lies where {@code ends} draws it, its ends taken relative to {@code camera} in doubles first, so a
+     * light far out keeps its place.
      */
     public int writeLights(ByteBuffer lightsInto, ByteBuffer shadowsInto, ShadowEntries entries, Matrix4fc modelView,
-        Vec3 camera, List<? extends DrawnLight> lights, ToIntFunction<? super DrawnLight> gameLight,
+        Vec3 camera, List<? extends DrawnLight> lights, Ends ends, ToIntFunction<? super DrawnLight> gameLight,
         ToDoubleFunction<? super DrawnLight> standInTakenOver, TiledLights tiled, ScreenBounds screen) {
         tiled.clear();
         aboardShip = false;
@@ -265,7 +284,9 @@ public final class LightBlocks {
         int round = 0;
         for (int at = 0; at < lights.size(); at++) {
             DrawnLight light = lights.get(at);
-            boolean onScreen = measure(volume, light, modelView, camera, viewFirst[at], viewSecond[at], aim)
+            double[] drawnAt = worldEnds[at];
+            ends.into(light, drawnAt);
+            boolean onScreen = measure(volume, light, drawnAt, modelView, camera, viewFirst[at], viewSecond[at], aim)
                 && !screen.outside(viewFirst[at], viewSecond[at], light.reach() + LightVolume.BOB_MARGIN);
             listed[at] = onScreen && !volume.wholeScreen();
             nearDepth[at] = volume.nearDepth();
@@ -327,6 +348,7 @@ public final class LightBlocks {
      * {@code texel}, and the box it may light, from {@code camera}.
      */
     private void noteSurfaces(DrawnLight light, int at, Vec3 camera, int texel, float reach) {
+        double[] ends = worldEnds[at];
         aboardShip |= light.ship() != null;
         if (Math.max(viewFirst[at].length(), viewSecond[at].length()) + reach + SURFACE_MARGIN
             <= GameLightGrid.FADES_FROM) {
@@ -336,12 +358,12 @@ public final class LightBlocks {
         farTexels[farLights] = texel;
         float grown = reach + SURFACE_MARGIN;
         int box = farLights++ * BOX_FLOATS;
-        farBoxes[box] = (float) (Math.min(light.x1(), light.x2()) - camera.x) - grown;
-        farBoxes[box + 1] = (float) (Math.min(light.y1(), light.y2()) - camera.y) - grown;
-        farBoxes[box + 2] = (float) (Math.min(light.z1(), light.z2()) - camera.z) - grown;
-        farBoxes[box + 3] = (float) (Math.max(light.x1(), light.x2()) - camera.x) + grown;
-        farBoxes[box + 4] = (float) (Math.max(light.y1(), light.y2()) - camera.y) + grown;
-        farBoxes[box + 5] = (float) (Math.max(light.z1(), light.z2()) - camera.z) + grown;
+        farBoxes[box] = (float) (Math.min(ends[0], ends[3]) - camera.x) - grown;
+        farBoxes[box + 1] = (float) (Math.min(ends[1], ends[4]) - camera.y) - grown;
+        farBoxes[box + 2] = (float) (Math.min(ends[2], ends[5]) - camera.z) - grown;
+        farBoxes[box + 3] = (float) (Math.max(ends[0], ends[3]) - camera.x) + grown;
+        farBoxes[box + 4] = (float) (Math.max(ends[1], ends[4]) - camera.y) + grown;
+        farBoxes[box + 5] = (float) (Math.max(ends[2], ends[5]) - camera.z) + grown;
     }
 
     /**
@@ -436,14 +458,15 @@ public final class LightBlocks {
     }
 
     /**
-     * Measures a light's part of the screen into {@code volume}, a spot light's by its cone; false when it lights
-     * nothing on screen. Its ends go into {@code first} and {@code second} in view space, each taken relative to the
-     * camera in doubles first, and a spot light's aim into {@code aim}.
+     * Measures a light's part of the screen into {@code volume}, a spot light's by its cone, the light lying at
+     * {@code ends} ({@link Ends}); false when it lights nothing on screen. Its ends go into {@code first} and
+     * {@code second} in view space, each taken relative to the camera in doubles first, and a spot light's aim into
+     * {@code aim}.
      */
-    static boolean measure(LightVolume volume, DrawnLight light, Matrix4fc modelView, Vec3 camera, Vector3f first,
-        Vector3f second, Vector3f aim) {
-        modelView.transformPosition(first.set(light.x1() - camera.x, light.y1() - camera.y, light.z1() - camera.z));
-        modelView.transformPosition(second.set(light.x2() - camera.x, light.y2() - camera.y, light.z2() - camera.z));
+    static boolean measure(LightVolume volume, DrawnLight light, double[] ends, Matrix4fc modelView, Vec3 camera,
+        Vector3f first, Vector3f second, Vector3f aim) {
+        modelView.transformPosition(first.set(ends[0] - camera.x, ends[1] - camera.y, ends[2] - camera.z));
+        modelView.transformPosition(second.set(ends[3] - camera.x, ends[4] - camera.y, ends[5] - camera.z));
         if (!light.hasCone()) {
             return volume.measure(first, second, light.reach());
         }

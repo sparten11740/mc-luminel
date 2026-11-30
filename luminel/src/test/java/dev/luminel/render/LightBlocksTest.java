@@ -1,5 +1,6 @@
 package dev.luminel.render;
 
+import static dev.luminel.render.LightBlocks.Ends.AS_SET;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
@@ -130,7 +131,7 @@ class LightBlocksTest {
         List<Light> written = List.of(ahead, above, behind);
         int count = blocks.writeLights(lights, shadows,
             (into, light) -> into.putInt(written.indexOf(light)).position(into.position() + ENTRY_REST), VIEW, CAMERA,
-            written, light -> OPEN_SKY, light -> -1, new TiledLights(), new ScreenBounds());
+            written, AS_SET, light -> OPEN_SKY, light -> -1, new TiledLights(), new ScreenBounds());
         assertEquals(2, count);
         assertEquals(2 * VisibilityVolumes.ENTRY_BYTES, shadows.position(), "none for the light behind the camera");
         assertEquals(1, shadows.getInt(0), "the light round the camera first, as in the lights' block");
@@ -157,7 +158,7 @@ class LightBlocksTest {
             }
         };
         ByteBuffer shadows = buffer(VisibilityVolumes.BLOCK_BYTES);
-        blocks.writeLights(buffer(LightBlocks.LIGHTS_BYTES), shadows, swapping, VIEW, CAMERA, written,
+        blocks.writeLights(buffer(LightBlocks.LIGHTS_BYTES), shadows, swapping, VIEW, CAMERA, written, AS_SET,
             light -> OPEN_SKY, light -> 0, new TiledLights(), new ScreenBounds());
         assertEquals(2, shadows.getInt(0), "the second round the camera first, as ordered");
         assertEquals(1, shadows.getInt(VisibilityVolumes.ENTRY_BYTES));
@@ -269,7 +270,7 @@ class LightBlocksTest {
             long start = System.nanoTime();
             writer.writeLights(block.clear(), shadows.clear(),
                 (into, light) -> into.position(into.position() + VisibilityVolumes.ENTRY_BYTES), VIEW, CAMERA, lights,
-                gameLight, light -> -1, tiled, new ScreenBounds());
+                AS_SET, gameLight, light -> -1, tiled, new ScreenBounds());
             if (write >= 0) {
                 nanos[write] = System.nanoTime() - start;
             }
@@ -312,7 +313,7 @@ class LightBlocksTest {
         ByteBuffer lights = buffer(LightBlocks.LIGHTS_BYTES);
         int count = writer.writeLights(lights, buffer(VisibilityVolumes.BLOCK_BYTES),
             (into, each) -> into.position(into.position() + VisibilityVolumes.ENTRY_BYTES), VIEW, CAMERA,
-            List.of(apart, light), each -> each == apart ? 200 : 37, each -> each == apart ? -1 : takenOver,
+            List.of(apart, light), AS_SET, each -> each == apart ? 200 : 37, each -> each == apart ? -1 : takenOver,
             new TiledLights(), new ScreenBounds());
         assertEquals(2, count, "both written");
         Set<Integer> farTexels = new HashSet<>();
@@ -346,7 +347,7 @@ class LightBlocksTest {
         LightBlocks writer = new LightBlocks();
         writer.writeLights(buffer(LightBlocks.LIGHTS_BYTES), buffer(VisibilityVolumes.BLOCK_BYTES),
             (into, light) -> into.position(into.position() + VisibilityVolumes.ENTRY_BYTES), VIEW, CAMERA, lights,
-            gameLight, light -> -1, new TiledLights(), new ScreenBounds());
+            AS_SET, gameLight, light -> -1, new TiledLights(), new ScreenBounds());
         return writer;
     }
 
@@ -356,7 +357,7 @@ class LightBlocksTest {
         ByteBuffer block = buffer(LightBlocks.LIGHTS_BYTES);
         blocks.writeLights(block, buffer(VisibilityVolumes.BLOCK_BYTES),
             (into, light) -> into.position(into.position() + VisibilityVolumes.ENTRY_BYTES), VIEW, CAMERA, lights,
-            light -> 37, light -> (lights.indexOf(light) - 1) * 0.5, new TiledLights(), new ScreenBounds());
+            AS_SET, light -> 37, light -> (lights.indexOf(light) - 1) * 0.5, new TiledLights(), new ScreenBounds());
         int faded = (LightBlocks.STAND_IN_STEPS + 1) * LightBlocks.STAND_IN_FADE_STEPS;
         assertEquals(37F, block.getFloat(44), "not placed standing in");
         assertEquals(37F + 512F * (1 + faded), block.getFloat(LightBlocks.LIGHT_BYTES + 44),
@@ -453,7 +454,7 @@ class LightBlocksTest {
         ByteBuffer block = buffer(LightBlocks.LIGHTS_BYTES);
         blocks.writeLights(block, buffer(VisibilityVolumes.BLOCK_BYTES),
             (into, light) -> into.position(into.position() + VisibilityVolumes.ENTRY_BYTES), VIEW, CAMERA,
-            List.of(fading, fading), light -> 37, light -> LightBlocks.KEPT_WHOLE, new TiledLights(),
+            List.of(fading, fading), AS_SET, light -> 37, light -> LightBlocks.KEPT_WHOLE, new TiledLights(),
             new ScreenBounds());
         int whole = (LightBlocks.STAND_IN_STEPS + 1) * LightBlocks.STAND_IN_FADE_STEPS;
         assertEquals(37F + 512F * (1 + LightBlocks.STAND_IN_STEPS + whole), block.getFloat(44), "its blocks going out"
@@ -467,7 +468,7 @@ class LightBlocksTest {
         ByteBuffer block = buffer(LightBlocks.LIGHTS_BYTES);
         blocks.writeLights(block, buffer(VisibilityVolumes.BLOCK_BYTES),
             (into, light) -> into.position(into.position() + VisibilityVolumes.ENTRY_BYTES), VIEW, CAMERA,
-            List.of(chase), light -> 0, light -> 1.0, new TiledLights(), new ScreenBounds());
+            List.of(chase), AS_SET, light -> 0, light -> 1.0, new TiledLights(), new ScreenBounds());
         float fade = (int) block.getFloat(44) / 512 - 1 - LightBlocks.STAND_IN_STEPS;
         fade = fade / (LightBlocks.STAND_IN_STEPS + 1) / LightBlocks.STAND_IN_FADE_STEPS;
         for (float along : new float[] {0F, 0.5F, 1F}) {
@@ -517,7 +518,7 @@ class LightBlocksTest {
         ByteBuffer block = buffer(LightBlocks.LIGHTS_BYTES);
         blocks.writeLights(block, buffer(VisibilityVolumes.BLOCK_BYTES),
             (into, light) -> into.position(into.position() + VisibilityVolumes.ENTRY_BYTES), VIEW, CAMERA, lights,
-            light -> 255, light -> 1.0, new TiledLights(), new ScreenBounds());
+            AS_SET, light -> 255, light -> 1.0, new TiledLights(), new ScreenBounds());
         int steps = LightBlocks.STAND_IN_STEPS + 1;
         assertEquals(255F + 512F * (1 + 63 + steps * 64), block.getFloat(44), "a quarter faded in, 64 of 255 steps");
         assertEquals(255F + 256F + 512F * (1 + 63 + steps * LightBlocks.STAND_IN_FADE_STEPS),
@@ -703,14 +704,14 @@ class LightBlocksTest {
         ToIntFunction<? super DrawnLight> gameLight) {
         return new LightBlocks().writeLights(lights, buffer(VisibilityVolumes.BLOCK_BYTES),
             (into, light) -> into.position(into.position() + VisibilityVolumes.ENTRY_BYTES), VIEW, CAMERA, written,
-            gameLight, light -> -1, tiled, new ScreenBounds());
+            AS_SET, gameLight, light -> -1, tiled, new ScreenBounds());
     }
 
     /** Writes the lights from the test's view with that writer, in open sky, as {@link #write} does. */
     private static int writeWith(LightBlocks writer, ByteBuffer lights, TiledLights tiled, List<Light> written) {
         return writer.writeLights(lights, buffer(VisibilityVolumes.BLOCK_BYTES),
             (into, light) -> into.position(into.position() + VisibilityVolumes.ENTRY_BYTES), VIEW, CAMERA, written,
-            light -> OPEN_SKY, light -> -1, tiled, new ScreenBounds());
+            AS_SET, light -> OPEN_SKY, light -> -1, tiled, new ScreenBounds());
     }
 
     /** The tiles' texture as written. */

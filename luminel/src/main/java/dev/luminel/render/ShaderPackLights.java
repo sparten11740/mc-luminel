@@ -114,6 +114,8 @@ public final class ShaderPackLights {
     private final Vector3f first = new Vector3f();
     private final Vector3f second = new Vector3f();
     private final Vector3f aim = new Vector3f();
+    /** A light's ends as set, as it is measured. */
+    private final double[] ends = new double[6];
     /** The lights written this frame, those reaching anything in front of the camera, in their order. */
     private final List<DrawnLight> written = new ArrayList<>(MAX_LIGHTS);
 
@@ -149,11 +151,17 @@ public final class ShaderPackLights {
         tiles.clear();
         for (DrawnLight light : lights) {
             if (written.size() < MAX_LIGHTS
-                && LightBlocks.measure(volume, light, modelView, camera, first, second, aim)) {
+                && LightBlocks.measure(volume, light, endsOf(light), modelView, camera, first, second, aim)) {
                 written.add(light);
                 tiles.add(volume);
             }
         }
+    }
+
+    /** A light's ends as set ({@link LightBlocks.Ends#AS_SET}), in the array kept for them. */
+    private double[] endsOf(DrawnLight light) {
+        LightBlocks.Ends.AS_SET.into(light, ends);
+        return ends;
     }
 
     private void writeHeader(Words words, Matrix4fc view, int count, int frame) {
