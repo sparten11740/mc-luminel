@@ -1772,11 +1772,14 @@ function toldDark(rounds) {
     + `; watched ${toldWatched(round.watched)}`).join("; ");
 }
 
-/** The first frames luminel:watch recorded for a light: tick, fade, blocks stood in for, second texture, shader. */
+/**
+ * The first frames luminel:watch recorded for a light: tick, fade, blocks stood in for, second texture, shader, what
+ * waited, how far taken over, and held where the frame before drew it where it was drawn before.
+ */
 function toldWatched(watched) {
   return watched.slice(0, DARK_WATCHED).map((frame) => `${frame.tick}:${Number(frame.fade).toFixed(2)}/`
-    + `${frame.stands_in}/${frame.grids}/${frame.shader}/${frame.waiting}/${Number(frame.taken).toFixed(2)}`)
-    .join(" ");
+    + `${frame.stands_in}/${frame.grids}/${frame.shader}/${frame.waiting}/${Number(frame.taken).toFixed(2)}`
+    + (frame.held ? "/held" : "")).join(" ");
 }
 
 /**

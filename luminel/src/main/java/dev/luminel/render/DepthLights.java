@@ -1083,6 +1083,14 @@ public final class DepthLights implements Backend {
         return standInTakenOver(light);
     }
 
+    /**
+     * Whether the frame before drew a light where it was drawn before, not where it is set, as a block it came to lie
+     * in or left gave off light the terrain did not show yet ({@link HeldEnds}), for the play tests' watch.
+     */
+    public boolean heldEnds(DrawnLight light) {
+        return heldEnds.holds(light);
+    }
+
     /** Whether it holds its copies of the main target, which it frees a few seconds after the last lit frame. */
     public boolean holdsCopies() {
         return copies.held();

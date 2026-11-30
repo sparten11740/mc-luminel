@@ -579,9 +579,10 @@ public final class PlayTestCommands {
                 + " whether the second was handed to it, the shader that frame before was drawn by, what waited for the"
                 + " terrain to show it then (builds in hand, the first grid's sections whose change of light waits, the"
                 + " stand-ins' sections and blocks, the blocks stood in for, * while unsettled) and how far the light"
-                + " has taken its blocks over (2 kept whole), how many frames our renderer's pass has been drawn in and"
-                + " how many lights the frame has; stop ends it and answers a row a frame, as its light was eased"
-                + " between ticks")
+                + " has taken its blocks over (2 kept whole), how many frames our renderer's pass has been drawn in,"
+                + " how many lights the frame has and whether the frame before drew it where it was drawn before"
+                + " (held), as a block it came to lie in or left was not shown yet; stop ends it and answers a row a"
+                + " frame, as its light was eased between ticks")
             .field("frames", "the frames recorded, at most ten seconds of them")
             .example("luminel:watch start 10.5,-58.5,3.5"));
         BlockpilotApi.register(Luminel.MOD_ID, CommandSpec.query("work", commands::work)
@@ -1275,7 +1276,7 @@ public final class PlayTestCommands {
             watched = new WatchedFrames(at.x(), at.y(), at.z(), light -> client.activeBackend().showed(light),
                 client.depthLights()::gridsShown, client.depthLights()::shadingSummary,
                 client.depthLights()::changesWaiting, client.depthLights()::takenOverNow,
-                client.depthLights()::litFrames);
+                client.depthLights()::litFrames, client.depthLights()::heldEnds);
             client.watchFrames(watched);
             return Result.ok(new Fields().put("frames", 0));
         }

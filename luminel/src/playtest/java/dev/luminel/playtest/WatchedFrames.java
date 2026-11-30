@@ -37,16 +37,20 @@ final class WatchedFrames implements LuminelClient.FrameWatcher {
     private final Supplier<String> waiting;
     private final ToDoubleFunction<DrawnLight> takenOver;
     private final LongSupplier lit;
+    /** Whether the frame before drew a light where it was drawn before, not where it is set. */
+    private final Predicate<DrawnLight> held;
     private final List<Fields> frames = new ArrayList<>();
 
     /**
      * Watches the light whose first end lies at that place, in world blocks, or else one whose second end does, the
      * colour it is handed there, whether the backend showed it, what the
      * game light's textures held as the frame before was drawn, the shader it was drawn by, what waited for the
-     * terrain then, how far the light has taken its blocks over and how many frames the pass has been drawn in.
+     * terrain then, how far the light has taken its blocks over, how many frames the pass has been drawn in and
+     * whether the frame before drew it where it was drawn before.
      */
     WatchedFrames(double x, double y, double z, Predicate<DrawnLight> showed, Supplier<String> grids,
-        Supplier<String> shader, Supplier<String> waiting, ToDoubleFunction<DrawnLight> takenOver, LongSupplier lit) {
+        Supplier<String> shader, Supplier<String> waiting, ToDoubleFunction<DrawnLight> takenOver, LongSupplier lit,
+        Predicate<DrawnLight> held) {
         this.x = x;
         this.y = y;
         this.z = z;
@@ -56,6 +60,7 @@ final class WatchedFrames implements LuminelClient.FrameWatcher {
         this.waiting = waiting;
         this.takenOver = takenOver;
         this.lit = lit;
+        this.held = held;
     }
 
     /** Records the frame's partial tick and the light watched as handed, unless it is not among the frame's lights. */
@@ -76,7 +81,7 @@ final class WatchedFrames implements LuminelClient.FrameWatcher {
                 : watched.endColour())).put("showed", showed.test(watched)).put("grids", grids.get())
                 .put("shader", shader.get()).put("waiting", waiting.get())
                 .put("taken", takenOver.applyAsDouble(watched)).put("lit", lit.getAsLong())
-                .put("lights", lights.size()));
+                .put("lights", lights.size()).put("held", held.test(watched)));
         }
     }
 
