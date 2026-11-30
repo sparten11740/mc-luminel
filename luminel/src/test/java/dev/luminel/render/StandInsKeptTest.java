@@ -22,13 +22,13 @@ import org.junit.jupiter.api.Test;
  * second texture taking each section the first grid uploads in the same frame, lowered, and handed over once every slot
  * is written; a light takes its blocks over gradually from the frame that texture holds their sections without them;
  * blocks beyond the grid or the most are out of range, their clusters kept a while with their light and take-over; a
- * cluster worked out again while a chunk lacks its light keeps the light it showed there; a block a light lies in
- * lit has the blocks looked at again at once, its light taken out only where the first texture holds it, and one put
- * out as the terrain shows it, by its state before until then, and the game's light changing has both textures take
- * it, as the terrain shows them (a frame later while no swap is seen), a run across a section border in one frame; a
- * cluster worked out before its own light spread is worked out again as it spreads; and a lamp on a clock, its changes
- * waiting past one another or its section building again for each, is stood in for throughout, its light taken out of
- * the second texture whenever its cluster is worked out again.
+ * cluster worked out again while a chunk lacks its light keeps the light it showed there; a block a light lies in lit
+ * has the blocks looked at again at once, its light taken out only where the first texture holds it and shown once its
+ * own section shows it, and one put out as the terrain shows it, by its state before until then, and the game's light
+ * changing has both textures take it, as the terrain shows them (a frame later while no swap is seen), a run across a
+ * section border in one frame; a cluster worked out before its own light spread is worked out again as it spreads; and
+ * a lamp on a clock, its changes waiting past one another or its section building again for each, is stood in for
+ * throughout, its light taken out of the second texture whenever its cluster is worked out again.
  */
 class StandInsKeptTest {
     private static final long LAMP = BlockCells.of(8, 8, 8);
@@ -448,6 +448,28 @@ class StandInsKeptTest {
         frames(1);
         assertEquals(12, firstTextureAt(LAMP), "its own section shown, the one beside it still building");
         assertEquals(0, textureAt(secondTexture, LAMP), "taken out as the first texture holds it");
+    }
+
+    @Test
+    void aLampLitShowsItsLightOnceItsOwnSectionShowsItWhateverTheSectionsRoundIt() {
+        lamps.remove(LAMP);
+        candidates(LAMP);
+        terrain.listen(true);
+        terrain.shown(9, 9, 9);
+        frames(WHOLE + 1);
+        assertTrue(standIns.showsLightOf(LAMP), "unchanged");
+        relight(LAMP, 12);
+        terrain.building(0, 0, 0);
+        terrain.building(1, 0, 0);
+        frames(1);
+        assertFalse(standIns.showsLightOf(LAMP), "lit, its section's build in hand");
+        terrain.shown(0, 0, 0);
+        frames(1);
+        assertTrue(standIns.showsLightOf(LAMP), "its own section shown, the one beside it still building");
+        standIns.blockChanged(BlockCells.x(LAMP), BlockCells.y(LAMP), BlockCells.z(LAMP), lamp(12), lamp(12));
+        terrain.building(0, 0, 0);
+        frames(1);
+        assertTrue(standIns.showsLightOf(LAMP), "changed again, its light kept");
     }
 
     @Test

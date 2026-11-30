@@ -425,6 +425,26 @@ public final class StandIns {
     }
 
     /**
+     * Whether the terrain shows that block, by {@link BlockCells}, giving off the light the level has it give off: each
+     * change of its light noted in the window shows on its own section ({@link TerrainShown#shows}).
+     */
+    public boolean showsLightOf(long block) {
+        List<KeptChange> changes = changedBlocks.get(block);
+        if (changes == null) {
+            return true;
+        }
+        long section = sectionKey(BlockCells.x(block) >> SectionSlots.SECTION_SHIFT,
+            BlockCells.y(block) >> SectionSlots.SECTION_SHIFT, BlockCells.z(block) >> SectionSlots.SECTION_SHIFT);
+        for (KeptChange kept : changes) {
+            boolean relit = LightWithout.emission(kept.traitsBefore()) != LightWithout.emission(kept.traitsAfter());
+            if (relit && !terrain.shows(section, kept.change())) {
+                return false;
+            }
+        }
+        return true;
+    }
+
+    /**
      * Whether any of those blocks could be stood in for from where the camera is: in the window, in a chunk loaded with
      * its light, and among the nearest {@link #MOST_BLOCKS} if it gives off light; whether it does matters only for
      * that cap.

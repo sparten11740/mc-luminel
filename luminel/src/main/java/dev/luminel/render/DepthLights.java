@@ -75,6 +75,8 @@ public final class DepthLights implements Backend {
     /** The frame's lights laid out for the one quad, and what writes the blocks. */
     private final TiledLights tiled = new TiledLights();
     private final LightBlocks blocks = new LightBlocks();
+    /** Where each light standing in is drawn: where set, or where it was while the terrain lacks its blocks' change. */
+    private final HeldEnds heldEnds = new HeldEnds();
     /** What the screen shows this frame, for leaving out the lights past its sides and laying the tiles over it. */
     private final ScreenBounds screen = new ScreenBounds();
     /** How many lights the frame last lit was handed and how many of them it wrote, for the status. */
@@ -273,10 +275,11 @@ public final class DepthLights implements Backend {
         List<? extends DrawnLight> taken = lights.subList(0, Math.min(lights.size(), LightBlocks.MAX_LIGHTS));
         volumes.frame(grid, gpu.shipShadows() ? shipShadows : null, taken, camera);
         uploadGameLight(lightGrid);
+        heldEnds.frame(taken, standIns == null ? block -> true : standIns::showsLightOf);
         moonYields = standInsDrawn && lightGrid != null && lightGrid.showsSky();
         screen.take(gpu.levelProjection());
         int count = blocks.writeLights(lightsBlock.clear(), shadowsBlock.clear(), volumes, frame.modelView(), camera,
-            taken, LightBlocks.Ends.AS_SET, GameLight::texelOf, this::standInTakenOver, tiled, screen);
+            taken, heldEnds, GameLight::texelOf, this::standInTakenOver, tiled, screen);
         lastHanded = taken.size();
         lastWritten = count;
         if (count == 0) {
@@ -411,7 +414,7 @@ public final class DepthLights implements Backend {
         if (!gameDrawsTerrain || !translucentSkip) {
             return true;
         }
-        Reaches reaches = Reaches.of(translucentLights, LightBlocks.Ends.AS_SET);
+        Reaches reaches = Reaches.of(translucentLights, heldEnds);
         double[] box = reaches.all();
         return sable.mayMeet(box[0], box[1], box[2], box[3], box[4], box[5]) || gpu.translucentsNear(reaches);
     }
@@ -696,6 +699,7 @@ public final class DepthLights implements Backend {
         mirroredInto = null;
         standIns = null;
         standInsDrawn = false;
+        heldEnds.clear();
         translucentFrame = null;
         translucentPass = null;
         gpu.lightParticles(null);
@@ -722,6 +726,7 @@ public final class DepthLights implements Backend {
         uploadedGameLight = null;
         mirroredInto = null;
         standIns = null;
+        heldEnds.clear();
     }
 
     private static void close(DepthGpu.Texture texture) {
