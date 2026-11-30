@@ -1658,6 +1658,7 @@ function checkStandInLengthened(node, start) {
   try {
     must(node, "luminel:groups key");
     for (const way of LENGTHENED_WAYS) {
+      scenes.forEach((earlier) => clearScene(node, earlier));
       const scene = lengthenedScene(node, way.border ? [border - STAND_IN_HALF - 0.5, centre[1], centre[2]] : centre,
         way.added ?? 1, way.border);
       scenes.push(scene);
@@ -1683,9 +1684,7 @@ function checkStandInLengthened(node, start) {
     }
   } finally {
     send(node, "?luminel:light clear; ?luminel:groups key");
-    for (const scene of scenes) {
-      send(node, `?server fill ${scene.piece.cells} minecraft:air; ?server fill ${scene.past} minecraft:air`);
-    }
+    scenes.forEach((scene) => clearScene(node, scene));
   }
   const shown = (value) => value.toFixed(1);
   expect(rounds.every((round) => round.over <= STILL && round.under <= STILL), "a run's light standing in lengthened"
@@ -1696,6 +1695,11 @@ function checkStandInLengthened(node, start) {
     + `${shown(round.over)} over and ${shown(round.under)} under in ${round.read.length} frames; from before `
     + round.read.slice(0, DARK_WATCHED).map((value) => shown(value - round.before)).join(" ")
     + `; watched ${toldWatched(round.watched)}`).join("; "));
+}
+
+/** Sets a lengthened scene's blocks to air, so the light blocks left by its last round light no other scene. */
+function clearScene(node, scene) {
+  send(node, `?server fill ${scene.piece.cells} minecraft:air; ?server fill ${scene.past} minecraft:air`);
 }
 
 /**
