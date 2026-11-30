@@ -46,6 +46,8 @@ public final class DepthLightRenderer implements DepthGpu {
     private static final float[] NOTHING_KEPT = {0F, 0F, 0F, 0F};
     /** What the marks are cleared to before each frame at half: none, the shader's {@code LUMINEL_HALF_NO_MARK}. */
     private static final float[] NOTHING_MARKED = {1F};
+    /** The depth range a split frame's near pixels are drawn in: their quad at 0.25, short of the rest's 0.75. */
+    private static final double NEAR_MARK = 0.25;
     /** The bytes of an RGBA8 texel, by which rows of texels are packed. */
     private static final int TEXEL_BYTES = 4;
 
@@ -711,7 +713,7 @@ public final class DepthLightRenderer implements DepthGpu {
         MARKING(false, GL11.GL_ALWAYS),
         /** The finished colour written as it is where the quad lies past a mark. */
         FILLING(false, GL11.GL_GREATER),
-        /** A frame split by distance: the finished colour of the pixels near the camera, marked. */
+        /** A frame split by distance: the finished colour of the pixels near the camera, marked by the quad's depth. */
         NEAR(false, GL11.GL_ALWAYS),
         /** That frame's other pixels, short of every mark. */
         FAR(false, GL11.GL_LESS),
@@ -743,6 +745,10 @@ public final class DepthLightRenderer implements DepthGpu {
         if (written.marks != 0) {
             markedDepth(written.marks);
         }
+        boolean near = written == Written.NEAR || written == Written.KEPT_NEAR;
+        if (near) {
+            GL11.glDepthRange(NEAR_MARK, NEAR_MARK);
+        }
         if (written != Written.SCREENED) {
             RenderSystem.disableBlend();
         } else {
@@ -751,6 +757,9 @@ public final class DepthLightRenderer implements DepthGpu {
                 GlStateManager.DestFactor.ONE_MINUS_SRC_COLOR);
         }
         drawVertices(shader, QUAD_VERTICES);
+        if (near) {
+            GL11.glDepthRange(0.0, 1.0);
+        }
         RenderSystem.defaultBlendFunc();
         RenderSystem.disableBlend();
         RenderSystem.colorMask(true, true, true, true);

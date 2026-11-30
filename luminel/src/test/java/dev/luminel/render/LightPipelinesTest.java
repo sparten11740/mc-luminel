@@ -147,9 +147,10 @@ class LightPipelinesTest {
     }
 
     /**
-     * A frame split by distance draws its near pixels by the once variant, writing the marks every pixel passing, then
-     * the rest by the per-light variant short of every mark, writing none, both unblended, at full into the target and
-     * at half keeping every other pixel into the half target, writing alpha there.
+     * A frame split by distance draws its near pixels by the once variant, its quad nearer, writing the marks every
+     * pixel passing, then the rest by the per-light variant short of every mark, writing none, both unblended, at full
+     * into the target and at half keeping every other pixel into the half target, writing alpha there; no other
+     * pipeline moves its quad.
      */
     @Test
     void aFrameSplitByDistanceDrawsNearOnceThenTheRestShortOfTheMarks() {
@@ -159,6 +160,9 @@ class LightPipelinesTest {
                 assertSplit(shading, reads, true);
             }
         }
+        long nearer = LightPipelines.all().stream()
+            .filter(pipeline -> defines(pipeline).contains(ShaderContract.SPLIT_NEAR_DEFINE)).count();
+        assertEquals(2 * SPLIT_SHADINGS.size() * DepthGpu.VolumeRead.values().length, nearer);
     }
 
     /** Holds the two pipelines of a frame split by distance by that shader to what the test above says. */
@@ -172,10 +176,11 @@ class LightPipelinesTest {
                 && LightPipelines.keepsHalf(pipeline) == half && writesAlpha(pipeline) == half
                 && defines(pipeline).contains(ShaderContract.HALF_LIGHT_DEFINE) == half, name);
         }
-        assertTrue(LightPipelines.writesMarks(near) && depthTest(near).equals("every pixel, written"),
-            near.getLocation().toString());
+        assertTrue(LightPipelines.writesMarks(near) && depthTest(near).equals("every pixel, written")
+            && defines(near).contains(ShaderContract.SPLIT_NEAR_DEFINE), near.getLocation().toString());
         assertTrue(!LightPipelines.writesMarks(far) && depthTest(far).equals("less, unwritten")
-            && defines(far).containsAll(shading.defines), far.getLocation().toString());
+            && defines(far).containsAll(shading.defines) && !defines(far).contains(ShaderContract.SPLIT_NEAR_DEFINE),
+            far.getLocation().toString());
         assertEquals(Set.copyOf(shading.once().defines), defines(near).stream()
             .filter(define -> define.startsWith("STAND_IN") || define.startsWith("SURFACE"))
             .collect(Collectors.toSet()), near.getLocation().toString());

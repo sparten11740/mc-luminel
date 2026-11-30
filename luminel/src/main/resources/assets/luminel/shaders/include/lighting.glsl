@@ -45,6 +45,9 @@ const vec2 LUMINEL_QUAD_CORNERS[LUMINEL_QUAD_VERTICES] = vec2[](vec2(0.0, 0.0), 
 // The quad's depth in normalised device coordinates, inside the clip range whether depth starts at -1 or 0; it is
 // neither tested nor written.
 const float LUMINEL_QUAD_DEPTH = 0.5;
+// Where the quad of a frame split by distance's near pixels lies from 1.21.11 (SPLIT_NEAR), in the same coordinates:
+// nearer, so the depth it writes marks what it draws, and inside the clip range either way.
+const float LUMINEL_QUAD_NEAR_DEPTH = 0.25;
 
 // The view-space position of a point on screen: screenUv from (0, 0) bottom left to (1, 1) top right, depth as the
 // depth buffer holds it; depthZeroToOne when that is clip-space depth as it is (Vulkan), else OpenGL's moved to 0..1.
