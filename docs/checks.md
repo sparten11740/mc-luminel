@@ -4982,3 +4982,75 @@ shows in it; the processor's `draw` is 0.09 and 0.15 ms lighter with the pass le
 another world, 20 s a reading and nothing killed, read the bare pad's pass drawn with the skip in two of four readings
 (left out every time in the play tests and in all 36 blocks here); what kept it was not found, a passive mob of the
 flat world wandering into reach the likeliest.
+
+## The first grid by its own section's build, and a lamp lit or on a clock, 29 Nov 2026
+
+The textures in step with the terrain held a change of light until every section within one of it had shown it, but
+the game builds only the section whose light changed, and under Semi Blocking it builds the player's own sections at
+once and the rest on its workers: the first grid kept a lamp's light while the picture already showed it out, and the
+fading strip took it out of a dark floor. afc31d64 has the first grid take a change of light as its own section's
+build shows it; the stand-ins keep the rule round a block (docs/plan.md 5). `stand-in-keyed`'s switch-dark, the worst
+frame over lit (negative: none over) / under dark in luma over six rounds, then its take-over's worst over / under over
+every way; before is the branch's base, after the first grid's change alone, each a client of its own, played before
+the branch was rebased onto main, its code the same:
+
+| Node and setting | before | after |
+|---|---|---|
+| 1.21.11 NeoForge | -1.7 to -3.0 / 0.0 | -0.3 to -2.8 / 0.0; 1.8 / 1.8 |
+| 1.21.11 NeoForge, Semi Blocking | -35.4 to -37.0 / 21.2 to 21.6 | -34.9 to -36.4 / 0.0; 1.5 / 1.5 |
+| 1.21.11 NeoForge, Fully Blocking | -34.4 to -36.1 / 0.0; 1.6 / 1.1 | -34.9 to -37.0 / 0.0; 1.7 / 0.9 |
+| 1.21.11 NeoForge, Sodium 0.8.14 | -2.3 to -3.3 / 0.0; 1.8 / 2.1 (312137c6) | -2.2 to -2.6 / 0.0; 2.0 / 2.3 |
+| 26.3 NeoForge, Semi Blocking | -0.9 to -2.8 / 22.8 to 23.3; 12.5 / 7.5 | -1.3 to -2.7 / 0.0; 1.4 / 2.3 |
+| 1.21.1 NeoForge with Sable, Semi Blocking | -31.4 to -32.2 / 23.1 to 23.3; 14.1 / 9.4 | -31.1 to -32.2 / 3.4 to 4.2; 3.5 / 2.9 |
+
+Under Sodium no swap is seen, so both rules take a change a frame later alike. Before, under Semi Blocking, the
+take-over ways that relevel the run read past STILL, brighter 11.7 to 14.1 over and dimmer 6.1 to 9.4 under, the first
+grid trailing the player's sections by the workers' builds round them, near the size of a consumer's keyed take-over
+dip on its Semi Blocking clients; after, every way held. On 1.21.1 with Sable after, the first frame dark read 3.4 to
+4.2 under, two sections round the pad still on the workers' builds as watched (`2 2 6/5 5`), the limit at a section's
+border (docs/plan.md 5); at the branch's tip it read 0.0.
+
+`stand-in-relit` failed once after (afc31d64), on 1.21.1 NeoForge with Sable played after `stand-in-jump` and
+`stand-in-handover`: its strip placed three ticks before its blocks read 17 of 164 frames more than 5 over both its
+blocks' light alone and the strip settled, 5.4 at most. The first grid took the lamp's light as its own section's
+build showed it, while the stand-ins still looked at the blocks by their state before until every section round them
+showed it, so the strip stood in for none and was drawn plainly over the lamp's light. It held in the six other plays
+of that code, three alone in a client each (3.0 over at most) and three after the jump and handover checks as there
+(3.8): one failure in seven. df3b4d4d has the stand-ins look at a changed block as before a change waiting where that
+gave off more light, and at once at one a light lies in lit; the second texture is the first lowered, never brighter,
+so standing in early takes out only what the first holds. 9f7e7ba7 has the check report the watched frames of a round
+that reads brighter.
+
+A lamp on a clock faster than its builds keeps a lit state waiting, so the stand-ins count it lit throughout. The unit
+tests found two faults there, neither played: a cluster worked out again with the lamp put out lowered nothing for it,
+the strip drawn over the lamp's light where the first texture held it lit, so a cluster that shows a light already is
+not worked out while its blocks' light is not in the engine (bf48339c), which also keeps a change round it noted
+meanwhile from being lost to a working thrown away; and a section built again before its last build swapped in held
+its changes for the second a change may wait, as only the latest build begun was kept, so each section now keeps the
+build it last swapped in (3ced6602). StandInsKeptTest plays the clock both ways, every change waiting and a build
+swapping in each frame. No play test of a clock was written.
+
+The branch's tip (3ced6602's code), against main where a node played both, each a client of its own:
+
+| Node and setting | main | tip |
+|---|---|---|
+| 26.3 Fabric, Semi Blocking, `stand-in-keyed`, four plays each | switch-dark -1.2 to -3.3 / 22.4 to 23.4 in three of four; take-over brighter 9.4 to 12.5 over and dimmer up to 8.0 under in four of four, failed | -0.9 to -2.7 / 0.0; take-over 2.4 / 1.8 at most, held |
+| 26.3 NeoForge, Semi Blocking, `stand-in-keyed` | as above (before) | -2.1 to -3.0 / 0.0; 1.7 / 1.7 |
+| 1.21.1 NeoForge with Sable, Semi Blocking, `stand-in-keyed` | as above (before) | -29.6 to -30.8 / 0.0; 1.5 / 1.6 |
+| 1.21.1 Fabric, `stand-in-keyed` | not played | -2.1 to -2.5 / 0.0; 1.6 / 1.8 |
+| 1.21.11 NeoForge, `stand-in-keyed` | as above (before) | -1.6 to -2.7 / 0.0; 2.0 / 1.2 |
+| 1.21.11 NeoForge, Semi Blocking, `stand-in-keyed` | as above (before) | -34.9 to -35.7 / 0.0; 1.5 / 1.3 |
+
+On 26.3 Fabric under Semi Blocking main's worst take-over frame, the run relevelled brighter, read 137.8 against 126.0
+settled the frame six sections' builds were still in hand and twelve of the first grid's waited (`6 12 12/5 5`); at the
+tip six of those twelve were taken as their own builds showed them (`6 6 12/5 5`) and the frame read 126.1. Main fails
+there as on 26.3 NeoForge before: the two loaders' section hooks hand over the same moments, the build begun and the
+mesh swapped in.
+
+`stand-in-relit` at the tip held in every play: four on 1.21.1 (three NeoForge with Sable after the jump and handover
+checks, 3.7 over at most, and one Fabric, 2.4), one on 26.3 NeoForge (3.2) and one on 1.21.11 NeoForge (3.6), the
+code before it on 26.3 NeoForge 0.3. With it `stand-in-replaced`, `stand-in-handover`, `stand-in-jump`, `level-change`
+and `quiet` held on 1.21.1 NeoForge with Sable three times and on 1.21.11 NeoForge, and `stand-in-replaced` and
+`stand-in-handover` on 1.21.1 Fabric. `stand-in-jump`'s step back from a jump up failed twice on the code before the
+stand-ins' changes, a channel 7 off settled from the sixth tick back on 1.21.1 NeoForge with Sable and 5 on 26.3
+NeoForge, and held at the tip in every play.
