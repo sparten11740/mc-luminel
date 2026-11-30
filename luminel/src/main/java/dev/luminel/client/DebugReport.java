@@ -4,8 +4,8 @@ import dev.luminel.LuminelClient;
 import dev.luminel.api.LightStatus;
 import dev.luminel.lights.DrawnLight;
 import dev.luminel.lights.Inspection;
+import dev.luminel.lights.LightReason;
 import dev.luminel.lights.LightRegistry;
-import dev.luminel.lights.LightState;
 import dev.luminel.render.PassTiming;
 import java.util.ArrayList;
 import java.util.List;
@@ -101,12 +101,12 @@ public final class DebugReport {
 
     /** Whether the light was drawn and at what fade, or why not, with what of the backend explains it. */
     private static String outcome(LuminelClient client, Inspection.LightRow row) {
-        LightState state = row.state();
+        LightReason state = row.state();
         float fade = row.light().fade();
-        if (state == LightState.DRAWN) {
+        if (state == LightReason.DRAWN) {
             return state.description();
         }
-        if (state == LightState.FADING_IN) {
+        if (state == LightReason.FADING_IN) {
             return String.format(Locale.ROOT, "drawn, fading in at %.2f", fade);
         }
         String why = "not drawn, " + state.description() + context(client, state);
@@ -114,7 +114,7 @@ public final class DebugReport {
     }
 
     /** What of the backend or the shader pack explains a reason, as a few words after it, or nothing. */
-    private static String context(LuminelClient client, LightState state) {
+    private static String context(LuminelClient client, LightReason state) {
         LightStatus status = client.registry().status();
         return switch (state) {
             case PAST_CAP, OUT_OF_SIGHT_PAST_CAP, WAITING_FOR_PLACE -> " of " + status.maxLights();

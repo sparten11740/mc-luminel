@@ -27,7 +27,7 @@ public final class Inspection {
      * @param state    drawn, or why not
      * @param distance from the last frame's camera to the nearest point of its stretch, in blocks
      */
-    public record LightRow(DrawnLight light, String owner, int group, String kind, LightState state, double distance) {
+    public record LightRow(DrawnLight light, String owner, int group, String kind, LightReason state, double distance) {
     }
 
     /**
@@ -114,7 +114,7 @@ public final class Inspection {
         PlacedLight light = seen.light();
         String kind = LightKind.of(light.light()).name().toLowerCase(Locale.ROOT)
             + (light.flashTicks > 0 ? " flash" : "");
-        LightState state = seen.placed() ? stateOf(registry, light) : LightState.TAKEN_AWAY;
+        LightReason state = seen.placed() ? stateOf(registry, light) : LightReason.TAKEN_AWAY;
         return new LightRow(light, light.group.owner.modId(), light.group.number, kind, state,
             Math.sqrt(seen.distanceSquared()));
     }
@@ -123,41 +123,41 @@ public final class Inspection {
      * How a placed light stood in the last frame: the checks follow those {@link Selection} makes, in its order, then
      * how far its choice got.
      */
-    static LightState stateOf(LightRegistry registry, PlacedLight light) {
+    static LightReason stateOf(LightRegistry registry, PlacedLight light) {
         Viewpoint view = registry.lastView();
         if (view == null || registry.lastMaxLights() == 0) {
-            return LightState.NOTHING_DRAWS;
+            return LightReason.NOTHING_DRAWS;
         }
         if (light.setAside) {
-            return LightState.SET_ASIDE;
+            return LightReason.SET_ASIDE;
         }
         if (!registry.lastKinds().contains(light.light().getClass())) {
-            return LightState.KIND_NOT_DRAWN;
+            return LightReason.KIND_NOT_DRAWN;
         }
         if (!light.group.shown) {
-            return LightState.HIDDEN_BY_POSE;
+            return LightReason.HIDDEN_BY_POSE;
         }
         if (!light.placed) {
-            return LightState.NO_SHIP;
+            return LightReason.NO_SHIP;
         }
         double reach = light.reach() + view.viewDistance();
         if (!(light.distanceSquared <= reach * reach)) {
-            return LightState.OUT_OF_REACH;
+            return LightReason.OUT_OF_REACH;
         }
         return chosenState(light);
     }
 
     /** How far a light that was a candidate in the last frame got: drawn, waiting, or ranked below the cap. */
-    private static LightState chosenState(PlacedLight light) {
+    private static LightReason chosenState(PlacedLight light) {
         if (light.chosen && light.drawn) {
             if (!light.shown) {
-                return LightState.WAITING_FOR_SHADOWS;
+                return LightReason.WAITING_FOR_SHADOWS;
             }
-            return light.fade < 1F ? LightState.FADING_IN : LightState.DRAWN;
+            return light.fade < 1F ? LightReason.FADING_IN : LightReason.DRAWN;
         }
         if (light.chosen) {
-            return LightState.WAITING_FOR_PLACE;
+            return LightReason.WAITING_FOR_PLACE;
         }
-        return light.inSight ? LightState.PAST_CAP : LightState.OUT_OF_SIGHT_PAST_CAP;
+        return light.inSight ? LightReason.PAST_CAP : LightReason.OUT_OF_SIGHT_PAST_CAP;
     }
 }

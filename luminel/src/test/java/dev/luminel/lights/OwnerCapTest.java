@@ -61,7 +61,7 @@ class OwnerCapTest {
         double nearestLeft = handles.stream().filter(handle -> !handle.drawn())
             .mapToDouble(handle -> distanceFromOrigin(handle.light())).min().orElse(0);
         assertTrue(farthestDrawn <= nearestLeft, farthestDrawn + " drawn, " + nearestLeft + " set aside");
-        assertEquals(LightState.SET_ASIDE, Inspection.lights(registry, null, SIDE * SIDE).rows()
+        assertEquals(LightReason.SET_ASIDE, Inspection.lights(registry, null, SIDE * SIDE).rows()
             .get(SIDE * SIDE - 1).state());
     }
 
@@ -147,7 +147,7 @@ class OwnerCapTest {
         assertEquals(left, registry.count());
         assertEquals(LightRegistry.MOST_LIGHTS_PER_OWNER, drawn.size());
         long setAside = Inspection.lights(registry, null, left).rows().stream()
-            .filter(row -> row.state() == LightState.SET_ASIDE).count();
+            .filter(row -> row.state() == LightReason.SET_ASIDE).count();
         assertEquals(left - LightRegistry.MOST_LIGHTS_PER_OWNER, setAside);
     }
 

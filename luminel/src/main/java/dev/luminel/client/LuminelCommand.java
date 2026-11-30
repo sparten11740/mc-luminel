@@ -18,7 +18,7 @@ import dev.luminel.api.PointLight;
 import dev.luminel.api.SegmentLight;
 import dev.luminel.backend.BackendSelector;
 import dev.luminel.lights.Inspection;
-import dev.luminel.lights.LightState;
+import dev.luminel.lights.LightReason;
 import dev.luminel.render.HalfResolution;
 import dev.luminel.render.PassTiming;
 import dev.luminel.render.ShadingCounts;
@@ -363,7 +363,7 @@ public final class LuminelCommand<S> {
     private int debug(CommandContext<S> context, boolean on) {
         client.debug().on(on);
         feedback.success(context.getSource(), Component.literal(on
-            ? "Debug overlay on: " + LightState.Look.legend()
+            ? "Debug overlay on: " + LightReason.Look.legend()
             : "Debug overlay off"));
         return 1;
     }

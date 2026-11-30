@@ -33,9 +33,9 @@ class InspectionTest {
     void aLightFadesInThenIsDrawn() {
         owner.group().add(PointLight.at(1, 0, 0));
         TestEngine.tickAndFrame(registry, 8);
-        assertEquals(LightState.FADING_IN, only().state());
+        assertEquals(LightReason.FADING_IN, only().state());
         settle(8);
-        assertEquals(LightState.DRAWN, only().state());
+        assertEquals(LightReason.DRAWN, only().state());
     }
 
     @Test
@@ -45,9 +45,9 @@ class InspectionTest {
         group.add(PointLight.at(2, 0, 0));
         group.add(PointLight.at(30, 0, 0).colour(0x010101));
         settle(2);
-        assertEquals(List.of(LightState.DRAWN, LightState.DRAWN, LightState.PAST_CAP), states());
+        assertEquals(List.of(LightReason.DRAWN, LightReason.DRAWN, LightReason.PAST_CAP), states());
         TestEngine.frame(registry, 2, 0F, (minX, minY, minZ, maxX, maxY, maxZ) -> maxX < 20);
-        assertEquals(LightState.OUT_OF_SIGHT_PAST_CAP, states().get(2));
+        assertEquals(LightReason.OUT_OF_SIGHT_PAST_CAP, states().get(2));
     }
 
     @Test
@@ -55,28 +55,28 @@ class InspectionTest {
         owner.group().add(PointLight.at(1, 0, 0));
         registry.frame(new Viewpoint(0, 0, 0, 0F, TestEngine.VIEW_DISTANCE, Sight.EVERYTHING), 8, LightKind.all());
         registry.noteShown(light -> false);
-        assertEquals(LightState.WAITING_FOR_SHADOWS, only().state());
+        assertEquals(LightReason.WAITING_FOR_SHADOWS, only().state());
     }
 
     @Test
     void aSpotLightUnderABackendDrawingNoConesIsAKindNotDrawn() {
         owner.group().add(SpotLight.at(1, 0, 0));
         TestEngine.frame(registry, 8, TestEngine.STRETCHES);
-        assertEquals(LightState.KIND_NOT_DRAWN, only().state());
+        assertEquals(LightReason.KIND_NOT_DRAWN, only().state());
     }
 
     @Test
     void aLightBeyondTheViewDistanceAndItsReachIsOutOfReach() {
         owner.group().add(PointLight.at(TestEngine.VIEW_DISTANCE + 10, 0, 0).reach(4));
         settle(8);
-        assertEquals(LightState.OUT_OF_REACH, only().state());
+        assertEquals(LightReason.OUT_OF_REACH, only().state());
     }
 
     @Test
     void underNoBackendNothingDraws() {
         owner.group().add(PointLight.at(1, 0, 0));
         settle(0);
-        assertEquals(LightState.NOTHING_DRAWS, only().state());
+        assertEquals(LightReason.NOTHING_DRAWS, only().state());
     }
 
     @Test
@@ -86,7 +86,7 @@ class InspectionTest {
         handle.remove();
         TestEngine.tickAndFrame(registry, 8);
         Inspection.LightRow row = only();
-        assertEquals(LightState.TAKEN_AWAY, row.state());
+        assertEquals(LightReason.TAKEN_AWAY, row.state());
         assertTrue(row.light().fade() > 0F && row.light().fade() < 1F);
     }
 
@@ -137,7 +137,7 @@ class InspectionTest {
         return rows.get(0);
     }
 
-    private List<LightState> states() {
+    private List<LightReason> states() {
         return Inspection.lights(registry, null, 8).rows().stream().map(Inspection.LightRow::state).toList();
     }
 }

@@ -7,7 +7,7 @@ import java.util.stream.Collectors;
  * How a placed light stood in the last frame, for the debugging commands and overlay: drawn, or the one reason it was
  * not, the first that applies in the order listed after the drawn states.
  */
-public enum LightState {
+public enum LightReason {
     DRAWN(Look.DRAWN, "drawn"),
     FADING_IN(Look.DRAWN, "fading in"),
     WAITING_FOR_SHADOWS(Look.WAITING, "waiting for its first shadow volume"),
@@ -52,7 +52,7 @@ public enum LightState {
     private final Look look;
     private final String description;
 
-    LightState(Look look, String description) {
+    LightReason(Look look, String description) {
         this.look = look;
         this.description = description;
     }
