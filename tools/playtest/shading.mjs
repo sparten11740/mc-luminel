@@ -159,6 +159,15 @@ const TEXELS_STRIP = 5;
 const FADING_COLOUR = "ff8040";
 const PAUSED_SETTLE_SECONDS = 1;
 const FADE_CATCH_TRIES = 3;
+// Its far patch, lit past where the grid's light fades by two lights hanging in other light whose reach meets: how far
+// north of the pad's centre it lies and its half width; the camera's height over the pad's south edge, looking at it;
+// the light block of level 15 one light hangs in, and how far east of it the other hangs, in 11, and their reach.
+const FAR_NORTH = 38;
+const FAR_HALF = 4;
+const FAR_CAMERA_HIGH = 2.5;
+const FAR_LEVEL = 15;
+const FAR_APART = 4;
+const FAR_REACH = 8;
 
 /**
  * A blue lamp in a closed room of red wool, east of the start: how much bluer the floor under it turns, and its
@@ -607,6 +616,47 @@ function checkTexels(node, start) {
  */
 function checkSurfaces(node, start) {
   underTheMoonAndInTheDark(node, start, surfacesJudged);
+  farSurfaces(node, start);
+}
+
+/**
+ * Lights the pad under the moon and a far patch past where the grid's light fades, in other light, seen low over the
+ * pad, the game paused so the far patch's game light holds still: drawn split by distance, the frame's near pixels by
+ * the once variant, it draws as worked out for each light, pixel by pixel; drawn once throughout it draws the far
+ * patch apart, as a split letting the once variant draw that far would.
+ */
+function farSurfaces(node, start) {
+  const centre = layPad(node, start);
+  const far = onPad(centre, 0, -FAR_NORTH);
+  const [x, y, z] = far.map(Math.floor);
+  const lamp = `${x - FAR_APART / 2} ${y} ${z} ${x - FAR_APART / 2} ${y} ${z}`;
+  try {
+    layPatch(node, far, FAR_HALF, "white_concrete");
+    fillBlocks(node, lamp, `light[level=${FAR_LEVEL}]`);
+    send(node, "?luminel:light clear");
+    must(node, `camera at ${pos(over(onPad(centre, 0, PAD_HALF + 0.4), FAR_CAMERA_HIGH))} look ${pos(far)}; `
+      + `wait ${SETTLE}`);
+    const unlit = settledPicture(node, "surfaces", "once").picture;
+    must(node, [standingStrip(centre, "standing", 2.5, "60c8ff"),
+      addLight("red", over(onPad(centre, -2, -1), LIGHT_HEIGHT), "ff3030"),
+      addLight("farA", [x - FAR_APART / 2 + 0.5, y + 0.5, z + 0.5], "ffa040", FAR_REACH),
+      addLight("farB", [x + FAR_APART / 2 + 0.5, y + 0.5, z + 0.5], "40a0ff", FAR_REACH)].join("; "));
+    const { paused } = must(node, `wait ${SETTLE}; luminel:pause on`);
+    expect(paused, "the game pauses, holding the far patch's game light still", `paused ${paused}`);
+    readBothWays(node, "a far patch in other light", unlit, { command: "surfaces", paused: true,
+      ways: [["each", "stand-in per light"], ["once", "stand-in per light split"]],
+      claim: "a frame split by distance draws as worked out for each light" });
+    readApart(node, "a far patch in other light", { command: "surfaces",
+      ways: [["each", "stand-in per light"], ["whole", "stand-in"]],
+      claim: "the once variant drawing the whole frame draws the far patch apart" });
+  } finally {
+    send(node, "?luminel:pause off");
+    spawnSync("sleep", [String(PAUSED_SETTLE_SECONDS)]);
+    send(node, "?luminel:light clear; ?luminel:surfaces once; ?luminel:halfres auto; ?camera reset");
+    send(node, `?server fill ${lamp} minecraft:air`);
+    send(node, `?server fill ${x - FAR_HALF} ${y - 1} ${z - FAR_HALF} ${x + FAR_HALF} ${y - 1} ${z + FAR_HALF} `
+      + "minecraft:grass_block");
+  }
 }
 
 /**
@@ -790,6 +840,23 @@ function readBothWays(node, scene, unlit, way) {
 }
 
 /**
+ * Reads the frame each of two ways in turn at full resolution, the game paused, and holds that some of the pixels
+ * holding still each way differ from one way to the other: way as readBothWays's.
+ */
+function readApart(node, scene, way) {
+  send(node, "luminel:halfres off");
+  const frames = [[], []];
+  for (let at = 0; at < TEXELS_READS; at++) {
+    way.ways.forEach(([setting], index) => frames[index].push(settledPicture(node, way.command, setting, true)));
+  }
+  const compared = stillApart(frames[0].map((frame) => frame.picture), frames[1].map((frame) => frame.picture));
+  const drawn = frames.map((each) => [...new Set(each.map((frame) => frame.shader))].join("/"));
+  expect(drawn[0] === way.ways[0][1] && drawn[1] === way.ways[1][1] && compared.apart > 0, `${scene}, ${way.claim}`,
+    `drawn by ${drawn.join(" and ")}; of the ${(compared.still * 100).toFixed(1)}% of pixels holding still each way, `
+      + `${compared.apart} differ, by ${compared.most} at most`);
+}
+
+/**
  * The middle of the frame once a play-test command has set a way and the picture has settled, and its shader; with the
  * game paused, settled for a while in seconds.
  */
@@ -835,5 +902,6 @@ export const CHECKS = [
   { name: "surfaces", needs: ["drawing", "own-pass", "stand-ins"], run: checkSurfaces,
     about: "a stand-in pixel's surface worked out once, where the frame's lights show on every surface alike, draws"
       + " the frame as worked out for each light, pixel by pixel, under the moon and in the dark, and with a light"
-      + " standing in held part-way through its fade" },
+      + " standing in held part-way through its fade; and so near the camera in a frame split by distance, whose"
+      + " far lights hang in other light" },
 ];
