@@ -3,8 +3,9 @@
 // game draws full-bright, the hue of the nearest light's blocks where their game light is left, a hall's floor out to
 // where that light ends, a strip whose colour runs from one end to the other, on the pad and on a wall, a strip read
 // every tick once the camera is back from a jump, and one passed between groups by key or place and switched dark
-// with its blocks, or taken over by another group as a block is placed beside it; and the sky path drawing a moonlit
-// frame with no light standing in as the stand-in shader did.
+// with its blocks, or taken over by another group as a block is placed beside it, a run lengthened over a block placed
+// in the same tick or shortened off one put out; and the sky path drawing a moonlit frame with no light standing in as
+// the stand-in shader did.
 import { must, mustAll, REPLY_SECONDS, send } from "../blockpilot.mjs";
 import {
   buildRoom, CAMERA_HEIGHT, change, channels, EASED_WITHIN, FACE_CAMERA_HIGH, faceTheWall, FADE_BETWEEN, FADE_GONE_BY,
@@ -329,6 +330,19 @@ const TAKE_WAYS = [
   { name: "placed", place: true }, { name: "rewritten", place: true, touch: true },
   { name: "brighter", level: 15, reach: 15 }, { name: "dimmer", level: 9, reach: 9 },
   { name: "brighter, reach kept", level: 15 }, { name: "dimmer, reach kept", level: 9 },
+];
+// Lengthened: the stand-in check's light-blue strip standing in, then in one call a light block placed just past its
+// east end and the strip lengthened over it, as a mod placing a strip beside a run lengthens the run's light: given
+// again by key in the other group, in its own group, or moved by its handle; and, by key, the strip so lengthened
+// shortened off that block put out in the same call. So many rounds of each, the spot so far past the longer strip's
+// end, in blocks, read every frame for so many ticks: no frame may pass the higher of the strip settled before and
+// after by more than STILL in luma, nor fall under the lower by more.
+const LENGTHENED_PAST = 0.5;
+const LENGTHENED_ROUNDS = 3;
+const LENGTHENED_READ_TICKS = 20;
+const LENGTHENED_WAYS = [
+  { name: "by key", op: "add", from: "a", to: "b" }, { name: "in its own group", op: "add", from: "a", to: "a" },
+  { name: "by its handle", op: "move" }, { name: "shortened by key", op: "add", from: "a", to: "b", shorten: true },
 ];
 // The walk in: a run of light blocks along x through the pad's centre, so many pieces of strip so long standing in for
 // them, the floor beside it white for so far each side of the centre and so far north and south; the camera walking
@@ -1626,6 +1640,57 @@ function checkStandInKeyed(node, start) {
 }
 
 /**
+ * A run's light lengthened over a block placed in the same tick, or shortened off one put out, LENGTHENED_ROUNDS times
+ * each of LENGTHENED_WAYS: the spot just past the longer strip's end, read every frame, stays between the strip settled
+ * before and after, within STILL in luma. Each round reports its first frames from before and luminel:watch's frames.
+ */
+function checkStandInLengthened(node, start) {
+  const centre = layPad(node, start);
+  const piece = standInStrip(centre);
+  const [x, y, z] = centre.map(Math.floor);
+  const pastAt = [x + STAND_IN_HALF + 1, y, z];
+  const past = `${pastAt.join(" ")} ${pastAt.join(" ")}`;
+  const longer = `${pos(piece.first)} ${pos([x + STAND_IN_HALF + 2, y + STAND_IN_OVER, z + 0.5])}`;
+  const spot = `end=@${pos(over(onPad(centre, STAND_IN_HALF + 1.5 + LENGTHENED_PAST, 0), SURFACE))}`;
+  const frames = (steps, ticks) => mustAll(node, `${steps}; flicker ${ticks}t ${spot} r=${SPOT}`).at(-1).rows
+    .map((row) => row.end);
+  const mean = (values) => values.reduce((sum, value) => sum + value, 0) / values.length;
+  const strip = (op, ends, group) => `luminel:light ${op} piece ${ends} colour=${STAND_IN_COLOUR} `
+    + `reach=${STRIP_BLOCK_LIGHT} facing=0,1,0 standin=on${group ? ` group=${group}` : ""}`;
+  const rounds = [];
+  try {
+    must(node, "luminel:groups key");
+    for (const way of LENGTHENED_WAYS) {
+      const [from, to, level] = way.shorten ? [longer, piece.ends, 0] : [piece.ends, longer, STRIP_BLOCK_LIGHT];
+      for (let round = 0; round < LENGTHENED_ROUNDS; round++) {
+        send(node, "?luminel:light clear");
+        fillBlocks(node, past, way.shorten ? `light[level=${STRIP_BLOCK_LIGHT}]` : "air");
+        fillBlocks(node, piece.cells, `light[level=${STRIP_BLOCK_LIGHT}]`);
+        const before = mean(frames(`${strip("add", from, way.from)}; wait ${STAND_IN_SETTLE}`, JUMP_BAND_TICKS));
+        const read = frames(`wait ${round + 1}t; luminel:watch start ${pos(piece.first)}; ${strip(way.op, to, way.to)}`
+          + ` place=${pos(pastAt)} placelevel=${level}${immediately()}`, LENGTHENED_READ_TICKS);
+        const watched = must(node, "luminel:watch stop").rows ?? [];
+        fillBlocks(node, past, `light[level=${level}]`);
+        const after = mean(frames(`wait ${STAND_IN_SETTLE}`, JUMP_BAND_TICKS));
+        rounds.push({ way: way.name, before, after, over: Math.max(...read) - Math.max(before, after),
+          under: Math.min(before, after) - Math.min(...read), read, watched });
+      }
+    }
+  } finally {
+    send(node, "?luminel:light clear; ?luminel:groups key");
+    send(node, `?server fill ${piece.cells} minecraft:air; ?server fill ${past} minecraft:air`);
+  }
+  const shown = (value) => value.toFixed(1);
+  expect(rounds.every((round) => round.over <= STILL && round.under <= STILL), "a run's light standing in lengthened"
+    + " over a block placed in the same tick, by key, in its own group or by its handle, or shortened off one put out,"
+    + " reads between the run before and after just past the longer end, frame by frame",
+  rounds.map((round) => `${round.way}: before ${shown(round.before)}, after ${shown(round.after)}, at most `
+    + `${shown(round.over)} over and ${shown(round.under)} under in ${round.read.length} frames; from before `
+    + round.read.slice(0, DARK_WATCHED).map((value) => shown(value - round.before)).join(" ")
+    + `; watched ${toldWatched(round.watched)}`).join("; "));
+}
+
+/**
  * A strip's ends as another owner works them out from its far corner: the other way round, and each coordinate through
  * a sum that leaves some apart from the first owner's in their last bits, printed whole and without an exponent, which
  * a position refuses (a coordinate of 0 comes out 5.55e-17).
@@ -1987,6 +2052,10 @@ export const CHECKS = [
       + " it the lights cross; across a section border,"
       + " switched dark with its blocks in a tick, by key or by index, it reads between lit and dark, and taken over by"
       + " key as a block is placed beside it, between the run before and after, frame by frame either side" },
+  { name: "stand-in-lengthened", needs: ["drawing", "stand-ins"], run: checkStandInLengthened,
+    about: "a run's light standing in lengthened over a block placed in the same tick, by key, in its own group or by"
+      + " its handle, or shortened off one put out, reads between the run before and after just past the longer end,"
+      + " frame by frame" },
   { name: "moon-gate", needs: ["drawing", "stand-ins"], run: checkMoonGate,
     about: "walked out of a box shutting the sky from the game light's window, the sky's yield starts with no lit spot"
       + " changing at once, and every frame outside yields alike" },
