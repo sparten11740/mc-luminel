@@ -1,26 +1,27 @@
 package dev.luminel.lights;
 
+import dev.luminel.api.LightState;
 import java.util.Arrays;
 import java.util.stream.Collectors;
 
 /**
  * How a placed light stood in the last frame, for the debugging commands and overlay: drawn, or the one reason it was
- * not, the first that applies in the order listed after the drawn states.
+ * not, the first that applies in the order listed after the drawn states; each one of the API's coarser states.
  */
 public enum LightReason {
-    DRAWN(Look.DRAWN, "drawn"),
-    FADING_IN(Look.DRAWN, "fading in"),
-    WAITING_FOR_SHADOWS(Look.WAITING, "waiting for its first shadow volume"),
-    TAKEN_AWAY(Look.NOT_DRAWN, "taken away"),
-    NOTHING_DRAWS(Look.NOT_DRAWN, "nothing draws"),
-    SET_ASIDE(Look.CAPPED, "set aside among its owner's farthest, past its cap"),
-    KIND_NOT_DRAWN(Look.NOT_DRAWN, "a kind the backend does not draw"),
-    HIDDEN_BY_POSE(Look.NOT_DRAWN, "hidden by its pose"),
-    NO_SHIP(Look.NOT_DRAWN, "no ship holds its plot"),
-    OUT_OF_REACH(Look.NOT_DRAWN, "beyond the render distance plus its reach"),
-    WAITING_FOR_PLACE(Look.CAPPED, "waiting for a place as others fade out"),
-    PAST_CAP(Look.CAPPED, "ranked below the backend's cap"),
-    OUT_OF_SIGHT_PAST_CAP(Look.CAPPED, "out of sight, ranked below the backend's cap");
+    DRAWN(Look.DRAWN, LightState.DRAWN, "drawn"),
+    FADING_IN(Look.DRAWN, LightState.DRAWN, "fading in"),
+    WAITING_FOR_SHADOWS(Look.WAITING, LightState.WAITING_FOR_SHADOW, "waiting for its first shadow volume"),
+    TAKEN_AWAY(Look.NOT_DRAWN, LightState.NONE, "taken away"),
+    NOTHING_DRAWS(Look.NOT_DRAWN, LightState.NOT_DRAWABLE, "nothing draws"),
+    SET_ASIDE(Look.CAPPED, LightState.PAST_CAP, "set aside among its owner's farthest, past its cap"),
+    KIND_NOT_DRAWN(Look.NOT_DRAWN, LightState.NOT_DRAWABLE, "a kind the backend does not draw"),
+    HIDDEN_BY_POSE(Look.NOT_DRAWN, LightState.NOT_DRAWABLE, "hidden by its pose"),
+    NO_SHIP(Look.NOT_DRAWN, LightState.NOT_DRAWABLE, "no ship holds its plot"),
+    OUT_OF_REACH(Look.NOT_DRAWN, LightState.NOT_DRAWABLE, "beyond the render distance plus its reach"),
+    WAITING_FOR_PLACE(Look.CAPPED, LightState.PAST_CAP, "waiting for a place as others fade out"),
+    PAST_CAP(Look.CAPPED, LightState.PAST_CAP, "ranked below the backend's cap"),
+    OUT_OF_SIGHT_PAST_CAP(Look.CAPPED, LightState.PAST_CAP, "out of sight, ranked below the backend's cap");
 
     /** How the overlay and the debugging commands colour a light: drawn, held back by a cap, waiting, or not drawn. */
     public enum Look {
@@ -50,11 +51,18 @@ public enum LightReason {
     }
 
     private final Look look;
+    private final LightState state;
     private final String description;
 
-    LightReason(Look look, String description) {
+    LightReason(Look look, LightState state, String description) {
         this.look = look;
+        this.state = state;
         this.description = description;
+    }
+
+    /** The API's state it is one of, for a mod asking by key. */
+    public LightState state() {
+        return state;
     }
 
     public Look look() {

@@ -6,6 +6,7 @@ import dev.luminel.api.LightHandle;
 import dev.luminel.api.LightKey;
 import dev.luminel.api.LightOwner;
 import dev.luminel.api.LightPriority;
+import dev.luminel.api.LightState;
 import dev.luminel.api.PoseSource;
 import java.util.ArrayList;
 import java.util.HashMap;
@@ -50,6 +51,8 @@ final class KeptGroup {
         Light light;
         /** The fade the test shows it at, or null for the kit's fade for every light. */
         Float fade;
+        /** The state a test says it fared in, or null for the kit's, by its fade. */
+        LightState state;
         private int flashTicksLeft;
         /** The key it was given by, or null; the group's set by key that last gave it, and the one that took it. */
         Object key;

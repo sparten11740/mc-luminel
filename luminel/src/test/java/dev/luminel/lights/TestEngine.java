@@ -6,6 +6,7 @@ import dev.luminel.api.LightEngine.GroupSettings;
 import dev.luminel.api.LightGroup;
 import dev.luminel.api.LightHandle;
 import dev.luminel.api.LightOwner;
+import dev.luminel.api.LightState;
 import dev.luminel.api.LightStatus;
 import dev.luminel.api.LitFrame;
 import dev.luminel.api.LuminelApi;
@@ -152,6 +153,11 @@ final class TestEngine implements LightEngine {
     @Override
     public boolean continued(LightGroup group, Object key) {
         return registry.continued(group, key);
+    }
+
+    @Override
+    public LightState whyFor(LightGroup group, Object key) {
+        return registry.whyFor(group, key);
     }
 
     @Override

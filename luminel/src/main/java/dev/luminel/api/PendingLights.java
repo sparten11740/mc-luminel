@@ -194,6 +194,16 @@ final class PendingLights implements LightEngine {
         return false;
     }
 
+    /** No light is placed before Luminel starts. */
+    @Override
+    public synchronized LightState whyFor(LightGroup group, Object key) {
+        if (handedTo != null) {
+            LuminelApi.checkThread();
+            return handedTo.whyFor(group, key);
+        }
+        return LightState.NONE;
+    }
+
     @Override
     public synchronized void remove(LightHandle handle) {
         if (!forwarded(engine -> engine.remove(handle))) {

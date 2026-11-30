@@ -14,6 +14,7 @@ import dev.luminel.api.LightHandle;
 import dev.luminel.api.LightKey;
 import dev.luminel.api.LightOwner;
 import dev.luminel.api.LightPriority;
+import dev.luminel.api.LightState;
 import dev.luminel.api.LightStatus;
 import dev.luminel.api.LitDrawing;
 import dev.luminel.api.LitFrame;
@@ -415,6 +416,11 @@ class KitContractTest {
             boolean continued = registry.continued(group, key);
             assertEquals(continued, kit.continued(group, key), "whether the group continued the key's light");
             return continued;
+        }
+
+        @Override
+        public LightState whyFor(LightGroup group, Object key) {
+            return registry.whyFor(group, key);
         }
 
         @Override

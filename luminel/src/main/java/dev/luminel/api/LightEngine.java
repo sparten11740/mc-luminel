@@ -56,6 +56,12 @@ public interface LightEngine {
     /** Whether the group's last set by key took its light for that key from those waiting under it. */
     boolean continued(LightGroup group, Object key);
 
+    /**
+     * How the group's light for that key fared in the last frame drawn, or where it holds none, whether one waits under
+     * the key that its next set would continue; never {@link LightState#OTHER_LEVEL}, which the group answers itself.
+     */
+    LightState whyFor(LightGroup group, Object key);
+
     /** Whether the light of the handle is gone: removed, cleared, its lease run out or its level left. */
     boolean removed(LightHandle handle);
 

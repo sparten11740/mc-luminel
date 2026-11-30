@@ -243,6 +243,25 @@ public final class LightGroup {
     }
 
     /**
+     * How the group's light for that key fared in the last frame drawn ({@link LightState}), for logs and checks: a
+     * fallback is drawn by {@link #shownFor}, never by this. Asked before the group's first light, it hands Luminel the
+     * settings given, as {@code shownFor} does. From 0.1.0-alpha.24.
+     */
+    public LightState whyFor(Object key) {
+        Objects.requireNonNull(key, "key");
+        LightEngine engine = LuminelApi.engine();
+        if (outOfLevel(engine) && levelLeft) {
+            return LightState.OTHER_LEVEL;
+        }
+        if (!handedOver) {
+            synchronized (lock) {
+                handOver(engine);
+            }
+        }
+        return engine.whyFor(this, key);
+    }
+
+    /**
      * Whether the group's last {@link #set(Map)} took its light for that key from those waiting under it, continuing a
      * light taken away, here or in a group sharing keys, rather than lighting a new one; false where the group holds
      * no light for the key, and once another set follows. From 0.1.0-alpha.23.

@@ -12,6 +12,7 @@ public final class dev.luminel.testkit.TestLuminel {
   public dev.luminel.testkit.TestLuminel status(dev.luminel.api.LightStatus);
   public dev.luminel.testkit.TestLuminel tick();
   public dev.luminel.testkit.TestLuminel tick(int);
+  public dev.luminel.testkit.TestLuminel whyFor(dev.luminel.api.LightGroup, java.lang.Object, dev.luminel.api.LightState);
   public dev.luminel.testkit.TestLuminel$Settings settings(dev.luminel.api.LightGroup);
   public java.util.List<dev.luminel.api.Light> flashes(dev.luminel.api.LightGroup);
   public java.util.List<dev.luminel.api.Light> lights(dev.luminel.api.LightGroup);

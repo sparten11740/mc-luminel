@@ -7,6 +7,7 @@ import dev.luminel.api.LightEngine.GroupSettings;
 import dev.luminel.api.LightGroup;
 import dev.luminel.api.LightHandle;
 import dev.luminel.api.LightOwner;
+import dev.luminel.api.LightState;
 import dev.luminel.api.LightStatus;
 import dev.luminel.api.LitFrame;
 import java.util.ArrayList;
@@ -91,6 +92,8 @@ public final class LightRegistry implements LightEngine {
     private final List<Runnable> afterChoice = new ArrayList<>();
     /** Client ticks counted since the registry started, and the time of the last frame in ticks, or -1 before one. */
     private long ticks;
+    /** Frames chosen since the registry started, by which a light placed since the last is known ({@link #whyFor}). */
+    private long frames;
     private double lastFrame = -1;
     /** Where the last frame was seen from, null before one, and the backend's cap and kinds then, for the reports. */
     private Viewpoint lastView;
@@ -405,11 +408,30 @@ public final class LightRegistry implements LightEngine {
     public float shownFor(LightGroup group, Object key) {
         Group kept = groups.get(group);
         PlacedLight placed = kept == null ? null : kept.byKey.get(key);
-        if (placed == null && kept != null) {
-            placed = (kept.sharesKeys ? tally(kept.owner).waiting : kept.waiting).get(key);
-            return placed != null && kept.alike(placed.group, key) ? placed.fadingThisFrame(fadeStepToNow()) : 0F;
+        if (placed == null) {
+            PlacedLight waiting = waitingFor(kept, key);
+            return waiting == null ? 0F : waiting.fadingThisFrame(fadeStepToNow());
         }
-        return placed == null ? 0F : placed.shownThisFrame(fadeStepToNow());
+        return placed.shownThisFrame(fadeStepToNow());
+    }
+
+    @Override
+    public LightState whyFor(LightGroup group, Object key) {
+        Group kept = groups.get(group);
+        PlacedLight placed = kept == null ? null : kept.byKey.get(key);
+        if (placed == null) {
+            return waitingFor(kept, key) == null ? LightState.NONE : LightState.WAITING_UNDER_KEY;
+        }
+        return placed.placedAt == frames ? LightState.NEW : Inspection.stateOf(this, placed).state();
+    }
+
+    /** The light waiting under the key that the group's next set by key would continue, or null. */
+    private PlacedLight waitingFor(Group kept, Object key) {
+        if (kept == null) {
+            return null;
+        }
+        PlacedLight waiting = (kept.sharesKeys ? tally(kept.owner).waiting : kept.waiting).get(key);
+        return waiting != null && kept.alike(waiting.group, key) ? waiting : null;
     }
 
     @Override
@@ -684,6 +706,7 @@ public final class LightRegistry implements LightEngine {
         float elapsed = lastFrame < 0 ? 0F : ticksSinceLastFrame(now);
         double previous = lastFrame;
         lastFrame = now;
+        frames++;
         lastView = view;
         lastMaxLights = maxLights;
         lastKinds = kinds;
@@ -752,6 +775,7 @@ public final class LightRegistry implements LightEngine {
             lightGroup(group);
         }
         PlacedLight placed = new PlacedLight(handle, group, light, flashTicks);
+        placed.placedAt = frames;
         inPlay.placed(tally, placed, lastView);
         if (flashTicks > 0) {
             group.flashes.add(placed);

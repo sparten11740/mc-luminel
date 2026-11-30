@@ -6,6 +6,7 @@ import dev.luminel.api.LightGroup;
 import dev.luminel.api.LightHandle;
 import dev.luminel.api.LightOwner;
 import dev.luminel.api.LightPriority;
+import dev.luminel.api.LightState;
 import dev.luminel.api.LightStatus;
 import dev.luminel.api.LitFrame;
 import dev.luminel.api.LitQuads;
@@ -200,6 +201,21 @@ public final class TestLuminel {
             throw new IllegalArgumentException("The group has no light for the key " + key);
         }
         placed.fade = checked(fade);
+        return this;
+    }
+
+    /**
+     * Has the group's light for that key, as its {@code set} by key keeps it, fare in that state as {@code whyFor}
+     * reads it, until it is taken away; otherwise the kit answers {@code DRAWN} where it is shown, {@code NEW} where it
+     * shows at 0, {@code NOT_DRAWABLE} where the status draws it not. From 0.1.0-alpha.24.
+     */
+    public TestLuminel whyFor(LightGroup group, Object key, LightState state) {
+        KeptGroup kept = groups.get(Objects.requireNonNull(group, "group"));
+        Placed placed = kept == null ? null : kept.byKey.get(Objects.requireNonNull(key, "key"));
+        if (placed == null) {
+            throw new IllegalArgumentException("The group has no light for the key " + key);
+        }
+        placed.state = Objects.requireNonNull(state, "state");
         return this;
     }
 
@@ -612,6 +628,25 @@ public final class TestLuminel {
             KeptGroup kept = groups.get(group);
             Placed placed = kept == null ? null : kept.byKey.get(key);
             return placed != null && placed.continuedAt == kept.keyedSets;
+        }
+
+        @Override
+        public LightState whyFor(LightGroup group, Object key) {
+            KeptGroup kept = groups.get(group);
+            Placed placed = kept == null ? null : kept.byKey.get(key);
+            if (placed == null) {
+                Placed waiting = kept == null ? null : scope(kept).get(key);
+                return waiting != null && kept.alike(waiting.group, key) ? LightState.WAITING_UNDER_KEY
+                    : LightState.NONE;
+            }
+            if (placed.state != null) {
+                return placed.state;
+            }
+            LightStatus now = status;
+            if (!now.drawing() || now.maxLights() == 0 || !now.draws(placed.light.getClass())) {
+                return LightState.NOT_DRAWABLE;
+            }
+            return fade(placed) > 0F ? LightState.DRAWN : LightState.NEW;
         }
 
         @Override

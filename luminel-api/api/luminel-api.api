@@ -46,6 +46,7 @@ public final class dev.luminel.api.LightGroup {
   public dev.luminel.api.LightGroup smooth(boolean);
   public dev.luminel.api.LightHandle add(dev.luminel.api.Light);
   public dev.luminel.api.LightOwner owner();
+  public dev.luminel.api.LightState whyFor(java.lang.Object);
   public float shown(int);
   public float shownFor(java.lang.Object);
   public java.lang.String toString();
@@ -90,6 +91,19 @@ public final class dev.luminel.api.LightPriority extends java.lang.Enum<dev.lumi
   public static final dev.luminel.api.LightPriority HIGH;
   public static final dev.luminel.api.LightPriority LOW;
   public static final dev.luminel.api.LightPriority NORMAL;
+}
+
+public final class dev.luminel.api.LightState extends java.lang.Enum<dev.luminel.api.LightState> {
+  public static dev.luminel.api.LightState valueOf(java.lang.String);
+  public static dev.luminel.api.LightState[] values();
+  public static final dev.luminel.api.LightState DRAWN;
+  public static final dev.luminel.api.LightState NEW;
+  public static final dev.luminel.api.LightState NONE;
+  public static final dev.luminel.api.LightState NOT_DRAWABLE;
+  public static final dev.luminel.api.LightState OTHER_LEVEL;
+  public static final dev.luminel.api.LightState PAST_CAP;
+  public static final dev.luminel.api.LightState WAITING_FOR_SHADOW;
+  public static final dev.luminel.api.LightState WAITING_UNDER_KEY;
 }
 
 public final class dev.luminel.api.LightStatus {
@@ -244,6 +258,7 @@ public interface dev.luminel.api.LightEngine {
   public abstract boolean hasLights(dev.luminel.api.LightGroup);
   public abstract boolean removed(dev.luminel.api.LightHandle);
   public abstract dev.luminel.api.Light light(dev.luminel.api.LightHandle);
+  public abstract dev.luminel.api.LightState whyFor(dev.luminel.api.LightGroup, java.lang.Object);
   public abstract dev.luminel.api.LightStatus status();
   public abstract float shown(dev.luminel.api.LightGroup, int);
   public abstract float shown(dev.luminel.api.LightHandle);
