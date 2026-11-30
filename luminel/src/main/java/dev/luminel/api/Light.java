@@ -125,7 +125,9 @@ public abstract sealed class Light permits PointLight, SegmentLight, SpotLight {
      * game light past its reach keeps its own colour, and its full colour ({@link #standingInFor}). Where
      * {@link LightStatus#standIns()} is false, in a group following a pose, aboard one of Sable's ships and for a
      * flash, the game's light is drawn as it was. Changing it is never eased, and a light moved from block to block
-     * more than once a second stands in for nothing until it rests.
+     * more than once a second stands in for nothing until it rests. Moved onto or off a block whose light changed, as
+     * a run lengthened over a block placed in the same tick, it is drawn where it was until the game's terrain shows
+     * that block, a frame or two, so it never runs ahead of the picture.
      */
     public abstract Light standingIn(boolean standsIn);
 

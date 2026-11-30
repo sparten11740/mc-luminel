@@ -347,8 +347,9 @@ public final class LightGroup {
      * Sets whether the group's lights' colour and intensity are eased between client ticks, from the last light set at
      * each index or key in one tick to the last set in the next, so at most a tick behind. On by default, throughout a
      * major version. Place, facing, cone and reach are never eased, added and removed lights still fade, and lights are
-     * ranked at the cap as set. Off, each light is drawn exactly as set from the next frame, for a chase or a strobe.
-     * A light moving between ticks follows a pose ({@link #follow}).
+     * ranked at the cap as set. Off, each light is drawn exactly as set from the next frame, for a chase or a strobe,
+     * or, standing in, once the terrain shows its blocks ({@link Light#standingIn}). A light moving between ticks
+     * follows a pose ({@link #follow}).
      */
     public LightGroup smooth(boolean on) {
         return give(GroupSettings.NONE.smooth(on));
