@@ -1276,8 +1276,14 @@ Older versions (1.20.1) and Forge after 1.20.1 come when asked.
   warm light out there and left none of the new block's to recolour, as when lengthened over an empty cell
   (`stand-in-lengthened`, its light-blue strip: 7.8 to 11.3 luma under the run before and after for that one frame on
   1.21.1 Fabric and 1.21.11 NeoForge); shortened off a block put out in the tick, it read 6.1 to 8.8 over. Held, that
-  frame reads as the run before, within 3.3 of both. Its visibility volume is the one worked out for where it is set, or
-  the last until that is done, as for any light moved.
+  frame reads as the run before, within 3.3 of both. It is held no longer than TerrainShown holds a change: while the
+  block's section has a build in hand begun after it, a second at most, or, with none begun, as for a section out of
+  sight behind the player, until the game begins its builds after it or two frames have passed (`StandInsKeptTest`). Its
+  visibility volume is worked out for where it is set, as for any light moved, on the workers, so a held frame mostly
+  draws the volume it had; one taken back within the frame, or on the second frame 26.x holds (it begins a frame's
+  builds once the frame is drawn), casts that frame's shadows from the stretch as set, only for a light with shadows.
+  Under a shader pack nothing stands in, so `ShaderPackLights` takes the ends as set: such a light lengthened is drawn a
+  frame before the block shows, as any light is, with no game light of its blocks taken out to dip (not played).
 
   A stand-in light of the game's own colour keeps the hue the game's light had (16 November 2026, every tree). The
   lightmap is no sum of block and sky light: on white concrete under the midnight sky (57 59 104) a lamp of level 12
