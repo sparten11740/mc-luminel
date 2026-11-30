@@ -54,6 +54,7 @@ public final class dev.luminel.api.LightGroup {
   public void renew();
   public void set(java.util.List<? extends dev.luminel.api.Light>);
   public void set(java.util.Map<?, ? extends dev.luminel.api.Light>);
+  public void setByPlace(java.util.List<? extends dev.luminel.api.Light>);
 }
 
 public final class dev.luminel.api.LightHandle {
@@ -63,6 +64,13 @@ public final class dev.luminel.api.LightHandle {
   public float shown();
   public void remove();
   public void set(dev.luminel.api.Light);
+}
+
+public final class dev.luminel.api.LightKey {
+  public boolean equals(java.lang.Object);
+  public int hashCode();
+  public java.lang.String toString();
+  public static dev.luminel.api.LightKey at(dev.luminel.api.Light);
 }
 
 public final class dev.luminel.api.LightOwner {

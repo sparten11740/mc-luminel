@@ -4,16 +4,18 @@ import dev.luminel.api.LightEngine.GroupSettings;
 import java.lang.ref.WeakReference;
 import java.util.ArrayList;
 import java.util.Collection;
+import java.util.Collections;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 
 /**
  * Lights a mod keeps together, ranked, moved and taken away as one. Its lights are placed one by one with handles
- * ({@link #add}), all at once by index ({@link #set(List)}) or all at once by key ({@link #set(Map)}), so a mod need
- * keep nothing but the group; {@link #flash} lights one for a moment. Its settings are {@link #priority}, a pose to
- * {@link #follow}, a {@link #lease}, {@link #shadows}, {@link #smooth} and {@link #shareKeys}; clearing a group leaves
- * it in use with its settings.
+ * ({@link #add}), all at once by index ({@link #set(List)}), by key ({@link #set(Map)}) or by where each lies
+ * ({@link #setByPlace}), so a mod need keep nothing but the group; {@link #flash} lights one for a moment. Its
+ * settings are {@link #priority}, a pose to {@link #follow}, a {@link #lease}, {@link #shadows}, {@link #smooth} and
+ * {@link #shareKeys}; clearing a group leaves it in use with its settings.
  *
  * <p>A group may be made, and given settings, on any thread until its first light (or its first {@link #shownFor}), so
  * a field made off the client's main thread may hold {@code owner.group().lease(20)}; clearing or renewing it before
@@ -106,8 +108,8 @@ public final class LightGroup {
      * its light, with its place, fade, stand-in blocks and shadow, taking the new value as {@link LightHandle#set}
      * would, eased while the group is {@link #smooth}; a new key fades in, a key left out is taken away, fading out,
      * and an empty map clears the group. It starts the lease over, as {@link #renew()} does. Keys compare by
-     * {@code equals}, so give values that never change, such as a block's packed position or a record. From
-     * 0.1.0-alpha.23.
+     * {@code equals}, so give values that never change, such as a block's packed position, a record, or where the
+     * light lies ({@link LightKey#at}, as {@link #setByPlace} keys). From 0.1.0-alpha.23.
      *
      * <p>A light taken away, left out here, cleared, or by its owner or lease, stays its key's while it fades out, and
      * at least until the next frame however many ticks pass: setting the key again then, here or, where both
@@ -126,6 +128,28 @@ public final class LightGroup {
         LightEngine engine = placing(byKey.isEmpty() ? Way.CLEAR : Way.KEYED);
         if (engine != null) {
             engine.set(this, byKey);
+        }
+    }
+
+    /**
+     * Makes the group's lights exactly these, each kept by where it lies ({@link LightKey#at}) as {@link #set(Map)}
+     * keeps lights by key, so a light another group sharing keys let go where one of these lies is continued, however
+     * each group worked its place out. Lights lying alike are told apart by their order among themselves, the first
+     * keyed by {@code LightKey.at}. It costs what {@code set(Map)} costs, and a key the first time a light is given. A
+     * null list or light is refused, changing nothing. From 0.1.0-alpha.24.
+     */
+    public void setByPlace(List<? extends Light> lights) {
+        Objects.requireNonNull(lights, "lights");
+        Map<LightKey, Light> byPlace = new HashMap<>(lights.size() * 2);
+        for (Light light : lights) {
+            LightKey key = LightKey.at(Objects.requireNonNull(light, "a light of those given"));
+            while (byPlace.putIfAbsent(key, light) != null) {
+                key = key.next();
+            }
+        }
+        LightEngine engine = placing(byPlace.isEmpty() ? Way.CLEAR : Way.KEYED);
+        if (engine != null) {
+            engine.set(this, Collections.unmodifiableMap(byPlace));
         }
     }
 

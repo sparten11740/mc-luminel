@@ -36,6 +36,8 @@ public abstract sealed class Light permits PointLight, SegmentLight, SpotLight {
     private static final int BRIGHTEST_LEVEL = 15;
 
     private final Shine shine;
+    /** Its key by place once asked ({@link LightKey#at}); a race only works an equal key out twice. */
+    LightKey placeKey;
 
     Light(Shine shine) {
         this.shine = shine;

@@ -11,6 +11,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import dev.luminel.api.Light;
 import dev.luminel.api.LightGroup;
 import dev.luminel.api.LightHandle;
+import dev.luminel.api.LightKey;
 import dev.luminel.api.LightOwner;
 import dev.luminel.api.LightPriority;
 import dev.luminel.api.LuminelApi;
@@ -91,6 +92,30 @@ class KeyedLightsTest {
         assertEquals(0F, from.shownFor(KEY), "a light another group holds is not reported");
         to.set(Map.of(KEY, STRIP));
         assertFalse(to.continued(KEY), "true only for the set that took it");
+    }
+
+    @Test
+    void aStripPassedByPlaceFromOtherCornersTheOtherWayRoundIsTheSameLightEasedNowhere() {
+        LightGroup from = owner.group().shareKeys(true);
+        LightGroup to = owner.group().shareKeys(true);
+        SegmentLight running = SegmentLight.between(4, 64.5, 0.5, 9, 64.5, 0.5).colours(0xFF3030, 0x3030FF).reach(12)
+            .standingIn(true);
+        from.setByPlace(List.of(running));
+        settle();
+        PlacedLight passed = registry.recordOf(from).lights.get(0);
+        int version = registry.standInVersion();
+        from.setByPlace(List.of());
+        SegmentLight otherWay = SegmentLight.between((7 + 2.1) - 0.1, 64.5, 0.5, (3 + 1.1) - 0.1, 64.5, 0.5)
+            .colours(0x3030FF, 0xFF3030).reach(12).standingIn(true);
+        to.setByPlace(List.of(otherWay));
+        assertTrue(to.continued(LightKey.at(otherWay)));
+        assertSame(passed, registry.recordOf(to).lights.get(0));
+        registry.tick();
+        TestEngine.frame(registry, ROOMY, 0.5F);
+        assertEquals(4, passed.x1(), 1e-9, "its first end where it lay");
+        assertEquals(0xFF3030, passed.colour(), "red where red was, nothing eased");
+        assertEquals(0x3030FF, passed.endColour());
+        assertEquals(version, registry.standInVersion(), "the blocks stood in for never changed");
     }
 
     @Test
