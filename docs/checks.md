@@ -5455,3 +5455,28 @@ showing its light once its own section shows it, whatever the sections round it.
 Not played: `stand-in-lengthened` on 26.3 without the fix, so whether its two frames dipped there is not known; 26.1
 and 26.2; Sodium (no swap seen, so a change shows a frame later and the light is held that frame), Iris and Veil; a run
 lengthened by more than one block or across sections; and the consumer's own scenes.
+
+## A run lengthened over two blocks and across a section border, and how long a light is held, 1 Dec 2026
+
+After a consumer's review, `stand-in-lengthened` gained two ways, by key, three rounds each: the strip lengthened over
+two light blocks placed at once (`luminel:light`'s new `placeto`), and over one placed across the section border along
+x nearest the pad's centre, the strip west of it, as every sixteenth block of a run lies. Played first with the
+earlier ways' light blocks left lit, the border way's scene, a few blocks from the pad's centre, read under the centre's
+run and never dipped; each way now clears the scenes before it, and these readings are from then. Without the hold
+(HeldEnds never holding, the rest as the branch), the frame after the change under the lower of the strip before and
+after, and with it the most any frame strayed past either:
+
+| Node | way | without the hold | with it |
+|---|---|---|---|
+| 1.21.11 NeoForge | by two blocks | 11.8, 11.5, 13.3 under | 1.6 over |
+| | across a section border | 6.5, 9.3, 7.8 under | 2.4 over |
+| 1.21.1 Fabric | by two blocks | 14.0, 11.3, 13.7 under | 2.7 over, 1.3 under |
+| | across a section border | 10.4, 9.3, 10.5 under | 0.6 over, 0.4 under |
+
+The earlier four ways read as before both ways (without it 7.8 to 11.6 under, shortened 6.9 to 8.8 over; with it 3.1
+at most), and the watch marked one frame held in each of the 36 rounds with the hold. Two units pin how long a light
+is held (`StandInsKeptTest`): over a lamp lit whose section's build is in hand and never swapped in, every frame until
+TerrainShown's longest wait, a second (63 frames of 16 ms), and let go at it; with no build of the section begun, as
+for one out of sight behind the player, one frame, let go two frames on.
+
+Not played: a run lengthened across a section border along z or y, and over more than two blocks at once.
