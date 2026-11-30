@@ -970,18 +970,21 @@ Older versions (1.20.1) and Forge after 1.20.1 come when asked.
   too. Nearer than 40 blocks every light not aboard a ship takes the grid's light to the bit, so such a frame with no
   light aboard a ship is split at the draw, not by a branch in the shader, which would keep the per-light variant's
   registers in a pass held by how many pixels it keeps at work: the once variant draws the pixels nearer than 39 blocks
-  (`LightBlocks.ONCE_WITHIN`, the grid's 40 less the block's margin the boxes take against the floats' rounding), lets
-  the rest go and marks each pixel it writes with depth 0 in a depth of its own, cleared to 1; then the per-light
-  variant draws where its quad, at 0.75, lies short of the mark, so no pixel is drawn twice or left out, whatever either
-  shader rounds. It is the pixel's distance, as a flat depth would keep the once variant only to about 23 blocks at a
-  16:9 frame's corners at a field of view of 70. At half the resolution both keep pixels into the half target against
-  marks of its size; the fill, few pixels, and the items' target keep the per-light variant. On the consumer's kind of
-  scene, a room, a hall or the floor of strips lit near with two lights in other light 50 blocks off, it takes 0.84 to
-  0.89 of the pass at the dev window on 1.21.11 and 1.21.1, 0.90 to 0.92 at 3400 by 1964 on 1.21.11 and 0.95 to 0.98 on
-  1.21.1, all the once variant over the whole frame saved, the marks costing nothing measured; a frame alike takes 0.96
-  to 0.98 of origin/main's by the branch's shader, why not known. `surfaces` holds a frame split by distance to every
-  frame per light pixel for pixel, with a far patch the once variant draws apart, and fails with the radius at 44 or 60
-  blocks (docs/checks.md, 30 November).
+  (`LightBlocks.ONCE_WITHIN`, the grid's 40 less the block's margin the boxes take against the floats' rounding) and
+  lets the rest go, its quad lying nearer than the rest's (from 1.21.11 at 0.25 in normalised device coordinates against
+  0.5, `SPLIT_NEAR`; on 1.21.1 in the depth range 0.25 to 0.25), so the depth it writes in a depth of its own, cleared
+  to 1, marks each pixel it draws; then the per-light variant draws where its quad lies short of the mark. No pixel is
+  drawn twice or left out, whatever either shader rounds, and no shader writes a depth, which on NVIDIA and AMD usually
+  leaves the coarse depth unknown to the second draw and was untried on 26.2's Vulkan. It is the pixel's distance, as a
+  flat depth would keep the once variant only to about 23 blocks at a 16:9 frame's corners at a field of view of 70. At
+  half the resolution both keep pixels into the half target against marks of its size; the fill, few pixels, and the
+  items' target keep the per-light variant. The status counts a frame split as drawn, not as meant. On the consumer's
+  kind of scene, a room, a hall or the floor of strips lit near with two lights in other light 50 blocks off, it takes
+  0.87 to 0.91 of the pass at the dev window on 1.21.11 and 1.21.1, near all the once variant over the whole frame
+  saves; at 3400 by 1964 0.92 to 0.97 on 1.21.11 and 0.98 to 1.00 on 1.21.1, where the marks and the second draw take
+  back up to a third of a millisecond. A frame alike costs 0.98 to 1.01 of origin/main's pass, A B B A in one client.
+  `surfaces` holds a frame split by distance to every frame per light pixel for pixel, with a far patch the once variant
+  draws apart, and fails with the radius at 44 or 60 blocks (docs/checks.md, 30 November).
 - **A light standing in recolours all of its blocks' game light** (20 November 2026, every tree): what is left of the
   blocks' share was turned to the lights' hue only as far as 8 times each light's falloff, held to 1, which since the
   falloff of 19 November ends about half way to the reach, so past it the leftover came back warm. In a closed hall of
