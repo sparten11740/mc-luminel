@@ -1,4 +1,4 @@
-version 0.1.0-alpha.23
+version 0.1.0-alpha.24
 public final class dev.luminel.testkit.TestLuminel {
   @Deprecated public static java.util.List<dev.luminel.testkit.TestLuminel$Corner> corners(dev.luminel.api.LitFrame);
   @Deprecated public static java.util.List<dev.luminel.testkit.TestLuminel$Corner> overlayCorners(dev.luminel.api.LitFrame);
