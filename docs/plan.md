@@ -1265,6 +1265,20 @@ Older versions (1.20.1) and Forge after 1.20.1 come when asked.
   round a nine by nine room 0.6 ms in one frame; 256 lamps two blocks apart, the cap in one cluster, 7.1 ms over 8
   frames; otherwise 0.01 ms a frame.
 
+  A light standing in follows the picture of its blocks as the textures do (`render/HeldEnds`, 30 November, every tree):
+  moved so that it comes to lie in a block, or lies in one no longer, whose change of the light it gives off that
+  block's own section does not show yet (`StandIns.showsLightOf`, by the rule for a change of light above), it is drawn
+  where it was until the section does, for its light blocks and the second pass's reach alike; the blocks it stands in
+  for are taken at once as above, and a light new, moved within its blocks or not standing in is drawn where set. A
+  consumer extends a run by placing a strip beside it and lengthening the run's light over the new block in the same
+  tick: the new end was drawn from the next frame, a frame before the block's section swapped in, so neither the picture
+  nor the textures held the block's light, and the light, nearer the floor past its new end, took more of the run's own
+  warm light out there and left none of the new block's to recolour, as when lengthened over an empty cell
+  (`stand-in-lengthened`, its light-blue strip: 7.8 to 11.3 luma under the run before and after for that one frame on
+  1.21.1 Fabric and 1.21.11 NeoForge); shortened off a block put out in the tick, it read 6.1 to 8.8 over. Held, that
+  frame reads as the run before, within 3.3 of both. Its visibility volume is the one worked out for where it is set, or
+  the last until that is done, as for any light moved.
+
   A stand-in light of the game's own colour keeps the hue the game's light had (16 November 2026, every tree). The
   lightmap is no sum of block and sky light: on white concrete under the midnight sky (57 59 104) a lamp of level 12
   a block off adds 117 101 54, far warmer than the 164 149 115 it shows in a closed room, as the moon has filled the
