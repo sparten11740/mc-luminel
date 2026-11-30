@@ -92,6 +92,7 @@ final class WatchedFrames implements LuminelClient.FrameWatcher {
             .put("end_colour", String.format("%06x", light.endColour()))
             .put("intensity", (double) light.intensity())
             .put("fade", (double) light.fade())
+            .put("fading", light.fade() < 1F)
             .put("stands_in", light.standInBlocks().length);
     }
 }

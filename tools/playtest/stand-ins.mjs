@@ -1775,9 +1775,10 @@ function easedBetween(rows, from, to) {
 /**
  * How the frames luminel:watch recorded were drawn, each by the shader the next one names: those the strip faded in at
  * by the stand-in shader's fading variant, and those it was whole at by the stand-in shader, with how many were not.
+ * Fading is the watch's own flag, as the backend judges it: the printed fade is rounded, so 0.996 reads as 1.
  */
 function shadersBy(watched) {
-  const drawn = watched.slice(0, -1).map((frame, at) => ({ at, fading: frame.fade < 1, by: watched[at + 1].shader,
+  const drawn = watched.slice(0, -1).map((frame, at) => ({ at, fading: frame.fading, by: watched[at + 1].shader,
     passes: watched[at + 1].lit - frame.lit, fade: frame.fade, lights: frame.lights, tick: frame.tick }));
   const fading = drawn.filter((frame) => frame.fading);
   const settled = drawn.filter((frame) => !frame.fading);

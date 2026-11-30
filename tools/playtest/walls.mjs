@@ -1137,7 +1137,7 @@ function blink(node, centre, at, what, standsIn = false) {
   const replies = mustAll(node, `luminel:status; luminel:watch start ${pos(at)}; ${steps.join("; ")}`);
   const { rows } = must(node, "luminel:watch stop");
   const volumes = replies.filter((reply) => reply.pass !== undefined).map(volumesOf);
-  const held = rows.filter((row) => !row.showed || row.fade < 1);
+  const held = rows.filter((row) => !row.showed || row.fading);
   const plain = standsIn ? rows.filter((row) => row.stands_in === 0).length : 0;
   const remade = volumes.slice(1).every((now, step) => now.made > volumes[step].made);
   const coloured = volumes.slice(1).map((now) => now.coloured);
