@@ -5351,3 +5351,34 @@ fading strip again where the fade got away, the same on both nodes: every one he
 
 Not measured: the GPU's time anywhere but this Mac's, where the per-light draw's early depth test against the marks may
 cost more or less; Fabric and 26.x, timed or played; the consumer's own scenes.
+
+## Lights kept by place, and a segment set the other way round, 30 Nov 2026
+
+A consumer's runs keyed each piece by its ends, rounded to a 64th, put least first, the light turned to match. Luminel
+now keys a light by where it lies (`LightKey`, `setByPlace`), and keeps a segment set the other way round the way it
+lay, its colours with its ends (docs/plan.md 3, lights kept by place, 0.1.0-alpha.24).
+
+`stand-in-keyed` passes its strip by place too: four passes, the second group giving the strip's ends from its far
+corner, the other way round and some coordinates apart in their last bits (`-10.000000000000002`,
+`-59.959999999999994`), each read every frame for 20 ticks against the two settled:
+
+| Node | by key | by place, far corner, other way round | by index |
+|---|---|---|---|
+| 1.21.11 NeoForge | none of 92 to 98 frames off by more than 5, 2.4 at most | none of 99 to 103, 2.0 at most | 16 and 15 of 101 and 99, 46.7 and 50.3 over |
+| 1.21.1 NeoForge with Sable | none of 104 to 107, 1.1 at most | none of 106 and 107, 2.2 at most | 16 of 106 and 107, 48.6 and 49.4 over |
+
+`segment-turned` sets a strip running from red to blue again the other way round in its smooth group, four times, and
+has `luminel:watch` record every frame from each set at its west end. Without the registry keeping a segment's way
+round (the branch with f7c0ec4b reverted), on 1.21.11 NeoForge it failed: 5 or 6 frames of 61 to 78 each round handed
+the west end blue, easing back to red over the tick (`0500fa@0.02 2e00d1@0.18 61009e@0.38 8f0070@0.56 b80047@0.72
+e60019@0.90`). With it, none of 61 to 77 on 1.21.11 NeoForge and on 1.21.1 NeoForge with Sable. The same swap read by
+luma a frame, or by colour a sample a tick, moved the pad by 2 at most, as the red and the blue end light it nearly
+alike in luma and a tick's sample comes late in the tick: those readings held either way, so the check reads what is
+handed.
+
+With it `smooth`, `stand-in-handover` and `stand-in-replaced` held on both nodes, as did `stand-in-keyed`'s switch-dark
+and take-over steps. Readings made from 17:19 to 17:22, while another agent's Gradle build ran, were played again
+after. `SetCostTest`, one group setting 4,096 lights each tick: by record keys from a map built each tick 148 ns and
+220 bytes a light, by place from lights built each tick 73 ns and 204 bytes, by place from lights kept 63 ns and 56.
+
+Not played: Fabric and 26.x, Veil and shader packs, and the consumer's own scenes.
