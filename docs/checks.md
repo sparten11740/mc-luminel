@@ -5182,3 +5182,80 @@ Not measured: Fabric but 26.3, and 26.x but its checks; a GPU other than this Ma
 exactly and so leave more crease pixels to the shorter step; a device that cannot say its subpixel bits, as Vulkan's,
 where 8 are assumed; the scenes of 29 November half against full with the final bound (the strip room's crease scene
 reads as before); the share of the frame half the resolution leaves to the fill.
+
+## A fading frame's surface to the bit, 30 Nov 2026
+
+`surfaces` read one pixel a code apart now and then under the moon, the strip held fading, the surface worked out once
+against for each light (d0433bcb, one of two runs; a6b49960, a smoke). Why, and the fix (docs/plan.md 5). 1.21.11
+NeoForge, this Mac's OpenGL, each client alone behind the shared lock.
+
+Cause. Scratch include files painted in red a byte folded from a value's float bits, so a value a bit apart shows,
+swapped into one client and loaded again (`luminel:packs reload`), `surfaces` played with each. Counts are of the
+check's screenshots, whose filter spreads a pixel to its neighbours; none is none. Pixels apart, the per-light
+variant against the stand-in variant, the strip fading, in the dark at full resolution:
+
+| Painted | apart |
+|---|---|
+| the frame as written | 4,213, and 4,074 and 4,076 in a second turn (under the moon 11,985 and 12,188) |
+| the pixel before the fade's mix; the pixel without the strips (`without`) | 0; 22,394 |
+| the surface after the walk; the re-grow's surface; the sky's part | 0; 0; 0 |
+| the lights' sum after the walk; the re-grow's sum; the base | 0; 99,556; 0 |
+| any frame not fading, under the moon and in the dark | 0 |
+
+Only the fading frame's re-grow of the lights not standing in differs: each such light is multiplied by the surface and
+the headroom, and the compiler rounds that product a bit apart where its loop may write the surface (the per-light
+variant) from where it cannot (the stand-in variant). The surface itself never differs; a build that only kept the
+per-light variant from working it out again in this scene still read 3,636 apart. The fix (6930ad8f): the per-light
+variant works the surface out first as the stand-in variant does, again only for a light whose lightmap texel or ship
+changes it (`surfaceKey`, not the stand-in marks in w), and where none did re-grows by the stand-in variant's own code
+in a loop that never writes it. The same paint read none apart in either fading frame, under the moon or in the dark,
+nor in any other.
+
+Played, `surfaces`, each run eight readings (under the moon and in the dark, still and fading, full and half):
+
+| Build | runs | readings apart |
+|---|---|---|
+| a6b49960, a fresh client each, two turns | 2 | none |
+| the fix (2d299a9c, before the rebase), a fresh client | 6 | none |
+| a6b49960's include file loaded into the fix's client | 6 | none |
+| the fix's include file loaded into a6b49960's client, the second run after the load | 1 | none |
+| the fix, 1.21.1 NeoForge with Sable | 1 | none |
+| the fix rebased on e207fac0 (132512eb), a fresh client | 1 | none |
+
+Main read none apart in its eight runs here: the code apart comes now and then, which the paint shows the cause of and
+these runs cannot. `sky-path` (four readings) and `stand-in-handover` (three rounds) held with the fix.
+
+The fade caught. Placed a tick before the pause, the strip had faded in whole in every first run after a pack reload,
+and on 26.3 Fabric from a fresh client: the fading shader's first compile stalls the frame. `surfaces` now asks the
+status whether the paused frame is drawn fading and places the strip again where not, up to three times (132512eb):
+every run since caught it, the six with main's include file loaded afresh among them. 26.3 not played since.
+
+Cost. The per-light variant timed in one client, a6b49960's include file and the fix's loaded in turn, A B B A at the
+dev window (1708 by 960, shaded at full) and B A A B at 3400 by 1964 (half drawn), each reading 32 s untimed, then 22 s
+timed, vsync off and `maxFps` 260: the floor at reach 6, held to the per-light variant (`luminel:surfaces each`), whose
+pixels all show their lights alike, and the wide mixed pad, which draws by it on its own. The pass, ms:
+
+| 1.21.11 NeoForge | a6b49960 | fix | against |
+|---|---|---|---|
+| 1708 by 960, floor, reach 6 | 9.54, 9.53 | 9.64, 9.67 | 1.013 |
+| 1708 by 960, wide mixed pad | 5.55, 5.63 | 5.47, 5.66 | 0.997 |
+| 3400 by 1964, floor, reach 6 | 11.49, 11.49 | 11.72, 11.67 | 1.017 |
+| 3400 by 1964, wide mixed pad | 7.47, 7.50 | 7.37, 7.42 | 0.988 |
+
+A pixel whose lights show alike pays for the surface worked out before the walk, a seventieth; where lights hang in
+other light it is worked out again less (the key leaves out the stand-in marks), and the pad takes as long or less.
+The stand-in variant, which draws a frame whose lights show alike, is as it was.
+
+The stray settled frame of `stand-in-handover`, in a round of most smokes: a frame by which the watched strip had faded
+in whole, drawn by the fading variant. The variant is chosen (`DepthLights.standInShading`) from the very lights
+`LuminelClient` hands the watcher a few lines before in the same frame, fading where any light placed standing in has
+a fade under 1, a field set once a frame; the take-over plays no part. So such a frame needs another light standing in
+fading then, or the pairing of each frame with the shader the next row names off by a pass. With every row dumped, 9
+rounds played alone (about 56 frames each) and 6 in two plays of the sequence it failed in (`translucent-skip`,
+`glass`, `water`, `pushed-glass`, `translucent-half`, `overlay`, `overlay-flush`, then it; 118 to 123 frames each),
+1.21.11 NeoForge, a6b49960 and the rebased fix: none amiss, every row one light and one pass after the last. Not
+reproduced, so left as it is; a round amiss now names each such frame's lights and the passes since the frame before
+(7aabbbc6), which tells the two apart. Not played on 1.21.1 with Sable.
+
+Not measured: the per-light variant's cost on 1.21.1 or 26.x; the paint on 1.21.1 or 26.x; a pixel past 40 blocks lit
+by lights in different light, which the paint did not cover.
