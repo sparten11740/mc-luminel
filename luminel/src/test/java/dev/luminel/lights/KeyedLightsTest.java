@@ -121,6 +121,23 @@ class KeyedLightsTest {
     }
 
     @Test
+    void aGroupByPlaceWhoseEveryLightMovesEachSetForASecondIsLoggedOnce() {
+        LightGroup moving = owner.group();
+        LightGroup ownKeys = owner.group();
+        LightGroup partly = owner.group();
+        for (int set = 0; set <= LightRegistry.MOVING_SETS; set++) {
+            assertFalse(set > 0 && registry.recordOf(moving).movingLogged, "set " + set);
+            moving.setByPlace(List.of(PointLight.at(set, 0, 0)));
+            ownKeys.set(Map.of(new Piece(set, 0, 0), PointLight.at(set, 0, 0)));
+            partly.setByPlace(List.of(PointLight.at(0, 5, 0), PointLight.at(set, 5, 0)));
+            registry.tick();
+        }
+        assertTrue(registry.recordOf(moving).movingLogged, "a second of sets keeping none of its places");
+        assertFalse(registry.recordOf(ownKeys).movingLogged, "keyed by the mod, who may move them");
+        assertFalse(registry.recordOf(partly).movingLogged, "a place kept");
+    }
+
+    @Test
     void aStripStandingInPassedOnStandsInForTheSameBlocksWithoutAChange() {
         LightGroup from = owner.group().shareKeys(true);
         LightGroup to = owner.group().shareKeys(true);

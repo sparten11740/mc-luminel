@@ -6,6 +6,7 @@ import dev.luminel.api.LightEngine;
 import dev.luminel.api.LightEngine.GroupSettings;
 import dev.luminel.api.LightGroup;
 import dev.luminel.api.LightHandle;
+import dev.luminel.api.LightKey;
 import dev.luminel.api.LightOwner;
 import dev.luminel.api.LightState;
 import dev.luminel.api.LightStatus;
@@ -44,6 +45,8 @@ public final class LightRegistry implements LightEngine {
      * lights are refused, their handles removed, and the log says so once.
      */
     public static final int MOST_KEPT_PER_OWNER = 16 * MOST_LIGHTS_PER_OWNER;
+    /** A second of sets by place in a row keeping none of a group's keys, its lights then taken to move each tick. */
+    static final int MOVING_SETS = 20;
 
     /**
      * Each group given a light or a setting, kept while the mod keeps the group; {@link #lit} keeps a lit group's
@@ -228,9 +231,27 @@ public final class LightRegistry implements LightEngine {
         if (given.size() > found) {
             given.forEach((key, light) -> placeIfNew(kept, key, light, set));
         }
+        noteMoving(kept, found == 0 && held > 0 && !given.isEmpty(), given);
         if (kept.empty()) {
             darken(kept);
         }
+    }
+
+    /**
+     * Counts a group's sets by key in a row that kept none of its keys and gave others; a second of them by place is
+     * logged once for the group, as a light kept by where it lies that moves is a new light each time.
+     */
+    private static void noteMoving(Group group, boolean replaced, Map<?, ? extends Light> given) {
+        group.movedSets = replaced ? group.movedSets + 1 : 0;
+        if (group.movedSets < MOVING_SETS || group.movingLogged
+            || given.keySet().stream().noneMatch(LightKey.class::isInstance)) {
+            return;
+        }
+        group.movingLogged = true;
+        Luminel.LOGGER.warn("{} keeps the lights of its group {} by where they lie (LightKey), and every one has moved"
+            + " each set for a second: a light kept by place that moves is a new light each time, fading out as"
+            + " another fades in. Key a moving light by something of its own, or give it a handle; this is said once"
+            + " for the group.", group.owner.modId(), group.number);
     }
 
     /** Takes away the group's lights that its set by key {@code set} did not give, each waiting under its key. */

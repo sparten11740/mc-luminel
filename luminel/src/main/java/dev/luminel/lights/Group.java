@@ -37,6 +37,9 @@ final class Group {
     final Map<Object, PlacedLight> waiting = new HashMap<>();
     /** How many sets by key it has had, the last of which each light it gave is stamped with. */
     int keyedSets;
+    /** Its sets by key in a row that kept none of its keys and gave others, and whether that has been logged. */
+    int movedSets;
+    boolean movingLogged;
     /** The group's flashes still lit, apart from its lights, as they hold no index among them. */
     final List<PlacedLight> flashes = new ArrayList<>();
     /** Its lights and flashes in play, not set aside ({@link InPlay}), in no order. */

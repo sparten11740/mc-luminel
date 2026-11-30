@@ -9,6 +9,7 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
+import java.util.concurrent.atomic.AtomicBoolean;
 
 /**
  * Lights a mod keeps together, ranked, moved and taken away as one. Its lights are placed one by one with handles
@@ -48,6 +49,8 @@ public final class LightGroup {
     private boolean added;
     private boolean setSome;
     private boolean keyedSome;
+    /** Whether lights lying alike in one set by place have been logged, which is done once for the group. */
+    private final AtomicBoolean alikeLogged = new AtomicBoolean();
 
     /** A group of the owner's, its lights belonging to that level, or to whichever the client is in for null. */
     LightGroup(LightOwner owner, Object level) {
@@ -135,21 +138,36 @@ public final class LightGroup {
      * Makes the group's lights exactly these, each kept by where it lies ({@link LightKey#at}) as {@link #set(Map)}
      * keeps lights by key, so a light another group sharing keys let go where one of these lies is continued, however
      * each group worked its place out. Lights lying alike are told apart by their order among themselves, the first
-     * keyed by {@code LightKey.at}. It costs what {@code set(Map)} costs, and a key the first time a light is given. A
-     * null list or light is refused, changing nothing. From 0.1.0-alpha.24.
+     * keyed by {@code LightKey.at}, and logged once for the group, as two lights at one place light it twice. It costs
+     * what {@code set(Map)} costs, and a key the first time a light is given. A null list or light is refused, changing
+     * nothing. From 0.1.0-alpha.24.
      */
     public void setByPlace(List<? extends Light> lights) {
         Objects.requireNonNull(lights, "lights");
         Map<LightKey, Light> byPlace = new HashMap<>(lights.size() * 2);
+        LightKey alike = null;
         for (Light light : lights) {
             LightKey key = LightKey.at(Objects.requireNonNull(light, "a light of those given"));
             while (byPlace.putIfAbsent(key, light) != null) {
+                alike = alike == null ? key : alike;
                 key = key.next();
             }
+        }
+        if (alike != null) {
+            logAlikeOnce(alike);
         }
         LightEngine engine = placing(byPlace.isEmpty() ? Way.CLEAR : Way.KEYED);
         if (engine != null) {
             engine.set(this, Collections.unmodifiableMap(byPlace));
+        }
+    }
+
+    /** Tells the log, the first time only for the group, that it was set lights lying alike by place. */
+    private void logAlikeOnce(LightKey place) {
+        if (alikeLogged.compareAndSet(false, true)) {
+            LuminelApi.LOG.log(System.Logger.Level.WARNING, owner.modId() + " set a group of its lights by place with"
+                + " two lying alike, at " + place + ": two lights at one place light it as brightly as both, most"
+                + " likely a mistake. Luminel keeps each, told apart by their order; this is said once for the group.");
         }
     }
 

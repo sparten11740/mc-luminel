@@ -9,14 +9,19 @@ import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
 import java.util.Map;
+import java.util.logging.Handler;
+import java.util.logging.LogRecord;
+import java.util.logging.Logger;
+import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 
 /**
  * A group's lights set by where they lie, as the API hands them over: each keyed by {@link LightKey#at}, lights lying
- * alike told apart by their order, a null list or light refused changing nothing, an empty list clearing, and a light
- * let go continued by place where another group gives it from other corners and the other way round.
+ * alike told apart by their order and logged once a group, a null list or light refused changing nothing, an empty
+ * list clearing, and a light let go continued by place where another group gives it from other corners and the other
+ * way round.
  */
 @Tag("startsApi")
 class PlaceKeyedSetTest {
@@ -24,11 +29,36 @@ class PlaceKeyedSetTest {
         .colours(0xFF3030, 0x3030FF).facing(0, 1, 0);
     private static final PointLight LAMP = PointLight.at(0.5, 64.5, 0.5).colour(0xFFAA33);
 
+    /** The API's log as Java's own logging holds it, where no other logging takes the API's. */
+    private static final Logger LOG = Logger.getLogger("luminel");
+
     private TestLuminel luminel;
+    /** The messages logged while a test runs. */
+    private final List<String> logged = new ArrayList<>();
+    private final Handler noting = new Handler() {
+        @Override
+        public void publish(LogRecord record) {
+            logged.add(record.getMessage());
+        }
+
+        @Override
+        public void flush() {
+        }
+
+        @Override
+        public void close() {
+        }
+    };
 
     @BeforeEach
-    void start() {
+    void startAndNoteTheLog() {
         luminel = TestLuminel.start();
+        LOG.addHandler(noting);
+    }
+
+    @AfterEach
+    void stopNoting() {
+        LOG.removeHandler(noting);
     }
 
     @Test
@@ -51,6 +81,13 @@ class PlaceKeyedSetTest {
         assertEquals(3, kept.size(), "both kept: " + kept);
         assertEquals(LAMP, kept.get(LightKey.at(LAMP)), "the first by LightKey.at");
         assertTrue(kept.containsValue(dimmer));
+        group.setByPlace(List.of(LAMP, dimmer));
+        LightGroup other = LuminelApi.owner("mymod").group();
+        other.setByPlace(List.of(STRIP));
+        other.setByPlace(List.of(STRIP, STRIP));
+        assertEquals(2, logged.size(), "once a group, for each group: " + logged);
+        assertTrue(logged.get(0).startsWith("mymod set a group of its lights by place with two lying alike, at "
+            + "LightKey[point 0.5 64.5 0.5]"), logged.get(0));
     }
 
     @Test
