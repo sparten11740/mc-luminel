@@ -215,9 +215,10 @@ final class LuminelStrip {
 
 From 0.1.0-alpha.23, `set(Map)` keeps each light by a key of yours instead of its index. A key given again keeps its
 light whatever order the map comes in, so pieces coming and going around it never move it or fade it; a key left out
-fades out. Groups that `shareKeys(true)` pass lights between them: a key one group drops and another sets in the same
-tick keeps its light, with its fade, the game light it stands in for and its shadow, where a new light would fade in
-over the old one fading out:
+fades out. Groups that `shareKeys(true)` pass lights between them: a key one group drops and another sets before the
+next frame is drawn keeps its light, with its fade, the game light it stands in for and its shadow, where a new light
+would fade in over the old one fading out. Drop and set in the same place, both in your client tick or both at frame
+time: a key dropped at frame time and set at the next tick fades for the frames between.
 
 ```java
 /** A run of light pieces fed by one controller, whose pieces pass to another controller as runs split and join. */
