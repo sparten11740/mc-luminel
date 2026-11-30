@@ -105,6 +105,8 @@ The block entity makes one at its first client tick where `LuminelCheck.lightsIn
   white, and it fades fast: halfway to its reach it keeps about a tenth of its strength, so a wall takes the colour of
   the light nearest it. `standingInFor(14)` replaces the block's own game light of level 14, which would turn the
   light pale (section 9), and reaches as far; for a block that gives none, give `reach(...)` instead.
+- A light standing in takes its brightness from the level, so give it the lamp's full colour: one darkened to match a
+  dim lamp is dimmed twice.
 
 ### Block entities you don't own
 
