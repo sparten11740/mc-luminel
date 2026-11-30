@@ -83,6 +83,36 @@ class SmoothTest {
     }
 
     @Test
+    void aSegmentSetTheOtherWayRoundKeepsItsWayRoundSoNoColourEasesAlongIt() {
+        LightGroup strip = LuminelApi.owner("mymod").group();
+        LightHandle run = strip.add(SegmentLight.between(-2, 0, 1, 2, 0, 1).colours(RED, BLUE));
+        for (int tick = 0; tick < SETTLE_TICKS; tick++) {
+            TestEngine.tickAndFrame(registry, 8);
+        }
+        SegmentLight reversed = SegmentLight.between(2 + 1e-9, 0, 1, -2, 0, 1 - 1e-9).colours(BLUE, RED);
+        run.set(reversed);
+        registry.tick();
+        DrawnLight drawn = drawnSegment(0.5F);
+        assertEquals(-2, drawn.x1(), "its first end where it lay, so its volume still fits");
+        assertEquals(String.format("%06x", RED), String.format("%06x", drawn.colour()), "red where red was");
+        assertEquals(String.format("%06x", BLUE), String.format("%06x", drawn.endColour()), "blue where blue was");
+        assertEquals(reversed, run.light(), "read back as set");
+    }
+
+    @Test
+    void aSegmentWhoseEndsMeetIsKeptAsGiven() {
+        LightGroup strip = LuminelApi.owner("mymod").group();
+        LightHandle run = strip.add(SegmentLight.between(2, 0, 1, 2, 0, 1).colours(RED, BLUE));
+        for (int tick = 0; tick < SETTLE_TICKS; tick++) {
+            TestEngine.tickAndFrame(registry, 8);
+        }
+        run.set(SegmentLight.between(2, 0, 1, 2, 0, 1).colours(BLUE, RED));
+        registry.tick();
+        DrawnLight drawn = drawnSegment(1F);
+        assertEquals(String.format("%06x", BLUE), String.format("%06x", drawn.colour()), "a tie keeps it as given");
+    }
+
+    @Test
     void aLightsPlaceAndReachAreDrawnAsSetFromTheNextFrame() {
         lamps.set(List.of(PointLight.at(5, 0, 0).colour(BLUE).reach(3)));
         DrawnLight drawn = frame(0.5F);
@@ -152,9 +182,9 @@ class SmoothTest {
         assertDrawn(BLUE, 0.5F, frame(0F), "the next frame, no tick passed");
     }
 
-    /** The segment drawn at that partial tick, seen from the origin. */
+    /** The segment drawn at that partial tick, seen from the origin: the light not at the lamp's place. */
     private DrawnLight drawnSegment(float partialTick) {
-        return TestEngine.frame(registry, 8, partialTick).stream().filter(light -> light.x1() != light.x2())
+        return TestEngine.frame(registry, 8, partialTick).stream().filter(light -> light.z1() != 0)
             .findFirst().orElseThrow();
     }
 

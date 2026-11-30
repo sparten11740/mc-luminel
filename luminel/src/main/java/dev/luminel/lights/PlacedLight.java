@@ -62,6 +62,9 @@ final class PlacedLight implements DrawnLight {
     private LightKind kind;
     /** The two ends in the group's own coordinates (the world's, unless it follows a pose): x, y, z, then x, y, z. */
     private final double[] local = new double[6];
+    /** The ends of the light as last set, in its order, and whether {@link #local} holds them the other way round. */
+    private final double[] given = new double[6];
+    private boolean turned;
     /** The cone round its facing: inner and outer angles, in radians. */
     private float coneInner;
     private float coneOuter;
@@ -151,16 +154,48 @@ final class PlacedLight implements DrawnLight {
         return !steady();
     }
 
-    /** Takes the light as last set, with its ends and cone. */
-    private void take(Light given) {
-        light = given;
-        kind = LightKind.of(given);
+    /**
+     * Takes the light as last set, with its ends and cone. A segment whose ends lie nearer its last ends swapped is
+     * kept the way it lay, its colours with them, the same light; a tie, as ends meeting give, keeps it as given.
+     */
+    private void take(Light set) {
+        boolean first = kind == null;
+        light = set;
+        kind = LightKind.of(set);
         double wasX = middleX();
         double wasZ = middleZ();
-        kind.ends(given, local);
+        kind.ends(set, given);
+        turned = !first && kind == LightKind.SEGMENT && nearerSwapped(given, local);
+        for (int at = 0; at < local.length; at++) {
+            local[at] = given[turned ? (at + 3) % local.length : at];
+        }
         plotGridAsked &= wasX == middleX() && wasZ == middleZ();
-        coneInner = kind.coneInner(given);
-        coneOuter = kind.coneOuter(given);
+        coneInner = kind.coneInner(set);
+        coneOuter = kind.coneOuter(set);
+    }
+
+    /** Whether two ends lie nearer two others swapped than in order, by the sum of the square distances. */
+    private static boolean nearerSwapped(double[] ends, double[] others) {
+        double inOrder = 0;
+        double swapped = 0;
+        for (int axis = 0; axis < 3; axis++) {
+            inOrder += square(ends[axis] - others[axis]) + square(ends[axis + 3] - others[axis + 3]);
+            swapped += square(ends[axis] - others[axis + 3]) + square(ends[axis + 3] - others[axis]);
+        }
+        return swapped < inOrder;
+    }
+
+    private static double square(double value) {
+        return value * value;
+    }
+
+    /** The colour at its first end as kept, and at its second, of the light as last set. */
+    private int firstColour() {
+        return turned ? kind.endColour(light) : light.colour();
+    }
+
+    private int secondColour() {
+        return turned ? light.colour() : kind.endColour(light);
     }
 
     /** A client tick in a smooth group: the latest keyframe becomes the one before, the light as set the latest. */
@@ -168,16 +203,15 @@ final class PlacedLight implements DrawnLight {
         fromColour = toColour;
         fromEndColour = toEndColour;
         fromIntensity = toIntensity;
-        toColour = light.colour();
-        toEndColour = kind.endColour(light);
+        toColour = firstColour();
+        toEndColour = secondColour();
         toIntensity = light.intensity();
     }
 
     /** Whether its keyframes are both the colours and intensity as last set, so a keyframe would change nothing. */
     boolean steady() {
-        return fromColour == toColour && toColour == light.colour() && fromEndColour == toEndColour
-            && toEndColour == kind.endColour(light) && fromIntensity == toIntensity
-            && toIntensity == light.intensity();
+        return fromColour == toColour && toColour == firstColour() && fromEndColour == toEndColour
+            && toEndColour == secondColour() && fromIntensity == toIntensity && toIntensity == light.intensity();
     }
 
     /**
@@ -201,8 +235,8 @@ final class PlacedLight implements DrawnLight {
 
     /** Draws the colours and intensity as last set from now on, with nothing to ease from, as out of a smooth group. */
     void snap() {
-        fromColour = toColour = colour = light.colour();
-        fromEndColour = toEndColour = endColour = kind.endColour(light);
+        fromColour = toColour = colour = firstColour();
+        fromEndColour = toEndColour = endColour = secondColour();
         fromIntensity = toIntensity = intensity = light.intensity();
     }
 
