@@ -251,8 +251,8 @@ final class LuminelRun {
 - Keys compare by `equals`, so give values that never change: `asLong()` of a block position, or a record of your
   own. A `BlockPos` you hold may be a mutable one.
 - A light dropped waits under its key while it fades out, and at least until the next frame however many ticks the
-  game catches up, so the group gaining it may set it later in the same tick or a tick after. Have the losing group
-  drop it first: a key set while another group still holds it gets a light of its own, and the two cross as the old
+  game catches up. Set before that frame it is kept whole; set a tick later it is still continued, faded by the
+  frames between. Have the losing group drop it first: a key set while another group still holds it gets a light of its own, and the two cross as the old
   one fades, unless they lie exactly alike.
 - Ask by key: `shownFor(key)` and `drawnFor(key)`; by index a keyed group answers 0. In a group sharing keys,
   `shownFor` also sees a light another group dropped until this one takes it, so your glow at `1 - shownFor` meets it.
