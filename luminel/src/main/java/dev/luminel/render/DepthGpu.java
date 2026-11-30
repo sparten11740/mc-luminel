@@ -119,6 +119,9 @@ public interface DepthGpu {
     /** Whether the depth buffer holds clip-space depth as it is, from 0 to 1, rather than moved there from -1..1. */
     boolean depthZeroToOne();
 
+    /** The GPU's subpixel bits and depth format as far as its device says them, read as the first frame is readied. */
+    GpuFacts facts();
+
     /**
      * The projection the level is drawn through this frame, view bobbing and the screen's effects in it, by which the
      * lights wholly past the screen's sides are left out; null where the version cannot say.

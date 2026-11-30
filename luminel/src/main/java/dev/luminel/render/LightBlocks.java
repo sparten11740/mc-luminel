@@ -23,10 +23,10 @@ public final class LightBlocks {
     /**
      * The frame's block in bytes: a vec2 (8), three ints and a float (4 each), padded to a vec4's boundary (32), a
      * mat4 (64), a vec3 and a float (16), a vec3 and a float (16), the tiles' three rows of four
-     * ({@link TiledLights#writeFrame}), the mask's row of four ints, and the bins' rows with the lights standing in
-     * ({@link TiledLights#writeBins}).
+     * ({@link TiledLights#writeFrame}), the mask's row of four ints, the bins' rows with the lights standing in
+     * ({@link TiledLights#writeBins}), and the plane bound's row (16).
      */
-    public static final int FRAME_BYTES = 192 + TiledLights.BINS_BYTES;
+    public static final int FRAME_BYTES = 192 + TiledLights.BINS_BYTES + 16;
     /** One light in the lights' block in bytes: four vec4s (each end, the colour, the facing). */
     public static final int LIGHT_BYTES = 64;
     /** Where a light's reach lies in its four vec4s, in bytes: its first end's w, which the shader reaches by. */
@@ -204,11 +204,12 @@ public final class LightBlocks {
      * the entries' ({@link VisibilityVolumes#entryBits}), the mask's place in the volumes' texture), the
      * inverse of {@code modelView}, (the camera's place in its block, the down face's shade), (the camera's block
      * modulo the {@link GameLightGrid}'s edge, the up face's shade), then the tiles ({@link TiledLights#writeFrame}),
-     * the mask's row, as {@code entries} last ordered the lights, and the bins ({@link TiledLights#writeBins}).
+     * the mask's row, as {@code entries} last ordered the lights, the bins ({@link TiledLights#writeBins}), and
+     * ({@code planeSnap}, as {@link GpuFacts#planeSnap}, three unused ints).
      */
     public void writeFrame(ByteBuffer into, int width, int height, int count, boolean depthZeroToOne,
         float farDepth, boolean shadows, int scene, Matrix4fc modelView, Vec3 camera, float faceShadeDown,
-        float faceShadeUp, TiledLights tiled, ShadowEntries entries) {
+        float faceShadeUp, TiledLights tiled, ShadowEntries entries, float planeSnap) {
         into.putFloat(width).putFloat(height).putInt(count).putInt(depthZeroToOne ? 1 : 0).putFloat(farDepth);
         into.putInt(shadows ? 1 : 0).putInt(scene).putInt(entries.maskPlace());
         modelView.invert(viewToWorld);
@@ -223,6 +224,7 @@ public final class LightBlocks {
         tiled.writeFrame(into);
         entries.writeMask(into);
         tiled.writeBins(into);
+        into.putFloat(planeSnap).putInt(0).putInt(0).putInt(0);
     }
 
     /** A camera coordinate's block modulo the edge of the game light grid's window, from 0 up. */

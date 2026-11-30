@@ -58,12 +58,15 @@ class LightBlocksTest {
 
     /** Shadows' entries that write nothing and keep no mask. */
     private static final LightBlocks.ShadowEntries NO_MASK = (into, light) -> { };
+    /** The plane bound's snap of a GPU snapping corners to a 256th of a pixel. */
+    private static final float SNAP = GpuFacts.read(8, "24 bits").planeSnap();
 
     private final LightBlocks blocks = new LightBlocks();
 
     @Test
     void theBlocksAreTheSizesTheShaderDeclares() {
-        assertEquals(192 + 16 + 32 * 32 + 32, LightBlocks.FRAME_BYTES, "with the bins and the lights standing in");
+        assertEquals(192 + 16 + 32 * 32 + 32 + 16, LightBlocks.FRAME_BYTES,
+            "with the bins, the lights standing in and the plane bound's row");
         assertEquals(64, LightBlocks.LIGHT_BYTES);
         assertEquals(16 * 1024, LightBlocks.LIGHTS_BYTES);
         assertEquals(32, LightBlocks.QUAD_BYTES);
@@ -78,7 +81,7 @@ class LightBlocksTest {
         ByteBuffer block = buffer(LightBlocks.FRAME_BYTES);
         int scene = LightBlocks.SCENE_FOGGED | LightBlocks.SCENE_MARKED;
         blocks.writeFrame(block, 1920, 1080, 7, true, 0F, true, scene, VIEW, CAMERA, 0.5F, 1F, new TiledLights(),
-            NO_MASK);
+            NO_MASK, SNAP);
         assertEquals(LightBlocks.FRAME_BYTES, block.position());
         assertEquals(1920F, block.getFloat(0));
         assertEquals(1080F, block.getFloat(4));
@@ -88,18 +91,19 @@ class LightBlocksTest {
         assertEquals(1, block.getInt(20), "a light of the frame has shadows");
         assertEquals(scene, block.getInt(24), "the game's fog lies over the scene, and marked particles");
         blocks.writeFrame(block.clear(), 1920, 1080, 7, false, 1F, false, 0, VIEW, CAMERA, 0.5F, 1F,
-            new TiledLights(), NO_MASK);
+            new TiledLights(), NO_MASK, SNAP);
         assertEquals(0, block.getInt(12));
         assertEquals(1F, block.getFloat(16));
         assertEquals(0, block.getInt(20), "none has");
         assertEquals(0, block.getInt(24), "a shader pack fogs it its own way, and no particle is marked");
+        assertEquals(SNAP, block.getFloat(LightBlocks.FRAME_BYTES - 16), "the plane bound's row, last");
     }
 
     @Test
     void theFrameBlockTakesViewSpaceBackToTheWorldFromTheCamerasBlock() {
         ByteBuffer block = buffer(LightBlocks.FRAME_BYTES);
         blocks.writeFrame(block, 1920, 1080, 7, false, 1F, false, 0, VIEW, CAMERA, 0.5F, 1F,
-            new TiledLights(), NO_MASK);
+            new TiledLights(), NO_MASK, SNAP);
         Matrix4f viewToWorld = matrixAt(block, 32);
         Vector3f seen = VIEW.transformPosition(new Vector3f(2, 1, -4));
         assertVec(new Vector3f(2, 1, -4), viewToWorld.transformPosition(seen), "back to the world from the camera");
@@ -110,7 +114,7 @@ class LightBlocksTest {
     void theFrameBlockPlacesTheCameraInTheGameLightGridAndShadesFaces() {
         ByteBuffer block = buffer(LightBlocks.FRAME_BYTES);
         blocks.writeFrame(block, 1920, 1080, 7, false, 1F, false, 0, VIEW, CAMERA, 0.9F, 0.8F,
-            new TiledLights(), NO_MASK);
+            new TiledLights(), NO_MASK, SNAP);
         assertEquals(0.9F, block.getFloat(108), "facing down, beside where in its block the camera is");
         assertVec(new Vector3f(0F, 64F, 124F), block, 112);
         assertEquals(0.8F, block.getFloat(124), "facing up, beside the camera's block in the grid");
@@ -621,7 +625,8 @@ class LightBlocksTest {
         tiled.writeQuad(quad);
         assertEquals(1F, quad.getFloat(20), "a light round the camera has the quad cover the whole screen");
         ByteBuffer frame = buffer(LightBlocks.FRAME_BYTES);
-        blocks.writeFrame(frame, 1920, 1080, 3, false, 1F, false, 0, VIEW, CAMERA, 0.5F, 1F, tiled, NO_MASK);
+        blocks.writeFrame(frame, 1920, 1080, 3, false, 1F, false, 0, VIEW, CAMERA, 0.5F, 1F, tiled, NO_MASK,
+            SNAP);
         assertEquals(LightBlocks.FRAME_BYTES, frame.position());
         assertEquals(2, frame.getInt(168), "how many lights reach round the camera");
     }

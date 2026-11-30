@@ -2149,20 +2149,29 @@ Older versions (1.20.1) and Forge after 1.20.1 come when asked.
   pixel's plane. The bound is 6 steps of a 24-bit depth and a 128th of the depth's slope a pixel, the smaller step
   either side across and up summed: 2 for the reads, rounded on a grid of 2 steps as this Mac's depth is (exactly
   rounded reads miss by 1 at most); 4 for the depth at the corners of the quads the three pixels lie in, each worked out
-  in single precision up to a step out, four times over across three quads; and for corners snapped to a 256th of a
-  pixel, which put a quad's plane up to a 512th of a pixel's slope off, again four times over. Painted on a floor at eye
-  height out to the horizon and a wall seen 75 degrees off its face, at 1708 by 960 and 3400 by 1964, on 1.21.11 and on
-  26.3's reversed depth, a plane's misses came in rows along the blocks' edges and grew with the slope (256 to 1,100
-  steps a pixel there, near the same at any distance for a floor seen from one height) to 10 steps at most; none passed
-  the bound, the closest 0.7 steps under it, where 0.1 to 9% of a plane's pixels passed a flat 2. The depth runs on
-  unbroken across a crease, so the shorter step often crossed it and the pixel took a blend of both faces, taken for no
-  axis: a line a pixel wide along every crease, brighter where a strip lights the seam along its bisector, darker in the
-  strip room. Painted at 1708 by 960, 0.21 to 0.38% of the frame in five lit scenes were such pixels, 0.006% at most
-  since: the bound leaves a crease pixel to the shorter step where the other face's plane passes within it, 0.7 to 2.4%
-  of crease pixels in the lit rooms and steps on 1.21.11 (a flat 2 left 1.3 to 2.1%, more of them where their own side
-  missed past it) and 3 to 5% in the rooms on 26.3 (0.8 to 2.3%). A floor at a graze draws the same bytes, a light's own
-  block's faces are as before, half against full stays within its bar, and the pass costs 0 to 0.08 ms more at the dev
-  window and 0 to 0.19 at 3400 by 1964 (docs/checks.md, 29 and 30 November; `seam` holds the far seam across a room).
+  in single precision up to a step out, four times over across three quads; and for corners snapped to the GPU's
+  subpixel steps, 2^-bits of a pixel, which put a quad's plane up to half a step's share of the slope off, again four
+  times over: 4/2^(bits+1) of the slope, a 128th for the 8 bits nearly every GPU has. The bits are read once from OpenGL
+  (`GL_SUBPIXEL_BITS`, render.DeviceFacts) and handed to the shader in the frame's block. Where a device cannot be
+  asked, as Vulkan's from 26.2, or its driver says only OpenGL's least, 4, 8 are assumed: the game's OpenGL 3.2 runs on
+  Direct3D 10 hardware, held to 8 bits, so a driver saying 4 quotes the floor and says no more than one that cannot be
+  asked, and either error of the bound only hands crease pixels back to the shorter step. This Mac's OpenGL says 4, and
+  its planes miss no more than corners snapped to a 256th of a pixel would; taken at 4, the slope's share would be an
+  eighth, leaving 1.5 to 3.6% of the painted crease pixels to the shorter step on 1.21.11 against 0.7 to 2.3%. `/luminel
+  status` says the bits taken, the driver's own where they were not, and the depth's format on a line of its own (`GPU:
+  subpixel bits 8, assumed (driver says 4); depth 32 bits, float`). Painted on a floor at eye height out to the horizon
+  and a wall seen 75 degrees off its face, at 1708 by 960 and 3400 by 1964, on 1.21.11 and on 26.3's reversed depth, a
+  plane's misses came in rows along the blocks' edges and grew with the slope (256 to 1,100 steps a pixel there, near
+  the same at any distance for a floor seen from one height) to 10 steps at most; none passed the bound, the closest 0.7
+  steps under it, where 0.1 to 9% of a plane's pixels passed a flat 2. The depth runs on unbroken across a crease, so
+  the shorter step often crossed it and the pixel took a blend of both faces, taken for no axis: a line a pixel wide
+  along every crease, brighter where a strip lights the seam along its bisector, darker in the strip room. Painted at
+  1708 by 960, 0.21 to 0.38% of the frame in five lit scenes were such pixels, 0.006% at most since: the bound leaves a
+  crease pixel to the shorter step where the other face's plane passes within it, 0.7 to 2.4% of crease pixels in the
+  lit rooms and steps on 1.21.11 (a flat 2 left 1.3 to 2.1%, more of them where their own side missed past it) and 3 to
+  5% in the rooms on 26.3 (0.8 to 2.3%). A floor at a graze draws the same bytes, a light's own block's faces are as
+  before, half against full stays within its bar, and the pass costs 0 to 0.08 ms more at the dev window and 0 to 0.19
+  at 3400 by 1964 (docs/checks.md, 29 and 30 November; `seam` holds the far seam across a room).
 - **Cost**: screen-space light volumes, on every tree. The CPU works out the part of the screen each light reaches as
   a rectangle of view-space slopes (`render.LightVolume`: the tangent planes through the eye of the sphere round each
   end of its stretch, a quarter block wider for the view bobbing), set up at the farthest depth the light reaches; the

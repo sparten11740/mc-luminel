@@ -39,7 +39,9 @@ class DriverQuestionsTest {
         // run, target: on macOS while read.
         "TimerWakeUp.java", Set.of("run", "target"),
         // As the main depth texture's id changes.
-        "VeilLights.java", Set.of("depthFormat"));
+        "VeilLights.java", Set.of("depthFormat"),
+        // Once a session, as the GPU's facts are first asked for.
+        "DeviceFacts.java", Set.of("read"));
 
     @Test
     void theDriverIsAskedOnlyWhereItMayBe() throws IOException {

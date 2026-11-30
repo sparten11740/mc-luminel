@@ -336,6 +336,7 @@ public final class LuminelCommand<S> {
         }
         feedback.success(context.getSource(), Component.literal("Game light changes taken: "
             + client.depthLights().terrainSummary()));
+        feedback.success(context.getSource(), Component.literal("GPU: " + client.depthLights().gpuSummary()));
         if (client.activeBackend() == client.depthLights()) {
             feedback.success(context.getSource(), Component.literal("Frames by light shader since the last status: "
                 + shadings.take()));

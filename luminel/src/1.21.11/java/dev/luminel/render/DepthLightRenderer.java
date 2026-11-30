@@ -90,7 +90,7 @@ public final class DepthLightRenderer implements DepthGpu {
     /** The game's uniform block of the model-view matrix, as its shaders name it. */
     private static final String TRANSFORMS_UNIFORM = "DynamicTransforms";
     /** The name the game gives its OpenGL device from 26.2, which may be Vulkan's instead. */
-    private static final String OPEN_GL = "OpenGL";
+    static final String OPEN_GL = "OpenGL";
     //? if <26.2 {
     /** What the half target is cleared to before each frame, as ARGB: no light, and a code of 0 for no pixel kept. */
     static final int NOTHING_KEPT = 0;
@@ -135,6 +135,8 @@ public final class DepthLightRenderer implements DepthGpu {
     private boolean halfRefused;
     /** One texel every sampler a pass declares unread is bound to, so none points at a live target; null until made. */
     private Rgba8 unreadTexture;
+    /** The GPU's facts ({@link DeviceFacts}), read as the first frame is readied; null until then. */
+    private GpuFacts facts;
     /** The driver's texture barrier ({@link TextureBarrier}), looked up as the scene is first readied, or null. */
     private Runnable textureBarrier;
     private boolean barrierLookedUp;
@@ -249,6 +251,11 @@ public final class DepthLightRenderer implements DepthGpu {
         /*return 0F;*/
     }
 
+    @Override
+    public GpuFacts facts() {
+        return facts;
+    }
+
     /** As the loader's mixin hands it over ({@link LevelProjection}), the game keeping it on the GPU alone. */
     @Override
     public Matrix4fc levelProjection() {
@@ -271,6 +278,9 @@ public final class DepthLightRenderer implements DepthGpu {
         if (target.getColorTextureView() == null || target.getDepthTextureView() == null
             || RenderSystem.getProjectionMatrixBuffer() == null || RenderSystem.getShaderFog() == null) {
             return false;
+        }
+        if (facts == null) {
+            facts = DeviceFacts.read(target);
         }
         //? if >=26.2 {
         /*if (target.getColorTexture().getFormat() != LightPipelines.TARGET_FORMAT) {

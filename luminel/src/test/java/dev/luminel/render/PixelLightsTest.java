@@ -197,7 +197,7 @@ class PixelLightsTest {
             light -> 0, light -> ((World) light).standsIn() ? STANDING_IN : -1, tiled, screen);
         ByteBuffer frame = buffer(LightBlocks.FRAME_BYTES);
         blocks.writeFrame(frame, 1920, 1080, count, false, 1F, false, 0, VIEW, CAMERA, 0.5F, 1F, tiled,
-            (into, light) -> { });
+            (into, light) -> { }, GpuFacts.assumed("24 bits").planeSnap());
         ByteBuffer texels = ByteBuffer.allocateDirect(TiledLights.BYTES).order(ByteOrder.LITTLE_ENDIAN);
         tiled.writeTexture(texels);
         return new Frame(lightsBlock, count, frame, texels);

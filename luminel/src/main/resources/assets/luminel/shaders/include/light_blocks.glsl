@@ -4,7 +4,7 @@
 // LUMINEL_SHIP_SHADOWS with MAX_SHIP_SHADOWS where a version reads Sable's ships' shadows.
 
 // Rows of four ints in the frame's block, in a light's shadow entry and in a ship entry.
-#define FRAME_ROWS 79
+#define FRAME_ROWS 80
 #define SHADOW_ROWS 3
 #define SHIP_SHADOW_ROWS 6
 
@@ -41,7 +41,8 @@ layout(std140) uniform LuminelFrame {
     // 10 the tiles' columns and rows, the lights reaching round the camera and the words a tile's set takes (ints);
     // 11 the mask's window's least block from the camera's block and the lights whose bits hold good (ints); 12 the
     // depth bins' scale (floats) and the last bin (int); 13-76 each bin's set of lights; 77-78 the set of the lights
-    // standing in (render.TiledLights.writeBins).
+    // standing in (render.TiledLights.writeBins); 79 how far a plane's depths may miss a straight line for each step
+    // of their slope (float, render.GpuFacts.planeSnap).
     ivec4 Frame[FRAME_ROWS];
 };
 

@@ -518,7 +518,7 @@ public final class DepthLights implements Backend {
             | volumes.entryBits();
         blocks.writeFrame(frameBlock.clear(), frame.target().width, frame.target().height, count,
             gpu.depthZeroToOne(), gpu.farDepth(), frame.shadows(), scene, frame.modelView(), frame.cameraPos(),
-            faceShade(false), faceShade(true), tiled, volumes);
+            faceShade(false), faceShade(true), tiled, volumes, gpu.facts().planeSnap());
         tiled.writeQuad(quadBlock.clear());
         gpu.write(Block.FRAME, frameBlock.flip());
         gpu.write(Block.LIGHTS, lightsBlock.flip());
@@ -622,6 +622,12 @@ public final class DepthLights implements Backend {
 
     private DepthGpu.Texture gridTexture(String label) {
         return gpu.texture(label, GameLightGrid.TEXTURE_WIDTH, GameLightGrid.TEXTURE_HEIGHT, false);
+    }
+
+    /** The GPU's subpixel bits and depth format ({@link GpuFacts#said}), for the status, once a frame is readied. */
+    public String gpuSummary() {
+        GpuFacts facts = gpu.facts();
+        return facts == null ? "not read yet, no frame readied" : facts.said();
     }
 
     /**

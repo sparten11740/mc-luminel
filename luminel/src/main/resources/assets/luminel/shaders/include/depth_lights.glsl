@@ -173,6 +173,12 @@ float planeRounding() {
     return LUMINEL_PLANE_ROUNDING / steps;
 }
 
+// How far a plane's depths may miss a straight line for each step their depth slopes a pixel, across and up summed,
+// by how finely the GPU snaps a quad's corners (render.GpuFacts.planeSnap).
+float planeSnap() {
+    return intBitsToFloat(Frame[79].x);
+}
+
 // The normal of the surface at a pixel, its depth as the buffer holds it, from its neighbours' positions, each step on
 // the side continuing its plane (luminelPlaneStep) within the bound a plane's depths keep there, which grows with its
 // slope, the smaller step either side across and up; a neighbour off the screen is taken as the mirror of the one
@@ -201,7 +207,7 @@ vec3 normalAt(ivec2 pixel, float depth, vec3 position) {
     }
     float read = readDepth(depth);
     float slope = min(abs(read - across.y), abs(across.z - read)) + min(abs(read - up.y), abs(up.z - read));
-    float bound = planeRounding() + slope * LUMINEL_PLANE_SNAP;
+    float bound = planeRounding() + slope * planeSnap();
     return luminelNormal(position, luminelPlaneStep(position, left, right, read, across, bound),
         luminelPlaneStep(position, below, above, read, up, bound));
 }

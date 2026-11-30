@@ -5165,7 +5165,20 @@ and 55. Two of `surfaces`' readings on 26.3 failed, a light fading in under the 
 pixels apart, but the frame drawn by the settled stand-in shader, not the fading one, the fade not caught; that part of
 `surfaces` was never played on 26.x before, and the normal does not pick the shader.
 
-Not measured: Fabric but 26.3, and 26.x but its checks; a GPU other than this Mac's, whose corners may snap more
-coarsely than a 256th of a pixel or whose depth may be worked out less exactly, and so leave more crease pixels to the
-shorter step; the scenes of 29 November half against full with the final bound (the strip room's crease scene reads as
-before); the share of the frame half the resolution leaves to the fill.
+The subpixel bits, 30 November. Read from OpenGL as the first frame is readied (docs/plan.md, Normals), this Mac's
+driver says 4, OpenGL's least, on 1.21.11 NeoForge, 1.21.1 NeoForge with Sable and 26.3 Fabric on OpenGL's device,
+though its planes miss no more than corners snapped to a 256th of a pixel would (above). Taken at 4, the bound would be
+6 steps and an eighth of the slope: of the crease pixels the old rule blended, as painted above, it would leave 1.5 to
+3.6% to the shorter step in the strip room, the cove and the steps on 1.21.11 (0.7 to 2.3% at 8 bits) and 3.9 to 6.5% in
+the rooms on 26.3 (2.9 to 5.3%). So a reading of 4 is taken as saying nothing, and 8 are assumed. Played taking 4 as
+said: `seam` (80 against 88 and 79), `hatching` (every normal rebuilt 3.41% and 3.70% of the middle) and `quiet` held on
+1.21.11, `seam` and `quiet` on 1.21.1 with Sable (80 against 88 and 79) and on 26.3 (53 against 71 and 55); the status
+said `GPU: subpixel bits 4; depth 32 bits, float` on 1.21.1, `depth format D32_FLOAT` on 26.3 and `depth unknown` on
+1.21.11, whose dev run wraps every texture for NeoForge's validation (it names the game's format there now). Played
+taking 4 as saying nothing, on 1.21.11: `seam` (80 against 88 and 79) and `quiet` held, and the status said `GPU:
+subpixel bits 8, assumed (driver says 4); depth format DEPTH32`.
+
+Not measured: Fabric but 26.3, and 26.x but its checks; a GPU other than this Mac's, whose depth may be worked out less
+exactly and so leave more crease pixels to the shorter step; a device that cannot say its subpixel bits, as Vulkan's,
+where 8 are assumed; the scenes of 29 November half against full with the final bound (the strip room's crease scene
+reads as before); the share of the frame half the resolution leaves to the fill.

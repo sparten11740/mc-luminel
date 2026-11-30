@@ -54,6 +54,8 @@ public final class DepthLightRenderer implements DepthGpu {
     private final PassClock translucentTimer = new GlPassTimer(PassTimes.TRANSLUCENTS, wakeUp);
     /** The GL uniform buffer of each block, by its ordinal, made as it is first written; 0 until then. */
     private final int[] uniforms = new int[Block.values().length];
+    /** The GPU's facts ({@link DeviceFacts}), read as the first frame is readied; null until then. */
+    private GpuFacts facts;
     /** The vertex array the quad is drawn with, holding no vertices; 0 until first drawn. */
     private int noVertices;
     /** The framebuffer drawn into, holding only the main colour texture; 0 until first drawn. */
@@ -147,6 +149,11 @@ public final class DepthLightRenderer implements DepthGpu {
         return false;
     }
 
+    @Override
+    public GpuFacts facts() {
+        return facts;
+    }
+
     /** The game's own while it draws the level, which is when the lights are drawn. */
     @Override
     public Matrix4fc levelProjection() {
@@ -157,9 +164,14 @@ public final class DepthLightRenderer implements DepthGpu {
     @Override
     public boolean ready(Frame frame) {
         momentBound = GlStateManager.getBoundFramebuffer();
-        return LightShaders.firstPass(DepthGpu.Shading.PLAIN, DepthGpu.VolumeRead.PLAIN) != null
-            && frame.target().useDepth
-            && attach(frame.target());
+        if (LightShaders.firstPass(DepthGpu.Shading.PLAIN, DepthGpu.VolumeRead.PLAIN) == null
+            || !frame.target().useDepth) {
+            return false;
+        }
+        if (facts == null) {
+            facts = DeviceFacts.read(frame.target());
+        }
+        return attach(frame.target());
     }
 
     @Override

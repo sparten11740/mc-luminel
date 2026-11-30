@@ -65,11 +65,8 @@ vec3 luminelShorterStep(vec3 centre, vec3 before, vec3 after) {
 // The most a plane's depths at three pixels in a row miss a straight line by where it does not slope, in a 24-bit
 // depth's steps: 2 for the reads, rounded on a grid of 2 steps as this Mac's depth is, and 4 for the depth at the
 // corners of the quads they lie in, worked out in single precision, each up to a step out, four times over across
-// three quads.
+// three quads. Where it slopes, the corners' snapping adds its share (render.GpuFacts.planeSnap).
 const float LUMINEL_PLANE_ROUNDING = 6.0;
-// And how much more for each step the depth slopes a pixel, across and up summed: corners snapped to a 256th of a
-// pixel put a quad's plane up to a 512th of a pixel's slope off, again four times over.
-const float LUMINEL_PLANE_SNAP = 4.0 / 512.0;
 
 // The step to a pixel's neighbour on the side whose next two depths run straight on to the pixel's own within bound,
 // as a plane's depth runs across the screen, so a pixel by a crease takes its own face's; where both sides or neither
