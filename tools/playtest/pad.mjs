@@ -66,6 +66,9 @@ export function displayState(node, block) {
   return `{${minecraftAtLeast(node, STATE_BY_ID) ? "id" : "Name"}:"minecraft:${block}"}`;
 }
 
+/** How many lights' volumes a status's pass says are at work. */
+export const volumesAtWork = (pass) => Number(/(\d+) at work/.exec(pass)?.[1] ?? 0);
+
 /** A position as Blockpilot takes it, x,y,z, to a thousandth of a block. */
 export function pos([x, y, z]) {
   return [x, y, z].map((coordinate) => Number(coordinate.toFixed(3))).join(",");

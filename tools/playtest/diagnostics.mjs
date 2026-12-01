@@ -3,7 +3,7 @@
 import { must, send } from "../blockpilot.mjs";
 import {
   addLight, buildRoom, change, fillBlocks, layPad, LIGHT_HEIGHT, LIT, onPad, over, photograph, pos, read, ROOM_HALF,
-  ROOM_HEIGHT, STRIP_BLOCK_LIGHT,
+  ROOM_HEIGHT, STRIP_BLOCK_LIGHT, volumesAtWork,
 } from "./pad.mjs";
 import { expect, logLines, skip } from "./run.mjs";
 
@@ -160,9 +160,6 @@ function placeStrips(strips, standIn, colour) {
     + `colour=${colour ?? STRIPS_COLOURS[at % STRIPS_COLOURS.length]} standin=${standIn}`).join("; ");
 }
 
-/** How many volumes a status's pass says are at work. */
-const atWork = (pass) => Number(/(\d+) at work/.exec(pass)?.[1] ?? 0);
-
 /**
  * What the status says of the pass once the strips, placed afresh, have settled: no volume at work, then left a
  * while; with how many were still at work where the looks ran out, and the frames a second either way.
@@ -171,10 +168,10 @@ function stripsPass(node, strips, standIn) {
   send(node, "?luminel:light clear");
   must(node, `wait 5t; ${placeStrips(strips, standIn)}`);
   let looked = must(node, `wait ${STRIPS_LOOK}; luminel:status`);
-  for (let look = 1; look < STRIPS_LOOKS && atWork(looked.pass) > 0; look++) {
+  for (let look = 1; look < STRIPS_LOOKS && volumesAtWork(looked.pass) > 0; look++) {
     looked = must(node, `wait ${STRIPS_LOOK}; luminel:status`);
   }
-  const working = atWork(looked.pass);
+  const working = volumesAtWork(looked.pass);
   const status = must(node, `wait ${STRIPS_SETTLE}; luminel:status`);
   return `${status.pass}; ${status.fps} fps`
     + `${working > 0 ? `; ${working} still at work after ${STRIPS_LOOKS} looks at ${looked.fps} fps` : ""}`;

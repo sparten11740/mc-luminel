@@ -16,7 +16,7 @@ import {
   FADE_GONE_BY, FADE_SAMPLES, fillBlocks, gateScene, layPad, layPatch, letTheSkyIn, LIGHT_HEIGHT, LIT, litShare, meanOf,
   onFace, onPad, over, PAD_HALF, PART_WAY, photograph, pos, read, readPicture, readPoints, readPointsSteady, readSteady,
   ROOM_CAMERA_HEIGHT, ROOM_HALF, SETTLE, shutTheSky, SPOT, STILL, stillApart, STRIP_BLOCK_LIGHT, SURFACE, tint,
-  untilDark, wallBlocks, WALL_EAST,
+  untilDark, volumesAtWork, wallBlocks, WALL_EAST,
 } from "./pad.mjs";
 import { expect, RUN } from "./run.mjs";
 
@@ -208,6 +208,11 @@ const STILL_SQUARE_HIGH = 1 / 16;
 const STILL_SPOT = 0.12;
 const STILL_CAMERA = [7, 7];
 const STILL_TICKS = 20;
+// How long the scene is let settle once the light is placed and no volume is at work, as the strip room's pass is,
+// how often that is looked for and how many times at most.
+const STILL_SETTLE = "160t";
+const STILL_LOOK = "20t";
+const STILL_LOOKS = 30;
 // The one step of the picture's rounding by which two readings' movements may differ, each rounded on its own.
 const STILL_ROUNDING = 1;
 
@@ -1297,6 +1302,15 @@ function stillScene(node, centre) {
   };
 }
 
+/** Runs steps placing a light, then waits until no light's volume is at work and the scene has settled. */
+function stillSettled(node, steps) {
+  must(node, `${steps}; wait ${STAND_IN_SETTLE}`);
+  for (let look = 0; look < STILL_LOOKS && volumesAtWork(must(node, "luminel:status").pass) > 0; look++) {
+    must(node, `wait ${STILL_LOOK}`);
+  }
+  must(node, `wait ${STILL_SETTLE}`);
+}
+
 /** The most a spot's reading moves between frames, in its most moving channel, 0-255. */
 const spreadOf = (rows, name) => Math.max(...["r", "g", "b"].map((channel) =>
   Math.round(Math.max(...rows.map((row) => row[name][channel])) - Math.min(...rows.map((row) => row[name][channel])))));
@@ -1321,7 +1335,8 @@ function checkStandInStill(node, start) {
   try {
     must(node, `camera at ${pos(scene.camera)} look ${pos(scene.look)}`);
     const unlit = must(node, `wait ${STAND_IN_SETTLE}; ${pixels}`);
-    const placed = must(node, `${strip}; wait ${STAND_IN_SETTLE}; sample ${pixels} every 1t x${STILL_TICKS}`).rows;
+    stillSettled(node, strip);
+    const placed = must(node, `sample ${pixels} every 1t x${STILL_TICKS}`).rows;
     photograph(node, "stand-in-still");
     const lit = placed.at(-1);
     const twinsStill = squares.every((name) => spreadOf(placed, `${name}Twin`) === 0);
@@ -1331,9 +1346,9 @@ function checkStandInStill(node, start) {
         + ` squares ${twinsStill ? "still" : "moving"}`);
     judged(placed, "placed once");
     must(node, "luminel:light clear; luminel:groups place");
+    stillSettled(node, `${strip} group=a`);
     const ticks = Array(STILL_TICKS).fill(`${strip} group=a; wait 1t; ${pixels}`).join("; ");
-    const again = mustAll(node, `${strip} group=a; wait ${STAND_IN_SETTLE}; ${ticks}`)
-      .filter((reply) => reply[names[0]]);
+    const again = mustAll(node, ticks).filter((reply) => reply[names[0]]);
     judged(again, "and set again unchanged each tick by its group");
   } finally {
     send(node, "?luminel:light clear; ?luminel:groups key; ?server kill @e[type=minecraft:block_display]");
