@@ -5480,3 +5480,89 @@ TerrainShown's longest wait, a second (63 frames of 16 ms), and let go at it; wi
 for one out of sight behind the player, one frame, let go two frames on.
 
 Not played: a run lengthened across a section border along z or y, and over more than two blocks at once.
+
+## A run's joints and ends, 1 Dec 2026
+
+A consumer's LED strips, each run one light standing in along thin blocks that give off light, showed a thin line
+across the run at every block joint, darker and more saturated than the strip: 249 23 51 against its 249 47 63. The
+face of a light's own block takes nothing from a light standing in, but whether the light lay in a pixel's block was
+asked of its nearest point alone, a 64th inside: at a joint or a run's end that point lies on the border, so within a
+64th of it the strip's own face was relit. Now a light lies in every block its stretch passes through a 64th inside,
+and the step on along the view ray that finds a pixel's block is 32 steps of a 24-bit depth there, at most the 64th it
+was (docs/plan.md 5).
+
+`stand-in-joints` lays on the pad two runs of white carpets with light blocks of level 12 among them, `CCLCC` under
+one light and `LCCL` under two pieces meeting at the middle joint, and a piece running diagonally over three cells by
+two (a light block at either end, the carpet it crosses, an empty block), each lying inside the carpets a 32nd over the
+pad, light blue (60C8FF), reach 12, standing in. With the camera 2.5 blocks over each scene it reads the carpets' tops
+at their middles and a 128th in from every joint and end, and on the diagonal piece's carpet by the piece and in the
+corner whose nearest point of it lies in the empty block, against the game's light alone: a face of the light's own
+block must read as by that light, within STILL, as the middles do. The pad beside each run, the pad in the empty block
+and a carpet the piece passes by must take the light's blue, by LIT. The most a channel moved, middles and the rest:
+
+| Node | one light | two pieces | diagonal |
+|---|---|---|---|
+| 1.21.11 NeoForge, main | 0, 85 | 1, 85 | 1, 90 |
+| 1.21.11 NeoForge, main, half the resolution | 1, 84 | 1, 85 | 1, 89 |
+| 1.21.11 NeoForge, the stretch alone | 1 to 2, 74 to 77 (the ends) | 0 to 1, 0 to 1 | 0 to 2, 0 to 2 |
+| 1.21.11 NeoForge | 0, 0 | 1, 1 | 3, 2 |
+| 1.21.11 NeoForge, half the resolution | 0, 1 | 0, 0 | 3, 3 |
+| 1.21.1 Fabric, main | 0, 77 | 1, 78 | 0, 80 |
+| 1.21.1 Fabric | 3, 3 | 0, 0 | 1, 1 |
+| 26.3 Fabric, main | 0, 85 | 1, 86 | 1, 91 |
+| 26.3 Fabric | 1, 1 | 1, 2 | 1, 1 |
+
+On main a joint read 190 166 164 by the game's light alone and 113 165 242 with the strip, the run's end 176 152 153 and
+107 154 228; the screenshot of the diagonal piece showed its carpet kept only in a band along the piece, the rest blue.
+Main is origin/main's two include files loaded into the same client (`luminel:packs reload`). "The stretch alone" kept
+the 64th step along the view ray: seen from over the run's middle, it carried a pixel by either end into the block past
+it. The pads and the carpet passed by took +84 to +123, and the pieces stood in for 1, 1, 1 and 2 light blocks.
+
+`OwnBlockTest` mirrors the shader's test and holds it to a consumer's shapes (pieces meeting end to end on a border, a
+run's ends, a bend, inside and outside corners, a corner strip's light a quarter block out of its edge, pieces joined
+diagonally across cells, a run on a wall) seen from 1 to 20 blocks, straight on and askew, each pixel's depth 5 steps
+off either way, and to a block's edge whose normal is the next face's: every face of the light's blocks is its own and
+the floor and wall they lie on never, but within a pixel of where that changes. With the old 64th step 8 of its cases
+fail, with a step of nothing 2, and main's shader fails it.
+
+With the fix, on each node: `stand-in`, `stand-in-own-face` (the carpet's top 199 180 175 alone, 199 180 175 at full,
+197 177 173 at half on 1.21.11), `own-glow` (tops moved 0), `stand-in-first` (the icing within 1 of its own),
+`stand-in-dim`, `stand-in-glow-text`, `stand-in-item`, `stand-in-facing`, `stand-in-graze`, `wall-gradient`, `seam`,
+`corner`, `end`, `housing`, `cove`, `stand-in-handover`, `stand-in-keyed`, `strip-room` and `quiet` held on 1.21.11
+NeoForge, 1.21.1 Fabric and 26.3 Fabric, where the pass goes untimed and `strip-room` skips its cost.
+
+The pixels the shader takes for a light's own block, painted magenta by a scratch include in the same client: a strip
+inside five white carpets at a wall's foot (40E0FF, standing in over no light block), seen from 2.6 blocks off at 512
+by 288, read 19,872 pixels on main, the carpets with a line left out at every joint and at both ends, as the consumer
+saw, and 21,020 with the fix, the whole run; the wall and the floor none either way. The strip room, whose strips lie
+in light blocks showing no face: none either way.
+
+Cost, on 1.21.11 NeoForge at the dev window (1708 by 960, shaded at full), vsync off and `maxFps` 260, in one client:
+origin/main's include files and the fix's loaded in turn (`luminel:packs reload`), A B B A, the status asked every 5 s
+from each switch, as macOS times the pass only for 30 s after one, and read 34 and 64 s after it; each switch waited
+for the machine's load over a minute to fall under 8. The floor of loose strips (25 November) at reach 6 and 12, and
+the strip room. The pass, ms:
+
+| Scene | main | fix | against |
+|---|---|---|---|
+| floor, reach 6 | 8.47, 8.46; 8.49, 8.49 | 9.51, 9.53; 9.52, 9.55 | 1.12 |
+| floor, reach 12 | 19.88, 19.85; 19.94, 19.90 | 21.85, 21.89; 21.94, 21.99 | 1.10 |
+| strip room | 4.66, 4.66; 4.66, 4.68 | 5.22, 5.23; 5.16, 5.16 | 1.11 |
+
+Left out, the look for a light's own block had saved 0.93 of the floor at reach 6 and 0.94 to 0.95 at 12 (26 and 28
+November); it now costs about two and a half times that. Where it goes, each variant timed between main's and the fix's
+readings in the same client, the floor at reach 6: the stretch with the old 64th step 9.53 to 9.55, so the step costs
+nothing; the thin model's block found only behind the face and the block's axes tried before the crossed ones 9.59 to
+9.61 (the strip room 5.16 to 5.17); the pixel's two blocks found once before the walk 9.35; that, with the world axis
+nearest the face's normal tried first, which beside a strip parts the light from both blocks, 9.37 to 9.38; the look in
+a walk of its own after the sums 9.73 (the strip room 5.05 to 5.09); in a noisier run, the stretch handed over as its
+middle and half its way as the fix, and that walk with the blocks found once dearer still. An ask is rare, yet every
+variant holding the test in the walk costs within a sixth of the fix: this Mac's GPU keeps fewer pixels at work the more
+a pixel holds through its walk (26 and 28 November), and the test's arithmetic is not what costs. The 26.x nodes go
+untimed here.
+
+Not played: the consumer's own strips, corners and diagonal pieces in game (the unit holds those shapes); NeoForge
+1.21.1 and 26.x but 26.3 Fabric; Sodium, Iris and Veil; the cost on another GPU or at half the resolution. A piece
+joined across an outside corner cuts the block it wraps and so lies in it: all that block's faces now keep the game's
+light, where before those its nearest point fell inside did. Within a pixel of a run's end, the depth's error and the
+step can still take a pixel for the block past.

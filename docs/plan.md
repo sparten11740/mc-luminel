@@ -1456,6 +1456,24 @@ Older versions (1.20.1) and Forge after 1.20.1 come when asked.
   It costs a pixel of a stand-in frame two matrix products, and each stand-in light until one is found a 3-by-3
   product and six comparisons; not timed (`own-glow`).
 
+  A run's joints and ends are its light's own blocks too (1 December 2026, every tree). A consumer's LED strips, each
+  run one light standing in, showed a thin line across the run at every block joint, darker and more saturated than the
+  strip (249 23 51 against 249 47 63). Whether a light lay in a pixel's block was asked of its nearest point, which at a
+  joint or a run's end lies on the border, so within a 64th of it the strip's own face was relit. Now a light lies in a
+  block where its stretch passes through it at least a 64th inside (`luminelInFaceBlock`: a segment against the block,
+  parted by none of the block's axes nor the stretch's way crossed with each), so pieces meeting on a border, a run's
+  ends and a piece joined diagonally across cells lie in every block they run through. The step on along the view ray
+  (above) is now 32 steps of a 24-bit depth at the pixel's distance, six times the most a pixel lies off its plane at
+  the steepest slopes measured, and at most the 64th it was: the 64th carried a pixel by a run's end along its face into
+  the block past it, so with the stretch alone the ends kept their line, and took a face beside a light's block for that
+  block's. A strip lying on a wall still lies in neither block. A piece joined across an outside corner cuts the block
+  it wraps and so lies in it, all that block's faces keeping the game's light, as those its nearest point fell inside
+  already did. `stand-in-joints`: on main the carpets' tops by every joint and end moved 77 to 91 in a channel from the
+  game's light alone on 1.21.11 NeoForge, 1.21.1 Fabric and 26.3 Fabric, now 3 at most. It costs a frame of many strips
+  standing in about a ninth more on this Mac, the strip room 4.67 to 5.19 ms and the floor of loose strips 8.48 to 9.53
+  at reach 6 and 19.89 to 21.92 at 12, though few pixels ask: finding the pixel's blocks once saves a sixth of that, and
+  neither trying one axis first nor a walk of its own after the sums saves more (docs/checks.md).
+
   From a light's first frame (17 November 2026, every tree). The colour's w marked a light as standing in only by its
   share, how far it had taken its blocks over times its fade, so at a share of 0 the shader took it for a light not
   standing in and it lit its own block: on every frame before the grid showed the light without its blocks (all of
