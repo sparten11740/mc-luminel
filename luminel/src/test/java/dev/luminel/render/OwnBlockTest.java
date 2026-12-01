@@ -5,23 +5,30 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import dev.luminel.lights.BlockCells;
+import dev.luminel.lights.DrawnLight;
 import java.io.IOException;
 import java.io.InputStream;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.List;
 import java.util.Random;
 import org.joml.Vector3f;
 import org.junit.jupiter.api.Test;
 
 /**
- * Whether a light standing in lies in the block of a pixel's surface, as luminel:game_light.glsl asks it
- * (luminelInOwnBlock), mirrored: on every face of a consumer's strips' blocks, joints and ends too, and on none of the
- * floor or wall they lie on, seen from near and far, askew, through the depth's error, and by a block's edge with the
- * next face's normal.
+ * Whether a pixel lies on the face of a block a light standing in lies in, as luminel:depth_lights.glsl asks the table
+ * of those blocks (onLightsOwnBlock, from {@link OwnBlocks}), its blocks found as the shader finds them, mirrored: on
+ * every face of a consumer's strips' blocks, joints and ends too, and on none of the floor or wall they lie on, seen
+ * from near and far, askew, through the depth's error, and by a block's edge with the next face's normal; each answered
+ * as the walk of the pixel's lights asked it before, light by light, which the table took over.
  */
 class OwnBlockTest {
-    /** How far inside a block a light must lie to be in it, and how far a pixel steps to find its block, in blocks. */
+    /**
+     * How far inside a block a light must lie to be in it, how far a pixel steps to find its block, in blocks, and how
+     * near a light the walk asked whether it lay in a pixel's block.
+     */
     private static final float IN_BLOCK = 1 / 64F;
     private static final float FACE_STEP = 1 / 16F;
     private static final float THIN_STEP = 1 / 32F;
@@ -43,8 +50,11 @@ class OwnBlockTest {
     private static final float CORNER = 1 / 16F + 0.25F / (float) Math.sqrt(2);
     /** How far apart the pixels along a face are tried, in blocks. */
     private static final float APART = 1 / 512F;
+    private static final float WALK_ASKED = 2F;
     /** How far off a block's face a stretch must pass for the reference to be sure which side, in blocks. */
     private static final double SURE = 1e-4;
+    /** The camera, at the middle of the world's least block, so a block's offset from it is its place. */
+    private static final double CAMERA = 0.5;
     private static final Vector3f UP = new Vector3f(0, 1, 0);
     private static final Vector3f EAST = new Vector3f(1, 0, 0);
     private static final Vector3f SOUTH = new Vector3f(0, 0, 1);
@@ -52,36 +62,53 @@ class OwnBlockTest {
     @Test
     void theShaderAsksAsHere() throws IOException {
         String gameLight = shader("game_light.glsl");
-        for (String held : new String[] {"const float LUMINEL_IN_BLOCK = 1.0 / 64.0;",
-            "const float LUMINEL_FACE_BLOCK_STEP = 1.0 / 16.0;", "const float LUMINEL_FACE_BLOCK_ON_STEPS = 32.0;",
-            "const float LUMINEL_FACE_BLOCK_ON_MOST = 1.0 / 64.0;",
+        for (String held : new String[] {"const float LUMINEL_FACE_BLOCK_STEP = 1.0 / 16.0;",
+            "const float LUMINEL_FACE_BLOCK_ON_STEPS = 32.0;", "const float LUMINEL_FACE_BLOCK_ON_MOST = 1.0 / 64.0;",
             "const float LUMINEL_DEPTH_STEP_ALONG = 2.0 * LUMINEL_DEPTH_TILT;",
             "const float LUMINEL_SURFACE_BLOCK_STEP = 1.0 / 32.0;", "    float far = length(position);",
             "    float on = min(LUMINEL_FACE_BLOCK_ON_STEPS * LUMINEL_DEPTH_STEP_ALONG * far * far, "
                 + "LUMINEL_FACE_BLOCK_ON_MOST);",
             "    vec3 stepped = mat3(viewToWorld) * (position * (on / far) - normal * behind);",
-            "    vec3 middle = fromBlock + (toStart + toEnd) * 0.5 - 0.5;",
-            "    vec3 halfway = (toEnd - toStart) * 0.5;", "    vec3 spread = abs(halfway);",
-            "    float inner = 0.5 - LUMINEL_IN_BLOCK;", "    return all(lessThanEqual(abs(middle), inner + spread))",
-            "        && all(lessThanEqual(abs(cross(middle, halfway)), inner * (spread.yzx + spread.zxy)));",
-            "    return luminelInFaceBlock(fromBlock, toStart, toEnd)",
-            "        || behind && luminelInFaceBlock(fromThinBlock, toStart, toEnd);"}) {
+            "    return ivec3(floor(place + stepped));", "    if (extent.z >= extent.x && extent.z >= extent.y) {",
+            "        return worldNormal.z < 0.0 ? 3 : 2;", "    if (extent.x >= extent.y) {",
+            "        return worldNormal.x < 0.0 ? 5 : 4;", "    return worldNormal.y < 0.0 ? 1 : 0;"}) {
             assertTrue(gameLight.contains(held), "game_light.glsl holds: " + held);
         }
         assertTrue(shader("lighting.glsl").contains("const float LUMINEL_DEPTH_TILT = 5.96e-8 / 0.1;"),
             "a depth's step tilts a normal by half of what it moves a surface along the view ray");
         String depthLights = shader("depth_lights.glsl");
-        for (String held : new String[] {"    mat3 toWorld = mat3(viewToWorld);",
-            "        LUMINEL_FACE_BLOCK_STEP), luminelFromFaceBlock(",
-            "        LUMINEL_SURFACE_BLOCK_STEP), toWorld * (Lights[light * 4].xyz - lit.position),",
-            "        toWorld * (Lights[light * 4 + 1].xyz - lit.position), dot(toNearest(light, lit), lit.normal)",
-            "dot(toNearest(light, lit), lit.normal) < 0.0);"}) {
+        for (String held : new String[] {
+            "    ivec3 block = luminelFaceBlock(lit.position, lit.normal, viewToWorld, cameraFraction, "
+                + "LUMINEL_FACE_BLOCK_STEP);",
+            "    if (luminelOwnBlock(block, LUMINEL_OWN_LIES_IN)) {",
+            "    ivec3 thin = luminelFaceBlock(lit.position, lit.normal, viewToWorld, cameraFraction, "
+                + "LUMINEL_SURFACE_BLOCK_STEP);",
+            "    return thin != block",
+            "        && luminelOwnBlock(thin, LUMINEL_OWN_BEHIND + luminelSideBehind(mat3(viewToWorld) * lit.normal));",
+            "        sum.onLightsBlock = onLightsOwnBlock(lit, viewToWorld);"}) {
             assertTrue(depthLights.contains(held), "depth_lights.glsl holds: " + held);
         }
+        String lightBlocks = shader("light_blocks.glsl");
+        for (String held : new String[] {"const int LUMINEL_OWN_ACROSS = " + OwnBlocks.ACROSS + ";",
+            "const int LUMINEL_OWN_UP_DOWN = " + OwnBlocks.UP_DOWN + ";", "const uint LUMINEL_OWN_HASH = 0x9E3779B1u;",
+            "const int LUMINEL_OWN_LIES_IN = " + OwnBlocks.LIES_IN + ";",
+            "const int LUMINEL_OWN_BEHIND = " + OwnBlocks.BEHIND_SIDE + ";",
+            "    int key = (kind << 29) | (at.y << 20) | (at.z << 10) | at.x;",
+            "    uint mixed = uint(key) * LUMINEL_OWN_HASH;",
+            "    int slot = int(mixed ^ (mixed >> 16u)) & (slots - 1);",
+            "    for (int probe = 0; probe < Frame[79].w; probe++) {",
+            "            Frame[79].y + slot / LUMINEL_TILE_ROW), 0));",
+            "        slot = (slot + 1) & (slots - 1);"}) {
+            assertTrue(lightBlocks.contains(held), "light_blocks.glsl holds: " + held);
+        }
+        assertEquals(OwnBlocks.key(-OwnBlocks.ACROSS, -OwnBlocks.UP_DOWN, -OwnBlocks.ACROSS, OwnBlocks.LIES_IN),
+            1 << 29, "a key's offsets are kept positive, its kind in the top three bits");
+        assertEquals(1 / 64.0, OwnBlocks.IN_BLOCK);
+        assertEquals(FACE_STEP, (float) OwnBlocks.BEHIND, "a light behind a thin face lies within a face's step");
     }
 
     @Test
-    void aStretchIsInABlockWhereverItPassesInsideIt() {
+    void aStretchIsInABlockWhereverItPassesInsideItAsTheWalkAskedIt() {
         Random random = new Random(7);
         int inside = 0;
         int tried = 0;
@@ -96,6 +123,8 @@ class OwnBlockTest {
             if (sure != null) {
                 boolean in = inFaceBlock(new Vector3f(), new Vector3f(start), new Vector3f(end));
                 assertEquals(sure, in, "from " + new Vector3f(start) + " to " + new Vector3f(end));
+                double[] ends = {start[0], start[1], start[2], end[0], end[1], end[2]};
+                assertEquals(in, (OwnBlocks.kinds(ends, 0, 1, new int[3]) & 1) != 0, "the table's rule alike");
                 inside += in ? 1 : 0;
                 tried++;
             }
@@ -212,6 +241,74 @@ class OwnBlockTest {
         lying.assertSeen();
     }
 
+    @Test
+    void theTableAnswersAsTheWalkForALightAlongAFaceOrThroughIt() {
+        Random random = new Random(11);
+        int own = 0;
+        int tried = 0;
+        for (int at = 0; at < 40_000; at++) {
+            int axis = random.nextInt(3);
+            float sign = random.nextBoolean() ? 1 : -1;
+            Vector3f normal = new Vector3f().setComponent(axis, sign);
+            int block = random.nextInt(3);
+            float depth = random.nextBoolean() ? 0 : BAR;
+            Vector3f place = new Vector3f(3 * random.nextFloat(), 3 * random.nextFloat(), 3 * random.nextFloat())
+                .setComponent(axis, sign > 0 ? block + depth : block + 1 - depth);
+            Stretch light = alongOrThrough(random, axis, block);
+            Boolean table = sure(light, place, normal, true);
+            Boolean walk = sure(light, place, normal, false);
+            if (table != null && walk != null) {
+                assertEquals(walk, table, light + " at " + place + " facing " + normal);
+                own += table ? 1 : 0;
+                tried++;
+            }
+        }
+        assertTrue(own > tried / 20 && own < tried * 19 / 20, own + " of " + tried + " on a light's own block");
+    }
+
+    /**
+     * A light by a block along an axis: a point or a stretch level along it, deep in the block, in its first or last
+     * sixteenth or past it, or a stretch running through the block along it.
+     */
+    private static Stretch alongOrThrough(Random random, int axis, int block) {
+        Vector3f start = new Vector3f(-1 + 5 * random.nextFloat(), -1 + 5 * random.nextFloat(),
+            -1 + 5 * random.nextFloat());
+        Vector3f end = random.nextInt(4) == 0 ? new Vector3f(start)
+            : new Vector3f(-1 + 5 * random.nextFloat(), -1 + 5 * random.nextFloat(), -1 + 5 * random.nextFloat());
+        float[] levels = {OVER, 1 - OVER, BAR / 2, 1 - BAR / 2, 2 * BAR, 1 - 2 * BAR, random.nextFloat()};
+        float level = block - 1 + random.nextInt(3) + levels[random.nextInt(levels.length)];
+        if (random.nextInt(5) == 0) {
+            end.set(start).setComponent(axis, start.get(axis) + 4);
+            start.setComponent(axis, start.get(axis) - 2);
+        } else {
+            start.setComponent(axis, level);
+            end.setComponent(axis, level);
+        }
+        return new Stretch(start, end);
+    }
+
+    /**
+     * Whether a pixel seen straight on lies on a light's own block by the table or the walk, or null where moving the
+     * light a hair along any axis changes that answer, as floats can tip it.
+     */
+    private static Boolean sure(Stretch light, Vector3f place, Vector3f normal, boolean table) {
+        boolean answer = answer(light, place, normal, table);
+        for (int nudge = 0; nudge < 6; nudge++) {
+            Vector3f moved = new Vector3f().setComponent(nudge / 2, (float) (nudge % 2 == 0 ? -SURE : SURE));
+            Stretch nudged = new Stretch(new Vector3f(light.start()).add(moved), new Vector3f(light.end()).add(moved));
+            if (answer(nudged, place, normal, table) != answer) {
+                return null;
+            }
+        }
+        return answer;
+    }
+
+    private static boolean answer(Stretch light, Vector3f place, Vector3f normal, boolean table) {
+        Shape shape = new Shape(List.of(light));
+        Vector3f straight = new Vector3f(normal).negate();
+        return table ? shape.ownBlock(place, normal, straight, 3) : shape.walked(place, normal, straight, 3);
+    }
+
     /** A run's bars lying on the floor along x from one block's border to another's, and the floor round them. */
     private static void floorRun(Shape run, float from, float to) {
         run.face(new Vector3f(from, BAR, 0.5F), new Vector3f(to, BAR, 0.5F), UP, true);
@@ -228,6 +325,13 @@ class OwnBlockTest {
 
     /** A light standing in, from one end to the other, in blocks. */
     private record Stretch(Vector3f start, Vector3f end) {
+        double[] ends() {
+            return new double[] {start.x, start.y, start.z, end.x, end.y, end.z};
+        }
+
+        DrawnLight drawn() {
+            return new HeldEndsTest.Strip(ends(), BlockCells.NONE, true);
+        }
     }
 
     /**
@@ -238,11 +342,14 @@ class OwnBlockTest {
      */
     private static final class Shape {
         private final List<Stretch> lights;
+        private final OwnBlocks table = new OwnBlocks();
         private final List<String> wrong = new ArrayList<>();
         private int seen;
 
         Shape(List<Stretch> lights) {
             this.lights = lights;
+            table.frame(drawnAt -> lights.forEach(light -> drawnAt.accept(light.drawn(), light.ends())), CAMERA,
+                CAMERA, CAMERA);
         }
 
         void face(Vector3f from, Vector3f to, Vector3f normal, boolean own) {
@@ -271,12 +378,17 @@ class OwnBlockTest {
             Vector3f straight = new Vector3f(facing).negate();
             for (Vector3f side : sides(facing)) {
                 Vector3f off = new Vector3f(side).mul(reach);
-                if (ownBlock(new Vector3f(place).add(off), facing, straight, 0) != own
-                    || ownBlock(new Vector3f(place).sub(off), facing, straight, 0) != own) {
+                if (eitherOtherwise(new Vector3f(place).add(off), facing, straight, own)
+                    || eitherOtherwise(new Vector3f(place).sub(off), facing, straight, own)) {
                     return true;
                 }
             }
             return false;
+        }
+
+        /** Whether the table or the walk answers otherwise at a pixel seen straight on with no step along the ray. */
+        private boolean eitherOtherwise(Vector3f place, Vector3f facing, Vector3f straight, boolean own) {
+            return ownBlock(place, facing, straight, 0) != own || walked(place, facing, straight, 0) != own;
         }
 
         /** Tries a pixel seen along a ray from so far off, its depth off by the depth's error either way and not. */
@@ -288,6 +400,9 @@ class OwnBlockTest {
                     wrong.add(read + " seen along " + ray + " from " + far + (own ? " lies on no light's block"
                         : " lies on a light's block"));
                 }
+                if (walked(read, normal, ray, far) != own) {
+                    wrong.add(read + " seen along " + ray + " from " + far + " answered otherwise by the walk");
+                }
             }
         }
 
@@ -297,13 +412,21 @@ class OwnBlockTest {
         }
 
         /**
-         * Whether a light lies in the block of a pixel's surface, as inLightsBlock asks for each light near enough, the
-         * pixel seen from so far off (0 for no step on along the ray).
+         * Whether a pixel lies on a light's own block as onLightsOwnBlock asks the table, seen from so far off (0 for
+         * no step on along the ray).
          */
         private boolean ownBlock(Vector3f place, Vector3f normal, Vector3f ray, float far) {
+            return onOwnBlock(table, place, normal, ray, far);
+        }
+
+        /**
+         * Whether a light lies in the block of a pixel's surface, as the walk asked each light near enough, the pixel
+         * seen from so far off (0 for no step on along the ray).
+         */
+        private boolean walked(Vector3f place, Vector3f normal, Vector3f ray, float far) {
             for (Stretch light : lights) {
                 Vector3f nearest = nearest(place, light.start(), light.end());
-                if (nearest.distance(place) < LightBlocks.IN_BLOCK && inOwnBlock(fromBlock(place, normal, ray, far,
+                if (nearest.distance(place) < WALK_ASKED && inOwnBlock(fromBlock(place, normal, ray, far,
                     FACE_STEP), fromBlock(place, normal, ray, far, THIN_STEP), new Vector3f(light.start()).sub(place),
                     new Vector3f(light.end()).sub(place), new Vector3f(nearest).sub(place).dot(normal) < 0)) {
                     return true;
@@ -328,6 +451,38 @@ class OwnBlockTest {
             }
         }
         return rays;
+    }
+
+    /**
+     * Whether a pixel lies on a light's own block as onLightsOwnBlock asks a table, its blocks found by a face's step
+     * and a thin model's as luminelFaceBlock finds them, the camera's block the world's least corner.
+     */
+    private static boolean onOwnBlock(OwnBlocks table, Vector3f place, Vector3f normal, Vector3f ray, float far) {
+        int[] block = faceBlock(place, normal, ray, far, FACE_STEP);
+        if (table.holds(block[0], block[1], block[2], OwnBlocks.LIES_IN)) {
+            return true;
+        }
+        int[] thin = faceBlock(place, normal, ray, far, THIN_STEP);
+        return !Arrays.equals(thin, block)
+            && table.holds(thin[0], thin[1], thin[2], OwnBlocks.BEHIND_SIDE + sideBehind(normal));
+    }
+
+    /** luminelFaceBlock: the block a place belongs to, stepped back and on along a ray from so far off. */
+    private static int[] faceBlock(Vector3f place, Vector3f normal, Vector3f ray, float far, float behind) {
+        Vector3f stepped = new Vector3f(ray).mul(rayStep(far)).sub(new Vector3f(normal).mul(behind)).add(place);
+        return new int[] {(int) Math.floor(stepped.x), (int) Math.floor(stepped.y), (int) Math.floor(stepped.z)};
+    }
+
+    /** luminelSideBehind: the side of its block a face lies before, down, up, north, south, west or east. */
+    private static int sideBehind(Vector3f normal) {
+        Vector3f extent = new Vector3f(normal).absolute();
+        if (extent.z >= extent.x && extent.z >= extent.y) {
+            return normal.z < 0 ? 3 : 2;
+        }
+        if (extent.x >= extent.y) {
+            return normal.x < 0 ? 5 : 4;
+        }
+        return normal.y < 0 ? 1 : 0;
     }
 
     /** The step on along the view ray for a pixel so far off, in blocks. */

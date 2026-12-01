@@ -41,6 +41,11 @@ public final class DepthLights implements Backend {
     private static final long COPIES_KEPT_NANOS = 5_000_000_000L;
     /** How many tiles' textures the frames write in turn: as many as frames the GPU may have in hand at once. */
     private static final int TILE_TEXTURES = 3;
+    /**
+     * The tiles' textures' rows as first made: the tiles', and room for a table of 4096 slots of the blocks lights
+     * standing in lie in ({@link OwnBlocks}), made anew for a larger one.
+     */
+    private static final int TILE_ROWS = TiledLights.HEIGHT + 16;
     /** The bytes of a grid's texture. */
     private static final int GRID_TEXTURE_BYTES =
         GameLightGrid.TEXTURE_WIDTH * GameLightGrid.TEXTURE_HEIGHT * GameLightGrid.TEXEL_BYTES;
@@ -77,6 +82,8 @@ public final class DepthLights implements Backend {
     private final LightBlocks blocks = new LightBlocks();
     /** Where each light standing in is drawn: where set, or where it was while the terrain lacks its blocks' change. */
     private final HeldEnds heldEnds = new HeldEnds();
+    /** The blocks the frame's lights standing in lie in, for the shader to tell a light's own block by. */
+    private final OwnBlocks ownBlocks = new OwnBlocks();
     /** What the screen shows this frame, for leaving out the lights past its sides and laying the tiles over it. */
     private final ScreenBounds screen = new ScreenBounds();
     /** How many lights the frame last lit was handed and how many of them it wrote, for the status. */
@@ -88,7 +95,7 @@ public final class DepthLights implements Backend {
     private final ByteBuffer quadBlock = block(Block.QUAD);
     private final ByteBuffer shadowsBlock = block(Block.SHADOWS);
     private final ByteBuffer shipShadowsBlock = block(Block.SHIP_SHADOWS);
-    private final ByteBuffer tileTexels = ByteBuffer.allocateDirect(TiledLights.BYTES);
+    private ByteBuffer tileTexels = tileTexels(TILE_ROWS);
     private final QuadOrder quadOrder = new QuadOrder();
     /** Mods' quads drawn a hair nearer than they lie, so one exactly on a face wins against it. */
     private final QuadDepthPull quadPull = new QuadDepthPull();
@@ -106,6 +113,8 @@ public final class DepthLights implements Backend {
      */
     private final FrameRing<DepthGpu.Texture> tileTextures = new FrameRing<>(TILE_TEXTURES);
     private DepthGpu.Texture tileTexture;
+    /** The tiles' textures' rows: the tiles', then as many as the blocks lights standing in lie in have taken. */
+    private int tileRows = TILE_ROWS;
     /** The two grids' textures, and the grid last uploaded into each, so that a grid made anew is uploaded whole. */
     private DepthGpu.Texture gameLightTexture;
     private GameLightGrid uploadedGameLight;
@@ -290,11 +299,16 @@ public final class DepthLights implements Backend {
         copies.lit(drawFrom);
         boolean alike = surfaceWork == SurfaceWork.WHOLE || surfaceWork == SurfaceWork.ONCE && blocks.surfacesAlike();
         boolean split = surfaceWork == SurfaceWork.ONCE && !alike && blocks.surfacesAlikeNear();
+        DepthGpu.Texture without = withoutFor(taken);
+        if (without != null) {
+            ownBlocks.frame(drawnAt -> blocks.forEachWritten(taken, drawnAt), camera.x, camera.y, camera.z);
+        } else {
+            ownBlocks.none();
+        }
         writeBlocks(frame, count, markedParticles, split);
         uploadVolumes();
         uploadTiles();
         uploadSurfaces(surfaceGrid);
-        DepthGpu.Texture without = withoutFor(taken);
         lastShading = without != null ? standInShading(taken, alike)
             : moonYields ? DepthGpu.Shading.SKY_YIELD : DepthGpu.Shading.PLAIN;
         litFrames++;
@@ -524,7 +538,7 @@ public final class DepthLights implements Backend {
             | (split ? LightBlocks.SURFACES_SPLIT : 0) | volumes.entryBits();
         blocks.writeFrame(frameBlock.clear(), frame.target().width, frame.target().height, count,
             gpu.depthZeroToOne(), gpu.farDepth(), frame.shadows(), scene, frame.modelView(), frame.cameraPos(),
-            faceShade(false), faceShade(true), tiled, volumes, gpu.facts().planeSnap());
+            faceShade(false), faceShade(true), tiled, volumes, gpu.facts().planeSnap(), ownBlocks);
         tiled.writeQuad(quadBlock.clear());
         gpu.write(Block.FRAME, frameBlock.flip());
         gpu.write(Block.LIGHTS, lightsBlock.flip());
@@ -558,12 +572,22 @@ public final class DepthLights implements Backend {
         volumes.upload(volumeTexture::write);
     }
 
-    /** Writes the rows this frame's tiles and their lists take into the next of the tiles' textures. */
+    /**
+     * Writes the rows this frame's tiles and their lists take, and the table of the blocks its lights standing in lie
+     * in after them, into the next of the tiles' textures, made anew with rows enough when the table outgrows them.
+     */
     private void uploadTiles() {
-        tileTexture = tileTextures.next(() -> gpu.texture("Luminel light tiles", TiledLights.WIDTH,
-            TiledLights.HEIGHT, false));
-        int rows = tiled.writeTexture(tileTexels.clear());
-        tileTexture.write(0, 0, TiledLights.WIDTH, rows, tileTexels.flip());
+        int rows = TiledLights.HEIGHT + ownBlocks.rows();
+        if (rows > tileRows) {
+            tileTextures.clear(DepthLights::close);
+            tileRows = rows;
+            tileTexels = tileTexels(rows);
+        }
+        tileTexture = tileTextures.next(() -> gpu.texture("Luminel light tiles", TiledLights.WIDTH, tileRows,
+            false));
+        tileTexels.clear();
+        int written = tiled.writeTexture(tileTexels) + ownBlocks.writeTexture(tileTexels);
+        tileTexture.write(0, 0, TiledLights.WIDTH, written, tileTexels.flip());
     }
 
     /**
@@ -624,6 +648,11 @@ public final class DepthLights implements Backend {
         if (grid != null) {
             grid.upload(surfaceTexture::write);
         }
+    }
+
+    /** A buffer for so many rows of the tiles' texture. */
+    private static ByteBuffer tileTexels(int rows) {
+        return ByteBuffer.allocateDirect(TiledLights.WIDTH * rows * TiledLights.TEXEL_BYTES);
     }
 
     private DepthGpu.Texture gridTexture(String label) {
@@ -700,6 +729,7 @@ public final class DepthLights implements Backend {
         standIns = null;
         standInsDrawn = false;
         heldEnds.clear();
+        ownBlocks.none();
         translucentFrame = null;
         translucentPass = null;
         gpu.lightParticles(null);
@@ -727,6 +757,7 @@ public final class DepthLights implements Backend {
         mirroredInto = null;
         standIns = null;
         heldEnds.clear();
+        ownBlocks.none();
     }
 
     private static void close(DepthGpu.Texture texture) {

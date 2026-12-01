@@ -172,8 +172,8 @@ LuminelBlock luminelBlockColour(vec3 position, vec3 normal, vec3 scene, mat4 vie
 }
 
 // With LUMINEL_STAND_IN: both grids, the game's light with and without the blocks lights stand in for, read round a
-// surface's face as the game's smooth lighting reads it, for stand_in.glsl's maths, imported before this; and where a
-// pixel lies in its surface's block.
+// surface's face as the game's smooth lighting reads it, for stand_in.glsl's maths, imported before this; and the
+// block a pixel's surface belongs to.
 #ifdef LUMINEL_STAND_IN
 // One corner as both grids light it: whole as luminelCornerLight gives it, rest the second grid's light darkened alike,
 // and that light with no sky light.
@@ -285,38 +285,26 @@ const float LUMINEL_FACE_BLOCK_ON_MOST = 1.0 / 64.0;
 // How far one step of a 24-bit depth moves a surface along the view ray, per block of distance squared: 2^-24 over
 // the game's near plane.
 const float LUMINEL_DEPTH_STEP_ALONG = 2.0 * LUMINEL_DEPTH_TILT;
-// How far inside a block a light must lie to be in it, in blocks: a strip lying on a wall is in neither block
-// (StandInPlaces.TOUCH).
-const float LUMINEL_IN_BLOCK = 1.0 / 64.0;
 
-// Where a pixel lies from the least corner of its surface's block, in world axes, the block found so far behind it.
-vec3 luminelFromFaceBlock(vec3 position, vec3 normal, mat4 viewToWorld, vec3 cameraFraction, float behind) {
+// The block a pixel's surface belongs to, from the camera's block, found so far behind it.
+ivec3 luminelFaceBlock(vec3 position, vec3 normal, mat4 viewToWorld, vec3 cameraFraction, float behind) {
     vec3 place = luminelGridPlace(position, viewToWorld, cameraFraction);
     float far = length(position);
     float on = min(LUMINEL_FACE_BLOCK_ON_STEPS * LUMINEL_DEPTH_STEP_ALONG * far * far, LUMINEL_FACE_BLOCK_ON_MOST);
     vec3 stepped = mat3(viewToWorld) * (position * (on / far) - normal * behind);
-    return place - floor(place + stepped);
+    return ivec3(floor(place + stepped));
 }
 
-// Whether a light's stretch passes through a pixel's surface block at least LUMINEL_IN_BLOCK inside it, as it does at a
-// run's joints and ends where its nearest point does not: fromBlock is luminelFromFaceBlock of the pixel, toStart and
-// toEnd the ways to its ends in world axes, the same for a point. They overlap unless an axis parts them: the block's
-// three, or the stretch's way crossed with each.
-bool luminelInFaceBlock(vec3 fromBlock, vec3 toStart, vec3 toEnd) {
-    vec3 middle = fromBlock + (toStart + toEnd) * 0.5 - 0.5;
-    vec3 halfway = (toEnd - toStart) * 0.5;
-    vec3 spread = abs(halfway);
-    float inner = 0.5 - LUMINEL_IN_BLOCK;
-    return all(lessThanEqual(abs(middle), inner + spread))
-        && all(lessThanEqual(abs(cross(middle, halfway)), inner * (spread.yzx + spread.zxy)));
-}
-
-// Whether a light lies in the block a pixel's surface belongs to: fromBlock and fromThinBlock are luminelFromFaceBlock
-// of the pixel stepped back a face's way and a thin model's, toStart and toEnd as luminelInFaceBlock's. Found by the
-// shorter step, as for a strip's bars a sixteenth thick, it must lie behind the face, inside the model (behind: its
-// nearest point does).
-bool luminelInOwnBlock(vec3 fromBlock, vec3 fromThinBlock, vec3 toStart, vec3 toEnd, bool behind) {
-    return luminelInFaceBlock(fromBlock, toStart, toEnd)
-        || behind && luminelInFaceBlock(fromThinBlock, toStart, toEnd);
+// The side of its block a face lies before, as luminelBlockColour numbers faces (down, up, north, south, west, east):
+// the one its world normal turns from, along the normal's longest axis.
+int luminelSideBehind(vec3 worldNormal) {
+    vec3 extent = abs(worldNormal);
+    if (extent.z >= extent.x && extent.z >= extent.y) {
+        return worldNormal.z < 0.0 ? 3 : 2;
+    }
+    if (extent.x >= extent.y) {
+        return worldNormal.x < 0.0 ? 5 : 4;
+    }
+    return worldNormal.y < 0.0 ? 1 : 0;
 }
 #endif

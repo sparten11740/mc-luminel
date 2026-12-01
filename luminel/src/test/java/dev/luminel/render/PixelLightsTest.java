@@ -1,16 +1,11 @@
 package dev.luminel.render;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertFalse;
-import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import dev.luminel.lights.DrawnLight;
-import java.io.IOException;
-import java.io.InputStream;
 import java.nio.ByteBuffer;
 import java.nio.ByteOrder;
-import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Random;
@@ -23,9 +18,9 @@ import org.junit.jupiter.api.Test;
 /**
  * The lights a pixel tries, found from the frame's block and the tiles' texture as luminel:light_blocks.glsl finds them
  * (luminelLightsAt): through a bobbing, tilted view, every light able to reach a place on screen is among those its
- * tile and its depth's bin hold, for lights round and behind the camera, spot cones narrow and wide and segments
- * running deep into the view, and a light standing in that its tile holds is, as near as the shader asks whether one
- * lies in a surface's block; and the bins leave out lights far off in depth that the tile alone would have a pixel try.
+ * tile and its depth's bin hold, for lights round and behind the camera, spot cones narrow and wide, segments running
+ * deep into the view and lights standing in; and the bins leave out lights far off in depth that the tile alone would
+ * have a pixel try.
  */
 class PixelLightsTest {
     /** A camera away from the world's origin, so the lights are taken from it in doubles as in play. */
@@ -54,9 +49,7 @@ class PixelLightsTest {
     private static final float SAME = 1e-3F;
 
     @Test
-    void everyLightAbleToReachAPlaceIsAmongThoseItsTileAndBinHold() throws IOException {
-        assertTrue(shader("depth_lights.glsl").contains("const float IN_BLOCK_SQUARED = "
-            + LightBlocks.IN_BLOCK * LightBlocks.IN_BLOCK + ";"), "the shader looks for a light's block that near");
+    void everyLightAbleToReachAPlaceIsAmongThoseItsTileAndBinHold() {
         List<Seen> lights = scene();
         Frame frame = frameOf(lights);
         int reached = 0;
@@ -77,16 +70,12 @@ class PixelLightsTest {
     /** How a light fares at a place: tried as it reaches it, left out though its tile holds it, or neither. */
     private enum Tried { REACHING, LEFT_OUT, NEITHER }
 
-    /** How a light fares at a place, failing where it reaches it, or lies near enough its block, but is not tried. */
+    /** How a light fares at a place, failing where it reaches it but is not tried. */
     private static Tried tried(Frame frame, Seen light, Vector3f place, int[] set, int[] tile) {
         int at = frame.written(light);
         if (light.reaches(place)) {
             assertTrue(at >= 0 && contains(set, at), light.name + " reaches " + place + " but is not tried");
             return Tried.REACHING;
-        }
-        if (at >= 0 && light.nearItsBlock(place) && contains(tile, at)) {
-            assertTrue(contains(set, at), light.name + " lies near enough " + place + " but is not tried");
-            return Tried.NEITHER;
         }
         return at >= 0 && contains(tile, at) && !contains(set, at) ? Tried.LEFT_OUT : Tried.NEITHER;
     }
@@ -101,20 +90,6 @@ class PixelLightsTest {
         assertTrue(contains(frame.tileLightsAt(onNear), frame.written(far)), "the tile holds both");
         assertEquals(List.of(frame.written(near)), lightsIn(frame.lightsAt(onNear)));
         assertEquals(List.of(frame.written(far)), lightsIn(frame.lightsAt(onFar)));
-    }
-
-    @Test
-    void aLightStandingInIsTriedAsNearAsItsOwnBlockIsLookedForPastItsReach() {
-        float edge = (float) (DepthBins.NEAR_DEPTH * (Math.pow(2, 5 / DepthBins.PER_DOUBLING) - 1));
-        float depth = edge - 1.5F;
-        Seen standing = Seen.point("standing", new Vector3f(0, 0, -depth), 0.5F).standingIn();
-        Seen plain = Seen.point("plain", new Vector3f(0, 0.01F, -depth), 0.5F);
-        Frame frame = frameOf(List.of(standing, plain));
-        Vector3f behind = new Vector3f(0, 0, -depth - 1.9F);
-        assertEquals(List.of(frame.written(standing)), lightsIn(frame.lightsAt(behind)),
-            "1.9 blocks behind, past both reaches and the bin the plain one ends in: the light standing in alone");
-        assertFalse(contains(frame.lightsAt(new Vector3f(0, 0, -depth - 12F)), frame.written(standing)),
-            "12 blocks behind");
     }
 
     @Test
@@ -197,7 +172,7 @@ class PixelLightsTest {
             LightBlocks.Ends.AS_SET, light -> 0, light -> ((World) light).standsIn() ? STANDING_IN : -1, tiled, screen);
         ByteBuffer frame = buffer(LightBlocks.FRAME_BYTES);
         blocks.writeFrame(frame, 1920, 1080, count, false, 1F, false, 0, VIEW, CAMERA, 0.5F, 1F, tiled,
-            (into, light) -> { }, GpuFacts.assumed("24 bits").planeSnap());
+            (into, light) -> { }, GpuFacts.assumed("24 bits").planeSnap(), new OwnBlocks());
         ByteBuffer texels = ByteBuffer.allocateDirect(TiledLights.BYTES).order(ByteOrder.LITTLE_ENDIAN);
         tiled.writeTexture(texels);
         return new Frame(lightsBlock, count, frame, texels);
@@ -314,11 +289,6 @@ class PixelLightsTest {
             return distance(place) < reach && inCone;
         }
 
-        /** Whether it stands in near enough a place for the shader to look whether it lies in the place's block. */
-        boolean nearItsBlock(Vector3f place) {
-            return standsIn && distance(place) < LightBlocks.IN_BLOCK;
-        }
-
         /** How far a place lies from the light's stretch. */
         private float distance(Vector3f place) {
             Vector3f along = new Vector3f(second).sub(first);
@@ -395,12 +365,5 @@ class PixelLightsTest {
 
     private static ByteBuffer buffer(int bytes) {
         return ByteBuffer.allocateDirect(bytes).order(ByteOrder.nativeOrder());
-    }
-
-    private static String shader(String name) throws IOException {
-        try (InputStream in = PixelLightsTest.class.getResourceAsStream("/assets/luminel/shaders/include/" + name)) {
-            assertNotNull(in, name + " is in the jar");
-            return new String(in.readAllBytes(), StandardCharsets.UTF_8);
-        }
     }
 }

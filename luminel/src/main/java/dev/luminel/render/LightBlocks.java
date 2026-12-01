@@ -3,6 +3,7 @@ package dev.luminel.render;
 import dev.luminel.lights.DrawnLight;
 import java.nio.ByteBuffer;
 import java.util.List;
+import java.util.function.BiConsumer;
 import java.util.function.ToDoubleFunction;
 import java.util.function.ToIntFunction;
 import net.minecraft.world.phys.Vec3;
@@ -24,7 +25,7 @@ public final class LightBlocks {
      * The frame's block in bytes: a vec2 (8), three ints and a float (4 each), padded to a vec4's boundary (32), a
      * mat4 (64), a vec3 and a float (16), a vec3 and a float (16), the tiles' three rows of four
      * ({@link TiledLights#writeFrame}), the mask's row of four ints, the bins' rows with the lights standing in
-     * ({@link TiledLights#writeBins}), and the plane bound's row (16).
+     * ({@link TiledLights#writeBins}), and the plane bound's row with the table of {@link OwnBlocks} (16).
      */
     public static final int FRAME_BYTES = 192 + TiledLights.BINS_BYTES + 16;
     /** One light in the lights' block in bytes: four vec4s (each end, the colour, the facing). */
@@ -107,12 +108,6 @@ public final class LightBlocks {
      */
     static final int SKY_KEPT = 32;
     /**
-     * How near a light placed standing in may lie to a surface, in blocks from its stretch, for the shader to ask
-     * whether it lies in that surface's block, even past its reach: the root of the shader's {@code IN_BLOCK_SQUARED}.
-     * Such a light's bins reach that far too.
-     */
-    static final float IN_BLOCK = 2F;
-    /**
      * How much farther than its stretch and reach a light is taken to light, in blocks, where the lights' surfaces are
      * judged alike ({@link #surfacesAlike}): from the camera, and round its stretch, against the floats' rounding.
      */
@@ -190,7 +185,8 @@ public final class LightBlocks {
     private final Vector3f facing = new Vector3f();
     private final Vector3f aim = new Vector3f();
     private final Matrix4f viewToWorld = new Matrix4f();
-    /** Whether each of the frame's lights is listed by tile, noted as it is measured. */
+    /** Whether each of the frame's lights is written, and listed by tile, noted as it is measured. */
+    private final boolean[] wrote = new boolean[MAX_LIGHTS];
     private final boolean[] listed = new boolean[MAX_LIGHTS];
     /** The frame's lights reaching round the camera, by their places among its lights. */
     private final int[] roundCamera = new int[MAX_LIGHTS];
@@ -234,11 +230,12 @@ public final class LightBlocks {
      * inverse of {@code modelView}, (the camera's place in its block, the down face's shade), (the camera's block
      * modulo the {@link GameLightGrid}'s edge, the up face's shade), then the tiles ({@link TiledLights#writeFrame}),
      * the mask's row, as {@code entries} last ordered the lights, the bins ({@link TiledLights#writeBins}), and
-     * ({@code planeSnap}, as {@link GpuFacts#planeSnap}, three unused ints).
+     * ({@code planeSnap}, as {@link GpuFacts#planeSnap}, then the table of the blocks lights standing in lie in:
+     * {@link OwnBlocks#writeFrame}).
      */
     public void writeFrame(ByteBuffer into, int width, int height, int count, boolean depthZeroToOne,
         float farDepth, boolean shadows, int scene, Matrix4fc modelView, Vec3 camera, float faceShadeDown,
-        float faceShadeUp, TiledLights tiled, ShadowEntries entries, float planeSnap) {
+        float faceShadeUp, TiledLights tiled, ShadowEntries entries, float planeSnap, OwnBlocks ownBlocks) {
         into.putFloat(width).putFloat(height).putInt(count).putInt(depthZeroToOne ? 1 : 0).putFloat(farDepth);
         into.putInt(shadows ? 1 : 0).putInt(scene).putInt(entries.maskPlace());
         modelView.invert(viewToWorld);
@@ -253,7 +250,8 @@ public final class LightBlocks {
         tiled.writeFrame(into);
         entries.writeMask(into);
         tiled.writeBins(into);
-        into.putFloat(planeSnap).putInt(0).putInt(0).putInt(0);
+        into.putFloat(planeSnap);
+        ownBlocks.writeFrame(into);
     }
 
     /** A camera coordinate's block modulo the edge of the game light grid's window, from 0 up. */
@@ -288,6 +286,7 @@ public final class LightBlocks {
             ends.into(light, drawnAt);
             boolean onScreen = measure(volume, light, drawnAt, modelView, camera, viewFirst[at], viewSecond[at], aim)
                 && !screen.outside(viewFirst[at], viewSecond[at], light.reach() + LightVolume.BOB_MARGIN);
+            wrote[at] = onScreen;
             listed[at] = onScreen && !volume.wholeScreen();
             nearDepth[at] = volume.nearDepth();
             farDepth[at] = volume.depth();
@@ -317,8 +316,7 @@ public final class LightBlocks {
 
     /**
      * Writes a light, the {@code at}th of the frame's as measured, into the lights' block and the shadows' as the
-     * {@code index}th, and puts it in its bins of depth: a light placed standing in as far as {@link #IN_BLOCK} from
-     * its stretch, if its reach is shorter.
+     * {@code index}th, and puts it in its bins of depth.
      */
     private void write(ByteBuffer lightsInto, ByteBuffer shadowsInto, ShadowEntries entries, Matrix4fc modelView,
         Vec3 camera, DrawnLight light, int at, int index, TiledLights tiled,
@@ -330,15 +328,16 @@ public final class LightBlocks {
             marked(light, texel, takenOver));
         noteSurfaces(light, at, camera, texel, lightsInto.getFloat(start + REACH_AT));
         entries.write(shadowsInto, light);
-        boolean standsIn = takenOver >= 0;
-        float near = nearDepth[at];
-        float far = farDepth[at];
-        if (standsIn) {
-            float aside = IN_BLOCK + LightVolume.BOB_MARGIN;
-            near = Math.min(near, Math.min(-viewFirst[at].z, -viewSecond[at].z) - aside);
-            far = Math.max(far, Math.max(-viewFirst[at].z, -viewSecond[at].z) + aside);
+        tiled.bin(index, nearDepth[at], farDepth[at], takenOver >= 0);
+    }
+
+    /** Hands {@code into} each of the frame's lights last written, among {@code lights}, with its ends as drawn. */
+    void forEachWritten(List<? extends DrawnLight> lights, BiConsumer<DrawnLight, double[]> into) {
+        for (int at = 0; at < lights.size(); at++) {
+            if (wrote[at]) {
+                into.accept(lights.get(at), worldEnds[at]);
+            }
         }
-        tiled.bin(index, near, far, standsIn);
     }
 
     /**

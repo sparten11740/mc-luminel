@@ -45,7 +45,8 @@ layout(std140) uniform LuminelFrame {
     // 11 the mask's window's least block from the camera's block and the lights whose bits hold good (ints); 12 the
     // depth bins' scale (floats) and the last bin (int); 13-76 each bin's set of lights; 77-78 the set of the lights
     // standing in (render.TiledLights.writeBins); 79 how far a plane's depths may miss a straight line for each step
-    // of their slope (float, render.GpuFacts.planeSnap).
+    // of their slope (float, render.GpuFacts.planeSnap), then the table of the blocks lights standing in lie in: the
+    // tiles' texture's row it starts at, its slots and the most probes a key takes (ints, luminelOwnBlock).
     ivec4 Frame[FRAME_ROWS];
 };
 
@@ -176,6 +177,45 @@ bool luminelAnyLight(LuminelLightWords at, int from) {
         if (luminelWordFrom(at, word, from) != 0) {
             return true;
         }
+    }
+    return false;
+}
+
+// A block's offset from the camera's block that the table of the blocks lights standing in lie in keys, x and z within
+// LUMINEL_OWN_ACROSS either way and y within LUMINEL_OWN_UP_DOWN, and the multiplier its hash takes
+// (render.OwnBlocks).
+const int LUMINEL_OWN_ACROSS = 512;
+const int LUMINEL_OWN_UP_DOWN = 256;
+const uint LUMINEL_OWN_HASH = 0x9E3779B1u;
+// A key's kinds: a light standing in lies in the block, and from LUMINEL_OWN_BEHIND on by the side (luminelSideBehind),
+// lies in it behind a face before that side.
+const int LUMINEL_OWN_LIES_IN = 1;
+const int LUMINEL_OWN_BEHIND = 2;
+
+// Whether the frame's table holds a block, by its offset from the camera's block, with a kind (render.OwnBlocks): a key
+// of the block's offset and the kind, looked for from the slot its hash names on, slot by slot, until found, a slot is
+// empty or as many slots are read as the longest key took. The table lies in the tiles' texture, a slot a texel, a row
+// of LUMINEL_TILE_ROW slots, from the row in the frame's row 79.
+bool luminelOwnBlock(ivec3 block, int kind) {
+    int slots = Frame[79].z;
+    ivec3 at = block + ivec3(LUMINEL_OWN_ACROSS, LUMINEL_OWN_UP_DOWN, LUMINEL_OWN_ACROSS);
+    ivec3 keyed = ivec3(2 * LUMINEL_OWN_ACROSS, 2 * LUMINEL_OWN_UP_DOWN, 2 * LUMINEL_OWN_ACROSS);
+    if (slots == 0 || any(lessThan(at, ivec3(0))) || any(greaterThanEqual(at, keyed))) {
+        return false;
+    }
+    int key = (kind << 29) | (at.y << 20) | (at.z << 10) | at.x;
+    uint mixed = uint(key) * LUMINEL_OWN_HASH;
+    int slot = int(mixed ^ (mixed >> 16u)) & (slots - 1);
+    for (int probe = 0; probe < Frame[79].w; probe++) {
+        int word = luminelWordOf(texelFetch(TileSampler, ivec2(slot % LUMINEL_TILE_ROW,
+            Frame[79].y + slot / LUMINEL_TILE_ROW), 0));
+        if (word == key) {
+            return true;
+        }
+        if (word == 0) {
+            return false;
+        }
+        slot = (slot + 1) & (slots - 1);
     }
     return false;
 }
