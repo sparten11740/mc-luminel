@@ -601,9 +601,11 @@ void reachStandIn(int light, Lit lit, vec4 colour, float distanceSquared, vec3 s
 // Whether a light lies in the block of a pixel's surface, found by a face's step and by a thin model's.
 bool inLightsBlock(int light, Lit lit, mat4 viewToWorld) {
     vec3 cameraFraction = intBitsToFloat(Frame[6].xyz);
+    mat3 toWorld = mat3(viewToWorld);
     return luminelInOwnBlock(luminelFromFaceBlock(lit.position, lit.normal, viewToWorld, cameraFraction,
         LUMINEL_FACE_BLOCK_STEP), luminelFromFaceBlock(lit.position, lit.normal, viewToWorld, cameraFraction,
-        LUMINEL_SURFACE_BLOCK_STEP), toNearest(light, lit), lit.normal, mat3(viewToWorld));
+        LUMINEL_SURFACE_BLOCK_STEP), toWorld * (Lights[light * 4].xyz - lit.position),
+        toWorld * (Lights[light * 4 + 1].xyz - lit.position), dot(toNearest(light, lit), lit.normal) < 0.0);
 }
 
 // A light standing in at a pixel: its colour there at its strength as it stands in now (luminelStandInColour), or
