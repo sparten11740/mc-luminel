@@ -5,6 +5,8 @@ plugins {
     id("net.fabricmc.fabric-loom-remap") version "1.19.1" apply false
     id("net.fabricmc.fabric-loom") version "1.19.1" apply false
     id("dev.kikugie.loom-back-compat") version "0.4.3" apply false
+    // Uploads the API and its test kit to Maven Central's portal.
+    id("com.vanniktech.maven.publish.base") version "0.37.0" apply false
 }
 
 tasks.named<Wrapper>("wrapper") {

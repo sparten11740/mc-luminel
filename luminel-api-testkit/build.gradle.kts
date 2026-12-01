@@ -5,6 +5,7 @@ import java.util.Properties
 plugins {
     `java-library`
     `maven-publish`
+    id("com.vanniktech.maven.publish.base")
 }
 
 val treeProperties = Properties().apply { rootProject.file("luminel/gradle.properties").reader().use { load(it) } }
@@ -65,3 +66,13 @@ publishing {
         }
     }
 }
+
+// Uploaded to Maven Central's portal by publishToMavenCentral, where the deployment waits for the owner to publish it
+// (docs/releasing.md); publishing.gradle.kts adds the POM and the signing.
+mavenPublishing {
+    publishToMavenCentral(automaticRelease = false)
+}
+extra["pomName"] = "Luminel API test kit"
+extra["pomDescription"] =
+    "Coloured light for Minecraft mods: TestLuminel starts Luminel's API in a mod's unit tests, without the game."
+apply(from = rootProject.file("luminel-api/publishing.gradle.kts"))

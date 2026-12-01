@@ -6,6 +6,7 @@ import java.util.Properties
 plugins {
     `java-library`
     `maven-publish`
+    id("com.vanniktech.maven.publish.base")
 }
 
 val treeDir = rootProject.file("luminel")
@@ -114,3 +115,13 @@ publishing {
         }
     }
 }
+
+// Uploaded to Maven Central's portal by publishToMavenCentral, where the deployment waits for the owner to publish it
+// (docs/releasing.md); publishing.gradle.kts adds the POM and the signing.
+mavenPublishing {
+    publishToMavenCentral(automaticRelease = false)
+}
+extra["pomName"] = "Luminel API"
+extra["pomDescription"] =
+    "Coloured light for Minecraft mods: the client API a mod places point, strip and spot lights through."
+apply(from = "publishing.gradle.kts")
