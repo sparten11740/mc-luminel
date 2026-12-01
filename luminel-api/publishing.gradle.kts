@@ -28,7 +28,7 @@ publications.withType<MavenPublication>().configureEach {
                 url = "https://github.com/sparten11740"
             }
         }
-        // Private, which Central accepts.
+        // The repository is private, which Central accepts.
         scm {
             url = "https://github.com/sparten11740/mc-luminel"
             connection = "scm:git:https://github.com/sparten11740/mc-luminel.git"
