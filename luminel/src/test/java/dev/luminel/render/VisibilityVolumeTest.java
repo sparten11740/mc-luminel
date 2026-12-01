@@ -1006,21 +1006,30 @@ class VisibilityVolumeTest {
         int from = STAND_IN.indexOf(head);
         assertTrue(from >= 0, "luminelStandInScreenedReplaced in the stand-in include");
         assertEquals(String.join("\n", head,
-            "    vec3 share = max(gameLight.whole - gameLight.rest, vec3(0.0));",
-            "    float brightest = luminelBrightest(share);",
+            "    vec3 steadyShare = luminelSteadyShare(gameLight);",
+            "    float brightest = luminelBrightest(steadyShare);",
             "    if (brightest <= LUMINEL_SURFACE_LEAST_LIGHT) {",
             "        return vec3(1.0);",
             "    }",
+            "    vec3 share = max(gameLight.whole - gameLight.rest, vec3(0.0));",
             "    vec3 p = scene * clamp(share / max(gameLight.whole, vec3(LUMINEL_SURFACE_LEAST_LIGHT)), 0.0, 1.0);",
-            "    float d = luminelBrightest(direct) / (luminelSteadyShare(gameLight) * faceShade);",
+            "    float d = luminelBrightest(direct) / (brightest * faceShade);",
             "    float b = LUMINEL_HEADROOM_BOOST;",
             "    vec3 linear = 1.0 - d * p * (1.0 - b + 2.0 * b * scene);",
             "    vec3 constant = d * (1.0 + b * scene) * (1.0 - scene);",
             "    vec3 root = sqrt(linear * linear + 4.0 * d * b * p * p * constant);",
             "    vec3 replaced = clamp(2.0 * constant / max(linear + root, vec3(1e-6)), 0.0, 1.0);",
-            "    return mix(vec3(1.0), replaced, step(vec3(LUMINEL_SURFACE_LEAST_LIGHT), share));",
+            "    return mix(vec3(1.0), replaced, step(vec3(LUMINEL_SURFACE_LEAST_LIGHT), steadyShare));",
             "}"), STAND_IN.substring(from, STAND_IN.indexOf("\n}", from) + 2),
             "the shader's screened share replaced as screenedReplaced here has it: change both together");
+        String replaced = "float luminelStandInReplaced(LuminelGameLights gameLight, float faceShade, vec3 direct) {";
+        assertEquals(String.join("\n", replaced,
+            "    float brightest = luminelBrightest(luminelSteadyShare(gameLight));",
+            "    return brightest <= LUMINEL_SURFACE_LEAST_LIGHT ? 1.0",
+            "        : clamp(luminelBrightest(direct) / (brightest * faceShade), 0.0, 1.0);",
+            "}"), function(STAND_IN, replaced),
+            "how far the lights replace their blocks' share for a particle or the hand, judged as the screened share "
+                + "is: its guard and its delivery by the share without the flicker, so neither flips with it");
         assertTrue(LIGHTING.contains("const float LUMINEL_HEADROOM_BOOST = " + HEADROOM_BOOST + ";"),
             "the headroom boost as HEADROOM_BOOST here");
     }
