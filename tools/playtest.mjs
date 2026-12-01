@@ -256,20 +256,40 @@ function stopClient(client) {
   }
 }
 
+// The game rules the test world is held by, each by its name before 1.21.11 and from then on, both sent as the game
+// refuses a name it does not know: the day and the weather stand still (rain thickens the game's fog), no mob spawns
+// (bats would fly through the pictures), none grazes and nothing grows by random ticks, so the world changes only
+// where a check changes it. Without the last two, the animals a flat world is made with turned grass to dirt that grew
+// back, each change rebuilding a section of the terrain.
+const WORLD_RULES = [
+  ["doDaylightCycle", "advance_time", false],
+  ["doWeatherCycle", "advance_weather", false],
+  ["doMobSpawning", "spawn_mobs", false],
+  ["mobGriefing", "mob_griefing", false],
+  ["randomTickSpeed", "random_tick_speed", 0],
+];
+// How long the day must stand still once the world has settled, as proof its rules took.
+const DAY_STILL_TICKS = 20;
+
 /**
- * A fresh flat world at midnight, the daylight cycle and mob spawning off (bats would fly through the pictures; the
- * rules were renamed in 1.21.11, so both names are tried), the weather held clear (rain thickens the game's fog), its
- * chunks in view arrived. Where the player stands.
+ * A fresh flat world at midnight, held by WORLD_RULES, the weather clear, the animals it was made with and what they
+ * drop gone, its chunks in view arrived. Where the player stands. Refuses a world whose day goes on.
  */
 function freshWorld(node) {
   send(node, "?leave", WORLD_SECONDS);
   send(node, `?delete world ${WORLD}`);
   must(node, `create world ${WORLD} flat peaceful`, WORLD_SECONDS);
-  send(node, "?server gamerule doDaylightCycle false; ?server gamerule advance_time false; "
-    + "?server gamerule doMobSpawning false; ?server gamerule spawn_mobs false; "
-    + "?server gamerule doWeatherCycle false; ?server gamerule advance_weather false; ?server weather clear");
+  const rules = WORLD_RULES.flatMap(([old, now, value]) => [old, now]
+    .map((name) => `?server gamerule ${name} ${value}`));
+  send(node, `${rules.join("; ")}; ?server weather clear`);
   midnight(node);
-  return must(node, `wait 40t; settle timeout=${WORLD_SECONDS}s; status`, WORLD_SECONDS + REPLY_SECONDS).pos;
+  const { pos, time } = must(node, `wait 40t; settle timeout=${WORLD_SECONDS}s; status`, WORLD_SECONDS + REPLY_SECONDS);
+  send(node, "?server kill @e[type=!minecraft:player]; wait 2t; ?server kill @e[type=!minecraft:player]");
+  const later = must(node, `wait ${DAY_STILL_TICKS}t; status`).time;
+  if (later !== time) {
+    throw new Error(`the test world's day went on, from ${time} to ${later}: its game rules did not take`);
+  }
+  return pos;
 }
 
 /** Sets midnight on the server; 26.3 refuses to set the time it shows already. */
