@@ -5627,7 +5627,8 @@ cost on another GPU or at half the resolution. What the table answers otherwise 
 across a thin face's layer, and a face off a 16th from its side with the light between it and the 16th (docs/plan.md
 5); no check lays either.
 
-The table's limits: it grows to 2^17 slots, a quarter full before its probes lengthen. Past 131,071 keys the lights
-written last, the least by the cap's ranking, lose their own blocks' faces, and a light standing in more than 512 blocks
-across or 256 up or down from the camera keeps none; either way those faces are relit as before the joints entry. A
-consumer's largest scene, 256 pieces of up to eight blocks, keys under 8,000.
+The table's limits: it grows to 2^17 slots and holds at most a quarter that many keys, 32,768, so a key absent is told
+after a read or two. Past them the lights written last, the least by the cap's ranking, lose their own blocks' faces,
+and a light standing in more than 512 blocks across or 256 up or down from the camera keeps none; either way those faces
+are relit as before the joints entry. Filled to its slots instead, as first built, 256 runs of 501 blocks took 2,296
+probes for a key, and a key absent walks as far in every pixel. A consumer's largest scene keys under 8,000.
