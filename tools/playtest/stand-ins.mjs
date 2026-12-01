@@ -1,11 +1,11 @@
-// The checks of lights standing in for their blocks' game light: in their own colour, warm white, fading, facing
-// away from a wall, dim along a wall they graze, in a dim room, over a glowing block's own faces, beside text the
-// game draws full-bright, the hue of the nearest light's blocks where their game light is left, a hall's floor out to
-// where that light ends, a strip whose colour runs from one end to the other, on the pad and on a wall, a strip read
-// every tick once the camera is back from a jump, and one passed between groups by key or place and switched dark
-// with its blocks, or taken over by another group as a block is placed beside it, a run lengthened over a block placed
-// in the same tick or shortened off one put out; and the sky path drawing a moonlit frame with no light standing in as
-// the stand-in shader did.
+// The checks of lights standing in for their blocks' game light: in their own colour, warm white, fading, facing away
+// from a wall, dim along a wall they graze, in a dim room, over a glowing block's own faces and across the joints of a
+// strip's own thin blocks, beside text the game draws full-bright, the hue of the nearest light's blocks where their
+// game light is left, a hall's floor out to where that light ends, a strip whose colour runs from one end to the other,
+// on the pad and on a wall, a strip read every tick once the camera is back from a jump, and one passed between groups
+// by key or place and switched dark with its blocks, or taken over by another group as a block is placed beside it, a
+// run lengthened over a block placed in the same tick or shortened off one put out; and the sky path drawing a moonlit
+// frame with no light standing in as the stand-in shader did.
 import { must, mustAll, REPLY_SECONDS, send } from "../blockpilot.mjs";
 import {
   buildRoom, CAMERA_HEIGHT, change, channels, EASED_WITHIN, FACE_CAMERA_HIGH, faceTheWall, FADE_BETWEEN, FADE_GONE_BY,
@@ -65,6 +65,27 @@ const DIM_WITHIN = 0.15;
 // light lies inside the bars of its own thin model, and the carpet's top, in blocks.
 const OWN_FACE_OVER = 1 / 32;
 const CARPET_TOP = 1 / 16;
+// The joints: runs of white carpets (C) with light blocks (L) among them giving their game light, laid along z so many
+// blocks east of the pad's centre from so far north of it, each run's pieces from and to its cells' borders, lying
+// inside the carpets as above; the camera so high over each scene; the spots at a joint or a run's end so far in from
+// the border, inside the 64th where a light's nearest point lies outside their block, and their radius, a pixel or
+// two; the pad read a block east of each run.
+const JOINT_NORTH = 2;
+const JOINT_RUNS = [
+  { name: "one light", east: -3, cells: "CCLCC", pieces: [[0, 5]] },
+  { name: "two pieces", east: 0, cells: "LCCL", pieces: [[0, 2], [2, 4]] },
+];
+const JOINT_CAMERA_HIGH = 2.5;
+const JOINT_BLOCKS = { C: "white_carpet", L: `light[level=${STRIP_BLOCK_LIGHT}]` };
+const JOINT_IN = 1 / 128;
+const JOINT_SPOT = 1 / 512;
+// A piece joined across cells, running diagonally: its ends east and south of its first cell, its cells in columns
+// east (a space for none), and its spots likewise: on the carpet it crosses, by the piece and in the corner whose
+// nearest point of it lies in the empty block next; the pad in that block, and a carpet it passes by.
+const JOINT_DIAGONAL = {
+  name: "diagonal", east: 3, from: [0.25, 0.25], to: [1.75, 2.75], cells: ["LCC", "C L"],
+  own: { by: [0.8, 1.2], corner: [0.6, 1.9] }, beside: { empty: [1.75, 1.75], passed: [0.3, 2.5] },
+};
 // The dim room's red strip, facing down: its height over the floor, half length and reach, in blocks (12, keeping 0.56
 // of the strength 6 gave the blackstone before the falloff of 19 November).
 const DIM_ROOM_STRIP_HIGH = 2;
@@ -660,6 +681,126 @@ function checkStandInOwnFace(node, start) {
         + `${shown(half.face)} at half`);
   } finally {
     send(node, `?server fill ${cells} minecraft:air`);
+  }
+}
+
+/** What lies at a run's cell border: its end, or a joint, where two pieces meet if they do. */
+function borderOf(run, border) {
+  if (border === 0 || border === run.cells.length) {
+    return "the run's end";
+  }
+  const meet = run.pieces.some(([from]) => from === border) ? ", where two pieces meet" : "";
+  return `the joint with ${run.cells[border - 1] === run.cells[border] ? "a carpet" : "a light block"}${meet}`;
+}
+
+/**
+ * A run of the joints check from a block on: its blocks as setblock takes them, its pieces' ends as luminel:light
+ * takes them with the light blocks each lies in, the middle the camera hangs over, its x and z off whole coordinates
+ * (Blockpilot takes those for a block's centre), and its spots by name, each a point and what it is: on its carpets'
+ * tops at their middles and either edge, and the pad beside.
+ */
+function jointRun(index, run, [x, y, z]) {
+  const top = (south) => [x + 0.5, y + CARPET_TOP, z + south];
+  const own = {};
+  [...run.cells].forEach((cell, at) => {
+    if (cell === "C") {
+      own[`r${index}c${at}n`] = { at: top(at + JOINT_IN), what: `carpet ${at + 1}'s edge at ${borderOf(run, at)}` };
+      own[`r${index}c${at}m`] = { at: top(at + 0.5), what: `carpet ${at + 1}'s middle`, middle: true };
+      own[`r${index}c${at}s`] = { at: top(at + 1 - JOINT_IN),
+        what: `carpet ${at + 1}'s edge at ${borderOf(run, at + 1)}` };
+    }
+  });
+  const length = run.cells.length;
+  return {
+    name: run.name, own,
+    beside: { [`r${index}pad`]: { at: [x + 1.5, y + SURFACE, z + length / 2 + 0.25], what: "the pad beside" } },
+    blocks: [...run.cells].map((cell, at) => `${x} ${y} ${z + at} minecraft:${JOINT_BLOCKS[cell]}`),
+    lights: run.pieces.map(([from, to]) => ({
+      ends: `${pos([x + 0.5, y + OWN_FACE_OVER, z + from])} ${pos([x + 0.5, y + OWN_FACE_OVER, z + to])}`,
+      lightBlocks: [...run.cells.slice(from, to)].filter((cell) => cell === "L").length })),
+    middle: [x + 0.75, y, z + length / 2 + 0.25],
+  };
+}
+
+/** The joints check's diagonal piece from a block on, as jointRun gives a run. */
+function jointDiagonal(diagonal, [x, y, z]) {
+  const spot = ([east, south], high, what, middle = false) => ({ at: [x + east, y + high, z + south], what, middle });
+  const cells = diagonal.cells.flatMap((column, east) => [...column].map((cell, south) => ({ cell, east, south })));
+  return {
+    name: diagonal.name,
+    own: { dby: spot(diagonal.own.by, CARPET_TOP, "by the piece", true),
+      dcorner: spot(diagonal.own.corner, CARPET_TOP, "the corner whose nearest point lies in the empty block") },
+    beside: { dempty: spot(diagonal.beside.empty, SURFACE, "the pad in the empty block it crosses"),
+      dpassed: spot(diagonal.beside.passed, CARPET_TOP, "the carpet it passes by") },
+    blocks: cells.filter(({ cell }) => cell !== " ")
+      .map(({ cell, east, south }) => `${x + east} ${y} ${z + south} minecraft:${JOINT_BLOCKS[cell]}`),
+    lights: [{ ends: [diagonal.from, diagonal.to].map(([east, south]) => pos([x + east, y + OWN_FACE_OVER,
+      z + south])).join(" "), lightBlocks: cells.filter(({ cell }) => cell === "L").length }],
+    middle: [x + 1.05, y, z + 1.5],
+  };
+}
+
+/** A joints scene's spots read steadily with the camera over it, after steps if any. */
+function readJointScene(node, scene, steps) {
+  const points = Object.fromEntries(Object.entries({ ...scene.own, ...scene.beside })
+    .map(([name, { at }]) => [name, at]));
+  return readPointsSteady(node, `${steps ? `${steps}; ` : ""}camera at ${pos(over(scene.middle, JOINT_CAMERA_HIGH))} `
+    + `look ${pos(scene.middle)}`, points, JOINT_SPOT);
+}
+
+/**
+ * Whether a joints scene's own carpets kept the game's light, every spot within STILL of its reading by that light
+ * alone, as a face of a light's own block takes nothing from a light standing in; and what was seen.
+ */
+function jointsKept(scene, alone, standing) {
+  const shown = (seen) => ["r", "g", "b"].map((channel) => Math.round(seen[channel])).join(" ");
+  const moves = Object.entries(scene.own).map(([name, { what, middle }]) => ({ what, middle, seen:
+    `${shown(alone[name])} to ${shown(standing[name])}`, by: Math.max(...["r", "g", "b"].map((channel) =>
+    Math.abs(Math.round(standing[name][channel] - alone[name][channel])))) }));
+  const most = (middles) => Math.max(...moves.filter(({ middle }) => Boolean(middle) === middles).map(({ by }) => by));
+  return { held: moves.every(({ by }) => by <= STILL), seen: `${scene.name}: the middles moved at most ${most(true)}, `
+    + `the rest at most ${most(false)}${moves.filter(({ by }) => by > STILL).map(({ what, seen }) => `; ${what} `
+    + seen).join("")}` };
+}
+
+function checkStandInJoints(node, start) {
+  const centre = layPad(node, start);
+  const [x, y, z] = centre.map(Math.floor);
+  const scenes = [...JOINT_RUNS.map((run, index) => jointRun(index, run, [x + run.east, y, z - JOINT_NORTH])),
+    jointDiagonal(JOINT_DIAGONAL, [x + JOINT_DIAGONAL.east, y, z - JOINT_NORTH])];
+  const lights = scenes.flatMap((scene) => scene.lights);
+  const blocks = scenes.flatMap((scene) => scene.blocks);
+  const readAll = (shots) => scenes.map((scene, at) => {
+    const seen = readJointScene(node, scene, at === 0 ? `wait ${STAND_IN_SETTLE}` : "");
+    if (shots) {
+      photograph(node, `stand-in-joints-${scene.name.replaceAll(" ", "-")}`);
+    }
+    return seen;
+  });
+  try {
+    must(node, blocks.map((block) => `server setblock ${block}`).join("; "));
+    const alone = readAll(false);
+    must(node, lights.map((light, at) => `luminel:light add joint${at} ${light.ends} colour=${STAND_IN_COLOUR} `
+      + `reach=${STRIP_BLOCK_LIGHT} facing=0,1,0 standin=on`).join("; "));
+    const standing = readAll(true);
+    const rows = must(node, "luminel:lights").rows;
+    const standsIn = lights.map((light, at) => rows.find((row) => row.name === `joint${at}`)?.stands_in_for);
+    expect(lights.every((light, at) => standsIn[at] === light.lightBlocks),
+      "each piece stands in for the light blocks it lies in", `${standsIn.join(", ")} blocks, of `
+        + lights.map((light) => light.lightBlocks).join(", "));
+    const kept = scenes.map((scene, at) => jointsKept(scene, alone[at], standing[at]));
+    expect(kept.every(({ held }) => held), "a strip's own thin blocks keep the game's light across every joint, where"
+      + " two pieces meet, at a run's ends and wherever a diagonal piece crosses them, as at their middles",
+    kept.map(({ seen }) => seen).join("; "));
+    const lifts = scenes.flatMap((scene, at) => Object.entries(scene.beside).map(([name, { what }]) =>
+      `${scene.name}, ${what} +${change(alone[at], standing[at], name, "b")}`));
+    expect(scenes.every((scene, at) => Object.keys(scene.beside).every((name) =>
+      change(alone[at], standing[at], name, "b") >= LIT)), "the pad beside each run, the pad in the empty block the"
+      + " diagonal piece crosses and a carpet it passes by take the light's blue", lifts.join(", "));
+  } finally {
+    send(node, "?luminel:light clear");
+    send(node, blocks.map((block) => `?server setblock ${block.split(" ").slice(0, 3).join(" ")} minecraft:air`)
+      .join("; "));
   }
 }
 
@@ -2050,6 +2191,9 @@ export const CHECKS = [
     about: "a light standing in, dimmed by colour or intensity, gives its blocks' light back as much dimmer" },
   { name: "stand-in-own-face", needs: ["drawing", "stand-ins"], run: checkStandInOwnFace,
     about: "the face of the block a light standing in lies in keeps the game's light, however thin, however dim" },
+  { name: "stand-in-joints", needs: ["drawing", "stand-ins"], run: checkStandInJoints,
+    about: "a strip's own thin blocks keep the game's light across the joints between them, where two pieces meet, at"
+      + " a run's ends and under a piece running diagonally, the pad beside them taking the light" },
   { name: "stand-in-item", needs: ["drawing", "stand-ins"], run: checkStandInItem,
     about: "an item in a frame under a light standing in takes it as the wall beside it does, no darker under white" },
   { name: "stand-in-glow-text", needs: ["drawing", "stand-ins"], run: checkStandInGlowText,
