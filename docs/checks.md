@@ -5704,3 +5704,76 @@ either.
 
 Not played: the consumer's own strips in game; NeoForge 1.21.1 and 26.x but 26.3 Fabric; Sodium, Iris and Veil; the
 cost at half the resolution, on 26.x or on a GPU other than this Mac's.
+
+## A still scene lit alike from frame to frame, 1 Dec 2026
+
+A consumer's screen, drawn full-bright beside a red run standing in, moved where nothing moved: an orange swatch read
+green 147 to 177 at origin/main against 137 still without Luminel, in steps of 6, each held 3 to 8 ticks. In the
+consumer's own frames another panel's orange read green 83 to 113 against 137, stepping by 3 or 4: the stand-in base
+half took its blocks' light out of a face the game never lit, by an amount that stepped with the lightmap. The cause and
+the fix are in docs/plan.md 5 (a still scene is lit alike from frame to frame).
+
+Shown on 1.21.11 NeoForge, in one client of the fix's build with origin/main's (508dab5e) shader files and the fix's
+swapped in (`luminel:packs reload`): a white pad at midnight, five light blocks of level 15 in a row, a red strip
+(FF0000) a 25th over them facing up, reach 15, standing in; squares the game draws full-bright (block displays at
+brightness 15, 0.8 of a block across and a 16th high) of snow, white wool and white and orange concrete, 1 to 5 blocks
+south of the row; the camera 3 up and 2 north. The green of each square's middle, 12 frames a second apart, with the
+fix's first part (the steady lightmap; the steady share below came after):
+
+| Square | origin/main | the fix | the strip taken away |
+|---|---|---|---|
+| snow, 3 blocks off | 94 to 130 | 119 to 120 | 250 |
+| white wool, 4 off | 153 to 170 | 165 to 166 | 230 |
+| white concrete, 5 off | 149 to 168 | 161 to 162 | 209 |
+| orange concrete, 5 off | 48 to 55 | 54 | 95 |
+
+A frame a tick for 20 ticks, the snow square moved 33 at main (its blue 22), 1 at the fix (its blue 2). Paused
+(`luminel:pause on`, which holds the lightmap's flicker while frames are still drawn), main's snow square read 130 in
+each of 8 frames a second apart, against 114 to 130 in 8 ticks unpaused. The fix's files with the steady lightmap's two
+reads pointed back at the game's lightmap moved it 44 again and the wool 20: the flicker came in through the shader's
+judgements, not the light or the grids. A light set again unchanged each tick by its group, by place, as the consumer
+sets its runs, moved the squares as one placed once.
+
+`stand-in-still` (tools/playtest/stand-ins.mjs) mirrors two rows of light blocks at full level with snow, white wool and
+yellow wool squares drawn full-bright, a sign with glowing text and the pad, the red strip standing in for the first row
+alone; the second row is the first without the light, read in the same frames. The most a spot moved over 20 frames a
+tick apart, against the lit pad without the light, placed once:
+
+| 1.21.11 NeoForge | snow, 3 off | white wool, 4 off | yellow wool, 4 off | others | lit pad without the light |
+|---|---|---|---|---|---|
+| origin/main | 33, 36, 45, 60 | 13, 14, 19, 21 | 9, 10, 15 | 0 to 6 | 2 to 8 |
+| the fix, three rounds | 1, 2, 2 | 1, 2, 2 | 1, 1, 1 | at most 5 | 5, 7, 8 |
+
+At the fix no spot moved more than the lit pad does without the light, give or take a step; set again each tick by its
+group the most was 3 against 4. Full-bright squares judged lit, no brighter than white under the game's light there, are
+relit as a lit face and move about as one does (yellow wool 2 blocks off moved 5 when the lit pad moved 7). Judged
+against the flickering share, before the steady share, the lit pad beside the light moved 2 where its twin moved 0, and
+such squares 2 to 5 in the same windows; with it the pad moves no more than its twin (4 against 5, 5 against 7 and 8).
+`stand-in-still` held on 1.21.1 Fabric and 26.3 Fabric too, the most 4 against a lit pad of 5 there and 5 against 10.
+
+Every other check played with the fix held. Before the steady share: on 1.21.11 NeoForge `stand-in`,
+`stand-in-glow-text` (the text 252 252 252 alone, 254 252 252 at full), `own-glow` (tops moved 0), `stand-in-own-face`
+(198 178 174 alone, at full and at half), `stand-in-joints`, `stand-in-item`, `stand-in-first`, `stand-in-fade`,
+`fades`, `surfaces` and `sky-path` (0 pixels apart), `texels`, `glass` (+28, the pad +85), `water`, `dim-room`,
+`surface`, `particles` and `quiet`, and the same with `stand-in-still` on 1.21.1 Fabric and 26.3 Fabric. With it, on all
+three: `stand-in-still`, `stand-in`, `stand-in-glow-text`, `own-glow`, `stand-in-own-face`, `stand-in-item`,
+`stand-in-fade`, `stand-in-dim`, `stand-in-graze`, `hall`, `particles`, `surfaces`, `sky-path` and `quiet`. Rebased onto
+the crease fix (d71987d2), on all three: `stand-in-still`, `stand-in-edge` (0 specks at full and at half), `stand-in`,
+`stand-in-glow-text`, `stand-in-joints`, `hatching` and `quiet`.
+
+Cost, as the joints entry timed it: one client of the fix's build, origin/main's shader files and the fix's in turn, A B
+B A, the status read 34 and 64 s after each switch, the load under 8 (2.8 to 5.9); no other client ran. The pass, ms:
+
+| Scene | origin/main | the fix | the fix against main |
+|---|---|---|---|
+| floor, reach 6 | 8.255, 8.256; 8.308, 8.311 | 8.348, 8.390; 8.382, 8.399 | 1.01 |
+| floor, reach 12 | 19.274, 19.313; 19.228, 19.252 | 19.244, 19.207; 19.222, 19.205 | 1.00 |
+| floor, reach 6, not standing in | 5.510, 5.496; 5.479, 5.484 | 5.551, 5.561; 5.558, 5.562 | 1.01 |
+| strip room | 4.678, 4.659; 4.678, 4.646 | 4.739, 4.729; 4.733, 4.731 | 1.01 |
+
+The steady lightmap costs a pixel four more reads of a 16 by 16 texture, a stand-in pixel eight, about 0.07 to 0.1 ms of
+these scenes. The second draw of the lightmap a tick, 256 pixels, falls outside the pass and was not timed.
+
+Not played: the consumer's own screen; NeoForge 1.21.1 and 26.x but 26.3 Fabric; Sodium, Iris and Veil; a GPU other than
+this Mac's. Full-bright art judged lit still divides by the flickering lightmap and moves about as a lit face does;
+telling it apart needs a mark from the game's own pipelines, which Luminel does not change.
