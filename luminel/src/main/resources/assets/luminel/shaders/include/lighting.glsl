@@ -486,6 +486,26 @@ float luminelPictureCounts(LuminelBlock block, vec3 lightOn) {
     return 1.0 - (1.0 - masked) * (1.0 - fine);
 }
 
+// How far a pixel shows past what white would under the game's light on it, in its farthest channel, from where it
+// starts to count as glowing by its own light, as text the game draws full-bright does, and from where wholly.
+const float LUMINEL_GLOWS_FROM = 0.1;
+const float LUMINEL_GLOWS = 0.2;
+
+// How far a pixel glows by its own light, by how far it shows past white under the game's light on it (lightOn, its
+// shading counted).
+float luminelGlows(vec3 scene, vec3 lightOn) {
+    vec3 past = scene - lightOn;
+    return smoothstep(LUMINEL_GLOWS_FROM, LUMINEL_GLOWS, max(max(past.r, past.g), past.b));
+}
+
+// What a surface's colour is judged by (luminelSurface): xyz the game's light on it without the lightmap's flicker
+// (steadyLight), its shading counted, w that light's brightest channel, both full where the pixel glows by its own
+// light (glows), as it was drawn.
+vec4 luminelJudgedLight(vec3 steadyLight, float shading, float glows) {
+    return mix(vec4(max(steadyLight * shading, vec3(LUMINEL_SURFACE_LEAST_LIGHT)),
+        max(max(steadyLight.r, steadyLight.g), steadyLight.b)), vec4(1.0), glows);
+}
+
 // What each light is multiplied by on a surface, so it takes on the surface's own colour: scene (what it showed before
 // any light) over the game's light on it and the game's shading (luminelGameLightAt), against white
 // (LUMINEL_SURFACE_WHITE), weighed against the block's own colour as luminelPictureCounts says. A plain block in dim
@@ -493,10 +513,15 @@ float luminelPictureCounts(LuminelBlock block, vec3 lightOn) {
 // and every block the picture's detail where the light is bright. A pixel without a block's colour is a mid grey
 // until the game's light shows anything. Where the game's light is too dim for a hue (LUMINEL_HUE_DIM) a surface gives
 // only its brightness, the block's colour and the picture alike, so a dark room's walls keep their texture and a lamp
-// its own colour on them.
-vec3 luminelSurface(vec3 scene, vec3 gameLight, float shading, LuminelBlock block) {
-    vec3 lightOn = max(gameLight * shading, vec3(LUMINEL_SURFACE_LEAST_LIGHT));
-    float light = max(max(gameLight.r, gameLight.g), gameLight.b);
+// its own colour on them. A pixel glowing by its own light was drawn in full light, as the game draws such art
+// full-bright. What it judges by, those shares and the glow, is the game's light without the lightmap's flicker
+// (steadyLight), so it holds still while that light flickers; the picture is divided by the light as it flickers, as
+// the picture holds it.
+vec3 luminelSurface(vec3 scene, vec3 gameLight, vec3 steadyLight, float shading, LuminelBlock block) {
+    float glows = luminelGlows(scene, steadyLight * shading);
+    vec3 lightOn = mix(max(gameLight * shading, vec3(LUMINEL_SURFACE_LEAST_LIGHT)), vec3(1.0), glows);
+    vec4 judged = luminelJudgedLight(steadyLight, shading, glows);
+    float light = judged.w;
     float hued = smoothstep(LUMINEL_HUE_DIM, LUMINEL_HUE_LIT, light);
     float seen = hued
         * smoothstep(LUMINEL_SURFACE_UNSEEN, LUMINEL_SURFACE_SEEN, max(max(scene.r, scene.g), scene.b));
@@ -507,7 +532,7 @@ vec3 luminelSurface(vec3 scene, vec3 gameLight, float shading, LuminelBlock bloc
     vec3 colour = mix(vec3(LUMINEL_SURFACE_UNKNOWN * LUMINEL_SURFACE_WHITE),
         mix(vec3(blockBrightest), block.colour, hued), block.counts);
     float counts = mix(smoothstep(LUMINEL_SURFACE_DIM, LUMINEL_SURFACE_LIT, light),
-        luminelPictureCounts(block, lightOn), block.counts);
+        luminelPictureCounts(block, judged.xyz), block.counts);
     // Too dim for a hue, the picture says only how bright the pixel is against that colour.
     float against = max(max(own.r, own.g), own.b)
         / max(max(max(colour.r, colour.g), colour.b), LUMINEL_SURFACE_LEAST_LIGHT);

@@ -1,6 +1,6 @@
 // The samplers the depth renderer's light shader reads on every version besides light_inputs.glsl's
 // (render.ShaderContract), and the texel readers game_light.glsl uses; imported after light_inputs.glsl.
-// luminelLightmapColour is each version's own.
+// luminelLightmapColour and luminelSteadyLightmapColour are each version's own.
 
 // The main target's depth, and its colour before any light: read at a pixel's own texel alone, in place behind a
 // texture barrier where the version has one, else a copy.
@@ -10,8 +10,10 @@ uniform sampler2D SceneSampler;
 // The main target's depth as the first pass found it, before translucent geometry was drawn.
 uniform sampler2D DepthBeforeSampler;
 #endif
-// The colour of the game's light at each block and sky light level.
+// The colour of the game's light at each block and sky light level, and the same without its block light's flicker
+// (render.SteadyLightmap).
 uniform sampler2D LightmapSampler;
+uniform sampler2D SteadyLightmapSampler;
 
 // Each block's entry in the surface palette, laid out as the game light's grid, and the palette: an entry a column, a
 // face a row (render.LevelSurfaces, render.SurfacePalette).

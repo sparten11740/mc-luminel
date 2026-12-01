@@ -699,13 +699,15 @@ public final class DepthLightRenderer implements DepthGpu {
 
     /**
      * Binds what the first pass reads a surface's colour by, of what the pipeline names: the scene's copy, the game's
-     * light, without the blocks lights stand in for too, and the surface grid.
+     * lightmaps and light, without the blocks lights stand in for too, and the surface grid.
      */
     private void bindSurface(RenderPass drawn, RenderPipeline pipeline, Pass pass, GpuSampler nearest,
         GpuTextureView scene) {
+        GpuSampler linear = RenderSystem.getSamplerCache().getClampToEdge(FilterMode.LINEAR);
+        GpuTextureView lightmap = lightmap();
         bind(drawn, pipeline, ShaderContract.SCENE_SAMPLER, scene, nearest);
-        bind(drawn, pipeline, ShaderContract.LIGHTMAP_SAMPLER, lightmap(),
-            RenderSystem.getSamplerCache().getClampToEdge(FilterMode.LINEAR));
+        bind(drawn, pipeline, ShaderContract.LIGHTMAP_SAMPLER, lightmap, linear);
+        bind(drawn, pipeline, ShaderContract.STEADY_LIGHTMAP_SAMPLER, SteadyLightmap.lightmap(lightmap), linear);
         bind(drawn, pipeline, ShaderContract.GAME_LIGHT_SAMPLER, pass.gameLight());
         bind(drawn, pipeline, ShaderContract.SURFACE_SAMPLER, pass.surfaces());
         bind(drawn, pipeline, ShaderContract.SURFACE_PALETTE_SAMPLER, pass.palette());

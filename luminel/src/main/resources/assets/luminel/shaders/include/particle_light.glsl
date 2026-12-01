@@ -47,7 +47,7 @@ void readStandIn(inout LitPoint point, vec3 view) {
     if (!point.standsIn) {
         vec3 rest = luminelLightmapColour(luminelGameLightLevels(luminelGameLightWithoutByte(point.inGrid)));
         point.rest = mix(point.whole, min(rest, point.whole), luminelGameLightNear(view));
-        point.gameHue = luminelStandInGameHue(LuminelGameLights(vec4(0.0), point.whole, point.rest));
+        point.gameHue = luminelStandInGameHue(LuminelGameLights(vec4(0.0), point.whole, point.rest, point.whole));
         point.standsIn = true;
     }
 }
@@ -76,7 +76,7 @@ void addLightToPoint(int light, vec3 view, LuminelVolumePlace at, int mayBeShado
 // The game's light on a point with the blocks lights stand in for taken out as far as those lights replace it and
 // the rest given back in their colour (luminelStandInBase).
 vec3 pointStandInBase(LitPoint point, LuminelStandInReach reach) {
-    LuminelGameLights gameLight = LuminelGameLights(vec4(0.0), point.whole, point.rest);
+    LuminelGameLights gameLight = LuminelGameLights(vec4(0.0), point.whole, point.rest, point.whole);
     vec4 tint = LUMINEL_NO_TINT;
     float replaced = luminelStandInReplaced(gameLight, 1.0, point.direct);
     if (replaced < 1.0) {

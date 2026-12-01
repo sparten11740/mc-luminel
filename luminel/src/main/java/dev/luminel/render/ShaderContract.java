@@ -16,6 +16,8 @@ public final class ShaderContract {
     public static final String SCENE_SAMPLER = "SceneSampler";
     /** The game's lightmap, the colour of its own light at each block and sky light level ({@link GameLight}). */
     public static final String LIGHTMAP_SAMPLER = "LightmapSampler";
+    /** The game's lightmap without its block light's flicker, which the light shader judges by. */
+    public static final String STEADY_LIGHTMAP_SAMPLER = "SteadyLightmapSampler";
     /** The game's own light round the camera, a byte a block ({@link GameLightGrid}). */
     public static final String GAME_LIGHT_SAMPLER = "GameLightSampler";
     /** The game's light without the blocks lights stand in for ({@link StandIns}), laid out as the grid's texture. */
@@ -95,10 +97,11 @@ public final class ShaderContract {
     private ShaderContract() {
     }
 
-    /** The samplers a pipeline names, the stand-in pipeline's the second grid too; the game's lightmap among them. */
+    /** The samplers a pipeline names, the stand-in pipeline's the second grid too; the game's lightmaps among them. */
     public static List<String> samplers(boolean standIn) {
         List<String> samplers = new ArrayList<>(List.of(DEPTH_SAMPLER, SCENE_SAMPLER, LIGHTMAP_SAMPLER,
-            GAME_LIGHT_SAMPLER, VOLUME_SAMPLER, TILE_SAMPLER, SURFACE_SAMPLER, SURFACE_PALETTE_SAMPLER));
+            STEADY_LIGHTMAP_SAMPLER, GAME_LIGHT_SAMPLER, VOLUME_SAMPLER, TILE_SAMPLER, SURFACE_SAMPLER,
+            SURFACE_PALETTE_SAMPLER));
         if (standIn) {
             samplers.add(GAME_LIGHT_WITHOUT_SAMPLER);
         }

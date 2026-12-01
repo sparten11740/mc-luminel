@@ -396,7 +396,9 @@ public final class DepthLightRenderer implements DepthGpu {
     /** Gives a first-pass shader what it reads a surface's colour by, and the stand-in shader the second grid. */
     private void readSurfaces(ShaderInstance shader, Pass pass, boolean standIn) {
         shader.setSampler(ShaderContract.SCENE_SAMPLER, sceneTexture);
-        shader.setSampler(ShaderContract.LIGHTMAP_SAMPLER, lightmapTexture());
+        int lightmap = lightmapTexture();
+        shader.setSampler(ShaderContract.LIGHTMAP_SAMPLER, lightmap);
+        shader.setSampler(ShaderContract.STEADY_LIGHTMAP_SAMPLER, SteadyLightmap.lightmap(lightmap));
         shader.setSampler(ShaderContract.GAME_LIGHT_SAMPLER, id(pass.gameLight()));
         shader.setSampler(ShaderContract.SURFACE_SAMPLER, id(pass.surfaces()));
         shader.setSampler(ShaderContract.SURFACE_PALETTE_SAMPLER, id(pass.palette()));

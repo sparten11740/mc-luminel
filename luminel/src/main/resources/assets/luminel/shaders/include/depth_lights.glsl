@@ -73,9 +73,10 @@ struct Lit {
     LuminelVolumePlace volumePlace;
     // The first lights of the lights' block that may be shadowed there, a bit each (luminelMayBeShadowed).
     int mayBeShadowed;
-    // The game's light on the surface from the grid for no light, the grid's weight there and the face's shade, read
-    // once a pixel.
+    // The game's light on the surface from the grid for no light and its light without the lightmap's flicker, the
+    // grid's weight there and the face's shade, read once a pixel.
     vec4 fromGrid;
+    vec3 steadyFromGrid;
     float near;
     float faceShade;
     // The own colour of the pixel's block, read as its first light is added (blockOf).
@@ -114,7 +115,7 @@ void readGameLight(inout Lit lit, mat4 viewToWorld) {
         intBitsToFloat(Frame[6].xyz));
     vec2 faceShades = vec2(intBitsToFloat(Frame[6].w), intBitsToFloat(Frame[7].w));
     lit.fromGrid = luminelGameLightAt(lit.position, worldNormal, gridPlace, intBitsToFloat(Frame[7].xyz), vec3(0.0),
-        false, faceShades, everyTexel());
+        vec3(0.0), false, faceShades, everyTexel(), lit.steadyFromGrid);
     lit.near = luminelGameLightNear(lit.position);
     lit.faceShade = luminelFaceShade(worldNormal, faceShades.x, faceShades.y);
 }
@@ -363,11 +364,12 @@ vec3 delivered(int light, Lit lit, out float distanceSquared) {
 }
 
 #ifdef HALF_LIGHT
-// How far a surface's colour follows the picture, luminelSurface's arguments: from 0, the block's own colour alone
-// as in dim light, to 1, the picture over the game's light on it channel by channel.
-float luminelPictureShare(vec3 scene, vec3 gameLight, float shading, LuminelBlock block) {
-    vec3 lightOn = max(gameLight * shading, vec3(LUMINEL_SURFACE_LEAST_LIGHT));
-    float light = max(max(gameLight.r, gameLight.g), gameLight.b);
+// How far a surface's colour follows the picture, judged as luminelSurface judges it, by the steady light: from 0, the
+// block's own colour alone as in dim light, to 1, the picture over the light it was drawn in channel by channel.
+float luminelPictureShare(vec3 scene, vec3 steadyLight, float shading, LuminelBlock block) {
+    vec4 judged = luminelJudgedLight(steadyLight, shading, luminelGlows(scene, steadyLight * shading));
+    vec3 lightOn = judged.xyz;
+    float light = judged.w;
     float seen = smoothstep(LUMINEL_HUE_DIM, LUMINEL_HUE_LIT, light)
         * smoothstep(LUMINEL_SURFACE_UNSEEN, LUMINEL_SURFACE_SEEN, max(max(scene.r, scene.g), scene.b));
     float counts = mix(smoothstep(LUMINEL_SURFACE_DIM, LUMINEL_SURFACE_LIT, light),
@@ -398,12 +400,16 @@ float surfaceKey(vec4 colour, Lit lit) {
 // it and, at half the resolution, how far it follows the picture.
 void surfaceUnder(vec4 colour, inout Lit lit) {
     lit.hangsIn = surfaceKey(colour, lit);
-    vec3 hanging = texelFetch(LightmapSampler, luminelGameLightTexel(colour), 0).rgb;
-    vec4 gameLight = luminelGameLightUnder(lit.fromGrid, lit.near, lit.faceShade, hanging, luminelAboardShip(colour));
-    lit.surface = luminelSurface(lit.scene, gameLight.rgb, gameLight.a, lit.block);
+    ivec2 texel = luminelGameLightTexel(colour);
+    bool aboard = luminelAboardShip(colour);
+    vec4 gameLight = luminelGameLightUnder(lit.fromGrid, lit.near, lit.faceShade,
+        texelFetch(LightmapSampler, texel, 0).rgb, aboard);
+    vec3 steadyLight = luminelGameLightUnder(vec4(lit.steadyFromGrid, lit.fromGrid.a), lit.near, lit.faceShade,
+        texelFetch(SteadyLightmapSampler, texel, 0).rgb, aboard).rgb;
+    lit.surface = luminelSurface(lit.scene, gameLight.rgb, steadyLight, gameLight.a, lit.block);
     lit.nearSource = luminelNearSource(lit.surface);
 #ifdef HALF_LIGHT
-    lit.surfaceShare = luminelPictureShare(lit.scene, gameLight.rgb, gameLight.a, lit.block);
+    lit.surfaceShare = luminelPictureShare(lit.scene, steadyLight, gameLight.a, lit.block);
 #endif
 }
 
@@ -522,14 +528,14 @@ LuminelGameLights readStandInLight(inout Lit lit, mat4 viewToWorld, bool standIn
     vec2 faceShades = vec2(intBitsToFloat(Frame[6].w), intBitsToFloat(Frame[7].w));
     vec3 sky;
     LuminelGameLights gameLight = luminelStandInLight(lit.position, worldNormal, gridPlace,
-        intBitsToFloat(Frame[7].xyz), faceShades, standIns, skyYields(), everyTexel(), sky);
+        intBitsToFloat(Frame[7].xyz), faceShades, standIns, skyYields(), everyTexel(), sky, lit.steadyFromGrid);
     lit.fromGrid = gameLight.fromGrid;
     lit.near = luminelGameLightNear(lit.position);
     lit.faceShade = luminelFaceShade(worldNormal, faceShades.x, faceShades.y);
     skyPart = vec3(0.0);
     if (skyYields() && !skyKept()) {
         skyPart = lit.scene * clamp(sky / max(gameLight.whole, vec3(LUMINEL_SURFACE_LEAST_LIGHT)), 0.0, 1.0)
-            * (1.0 - luminelGlows(lit.scene, gameLight.whole, lit.faceShade));
+            * (1.0 - luminelGlows(lit.scene, gameLight.steady * lit.faceShade));
     }
     return gameLight;
 }
@@ -744,7 +750,7 @@ vec3 standInBase(Lit lit, StandIn sum, LuminelGameLights gameLight) {
 // for the sky's part of its scene.
 void addStandIns(inout Lit lit, inout StandIn sum, bool standIns, LuminelLightWords lights, int first,
     mat4 viewToWorld) {
-    LuminelGameLights gameLight = LuminelGameLights(vec4(0.0), vec3(0.0), vec3(0.0));
+    LuminelGameLights gameLight = LuminelGameLights(vec4(0.0), vec3(0.0), vec3(0.0), vec3(0.0));
     if (standIns || skyYields()) {
         vec3 skyPart;
         gameLight = readStandInLight(lit, viewToWorld, standIns, skyPart);

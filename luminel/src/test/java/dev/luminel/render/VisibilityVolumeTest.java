@@ -69,8 +69,8 @@ class VisibilityVolumeTest {
     /** The least a channel of the stand-in blocks' light counts against its brightest, as pinned. */
     private static final double STAND_IN_LEAST_HUE = 0.3;
     /** How far past white under the game's light a pixel starts to glow by its own light, and wholly, as pinned. */
-    private static final double STAND_IN_GLOWS_FROM = 0.1;
-    private static final double STAND_IN_GLOWS = 0.2;
+    private static final double GLOWS_FROM = 0.1;
+    private static final double GLOWS = 0.2;
     /** How much a light on a surface grows by the headroom it had filled, LUMINEL_HEADROOM_BOOST, as pinned. */
     private static final double HEADROOM_BOOST = 1;
     /**
@@ -966,16 +966,17 @@ class VisibilityVolumeTest {
             "    vec3 warm = max(share / brightest, vec3(LUMINEL_STAND_IN_LEAST_HUE));",
             "    vec3 recolour = mix(vec3(1.0), tint.rgb / warm, tint.a);",
             "    vec3 relit = clamp(scene - blocksPart + blocksPart * (1.0 - replaced) * recolour, 0.0, 1.0);",
-            "    return mix(relit, scene, luminelGlows(scene, gameLight.whole, faceShade));",
+            "    return mix(relit, scene, luminelGlows(scene, gameLight.steady * faceShade));",
             "}"), STAND_IN.substring(from, STAND_IN.indexOf("\n}", from) + 2),
             "the shader's stand-in base as standInBase here has it: change both together");
         for (String held : new String[] {"    return max(max(colour.r, colour.g), colour.b);",
-            "    return smoothstep(LUMINEL_STAND_IN_GLOWS_FROM, LUMINEL_STAND_IN_GLOWS, luminelBrightest(scene - whole "
-                + "* faceShade));",
-            "const float LUMINEL_STAND_IN_LEAST_HUE = " + STAND_IN_LEAST_HUE + ";",
-            "const float LUMINEL_STAND_IN_GLOWS_FROM = " + STAND_IN_GLOWS_FROM + ";",
-            "const float LUMINEL_STAND_IN_GLOWS = " + STAND_IN_GLOWS + ";"}) {
+            "const float LUMINEL_STAND_IN_LEAST_HUE = " + STAND_IN_LEAST_HUE + ";"}) {
             assertTrue(STAND_IN.contains(held), "the stand-in include as standInBase reads it: " + held);
+        }
+        for (String held : new String[] {"    vec3 past = scene - lightOn;",
+            "    return smoothstep(LUMINEL_GLOWS_FROM, LUMINEL_GLOWS, max(max(past.r, past.g), past.b));",
+            "const float LUMINEL_GLOWS_FROM = " + GLOWS_FROM + ";", "const float LUMINEL_GLOWS = " + GLOWS + ";"}) {
+            assertTrue(LIGHTING.contains(held), "the lighting include's glow as standInBase reads it: " + held);
         }
         assertTrue(LIGHTING.contains("const float LUMINEL_SURFACE_LEAST_LIGHT = 1.0 / 255.0;"),
             "the least light a surface counts as lit by, as LEAST_LIGHT here");
@@ -1760,7 +1761,8 @@ class VisibilityVolumeTest {
      * A pin of the stand-in base: stand_in.glsl's luminelStandInBase written out line for line, held to the shader's
      * text, so a change to the shader's algebra fails here until this follows. The scene with its blocks' share of the
      * game's light (whole less rest) cut by what the lights deliver, shadows counted, against that share, what is left
-     * turned to tint's colour (rgb) as far as its fourth says, and a pixel glowing by its own light kept.
+     * turned to tint's colour (rgb) as far as its fourth says, and a pixel glowing by its own light kept: judged by the
+     * game's light without the lightmap's flicker, which here, where nothing flickers, is whole.
      */
     private static double[] standInBase(double[] scene, double[] whole, double[] rest, double faceShade,
         double[] replaced, double[] tint) {
@@ -1774,7 +1776,7 @@ class VisibilityVolumeTest {
         for (int c = 0; c < 3; c++) {
             past = Math.max(past, scene[c] - whole[c] * faceShade);
         }
-        double glows = smoothstep(STAND_IN_GLOWS_FROM, STAND_IN_GLOWS, past);
+        double glows = smoothstep(GLOWS_FROM, GLOWS, past);
         double[] relit = new double[3];
         for (int c = 0; c < 3; c++) {
             double blocksPart = scene[c] * Math.clamp(share[c] / Math.max(whole[c], LEAST_LIGHT), 0, 1);

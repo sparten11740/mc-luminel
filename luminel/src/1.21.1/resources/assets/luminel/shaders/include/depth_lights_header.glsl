@@ -8,11 +8,19 @@
 #moj_import <luminel:depth_lights_inputs.glsl>
 #moj_import <luminel:occlusion.glsl>
 
-// The lightmap read between its texels as 1.21.1's terrain reads it for a face's corner: its end texels held at their
-// middles, the game binding it with linear filtering.
-vec3 luminelLightmapColour(vec2 levels) {
+// The lightmap read between its texels as 1.21.1's terrain reads it for a face's corner, its end texels held at their
+// middles, both bound with linear filtering; both lightmaps are read so.
+vec2 luminelLightmapPlace(vec2 levels) {
     float levelCount = float(LUMINEL_LIGHT_LEVELS);
-    return texture(LightmapSampler, clamp(levels / levelCount, vec2(0.5 / levelCount), vec2(15.5 / levelCount))).rgb;
+    return clamp(levels / levelCount, vec2(0.5 / levelCount), vec2(15.5 / levelCount));
+}
+
+vec3 luminelLightmapColour(vec2 levels) {
+    return texture(LightmapSampler, luminelLightmapPlace(levels)).rgb;
+}
+
+vec3 luminelSteadyLightmapColour(vec2 levels) {
+    return texture(SteadyLightmapSampler, luminelLightmapPlace(levels)).rgb;
 }
 
 #moj_import <luminel:game_light_grid.glsl>

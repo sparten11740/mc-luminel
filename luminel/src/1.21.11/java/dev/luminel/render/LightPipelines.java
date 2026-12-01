@@ -117,8 +117,9 @@ public final class LightPipelines {
         List.of(ShaderContract.HALF_LIGHT_DEFINE));
     private static final RenderPipeline HALF_COMPOSITE = pipeline("_composite",
         List.of(ShaderContract.HALF_COMPOSITE_DEFINE), samplers(ShaderContract.compositeSamplers(),
-            ShaderContract.LIGHTMAP_SAMPLER, ShaderContract.GAME_LIGHT_SAMPLER, ShaderContract.VOLUME_SAMPLER,
-            ShaderContract.TILE_SAMPLER, ShaderContract.SURFACE_SAMPLER, ShaderContract.SURFACE_PALETTE_SAMPLER),
+            ShaderContract.LIGHTMAP_SAMPLER, ShaderContract.STEADY_LIGHTMAP_SAMPLER, ShaderContract.GAME_LIGHT_SAMPLER,
+            ShaderContract.VOLUME_SAMPLER, ShaderContract.TILE_SAMPLER, ShaderContract.SURFACE_SAMPLER,
+            ShaderContract.SURFACE_PALETTE_SAMPLER),
         Marks.WRITTEN);
     private static final Map<DepthGpu.Shading, Variants> FILL = byShading("_fill",
         List.of(ShaderContract.HALF_FILL_DEFINE));
@@ -442,7 +443,8 @@ public final class LightPipelines {
     /** The samplers of a pipeline of the second pass: those given read, the first pass's surface ones unread. */
     private static Samplers translucentSamplers(List<String> read) {
         return samplers(read, ShaderContract.SCENE_SAMPLER, ShaderContract.LIGHTMAP_SAMPLER,
-            ShaderContract.GAME_LIGHT_SAMPLER, ShaderContract.SURFACE_SAMPLER, ShaderContract.SURFACE_PALETTE_SAMPLER);
+            ShaderContract.STEADY_LIGHTMAP_SAMPLER, ShaderContract.GAME_LIGHT_SAMPLER, ShaderContract.SURFACE_SAMPLER,
+            ShaderContract.SURFACE_PALETTE_SAMPLER);
     }
     //? if <26.1 {
 
