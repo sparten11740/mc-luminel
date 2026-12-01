@@ -475,10 +475,11 @@ how far it spreads, so pass the light's full colour: `colour(0xFFAA33).standingI
 and a colour darkened for level 7 is dimmed twice. A darker colour or lower intensity dims it further, as for a
 pulsing lamp. A run whose colour changes along it stands in by the colour of each part, so a chase's dark tail looks
 as a dark lamp would. What it lights takes its colour as under a real lamp: under a red one a diamond
-sword goes dark. Art drawn full-bright, as glowing sign text, keeps its look where it shows brighter than a white
-block beside it; dimmer art, and an item in a glow item frame, take the colour like any surface. A light that
-changes blocks more than once a second stands in for none until it settles. Only Luminel's own renderer stands
-lights in (`status().standIns()`), and not in posed groups, aboard ships or for flashes.
+sword goes dark. Art drawn full-bright, as glowing sign text or a screen, keeps its look where it shows brighter than
+a white block beside it, and holds still while the game's lamps flicker; dimmer art, and an item in a glow item frame,
+take the colour like any surface. A light that changes blocks more than once a second stands in for none until it
+settles. Only Luminel's own renderer stands lights in (`status().standIns()`), and not in posed groups, aboard ships
+or for flashes.
 
 ![End rods under a pink strip](images/stand-in.jpg)
 *End rods under a pink strip: pale over their warm game light (left), pink standing in for it (right).*
