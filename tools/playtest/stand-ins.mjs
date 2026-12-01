@@ -1,12 +1,15 @@
 // The checks of lights standing in for their blocks' game light: in their own colour, warm white, fading, facing away
-// from a wall, dim along a wall they graze, in a dim room, over a glowing block's own faces and across the joints of a
-// strip's own thin blocks, beside text the game draws full-bright, the hue of the nearest light's blocks where their
-// game light is left, a hall's floor out to where that light ends, a strip whose colour runs from one end to the other,
-// on the pad and on a wall, a strip read every tick once the camera is back from a jump, and one passed between groups
-// by key or place and switched dark with its blocks, or taken over by another group as a block is placed beside it, a
-// run lengthened over a block placed in the same tick or shortened off one put out; and the sky path drawing a moonlit
-// frame with no light standing in as the stand-in shader did.
+// from a wall, dim along a wall they graze, in a dim room, over a glowing block's own faces, across the joints of a
+// strip's own thin blocks and where they meet the pad seen at a slant, beside text the game draws full-bright, the hue
+// of the nearest light's blocks where their game light is left, a hall's floor out to where that light ends, a strip
+// whose colour runs from one end to the other, on the pad and on a wall, a strip read every tick once the camera is
+// back from a jump, and one passed between groups by key or place and switched dark with its blocks, or taken over by
+// another group as a block is placed beside it, a run lengthened over a block placed in the same tick or shortened off
+// one put out; and the sky path drawing a moonlit frame with no light standing in as the stand-in shader did.
+import { copyFileSync, mkdirSync, rmSync, writeFileSync } from "node:fs";
+import { join } from "node:path";
 import { must, mustAll, REPLY_SECONDS, send } from "../blockpilot.mjs";
+import { loadingResources, testPackFolder, writePackMeta } from "./light-files.mjs";
 import {
   buildRoom, CAMERA_HEIGHT, change, channels, EASED_WITHIN, FACE_CAMERA_HIGH, faceTheWall, FADE_BETWEEN, FADE_GONE_BY,
   FADE_SAMPLES, fillBlocks, gateScene, layPad, layPatch, letTheSkyIn, LIGHT_HEIGHT, LIT, litShare, meanOf, onFace,
@@ -86,6 +89,38 @@ const JOINT_DIAGONAL = {
   name: "diagonal", east: 3, from: [0.25, 0.25], to: [1.75, 2.75], cells: ["LCC", "C L"],
   own: { by: [0.8, 1.2], corner: [0.6, 1.9] }, beside: { empty: [1.75, 1.75], passed: [0.3, 2.5] },
 };
+// A strip's edge seen at a slant, as a consumer's camera sees it: runs of thin blocks from north to south so many
+// blocks east of the pad's centre, a light standing in along each a 32nd over the pad: white carpets after a light
+// block; lanterns, which give off light, drawn by a pack of the checks' own as a consumer's strip, a red bar a 16th
+// thick and an eighth wide along the middle of each block (its name, description and model); and a full-bright red
+// bar as thin over light blocks, a block display (its block, size and tag). The cameras so far west of a run's middle,
+// up and south of the southern border of its cell numbered EDGE_LOOK, looking at the pad there, in blocks, the run
+// going on south past them, so its end, where a strip's side and end meet the pad, lies behind them; the part of the
+// frame read, in fractions; the light's colour and reach.
+const EDGE_RUNS = [
+  { name: "carpets", east: -6, cells: "LCCCCCCCCCCCC" },
+  { name: "strip", east: 0, cells: "SSSSSSSSSSSSS" },
+  { name: "bar", east: 6, cells: "LLLLLLLLLLLLL", bar: true },
+];
+const EDGE_LOOK = 5;
+const EDGE_STRIP = { block: "lantern", pack: "luminel-test-strips", description: "Luminel's play tests: strips",
+  model: { ambientocclusion: false, textures: { strip: "minecraft:block/red_concrete",
+    particle: "minecraft:block/red_concrete" },
+    elements: [{ from: [7, 0, 0], to: [9, 1, 16], shade: false, faces: Object.fromEntries(["down", "up", "north",
+      "south", "west", "east"].map((face) => [face, { texture: "#strip" }])) }] } };
+const EDGE_BLOCKS = { ...JOINT_BLOCKS, S: EDGE_STRIP.block };
+const EDGE_CAMERAS = [[1.5, 1.8, 3], [1.5, 1.8, 4.5], [1.5, 2.2, 6], [1.2, 1.6, 3.5], [1.8, 1.8, 3.5], [1, 1.4, 2.5],
+  [2, 2.4, 5], [1.3, 2, 4]];
+const EDGE_CROP = "0.45,0.2,0.8,0.7";
+const EDGE_COLOUR = "ff3030";
+const EDGE_REACH = 4;
+const EDGE_BAR = { block: "red_concrete", west: 7 / 16, wide: 1 / 8, thick: 1 / 16, tag: "luminel_edge" };
+// The ways across a pixel its neighbours are read: along the row, the column and both diagonals.
+const EDGE_ACROSS = [[1, 0], [0, 1], [1, 1], [1, -1]];
+// The noise of a pixel's reading beyond the two shots' spread: a step of the picture's rounding.
+const EDGE_ROUNDING = 1;
+// How many of the outliers found a check names.
+const EDGE_NAMED = 3;
 // The dim room's red strip, facing down: its height over the floor, half length and reach, in blocks (12, keeping 0.56
 // of the strength 6 gave the blackstone before the falloff of 19 November).
 const DIM_ROOM_STRIP_HIGH = 2;
@@ -801,6 +836,150 @@ function checkStandInJoints(node, start) {
     send(node, "?luminel:light clear");
     send(node, blocks.map((block) => `?server setblock ${block.split(" ").slice(0, 3).join(" ")} minecraft:air`)
       .join("; "));
+  }
+}
+
+/** A picture's luma at each pixel, row by row. */
+function lumas({ width, height, channels: step, bytes }) {
+  return Float32Array.from({ length: width * height }, (_, at) => 0.2126 * bytes[at * step]
+    + 0.7152 * bytes[at * step + 1] + 0.0722 * bytes[at * step + 2]);
+}
+
+/**
+ * How far the light made a speck of a pixel, across one way (dx, dy): how much brighter it is than the brighter
+ * neighbour, where it is brighter than both and lit more than either, each by more than the two shots' spread there and
+ * a step of rounding, and by the game's light alone lies between neighbours that differ, an edge; else 0. shots: the
+ * lumas of two lit shots and two of the game's light alone.
+ */
+function speckAcross([lit1, lit2, alone1, alone2], width, pixel, [dx, dy]) {
+  const at = [pixel - dy * width - dx, pixel, pixel + dy * width + dx];
+  const lit = at.map((one) => (lit1[one] + lit2[one]) / 2);
+  const alone = at.map((one) => (alone1[one] + alone2[one]) / 2);
+  const litNoise = Math.max(...at.map((one) => Math.abs(lit1[one] - lit2[one]))) + EDGE_ROUNDING;
+  const aloneNoise = Math.max(...at.map((one) => Math.abs(alone1[one] - alone2[one]))) + EDGE_ROUNDING;
+  const added = lit.map((value, side) => value - alone[side]);
+  const over = lit[1] - Math.max(lit[0], lit[2]);
+  const speck = over > litNoise && added[1] > litNoise + aloneNoise
+    && added[1] - Math.max(added[0], added[2]) > litNoise + aloneNoise
+    && alone[1] - Math.max(alone[0], alone[2]) <= aloneNoise && Math.abs(alone[0] - alone[2]) > aloneNoise;
+  return speck ? over : 0;
+}
+
+/**
+ * The pixels of a view the light made specks of (speckAcross, the most any way across), each its place, its luma lit
+ * and alone and how far it stands over its brighter neighbour.
+ */
+function edgeSpecks(lit, alone) {
+  const [{ width, height }] = lit;
+  const shots = [...lit, ...alone].map(lumas);
+  const specks = [];
+  for (let pixel = width + 1; pixel < width * (height - 1) - 1; pixel++) {
+    const over = pixel % width > 0 && pixel % width < width - 1
+      ? Math.max(...EDGE_ACROSS.map((way) => speckAcross(shots, width, pixel, way))) : 0;
+    if (over > 0) {
+      specks.push({ x: pixel % width, y: Math.floor(pixel / width), lit: Math.round(shots[0][pixel]),
+        alone: Math.round(shots[2][pixel]), over: Math.round(over) });
+    }
+  }
+  return specks;
+}
+
+/** A run of the edge check from a block on: its blocks as setblock takes them, its light's ends, the bar's summon. */
+function edgeRun(run, [x, y, z]) {
+  const north = z - EDGE_LOOK + 1;
+  const { block, west, wide, thick, tag } = EDGE_BAR;
+  return {
+    ...run, middle: x + 0.5, y, south: z + 1, lightBlocks: [...run.cells].filter((cell) => cell !== "C").length,
+    blocks: [...run.cells].map((cell, at) => `${x} ${y} ${north + at} minecraft:${EDGE_BLOCKS[cell]}`),
+    ends: `${pos([x + 0.5, y + OWN_FACE_OVER, north])} ${pos([x + 0.5, y + OWN_FACE_OVER, north + run.cells.length])}`,
+    summon: run.bar ? `server summon minecraft:block_display ${x + west} ${y} ${north} {Tags:["${tag}"],block_state:`
+      + `{Name:"minecraft:${block}"},brightness:{block:15,sky:15},transformation:{left_rotation:[0f,0f,0f,1f],`
+      + `right_rotation:[0f,0f,0f,1f],translation:[0f,0f,0f],scale:[${wide}f,${thick}f,${run.cells.length}f]}}` : null,
+  };
+}
+
+/** A shot of the part of the frame the edge check reads, at its own resolution: its picture and its file. */
+function edgeCrop(node) {
+  const { file } = must(node, `screenshot 1280 hud=off crop=${EDGE_CROP}`);
+  return { ...readPicture(file), file };
+}
+
+/** The edge check's two shots of the part of the frame it reads from each camera, after steps; kept under a name. */
+function edgeShots(node, run, steps, name = "") {
+  must(node, `${steps}; wait ${SETTLE}`);
+  const views = [];
+  for (const [west, up, south] of EDGE_CAMERAS) {
+    must(node, `camera at ${pos([run.middle - west, run.y + up, run.south + south])} `
+      + `look ${pos([run.middle - west, run.y, run.south])}; wait ${SETTLE}`);
+    views.push([0, 1].map(() => edgeCrop(node)));
+    if (name && views.length === 1) {
+      photograph(node, name);
+    }
+  }
+  return views;
+}
+
+/** Keeps a view's crops where the run keeps screenshots and the view holds specks, named for the node and view. */
+function keepSpeckled(node, view, lit, alone, specks) {
+  if (RUN.shots && specks.length) {
+    [...lit, ...alone].forEach(({ file }, at) => copyFileSync(file, join(RUN.shots,
+      `${node}-${view}-${at < 2 ? "lit" : "alone"}${at % 2 + 1}.png`)));
+  }
+}
+
+/** What an edge reading found: how many specks, and the first few by run, camera and place. */
+function edgeSeen(runs, specks) {
+  const found = runs.flatMap((run, at) => specks[at].flatMap((inView, view) => inView.map((speck) =>
+    `${run.name} from camera ${view + 1} at ${speck.x},${speck.y}, luma ${speck.lit} (${speck.alone} alone), `
+      + `${speck.over} over its brighter neighbour`)));
+  return `${found.length} specks${found.length ? `: ${found.slice(0, EDGE_NAMED).join("; ")}` : ""}`;
+}
+
+/** Writes the strip pack into its folder: the strip's block drawn in every state by the strip's model. */
+function writeStripPack(folder) {
+  const { block, description, model } = EDGE_STRIP;
+  writePackMeta(folder, description);
+  const blockstates = join(folder, "assets", "minecraft", "blockstates");
+  const models = join(folder, "assets", "luminel_test", "models", "block");
+  [blockstates, models].forEach((made) => mkdirSync(made, { recursive: true }));
+  writeFileSync(join(blockstates, `${block}.json`), JSON.stringify({ variants: { "": { model:
+    "luminel_test:block/edge_strip" } } }));
+  writeFileSync(join(models, "edge_strip.json"), JSON.stringify(model));
+}
+
+function checkStandInEdge(node, start) {
+  const centre = layPad(node, start);
+  const [x, y, z] = centre.map(Math.floor);
+  const runs = EDGE_RUNS.map((run) => edgeRun(run, [x + run.east, y, z]));
+  const pack = testPackFolder(node, EDGE_STRIP.pack, EDGE_STRIP.description);
+  try {
+    writeStripPack(pack);
+    loadingResources(node, `luminel:packs on ${EDGE_STRIP.pack}`);
+    must(node, runs.flatMap((run) => run.blocks).map((block) => `server setblock ${block}`).join("; "));
+    runs.filter((run) => run.summon).forEach((run) => must(node, run.summon));
+    const alone = runs.map((run) => edgeShots(node, run, "luminel:halfres off"));
+    must(node, runs.map((run, at) => `luminel:light add edge${at} ${run.ends} colour=${EDGE_COLOUR} `
+      + `reach=${EDGE_REACH} facing=0,1,0 standin=on`).join("; "));
+    const rows = must(node, "luminel:lights").rows;
+    const standsIn = runs.map((run, at) => rows.find((row) => row.name === `edge${at}`)?.stands_in_for);
+    expect(runs.every((run, at) => standsIn[at] === run.lightBlocks), "each run's light stands in for its light blocks",
+      `${standsIn.join(", ")} blocks, of ${runs.map((run) => run.lightBlocks).join(", ")}`);
+    for (const [setting, resolution] of [["off", "full"], ["on", "half"]]) {
+      const lit = runs.map((run) => edgeShots(node, run, `luminel:halfres ${setting}`,
+        `stand-in-edge-${run.name}-${resolution}`));
+      const specks = runs.map((run, at) => lit[at].map((shots, view) => edgeSpecks(shots, alone[at][view])));
+      runs.forEach((run, at) => specks[at].forEach((inView, view) => keepSpeckled(node,
+        `stand-in-edge-${run.name}-${resolution}-camera${view + 1}`, lit[at][view], alone[at][view], inView)));
+      expect(specks.flat(2).length === 0, "no pixel where a strip's thin blocks meet the pad, seen at a slant, reads"
+        + ` brighter than both neighbours across and lit more than either, at ${resolution} resolution`,
+      edgeSeen(runs, specks));
+    }
+  } finally {
+    send(node, `?luminel:light clear; ?luminel:halfres ${RUN.halfRes}; ?server kill @e[tag=${EDGE_BAR.tag}]`);
+    send(node, runs.flatMap((run) => run.blocks).map((block) => `?server setblock `
+      + `${block.split(" ").slice(0, 3).join(" ")} minecraft:air`).join("; "));
+    send(node, `?luminel:packs off ${EDGE_STRIP.pack}`);
+    rmSync(pack, { recursive: true, force: true });
   }
 }
 
@@ -2194,6 +2373,9 @@ export const CHECKS = [
   { name: "stand-in-joints", needs: ["drawing", "stand-ins"], run: checkStandInJoints,
     about: "a strip's own thin blocks keep the game's light across the joints between them, where two pieces meet, at"
       + " a run's ends and under a piece running diagonally, the pad beside them taking the light" },
+  { name: "stand-in-edge", needs: ["drawing", "own-normals", "stand-ins"], run: checkStandInEdge,
+    about: "no pixel where a strip's thin blocks meet the pad, seen at a slant, reads brighter than both neighbours"
+      + " across, at full and at half resolution" },
   { name: "stand-in-item", needs: ["drawing", "stand-ins"], run: checkStandInItem,
     about: "an item in a frame under a light standing in takes it as the wall beside it does, no darker under white" },
   { name: "stand-in-glow-text", needs: ["drawing", "stand-ins"], run: checkStandInGlowText,
