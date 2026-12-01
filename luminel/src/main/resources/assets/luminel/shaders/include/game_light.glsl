@@ -186,12 +186,13 @@ LuminelBlock luminelBlockColour(vec3 position, vec3 normal, vec3 scene, mat4 vie
 // surface's face as the game's smooth lighting reads it, for stand_in.glsl's maths, imported before this; and the
 // block a pixel's surface belongs to.
 #ifdef LUMINEL_STAND_IN
-// One corner as both grids light it: whole as luminelCornerLight gives it and its light without the lightmap's flicker,
-// rest the second grid's light darkened alike, and that light with no sky light.
+// One corner as both grids light it: whole as luminelCornerLight gives it, rest the second grid's light darkened alike,
+// both without the lightmap's flicker too, and rest with no sky light.
 struct LuminelCornerLights {
     vec4 whole;
     vec3 wholeSteady;
     vec3 rest;
+    vec3 restSteady;
     vec3 restSkyless;
 };
 
@@ -217,7 +218,8 @@ LuminelCornerLights luminelCornerLights(vec2 own, vec2 beside, vec2 besideToo, v
         restSkyless = luminelLightmapColour(vec2(meanRest.x, 0.0)) * shade;
     }
     return LuminelCornerLights(vec4(luminelLightmapColour(meanWhole) * shade, shade),
-        luminelSteadyLightmapColour(meanWhole) * shade, luminelLightmapColour(meanRest) * shade, restSkyless);
+        luminelSteadyLightmapColour(meanWhole) * shade, luminelLightmapColour(meanRest) * shade,
+        luminelSteadyLightmapColour(meanRest) * shade, restSkyless);
 }
 
 // The sky light level of a block's byte in the second grid (y).
@@ -239,7 +241,7 @@ LuminelGameLights luminelStandInLight(vec3 viewPosition, vec3 worldNormal, vec3 
     sky = vec3(0.0);
     steadyFromGrid = vec3(0.0);
     if (near <= 0.0) {
-        return LuminelGameLights(vec4(vec3(0.0), shade), vec3(1.0), vec3(1.0), vec3(1.0));
+        return LuminelGameLights(vec4(vec3(0.0), shade), vec3(1.0), vec3(1.0), vec3(1.0), vec3(1.0));
     }
     vec3 place = luminelInGrid(gridPlace, cameraInGrid);
     ivec3 face;
@@ -282,6 +284,8 @@ LuminelGameLights luminelStandInLight(vec3 viewPosition, vec3 worldNormal, vec3 
     vec3 wholeSteady = mix(mix(least.wholeSteady, acrossCorner.wholeSteady, along.x),
         mix(downCorner.wholeSteady, most.wholeSteady, along.x), along.y);
     vec3 rest = mix(mix(least.rest, acrossCorner.rest, along.x), mix(downCorner.rest, most.rest, along.x), along.y);
+    vec3 restSteady = mix(mix(least.restSteady, acrossCorner.restSteady, along.x),
+        mix(downCorner.restSteady, most.restSteady, along.x), along.y);
     vec4 fromGrid = vec4(mix(vec3(0.0), whole.rgb / whole.a, near), shade * mix(1.0, whole.a, near));
     steadyFromGrid = mix(vec3(0.0), wholeSteady / whole.a, near);
     if (skyRead) {
@@ -289,7 +293,8 @@ LuminelGameLights luminelStandInLight(vec3 viewPosition, vec3 worldNormal, vec3 
             mix(downCorner.restSkyless, most.restSkyless, along.x), along.y);
         sky = max(min(rest, whole.rgb) - skyless, vec3(0.0)) * near;
     }
-    return LuminelGameLights(fromGrid, whole.rgb, mix(whole.rgb, min(rest, whole.rgb), near), wholeSteady);
+    return LuminelGameLights(fromGrid, whole.rgb, mix(whole.rgb, min(rest, whole.rgb), near), wholeSteady,
+        mix(wholeSteady, min(restSteady, wholeSteady), near));
 }
 
 // How far a pixel steps back into its surface to find its block, in blocks: against its normal (or as far as the

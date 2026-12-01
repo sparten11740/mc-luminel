@@ -1012,7 +1012,7 @@ class VisibilityVolumeTest {
             "        return vec3(1.0);",
             "    }",
             "    vec3 p = scene * clamp(share / max(gameLight.whole, vec3(LUMINEL_SURFACE_LEAST_LIGHT)), 0.0, 1.0);",
-            "    float d = luminelBrightest(direct) / (brightest * faceShade);",
+            "    float d = luminelBrightest(direct) / (luminelSteadyShare(gameLight) * faceShade);",
             "    float b = LUMINEL_HEADROOM_BOOST;",
             "    vec3 linear = 1.0 - d * p * (1.0 - b + 2.0 * b * scene);",
             "    vec3 constant = d * (1.0 + b * scene) * (1.0 - scene);",
@@ -1800,7 +1800,7 @@ class VisibilityVolumeTest {
         if (brightest <= LEAST_LIGHT) {
             return replaced;
         }
-        double d = Arrays.stream(direct).max().orElseThrow() / (brightest * faceShade);
+        double d = Arrays.stream(direct).max().orElseThrow() / (Math.max(brightest, LEAST_LIGHT) * faceShade);
         double b = HEADROOM_BOOST;
         for (int c = 0; c < 3; c++) {
             double p = scene[c] * Math.clamp(share[c] / Math.max(whole[c], LEAST_LIGHT), 0, 1);

@@ -750,7 +750,7 @@ vec3 standInBase(Lit lit, StandIn sum, LuminelGameLights gameLight) {
 // for the sky's part of its scene.
 void addStandIns(inout Lit lit, inout StandIn sum, bool standIns, LuminelLightWords lights, int first,
     mat4 viewToWorld) {
-    LuminelGameLights gameLight = LuminelGameLights(vec4(0.0), vec3(0.0), vec3(0.0), vec3(0.0));
+    LuminelGameLights gameLight = LuminelGameLights(vec4(0.0), vec3(0.0), vec3(0.0), vec3(0.0), vec3(0.0));
     if (standIns || skyYields()) {
         vec3 skyPart;
         gameLight = readStandInLight(lit, viewToWorld, standIns, skyPart);

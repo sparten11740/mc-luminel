@@ -9,12 +9,14 @@
 const float LUMINEL_STAND_IN_LEAST_HUE = 0.3;
 
 // The game's light on a pixel's surface from both grids: fromGrid as luminelGameLightAt gives it for no light, the
-// light with the stand-in blocks (whole) and without them (rest), and whole without the lightmap's flicker (steady).
+// light with the stand-in blocks (whole) and without them (rest), and both without the lightmap's flicker (steady,
+// steadyRest).
 struct LuminelGameLights {
     vec4 fromGrid;
     vec3 whole;
     vec3 rest;
     vec3 steady;
+    vec3 steadyRest;
 };
 
 #ifdef LUMINEL_LIGHT_WITHOUT
@@ -175,19 +177,27 @@ vec3 luminelStandInWhole(vec4 colour) {
     return colour.rgb / luminelStandInFade(colour);
 }
 
+// The brightest channel of the stand-in blocks' share of the game's light without its flicker, which what the lights
+// deliver is judged against, so a light as strong as its blocks' light replaces it however that light flickers.
+float luminelSteadyShare(LuminelGameLights gameLight) {
+    return max(luminelBrightest(max(gameLight.steady - gameLight.steadyRest, vec3(0.0))),
+        LUMINEL_SURFACE_LEAST_LIGHT);
+}
+
 // How far the stand-in lights replace their blocks' share of the game's light at a pixel, 0 to 1, where what they give
 // back is added as it is, as to a particle or the hand: what they deliver undimmed (direct, before the surface's
-// colour, shadows counted) against that share; 1 with no share to replace.
+// colour, shadows counted) against that share (luminelSteadyShare); 1 with no share to replace.
 float luminelStandInReplaced(LuminelGameLights gameLight, float faceShade, vec3 direct) {
     float brightest = luminelBrightest(max(gameLight.whole - gameLight.rest, vec3(0.0)));
     return brightest <= LUMINEL_SURFACE_LEAST_LIGHT ? 1.0
-        : clamp(luminelBrightest(direct) / (brightest * faceShade), 0.0, 1.0);
+        : clamp(luminelBrightest(direct) / (luminelSteadyShare(gameLight) * faceShade), 0.0, 1.0);
 }
 
 // luminelStandInReplaced where what the lights give back is screened over what is left of the scene and grown by the
 // headroom boost, as on a surface (luminelHeadroomBoost), channel by channel: the share r taken out is what the lights
 // give back over the rest, r = d (1 + b l)(1 - l), l = s - p r, with d their delivery against the share in its
-// brightest channel, s the scene, p the blocks' part of it and b the boost, solved as a quadratic in r; 1 in a channel
+// brightest channel (luminelSteadyShare), s the scene, p the blocks' part of it and b the boost, solved as a quadratic
+// in r; 1 in a channel
 // with no share. Where d far outgives the share the linear term turns negative and the stable form subtracts, losing
 // little, as 4ac grows with d as that term's square does; r there passes 1 and is held.
 vec3 luminelStandInScreenedReplaced(vec3 scene, LuminelGameLights gameLight, float faceShade, vec3 direct) {
@@ -197,7 +207,7 @@ vec3 luminelStandInScreenedReplaced(vec3 scene, LuminelGameLights gameLight, flo
         return vec3(1.0);
     }
     vec3 p = scene * clamp(share / max(gameLight.whole, vec3(LUMINEL_SURFACE_LEAST_LIGHT)), 0.0, 1.0);
-    float d = luminelBrightest(direct) / (brightest * faceShade);
+    float d = luminelBrightest(direct) / (luminelSteadyShare(gameLight) * faceShade);
     float b = LUMINEL_HEADROOM_BOOST;
     vec3 linear = 1.0 - d * p * (1.0 - b + 2.0 * b * scene);
     vec3 constant = d * (1.0 + b * scene) * (1.0 - scene);
