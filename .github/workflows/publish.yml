@@ -16,6 +16,8 @@ concurrency:
 
 jobs:
   publish:
+    # From main only, so a run picked on another branch uploads nothing.
+    if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     steps:
       - name: Check the secrets
