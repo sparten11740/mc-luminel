@@ -5626,3 +5626,8 @@ Not played: the consumer's own strips in game; NeoForge 1.21.1 and 26.x but 26.3
 cost on another GPU or at half the resolution. What the table answers otherwise than the walk did: a light at a slant
 across a thin face's layer, and a face off a 16th from its side with the light between it and the 16th (docs/plan.md
 5); no check lays either.
+
+The table's limits: it grows to 2^17 slots, a quarter full before its probes lengthen. Past 131,071 keys the lights
+written last, the least by the cap's ranking, lose their own blocks' faces, and a light standing in more than 512 blocks
+across or 256 up or down from the camera keeps none; either way those faces are relit as before the joints entry. A
+consumer's largest scene, 256 pieces of up to eight blocks, keys under 8,000.
