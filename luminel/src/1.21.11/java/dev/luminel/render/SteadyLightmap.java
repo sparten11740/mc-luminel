@@ -27,7 +27,8 @@ public final class SteadyLightmap {
     /** The uniform ring's usage, as the game's: a uniform buffer written by mapping it. */
     private static final int RING_USAGE = GpuBuffer.USAGE_UNIFORM | GpuBuffer.USAGE_MAP_WRITE;
 
-    private static final DrawnByGame<GpuTextureView> DRAWN = new DrawnByGame<>(SteadyLightmap::made);
+    private static final DrawnByGame<GpuTextureView> DRAWN = new DrawnByGame<>("steady lightmap",
+        SteadyLightmap::made);
     private static MappableRingBuffer ring;
     //? if >=26.1 {
     /*/^* The block light's flicker the game's lightmap is drawn with now, where its inputs come apart from drawing. ^/

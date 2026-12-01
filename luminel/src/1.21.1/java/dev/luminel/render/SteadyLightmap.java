@@ -12,7 +12,8 @@ public final class SteadyLightmap {
     /** A pixel of white. */
     private static final int WHITE = -1;
 
-    private static final DrawnByGame<DynamicTexture> DRAWN = new DrawnByGame<>(SteadyLightmap::made);
+    private static final DrawnByGame<DynamicTexture> DRAWN = new DrawnByGame<>("steady lightmap",
+        SteadyLightmap::made);
 
     private SteadyLightmap() {
     }
