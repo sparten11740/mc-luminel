@@ -32,6 +32,8 @@ class OwnBlocksTest {
     private static final int SOUTH = 3;
     private static final int WEST = 4;
     private static final int EAST = 5;
+    /** How far either way of the camera a run of the full table's lights reaches along x, in blocks. */
+    private static final int LONG_RUN = 250;
 
     @Test
     void aStretchLiesInEveryBlockItPassesAt64thInsideAndNoOther() {
@@ -154,6 +156,28 @@ class OwnBlocksTest {
                     + block[1] + " " + block[2]);
             }
         }
+    }
+
+    @Test
+    void aTableOfMoreKeysThanItHoldsKeepsThoseOfTheLightsWrittenFirstAndItsProbesShort() {
+        List<DrawnLight> lights = new ArrayList<>();
+        List<double[]> ends = new ArrayList<>();
+        for (int at = 0; at < LightBlocks.MAX_LIGHTS; at++) {
+            double y = CAMERA_BLOCK[1] - 8 + at / 16 + 0.5;
+            double z = CAMERA_BLOCK[2] - 8 + at % 16 + 0.5;
+            double[] stretch = {CAMERA_BLOCK[0] - LONG_RUN + 0.5, y, z, CAMERA_BLOCK[0] + LONG_RUN + 0.5, y, z};
+            lights.add(new HeldEndsTest.Strip(stretch, BlockCells.NONE, true));
+            ends.add(stretch);
+        }
+        OwnBlocks table = new OwnBlocks();
+        table.frame(written(lights, ends), CAMERA[0], CAMERA[1], CAMERA[2]);
+        assertTrue(table.mostProbes() < 16, table.mostProbes() + " probes at most for 256 runs of 501 blocks");
+        int[] first = {CAMERA_BLOCK[0] + LONG_RUN, CAMERA_BLOCK[1] - 8, CAMERA_BLOCK[2] - 8};
+        int[] last = {CAMERA_BLOCK[0] - LONG_RUN, CAMERA_BLOCK[1] + 7, CAMERA_BLOCK[2] + 7};
+        assertTrue(held(table, first[0], first[1], first[2], OwnBlocks.LIES_IN), "the first light written is held");
+        assertFalse(held(table, last[0], last[1], last[2], OwnBlocks.LIES_IN), "the last light written is dropped");
+        assertFalse(held(table, CAMERA_BLOCK[0], CAMERA_BLOCK[1] + 20, CAMERA_BLOCK[2], OwnBlocks.LIES_IN),
+            "a block no light lies in is absent");
     }
 
     @Test

@@ -44,11 +44,13 @@ final class OwnBlocks {
     /** The multiplier of a key's hash: 2^32 over the golden ratio, odd. */
     private static final int HASH = 0x9E3779B1;
     /**
-     * How many slots the table has at least for each key, so a key absent is told after a read or two, and the most it
-     * has, 512 rows of the tiles' texture, past which it takes more keys a slot and then no more.
+     * How many slots the table has at least for each key, so a key absent is told after a read or two; the most it
+     * has, 512 rows of the tiles' texture; and so the most keys it holds, those of the lights written first, the rest,
+     * the least by the cap's ranking, dropped. Fuller, a key absent would walk a long run of slots in every pixel.
      */
     private static final int SLOTS_A_KEY = 4;
     private static final int MOST_SLOTS = 1 << 17;
+    private static final int MOST_KEYS = MOST_SLOTS / SLOTS_A_KEY;
     /** The world's axes in a stretch's ends: x, y, z, and the side each axis's low side is. */
     private static final int AXES = 3;
     private static final int[] LOW_SIDE = {4, 0, 2};
@@ -197,30 +199,37 @@ final class OwnBlocks {
         }
     }
 
-    /** Lays the keys out in a table of at least {@link #SLOTS_A_KEY} slots a key, a power of two and a row at least. */
+    /**
+     * Lays the first {@link #MOST_KEYS} keys out in a table of at least {@link #SLOTS_A_KEY} slots a key, a power of
+     * two and a row at least.
+     */
     private void lay() {
-        slots = keys.isEmpty() ? 0 : Math.clamp(Integer.highestOneBit(keys.size() * SLOTS_A_KEY - 1) << 1,
-            TiledLights.WIDTH, MOST_SLOTS);
+        int held = Math.min(keys.size(), MOST_KEYS);
+        slots = held == 0 ? 0 : Math.clamp(Integer.highestOneBit(held * SLOTS_A_KEY - 1) << 1, TiledLights.WIDTH,
+            MOST_SLOTS);
         if (table.length < slots) {
             table = new int[slots];
         }
         Arrays.fill(table, 0, slots, 0);
         mostProbes = 0;
-        for (int at = 0; at < Math.min(keys.size(), slots - 1); at++) {
-            put(keys.getInt(at));
+        int laid = 0;
+        for (int at = 0; at < keys.size() && laid < MOST_KEYS; at++) {
+            laid += put(keys.getInt(at)) ? 1 : 0;
         }
     }
 
-    /** Puts a key in its slot or the first free one after, unless it is there already. */
-    private void put(int key) {
+    /** Puts a key in its slot or the first free one after, unless it is there already; whether it was not. */
+    private boolean put(int key) {
         int slot = home(key, slots);
         int probes = 1;
         while (table[slot] != 0 && table[slot] != key) {
             slot = (slot + 1) & (slots - 1);
             probes++;
         }
+        boolean added = table[slot] == 0;
         table[slot] = key;
         mostProbes = Math.max(mostProbes, probes);
+        return added;
     }
 
     /**
