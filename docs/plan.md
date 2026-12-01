@@ -2314,6 +2314,17 @@ Older versions (1.20.1) and Forge after 1.20.1 come when asked.
   5% in the rooms on 26.3 (0.8 to 2.3%). A floor at a graze draws the same bytes, a light's own block's faces are as
   before, half against full stays within its bar, and the pass costs 0 to 0.08 ms more at the dev window and 0 to 0.19
   at 3400 by 1964 (docs/checks.md, 29 and 30 November; `seam` holds the far seam across a room).
+  Since 1 December a pixel on a crease of block faces takes both its steps from one face. Where the depths on each side
+  of a pixel run straight on to its own but not on through it, it lies on both faces (`luminelOnCrease`), and each row
+  took its shorter step apart from the other: beside a consumer's LED strip one step lay on the floor and the other on
+  the strip's side, a normal of neither, turned up and towards the camera. Its step back left the strip's block, and
+  the game's light read for a face turned that way, darkened by the floor's corners and the face's shade, was dimmer
+  than the picture, so the pixel was taken for glowing: kept unrecoloured, the strip's light added, a speck whiter than
+  the floor and the strip. Now, on what may be a block's face, of the ways to take a crease's steps from either side,
+  those taken wholly for a world axis are faces, and the pixel takes the one whose sides' depths run straightest on to
+  its own (`creaseNormal`); every other pixel is as before. A floor in a narrow gap between thin blocks, at a corner of
+  three faces where no side runs two pixels straight, can still take a blend (docs/checks.md, 1 December;
+  `stand-in-edge`).
 - **Cost**: screen-space light volumes, on every tree. The CPU works out the part of the screen each light reaches as
   a rectangle of view-space slopes (`render.LightVolume`: the tangent planes through the eye of the sphere round each
   end of its stretch, a quarter block wider for the view bobbing), set up at the farthest depth the light reaches; the

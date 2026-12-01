@@ -191,11 +191,41 @@ float planeSnap() {
     return intBitsToFloat(Frame[79].x);
 }
 
+// The normal of a pixel on a crease of block faces, both its steps taken from one face: stepsAcross and stepsUp hold
+// each step's two sides, the same twice off a crease. Of the ways taken wholly for a world axis (luminelFaceShare,
+// reach as luminelFaceNormal's), the one whose sides' depths run straightest on to the pixel's (misses); else the way
+// nearest an axis.
+vec3 creaseNormal(vec3 position, mat2x3 stepsAcross, mat2x3 stepsUp, vec2 missesAcross, vec2 missesUp, mat3 toWorld,
+    float reach, float bound) {
+    vec3 normal = vec3(0.0);
+    float best = -1.0;
+    for (int way = 0; way < 4; way++) {
+        bool afterAcross = way % 2 == 1;
+        bool afterUp = way >= 2;
+        vec3 candidate = luminelNormal(position, afterAcross ? stepsAcross[1] : stepsAcross[0],
+            afterUp ? stepsUp[1] : stepsUp[0]);
+        vec3 world = abs(toWorld * candidate);
+        float missAcross = afterAcross ? missesAcross.y : missesAcross.x;
+        float missUp = afterUp ? missesUp.y : missesUp.x;
+        float miss = missAcross + missUp;
+        float rank = max(max(world.x, world.y), world.z);
+        if (luminelFaceShare(world, reach) >= 1.0) {
+            rank = 2.0 - miss / (miss + bound);
+        }
+        if (rank > best) {
+            best = rank;
+            normal = candidate;
+        }
+    }
+    return normal;
+}
+
 // The normal of the surface at a pixel, its depth as the buffer holds it, from its neighbours' positions, each step on
 // the side continuing its plane (luminelPlaneStep) within the bound a plane's depths keep there, which grows with its
-// slope, the smaller step either side across and up; a neighbour off the screen is taken as the mirror of the one
+// slope, the smaller step either side across and up; on a crease of what blockFace says may be block faces both from
+// one face (creaseNormal, toWorld and reach as its). A neighbour off the screen is taken as the mirror of the one
 // across from it, so the step to it is never nothing.
-vec3 normalAt(ivec2 pixel, float depth, vec3 position) {
+vec3 normalAt(ivec2 pixel, float depth, vec3 position, mat3 toWorld, bool blockFace, float reach) {
     ivec2 last = ivec2(screenSize()) - 1;
     ivec2 x = ivec2(1, 0);
     ivec2 y = ivec2(0, 1);
@@ -220,16 +250,27 @@ vec3 normalAt(ivec2 pixel, float depth, vec3 position) {
     float read = readDepth(depth);
     float slope = min(abs(read - across.y), abs(across.z - read)) + min(abs(read - up.y), abs(up.z - read));
     float bound = planeRounding() + slope * planeSnap();
-    return luminelNormal(position, luminelPlaneStep(position, left, right, read, across, bound),
-        luminelPlaneStep(position, below, above, read, up, bound));
+    vec2 missesAcross = luminelPlaneMisses(read, across);
+    vec2 missesUp = luminelPlaneMisses(read, up);
+    vec3 stepAcross = luminelPlaneStep(position, left, right, missesAcross, bound);
+    vec3 stepUp = luminelPlaneStep(position, below, above, missesUp, bound);
+    bool creaseAcross = luminelOnCrease(read, across, missesAcross, bound);
+    bool creaseUp = luminelOnCrease(read, up, missesUp, bound);
+    if (!blockFace || !(creaseAcross || creaseUp)) {
+        return luminelNormal(position, stepAcross, stepUp);
+    }
+    mat2x3 stepsAcross = creaseAcross ? mat2x3(position - left, right - position) : mat2x3(stepAcross, stepAcross);
+    mat2x3 stepsUp = creaseUp ? mat2x3(position - below, above - position) : mat2x3(stepUp, stepUp);
+    return creaseNormal(position, stepsAcross, stepsUp, creaseAcross ? missesAcross : vec2(0.0),
+        creaseUp ? missesUp : vec2(0.0), toWorld, reach, bound);
 }
 
 // The normal a pixel is shaded by: rebuilt from its neighbours (normalAt), turned to the world axis nearest it where
 // blockFace says it may lie on a block's face (luminelFaceNormal), unless the play tests keep every normal rebuilt;
 // facesAxis says whether the rebuilt one lies near enough that axis to be taken wholly for it.
 vec3 shadingNormal(ivec2 pixel, float depth, vec3 position, mat4 viewToWorld, bool blockFace, out bool facesAxis) {
-    vec3 normal = normalAt(pixel, depth, position);
     float reach = length(position) * screenSize().y / inverseProjection[1][1];
+    vec3 normal = normalAt(pixel, depth, position, mat3(viewToWorld), blockFace, reach);
     facesAxis = luminelFaceShare(mat3(viewToWorld) * normal, reach) >= 1.0;
     if (blockFace && (Frame[1].z & LUMINEL_NORMALS_REBUILT) == 0) {
         normal = luminelFaceNormal(normal, reach, mat3(viewToWorld));

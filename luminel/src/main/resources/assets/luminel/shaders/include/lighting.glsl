@@ -71,16 +71,27 @@ vec3 luminelShorterStep(vec3 centre, vec3 before, vec3 after) {
 // three quads. Where it slopes, the corners' snapping adds its share (render.GpuFacts.planeSnap).
 const float LUMINEL_PLANE_ROUNDING = 6.0;
 
-// The step to a pixel's neighbour on the side whose next two depths run straight on to the pixel's own within bound,
-// as a plane's depth runs across the screen, so a pixel by a crease takes its own face's; where both sides or neither
-// do, the shorter step. depths: the two before the pixel, the farther first, then the two after it, the nearer first.
-vec3 luminelPlaneStep(vec3 centre, vec3 before, vec3 after, float depth, vec4 depths, float bound) {
-    bool beforeRuns = abs(depths.y - depths.x - (depth - depths.y)) <= bound;
-    bool afterRuns = abs(depths.w - depths.z - (depths.z - depth)) <= bound;
-    if (beforeRuns == afterRuns) {
+// How far the next two depths on each side of a pixel miss running straight on to its own, x before and y after.
+// depths: the two before the pixel, the farther first, then the two after it, the nearer first.
+vec2 luminelPlaneMisses(float depth, vec4 depths) {
+    return abs(vec2(depths.y - depths.x - (depth - depths.y), depths.w - depths.z - (depths.z - depth)));
+}
+
+// The step to a pixel's neighbour on the side whose next two depths run straight on to the pixel's own within bound
+// (misses, luminelPlaneMisses), as a plane's depth runs across the screen, so a pixel by a crease takes its own face's;
+// where both sides or neither do, the shorter step.
+vec3 luminelPlaneStep(vec3 centre, vec3 before, vec3 after, vec2 misses, float bound) {
+    bvec2 runs = lessThanEqual(misses, vec2(bound));
+    if (runs.x == runs.y) {
         return luminelShorterStep(centre, before, after);
     }
-    return beforeRuns ? centre - before : after - centre;
+    return runs.x ? centre - before : after - centre;
+}
+
+// Whether a pixel lies on a crease along a row: the depths on each side run straight on to its own within bound, but
+// not on through it, so it lies on both faces. depths and misses as luminelPlaneMisses'.
+bool luminelOnCrease(float depth, vec4 depths, vec2 misses, float bound) {
+    return all(lessThanEqual(misses, vec2(bound))) && abs(depths.y + depths.z - 2.0 * depth) > bound;
 }
 
 // A surface's unit view-space normal, turned to the camera, from a pixel's position and its steps across and up.
