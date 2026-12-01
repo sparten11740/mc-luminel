@@ -5,15 +5,16 @@
 // whose colour runs from one end to the other, on the pad and on a wall, a strip read every tick once the camera is
 // back from a jump, and one passed between groups by key or place and switched dark with its blocks, or taken over by
 // another group as a block is placed beside it, a run lengthened over a block placed in the same tick or shortened off
-// one put out; and the sky path drawing a moonlit frame with no light standing in as the stand-in shader did.
+// one put out; the sky path drawing a moonlit frame with no light standing in as the stand-in shader did; and a still
+// scene beside a light standing in held still.
 import { copyFileSync, mkdirSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { must, mustAll, REPLY_SECONDS, send } from "../blockpilot.mjs";
 import { loadingResources, testPackFolder, writePackMeta } from "./light-files.mjs";
 import {
-  buildRoom, CAMERA_HEIGHT, change, channels, EASED_WITHIN, FACE_CAMERA_HIGH, faceTheWall, FADE_BETWEEN, FADE_GONE_BY,
-  FADE_SAMPLES, fillBlocks, gateScene, layPad, layPatch, letTheSkyIn, LIGHT_HEIGHT, LIT, litShare, meanOf, onFace,
-  onPad, over, PAD_HALF, PART_WAY, photograph, pos, read, readPicture, readPoints, readPointsSteady, readSteady,
+  buildRoom, CAMERA_HEIGHT, change, channels, displayState, EASED_WITHIN, FACE_CAMERA_HIGH, faceTheWall, FADE_BETWEEN,
+  FADE_GONE_BY, FADE_SAMPLES, fillBlocks, gateScene, layPad, layPatch, letTheSkyIn, LIGHT_HEIGHT, LIT, litShare, meanOf,
+  onFace, onPad, over, PAD_HALF, PART_WAY, photograph, pos, read, readPicture, readPoints, readPointsSteady, readSteady,
   ROOM_CAMERA_HEIGHT, ROOM_HALF, SETTLE, shutTheSky, SPOT, STILL, stillApart, STRIP_BLOCK_LIGHT, SURFACE, tint,
   untilDark, wallBlocks, WALL_EAST,
 } from "./pad.mjs";
@@ -184,6 +185,31 @@ const SIGN_CAMERA_OFF = 1.7;
 const SIGN_RED = "ff0000";
 const SIGN_RED_HALF = "800000";
 const SIGN_GREEN_LESS = 20;
+// The still scene: two rows of light blocks at full level, each with white squares the game draws full-bright lying on
+// the pad south of it (block displays at full brightness, a column of each block, mirrored in the second row), a sign
+// north of it whose glowing text faces south, and the pad beside, all mirrored about the pad's middle; a red strip
+// standing in for the first row's blocks alone, at a reach short of the second row, so the second row is what the
+// first shows without the light, in the same frames under the same flicker of the game's block light. The rows'
+// cells west of the middle (their first and last column), the row south of the centre, the squares' rows south of
+// the cells, the sign's column and its row from the cells', the pad's spot east of the first row's last column, the
+// squares' share of a block and height, how far round each spot is read, and the camera south of and over the
+// middle. Each spot is read a frame a tick for so many ticks, as the light is placed once and as its group sets it
+// again unchanged each tick, as a mod does.
+const STILL_LEVEL = 15;
+const STILL_REACH = 8;
+const STILL_CELLS = [-7, -5];
+const STILL_ROW = -3;
+const STILL_SQUARES = ["snow_block", "white_wool", "yellow_wool"];
+const STILL_SOUTH = [1, 2, 3, 4];
+const STILL_SIGN = [-6, -2];
+const STILL_PAD = [-3.5, 1.5];
+const STILL_SQUARE = 0.8;
+const STILL_SQUARE_HIGH = 1 / 16;
+const STILL_SPOT = 0.12;
+const STILL_CAMERA = [7, 7];
+const STILL_TICKS = 20;
+// The one step of the picture's rounding by which two readings' movements may differ, each rounded on its own.
+const STILL_ROUNDING = 1;
 
 // The light-blue strip on the pad standing in with its colour running from end to end: red to blue, then light blue
 // to this share of it, a chase's tail; the spots beside it, at its first end, its middle and just past its second end
@@ -1222,6 +1248,96 @@ function checkStandInGlowText(node, start) {
   } finally {
     send(node, `?server setblock ${sign} minecraft:air`);
     send(node, `?server fill ${cells} minecraft:air`);
+  }
+}
+
+/**
+ * The still scene round the pad's centre (STILL_LEVEL): summons and fills it, and gives the strip's ends and each spot
+ * of the first row by name with its twin of the second, mirrored about the pad's middle.
+ */
+function stillScene(node, centre) {
+  const [x, y, z] = centre.map(Math.floor);
+  const mirror = (east) => -east;
+  const row = z + STILL_ROW;
+  const inset = (1 - STILL_SQUARE) / 2;
+  const spots = {};
+  const twin = (name, [east, high, south]) => {
+    spots[name] = [x + east, y + high, row + south];
+    spots[`${name}Twin`] = [x + 1 - east, y + high, row + south];
+  };
+  for (const cells of [STILL_CELLS, STILL_CELLS.map(mirror).reverse()]) {
+    fillBlocks(node, `${x + cells[0]} ${y} ${row} ${x + cells[1]} ${y} ${row}`, `light[level=${STILL_LEVEL}]`);
+  }
+  STILL_SQUARES.forEach((block, column) => {
+    const east = STILL_CELLS[0] + column;
+    for (const south of STILL_SOUTH) {
+      for (const at of [east, mirror(east)]) {
+        const corner = [x + at, y, row + south].map((coordinate) => coordinate.toFixed(3)).join(" ");
+        must(node, `server summon block_display ${corner} {block_state:${displayState(node, block)},`
+          + "brightness:{block:15,sky:15},transformation:{left_rotation:[0f,0f,0f,1f],"
+          + `right_rotation:[0f,0f,0f,1f],translation:[${inset}f,0f,${inset}f],`
+          + `scale:[${STILL_SQUARE}f,${STILL_SQUARE_HIGH}f,${STILL_SQUARE}f]}}`);
+      }
+      twin(`${block.split("_").map((word, at) => at ? word[0].toUpperCase() + word.slice(1) : word).join("")}${south}`,
+        [east + 0.5, STILL_SQUARE_HIGH + SURFACE, south + 0.5]);
+    }
+  });
+  const lines = Array(4).fill(`"${SIGN_LINE}"`).join(",");
+  for (const east of [STILL_SIGN[0], mirror(STILL_SIGN[0])]) {
+    must(node, `server setblock ${x + east} ${y} ${row + STILL_SIGN[1]} minecraft:oak_sign[rotation=0]`
+      + `{front_text:{has_glowing_text:1b,color:"orange",messages:[${lines}]}}`);
+  }
+  twin("text", [STILL_SIGN[0] + 0.5, SIGN_TEXT_HIGH, STILL_SIGN[1] + 0.5]);
+  twin("pad", [STILL_PAD[0], SURFACE, STILL_PAD[1]]);
+  return {
+    ends: `${pos([x + STILL_CELLS[0], y + STAND_IN_OVER, row + 0.5])} `
+      + `${pos([x + STILL_CELLS[1] + 1, y + STAND_IN_OVER, row + 0.5])}`,
+    spots, camera: [x + 0.5, y + STILL_CAMERA[1], z + STILL_CAMERA[0]], look: [x + 0.5, y, row + 2],
+    clear: [`${x + STILL_CELLS[0]} ${y} ${row} ${x + mirror(STILL_CELLS[0])} ${y} ${row + STILL_SIGN[1]}`],
+  };
+}
+
+/** The most a spot's reading moves between frames, in its most moving channel, 0-255. */
+const spreadOf = (rows, name) => Math.max(...["r", "g", "b"].map((channel) =>
+  Math.round(Math.max(...rows.map((row) => row[name][channel])) - Math.min(...rows.map((row) => row[name][channel])))));
+
+function checkStandInStill(node, start) {
+  const centre = layPad(node, start);
+  const scene = stillScene(node, centre);
+  const strip = `luminel:light add still ${scene.ends} colour=${SIGN_RED} reach=${STILL_REACH} facing=0,1,0 standin=on`;
+  const regions = Object.entries(scene.spots).map(([name, at]) => `${name}=@${pos(at)}`).join(" ");
+  const pixels = `pixels ${regions} r=${STILL_SPOT}`;
+  const names = Object.keys(scene.spots).filter((name) => !name.endsWith("Twin"));
+  const squares = names.filter((name) => name !== "pad" && name !== "text");
+  const judged = (rows, way) => {
+    const flicker = (name) => Math.max(spreadOf(rows, `${name}Twin`), spreadOf(rows, "padTwin"));
+    const drifting = names.filter((name) => spreadOf(rows, name) > flicker(name) + STILL_ROUNDING);
+    const shown = (name) => `${name} ${spreadOf(rows, name)} (${spreadOf(rows, `${name}Twin`)})`;
+    expect(drifting.length === 0, `a still scene beside a light standing in ${way} moves from frame to frame no more`
+      + " than the game's flicker moves it without the light, its twin or the lit pad there",
+    `the most each spot moved over ${rows.length} frames a tick apart, its twin's in brackets, the lit pad's without `
+      + `the light ${spreadOf(rows, "padTwin")}: ${(drifting.length ? drifting : names).map(shown).join(", ")}`);
+  };
+  try {
+    must(node, `camera at ${pos(scene.camera)} look ${pos(scene.look)}`);
+    const unlit = must(node, `wait ${STAND_IN_SETTLE}; ${pixels}`);
+    const placed = must(node, `${strip}; wait ${STAND_IN_SETTLE}; sample ${pixels} every 1t x${STILL_TICKS}`).rows;
+    photograph(node, "stand-in-still");
+    const lit = placed.at(-1);
+    const twinsStill = squares.every((name) => spreadOf(placed, `${name}Twin`) === 0);
+    expect(change({ pad: unlit.pad }, { pad: lit.pad }, "pad", "r") >= LIT && twinsStill,
+      "the red strip standing in reddens the pad beside its row, and the full-bright squares of the other row hold"
+        + " still", `the pad's redness +${change({ pad: unlit.pad }, { pad: lit.pad }, "pad", "r")}, the other row's`
+        + ` squares ${twinsStill ? "still" : "moving"}`);
+    judged(placed, "placed once");
+    must(node, "luminel:light clear; luminel:groups place");
+    const ticks = Array(STILL_TICKS).fill(`${strip} group=a; wait 1t; ${pixels}`).join("; ");
+    const again = mustAll(node, `${strip} group=a; wait ${STAND_IN_SETTLE}; ${ticks}`)
+      .filter((reply) => reply[names[0]]);
+    judged(again, "and set again unchanged each tick by its group");
+  } finally {
+    send(node, "?luminel:light clear; ?luminel:groups key; ?server kill @e[type=minecraft:block_display]");
+    scene.clear.forEach((corners) => send(node, `?server fill ${corners} minecraft:air`));
   }
 }
 
@@ -2380,6 +2496,10 @@ export const CHECKS = [
     about: "an item in a frame under a light standing in takes it as the wall beside it does, no darker under white" },
   { name: "stand-in-glow-text", needs: ["drawing", "stand-ins"], run: checkStandInGlowText,
     about: "a sign's glowing text beside a light standing in keeps its full-bright light, however dim the light" },
+  { name: "stand-in-still", needs: ["drawing", "stand-ins"], run: checkStandInStill,
+    about: "squares drawn full-bright, glowing text and the pad beside a light standing in hold as still from frame to"
+      + " frame as their twins without it, under the same flicker of the game's block light, placed once or set again"
+      + " each tick" },
   { name: "dim-room", needs: ["drawing", "own-shading"], run: checkDimRoom,
     about: "a dim room's blackstone keeps its texture under a strip, and reads no brighter the dimmer the room" },
   { name: "own-glow", needs: ["drawing", "stand-ins"], run: checkOwnGlow,

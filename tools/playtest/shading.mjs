@@ -9,9 +9,9 @@ import { minecraftAtLeast } from "../nodes.mjs";
 import { loadingResources, testPackFolder, writePackMeta } from "./light-files.mjs";
 import { renderDistance } from "./packs.mjs";
 import {
-  addLight, buildRoom, CAMERA_HEIGHT, change, fillBlocks, gateScene, layPad, layPatch, letTheSkyIn, LIGHT_HEIGHT, LIT,
-  litShare, onPad, over, PAD_HALF, photograph, pos, read, readPicture, readPoints, ROOM_CAMERA_HEIGHT, ROOM_HALF,
-  SETTLE, shutTheSky, STILL, stillApart, STRIP_BLOCK_LIGHT, SURFACE, tint, untilDark,
+  addLight, buildRoom, CAMERA_HEIGHT, change, displayState, fillBlocks, gateScene, layPad, layPatch, letTheSkyIn,
+  LIGHT_HEIGHT, LIT, litShare, onPad, over, PAD_HALF, photograph, pos, read, readPicture, readPoints,
+  ROOM_CAMERA_HEIGHT, ROOM_HALF, SETTLE, shutTheSky, STILL, stillApart, STRIP_BLOCK_LIGHT, SURFACE, tint, untilDark,
 } from "./pad.mjs";
 import { expect, loggedSince, logMark, RUN, skip } from "./run.mjs";
 
@@ -135,8 +135,6 @@ const ALPHA_TEXTURE_SIDE = 16;
 const ALPHA_BLUE_KEPT = 0.5;
 // From 26.1 the game draws a block whose texture's alpha falls short of 255 as translucent terrain.
 const LAYERS_BY_TEXTURE = "26.1";
-// From 26.3 a block state in an entity's data names its block by id, before by Name.
-const STATE_BY_ID = "26.3";
 // What the game logs where it cannot read a summoned entity's data, leaving it unset: a block display then holds air.
 const DATA_REFUSED = "Serialization errors";
 // The texels check: the camera this high over its patch's south edge, looking at the patch this far north of it, and
@@ -434,7 +432,7 @@ function turnedCube(node, at, degrees, half) {
     + `right_rotation:[0f,0f,0f,1f],translation:[${(bx - ax).toFixed(4)}f,0f,${(bz - az).toFixed(4)}f],`
     + `scale:[${2 * half}f,${2 * half}f,${2 * half}f]}`;
   return `server summon block_display ${at.map((coordinate) => coordinate.toFixed(3)).join(" ")} `
-    + `{block_state:{${minecraftAtLeast(node, STATE_BY_ID) ? "id" : "Name"}:"minecraft:white_concrete"},`
+    + `{block_state:${displayState(node, "white_concrete")},`
     + `transformation:${transformation}}`;
 }
 

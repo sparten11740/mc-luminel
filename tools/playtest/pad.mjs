@@ -4,6 +4,7 @@ import { copyFileSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { inflateSync } from "node:zlib";
 import { must, send } from "../blockpilot.mjs";
+import { minecraftAtLeast } from "../nodes.mjs";
 import { RUN } from "./run.mjs";
 
 // The pad's centre north of the player's start, past the cap check's grid, and its half width, in blocks.
@@ -56,6 +57,14 @@ const ROOM_SOUTH = 24;
 export const ROOM_HALF = 4;
 export const ROOM_HEIGHT = 6;
 export const ROOM_CAMERA_HEIGHT = 5.5;
+
+// From 26.3 a block state in an entity's data names its block by id, before by Name.
+const STATE_BY_ID = "26.3";
+
+/** A block state as a display entity's data names it on a node. */
+export function displayState(node, block) {
+  return `{${minecraftAtLeast(node, STATE_BY_ID) ? "id" : "Name"}:"minecraft:${block}"}`;
+}
 
 /** A position as Blockpilot takes it, x,y,z, to a thousandth of a block. */
 export function pos([x, y, z]) {
