@@ -902,10 +902,11 @@ Older versions (1.20.1) and Forge after 1.20.1 come when asked.
   `z-bins` holding it in every run. Drobot's own sorts the lights by depth, so a bin is a range of them and a pixel
   reads only the words that range covers; it changes the order the lights add in, which moved 1.6% of the pad's
   pixels by a level when the sky path tried an order of its own, and its saving is in reads that cost little: reading
-  every tile word twice cost 0 to 3% of the pass. It is not built. A light placed standing in is held in its bins out
-  to two blocks from its stretch whatever its reach, as the shader asks that far whether it lies in a surface's
-  block, and whether a light standing in is among a pixel's is read from its tile alone, as before, so the stand-in
-  shader draws as it did. The particle shader walks its tile's lights without the bins; the hand, the shadow mask's
+  every tile word twice cost 0 to 3% of the pass. It is not built. A light placed standing in was held in its bins
+  out to two blocks from its stretch whatever its reach, as the shader asked that far whether it lay in a surface's
+  block, until a table told it once a pixel (1 December, below); whether a light standing in is among a pixel's is
+  read from its tile alone, as before, so the stand-in shader draws as it did. The particle shader walks its tile's
+  lights without the bins; the hand, the shadow mask's
   planes and the ships' entries keep the lights' places, unchanged; the shader-pack contract's texture keeps its
   format. From the eye among 256 points the pass took 0.82 of origin/main's at the dev window on 1.21.11 and 0.81 on
   1.21.1, 0.93 and 0.83 at 3400 by 1964, among 64 0.96 and 0.90; in the half-hour scene's hall 0.93 to 0.97; from 20
@@ -1446,7 +1447,7 @@ Older versions (1.20.1) and Forge after 1.20.1 come when asked.
   built-in pack glowstone, sea lanterns and froglights two blocks apart washed out to pale, flat squares. A pixel now
   steps back into its surface, 1/16 of a block against its normal and 1/64 on along the view ray (so a pixel at a
   block's edge whose normal is the next face's lands in its own block too), and where a light standing in lies at
-  least 1/64 inside the block it lands in (`luminelInFaceBlock`; a strip lying on a wall lies in neither block), no
+  least 1/64 inside the block it lands in (`OwnBlocks`, below; a strip lying on a wall lies in neither block), no
   light standing in recolours it, takes its game light out or adds to it: the game's own light at a face is the most
   any lamp gives there, not their sum, so a neighbour's lamp adds nothing to a face the block's own glow lights.
   Lights not standing in still light it, and the floor beside a lamp or the wall behind a strip, in other blocks, keep
@@ -1460,8 +1461,8 @@ Older versions (1.20.1) and Forge after 1.20.1 come when asked.
   run one light standing in, showed a thin line across the run at every block joint, darker and more saturated than the
   strip (249 23 51 against 249 47 63). Whether a light lay in a pixel's block was asked of its nearest point, which at a
   joint or a run's end lies on the border, so within a 64th of it the strip's own face was relit. Now a light lies in a
-  block where its stretch passes through it at least a 64th inside (`luminelInFaceBlock`: a segment against the block,
-  parted by none of the block's axes nor the stretch's way crossed with each), so pieces meeting on a border, a run's
+  block where its stretch passes through it at least a 64th inside (a segment against the block, clipped slab by slab,
+  `OwnBlocks` below; at first a separating-axis test in the shader), so pieces meeting on a border, a run's
   ends and a piece joined diagonally across cells lie in every block they run through. The step on along the view ray
   (above) is now 32 steps of a 24-bit depth at the pixel's distance, six times the most a pixel lies off its plane at
   the steepest slopes measured, and at most the 64th it was: the 64th carried a pixel by a run's end along its face into
@@ -1473,6 +1474,31 @@ Older versions (1.20.1) and Forge after 1.20.1 come when asked.
   standing in about a ninth more on this Mac, the strip room 4.67 to 5.19 ms and the floor of loose strips 8.48 to 9.53
   at reach 6 and 19.89 to 21.92 at 12, though few pixels ask: finding the pixel's blocks once saves a sixth of that, and
   neither trying one axis first nor a walk of its own after the sums saves more (docs/checks.md).
+
+  A light's own block is told once a pixel, from a table of the frame (1 December 2026, every tree). The look above ran
+  in the walk of a pixel's lights, a light at a time, and its test held through the walk cost a stand-in frame about a
+  ninth on this Mac. `render.OwnBlocks` now works out, each frame the stand-in shader draws, the blocks every light
+  written placed standing in lies in, at the ends it is drawn at (`HeldEnds`), by the same rule in doubles: its stretch
+  passes through the block a 64th inside. For each such block it notes too each side the stretch's part there lies less
+  than a 16th from, which is where a light lies behind a thin model's face before that side. They go to the GPU as a
+  table of keys after the tiles' rows in the tiles' texture, written every frame through its ring of three, a key the
+  block's offset from the camera's block and its kind, found by a hash and the slots after it, the table's row, size and
+  longest probe in the frame block's last row. The shader finds the pixel's block by the face's step, and where a thin
+  model's shorter step finds another, that one with the side its normal turns from, and looks each up once before the
+  walk, where a light standing in is among its tile's. The walk loses the test, and a light standing in is held in its
+  bins by its reach alone. Built from the lights as written, the table changes in the frame a light moves, is held,
+  fades or is replaced, as the lights' block does; it keys blocks 512 across and 256 up or down from the camera, where a
+  grid round it would hold 48 and lose the faces of lights standing in farther off, which still light past the grid. It
+  answers as the walk did for a light along a face or straight through it; a light at a slant across a thin face's
+  layer, or a face off a 16th from its side with the light between, it can tell apart, and a light with a cone or a
+  reach under two blocks now keeps its own block's faces whatever its place among the lights, where the walk asked only
+  those after the first reaching the pixel. Every check round a light's own block held on 1.21.11 NeoForge, 1.21.1
+  Fabric and 26.3 Fabric; the pixels each shader takes for a light's own block, painted, are joint-line's in five scenes
+  but for a pixel or two on a block's outline corner, where the normal rebuilt from the depth tips with the shader's
+  rounding. On this Mac the strip room's pass went from 5.14 ms with the look in the walk to 4.65 (origin/main's 4.66),
+  the floor of loose strips at reach 12 from 21.87 to 19.21 (main's 19.88) and at reach 6 from 9.49 to main's 8.5,
+  within the 0.4 ms by which each load of the shader reads there; the lookup itself costs about 0.35 ms of that floor
+  against no look at all (docs/checks.md).
 
   From a light's first frame (17 November 2026, every tree). The colour's w marked a light as standing in only by its
   share, how far it had taken its blocks over times its fade, so at a share of 0 the shader took it for a light not

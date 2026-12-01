@@ -5566,3 +5566,63 @@ Not played: the consumer's own strips, corners and diagonal pieces in game (the 
 joined across an outside corner cuts the block it wraps and so lies in it: all that block's faces now keep the game's
 light, where before those its nearest point fell inside did. Within a pixel of a run's end, the depth's error and the
 step can still take a pixel for the block past.
+
+## A light's own block looked up once a pixel, 1 Dec 2026
+
+The look for a light's own block ran in the walk of a pixel's lights, a light at a time, and since the run's joints and
+ends (above) it cost a stand-in frame about a ninth. It now reads a table the CPU writes each frame of the blocks the
+lights standing in lie in (`render/OwnBlocks`, docs/plan.md 5): the walk loses the test.
+
+With it, on 1.21.11 NeoForge, 1.21.1 Fabric and 26.3 Fabric: `stand-in`, `stand-in-joints` (the middles and the rest
+moved 0 to 2 in a channel, as before), `stand-in-own-face` (the carpet's top 197 178 174 alone, 196 176 172 at full,
+198 178 174 at half on 1.21.11), `own-glow` (tops moved 0), `stand-in-first` (the icing within 2 of its own),
+`stand-in-dim`, `stand-in-glow-text`, `stand-in-item`, `stand-in-facing`, `stand-in-graze`, `wall-gradient`, `seam`,
+`corner`, `end`, `housing`, `cove`, `stand-in-handover`, `stand-in-keyed`, `stand-in-lengthened`, `fades`,
+`stand-in-fade`, `stand-in-jump`, `surfaces`, `strip-room` and `quiet` held, and `stand-in-joints` and
+`stand-in-own-face` at half the resolution too; on 26.3, where the pass goes untimed, `strip-room` skips its cost.
+
+The pixels each shader takes for a light's own block, painted magenta by the scratch include of the joints entry, the
+includes of origin/main (7ea41213), of joint-line (ca1285b8) and of the table swapped into one client of the table's
+build (`luminel:packs reload`), at 512 by 288:
+
+| Scene | main | joint-line | table | apart |
+|---|---|---|---|---|
+| the joints entry's strip in carpets at a wall's foot | 19,872 | 21,020 | 21,020 | 0 |
+| runs as `stand-in-joints` lays them, and its diagonal piece | 12,728 | 15,923 | 15,923 | 0 |
+| strips an eighth over, a 32nd inside and up through carpets, a point over a cake | 11,533 | 18,714 | 18,713 | 1 |
+| the strip room | 0 | 0 | 0 | 0 |
+| the floor of loose strips | 0 | 0 | 0 | 0 |
+
+At 1280 by 719 the joints scene read 102,324 and 102,322 and the third 120,944 and 120,939, each apart only in
+joint-line's: corner pixels on a block's outline against what lies behind it, whose normal, rebuilt from the depth, tips
+between faces with the shader's rounding; a corner pixel on no light's block in either moved 31 there too. The unpainted
+pictures, joint-line's against the table's, moved at most 6 elsewhere, as either shader's did shot twice: the strip room
+6 against 2 to 6, the joints scene 6 against 4 to 6.
+
+Cost, as the joints entry timed it: one client (the table's build, whose CPU builds the table whichever include files
+are loaded; the pass is the GPU's time), origin/main's, joint-line's and the table's include files in turn, A B C C B
+A, the status read 34 and 64 s after each switch, each switch waiting for the machine's load over a minute to fall
+under 8; no other client ran. The pass, ms:
+
+| Scene | main | joint-line | table | table against main |
+|---|---|---|---|---|
+| floor, reach 6 | 8.47, 8.45; 8.48, 8.45 | 9.50, 9.48; 10.89 (load 8.0), 9.48 | 8.47, 8.67; 9.02, 8.91 | 1.04 |
+| floor, reach 6, a turn later | 8.53, 8.55; 8.53, 8.50 | | 8.29, 8.33; 8.33, 8.33 | 0.98 |
+| floor, reach 12 | 19.89, 19.87; 19.88, 19.88 | 21.86, 21.84; 21.87, 21.90 | 19.24, 19.18; 19.22, 19.19 | 0.97 |
+| strip room | 4.65, 4.67; 4.66, 4.67 | 5.15, 5.12; 5.13, 5.14 | 4.66, 4.65 (load 9.6); 4.65, 4.64 | 1.00 |
+
+Where the rest goes, a turn later, each between those readings of main and the table in the same client, A B C D D C B
+A: the look left out altogether (not exact) 8.43, 8.68; 7.93, 7.93 at reach 6 and 18.86, 18.77; 18.83, 18.78 at 12; the
+table looked up after the walk 8.91, 8.81; 8.33, 8.31 and 19.20, 19.16; 19.17, 19.21; its first slot read alone (not
+exact) 8.63, 8.46; 8.32, 8.27; the table itself 19.22, 19.23; 19.24, 19.25 at 12. At reach 6 each load of a shader but
+main's read at one of two levels about 0.4 ms apart, main's always at one: so the floor at reach 6 is the table against
+main within that, at 12 it is 0.97. The lookup costs 0.3 to 0.4 ms of the floor against no look at all, its loop nothing
+(one slot reads alike), and after the walk it saves nothing.
+
+The CPU's draw, building the table among the rest, read 0.96 to 1.16 ms a frame on the floor at reach 6 with the
+table's includes and 0.97 to 1.10 with main's, 3.42 to 3.70 against 3.74 to 4.05 at 12.
+
+Not played: the consumer's own strips in game; NeoForge 1.21.1 and 26.x but 26.3 Fabric; Sodium, Iris and Veil; the
+cost on another GPU or at half the resolution. What the table answers otherwise than the walk did: a light at a slant
+across a thin face's layer, and a face off a 16th from its side with the light between it and the 16th (docs/plan.md
+5); no check lays either.
