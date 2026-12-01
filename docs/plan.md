@@ -1455,14 +1455,17 @@ Older versions (1.20.1) and Forge after 1.20.1 come when asked.
   pass drawn into that texture from a uniform ring of Luminel's, from 26.1 at the factor its state carries less the
   flicker; on 1.21.1 its CPU lightmap worked out into it), and the shader judges by that one: the glow, in the stand-in
   base, the sky's yield and a surface's colour, the hue's and the picture's shares, and how far the lights standing in
-  replace their blocks' share, their delivery against that share as it stands without the flicker, so a light as strong
-  as its blocks' light replaces it whole however it flickers and a weaker one leaves the rest flickering as much less.
-  What divides the picture stays the lightmap as it flickers, which a lit face's picture carries alike, so the lights on
-  a lit face hold still and the flicker stays in what is left of the game's light. A pixel judged to glow by its own
-  light was drawn in full light, as the game draws such art, so its surface's colour is its picture, not the picture
-  over a light it never had, and it takes the lights screened into its headroom as any surface. Full-bright art judged
-  lit, no brighter than white under the game's light, is relit as a lit face and moves with the flicker about as a lit
-  face does there; a pixel between, from 0.1 past white to 0.2, takes some of each.
+  replace their blocks' share, whether there is one and their delivery against it as it stands without the flicker, so a
+  light as strong as its blocks' light replaces it whole however it flickers and a weaker one leaves the rest flickering
+  as much less. What divides the picture stays the lightmap as it flickers, which a lit face's picture carries alike, so
+  the lights on a lit face hold still and the flicker stays in what is left of the game's light. A pixel judged to glow
+  by its own light was drawn in full light, as the game draws such art, so its surface's colour is its picture, not the
+  picture over a light it never had, and it takes the lights screened into its headroom as any surface. Full-bright art
+  judged lit, no brighter than white under the game's light, is relit as a lit face and moves with the flicker about as
+  a lit face does there; a pixel between, from 0.1 past white to 0.2, takes some of each. Particles and the hand's
+  lightmap, which share the stand-in maths, read the steady lightmap too (1 December 2026). The log says which lightmap
+  the pass reads as it first reads one, and again should that change: "The light pass reads Luminel's steady lightmap",
+  or the game's own in its place where the mixins have not drawn it.
 
   A glowing block's own faces keep its own glow (16 November 2026, every tree). The game lights such a block's faces
   by its own light in the air before them, so its stand-in light took that share out and recoloured it, so did every
