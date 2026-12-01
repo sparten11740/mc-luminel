@@ -764,7 +764,10 @@ public final class DepthLightRenderer implements DepthGpu {
         return HandLight.takeSwapped();
     }
 
-    /** Binds the lights' blocks as last written and the pass's textures a pipeline adding the lights names. */
+    /**
+     * Binds the lights' blocks as last written, the pass's textures and the steady lightmap a pipeline adding the
+     * lights names.
+     */
     private void bindLights(RenderPass drawn, RenderPipeline pipeline, Pass pass) {
         for (Block block : Block.LIT_POINTS) {
             //? if <26.3 {
@@ -775,6 +778,8 @@ public final class DepthLightRenderer implements DepthGpu {
         for (String sampler : ShaderContract.particleSamplers()) {
             bind(drawn, pipeline, sampler, pass.particleTexture(sampler));
         }
+        bind(drawn, pipeline, ShaderContract.STEADY_LIGHTMAP_SAMPLER, SteadyLightmap.lightmap(lightmap()),
+            RenderSystem.getSamplerCache().getClampToEdge(FilterMode.LINEAR));
     }
 
     /** The hand's lightmap is drawn now, from the game's and the blocks as last written, a triangle over it all. */

@@ -40,7 +40,7 @@ class ParticleShaderTest {
 
     /** What Luminel binds a particle pipeline and the game's lightmap. */
     private static Set<String> samplers() {
-        Set<String> samplers = new HashSet<>(ShaderContract.particleSamplers());
+        Set<String> samplers = new HashSet<>(ShaderContract.particleShaderSamplers());
         samplers.add(LIGHTMAP);
         return samplers;
     }

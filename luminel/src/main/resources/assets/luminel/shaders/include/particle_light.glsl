@@ -1,7 +1,8 @@
 // The light Luminel's lights give a point lit from every side, the same on every version: a particle's vertex, which
 // each tree's particle vertex shader multiplies by the game's light from its lightmap with this added, as the game
 // lights a particle by the light where it is (render.ParticleLights), and the eye (hand_light.glsl). Imported after
-// game_light_grid.glsl, stand_in.glsl and light_blocks.glsl, with LUMINEL_STAND_IN and luminelLightmapColour defined.
+// game_light_grid.glsl, stand_in.glsl and light_blocks.glsl, with LUMINEL_STAND_IN, luminelLightmapColour and
+// luminelSteadyLightmapColour defined.
 
 // How far a particle's own block light stands above its block's for it to glow wholly, in levels: the least step its
 // light takes, as a flame's or a spark's rises with its age. A glowing particle keeps its colour and takes no light.
@@ -23,13 +24,15 @@ struct LitPoint {
     // The lights' sum and the sum of their fourth powers (luminelTogether).
     vec3 sum;
     vec3 fourths;
-    // The game's light there from its lightmap, and its block in the grids (luminelInGrid).
+    // The game's light there from its lightmap and from the steady one, and its block in the grids (luminelInGrid).
     vec3 whole;
+    vec3 steadyWhole;
     ivec3 inGrid;
-    // Once a light standing in is added: the game's light without the blocks lights stand in for, the hue those add
-    // there, and what the lights standing in deliver undimmed.
+    // Once a light standing in is added: the game's light without the blocks lights stand in for, from both
+    // lightmaps, the hue those add there, and what the lights standing in deliver undimmed.
     bool standsIn;
     vec3 rest;
+    vec3 steadyRest;
     vec4 gameHue;
     vec3 direct;
 };
@@ -41,14 +44,20 @@ void addToPoint(vec3 lit, inout LitPoint point) {
     point.fourths += squared * squared;
 }
 
+// The game's light at a point as the stand-in maths take it, with and without the blocks lights stand in for.
+LuminelGameLights pointGameLights(LitPoint point) {
+    return LuminelGameLights(vec4(0.0), point.whole, point.rest, point.steadyWhole, point.steadyRest);
+}
+
 // Reads the game's light at a point without the blocks lights stand in for, and the hue those blocks add: once, as
 // its first light standing in is added.
 void readStandIn(inout LitPoint point, vec3 view) {
     if (!point.standsIn) {
-        vec3 rest = luminelLightmapColour(luminelGameLightLevels(luminelGameLightWithoutByte(point.inGrid)));
-        point.rest = mix(point.whole, min(rest, point.whole), luminelGameLightNear(view));
-        point.gameHue = luminelStandInGameHue(LuminelGameLights(vec4(0.0), point.whole, point.rest, point.whole,
-            point.rest));
+        vec2 levels = luminelGameLightLevels(luminelGameLightWithoutByte(point.inGrid));
+        float near = luminelGameLightNear(view);
+        point.rest = mix(point.whole, min(luminelLightmapColour(levels), point.whole), near);
+        point.steadyRest = mix(point.steadyWhole, min(luminelSteadyLightmapColour(levels), point.steadyWhole), near);
+        point.gameHue = luminelStandInGameHue(pointGameLights(point));
         point.standsIn = true;
     }
 }
@@ -77,7 +86,7 @@ void addLightToPoint(int light, vec3 view, LuminelVolumePlace at, int mayBeShado
 // The game's light on a point with the blocks lights stand in for taken out as far as those lights replace it and
 // the rest given back in their colour (luminelStandInBase).
 vec3 pointStandInBase(LitPoint point, LuminelStandInReach reach) {
-    LuminelGameLights gameLight = LuminelGameLights(vec4(0.0), point.whole, point.rest, point.whole, point.rest);
+    LuminelGameLights gameLight = pointGameLights(point);
     vec4 tint = LUMINEL_NO_TINT;
     float replaced = luminelStandInReplaced(gameLight, 1.0, point.direct);
     if (replaced < 1.0) {
@@ -95,9 +104,9 @@ vec3 luminelParticleView(vec3 fromCamera) {
 
 // The colour a particle's vertex colour is multiplied by: gameLight, the game's light from its lightmap, with the
 // lights reaching the vertex added together as the light shader adds them, no channel past white, and fewer of them
-// as the particle glows by its own light (ownLight, its block light level). fromCamera is the vertex's place from the
-// camera along the world's axes, view the same in view space.
-vec4 luminelParticleLight(vec4 gameLight, vec3 fromCamera, vec3 view, float ownLight) {
+// as the particle glows by its own light (ownLight, its block light level). steadyLight is gameLight from the steady
+// lightmap; fromCamera is the vertex's place from the camera along the world's axes, view the same in view space.
+vec4 luminelParticleLight(vec4 gameLight, vec3 steadyLight, vec3 fromCamera, vec3 view, float ownLight) {
     mat4 viewToWorld = mat4(intBitsToFloat(Frame[2]), intBitsToFloat(Frame[3]), intBitsToFloat(Frame[4]),
         intBitsToFloat(Frame[5]));
     vec3 cameraFraction = intBitsToFloat(Frame[6].xyz);
@@ -105,8 +114,8 @@ vec4 luminelParticleLight(vec4 gameLight, vec3 fromCamera, vec3 view, float ownL
     int mayBeShadowed = Frame[1].y != 0 ? luminelMayBeShadowed(at, Frame[11], Frame[1].w) : 0;
     vec3 place = fromCamera + cameraFraction;
     ivec3 inGrid = ivec3(floor(luminelInGrid(place, intBitsToFloat(Frame[7].xyz))));
-    LitPoint particle = LitPoint(vec3(0.0), vec3(0.0), gameLight.rgb, inGrid, false, gameLight.rgb, vec4(0.0),
-        vec3(0.0));
+    LitPoint particle = LitPoint(vec3(0.0), vec3(0.0), gameLight.rgb, steadyLight, inGrid, false, gameLight.rgb,
+        steadyLight, vec4(0.0), vec3(0.0));
     LuminelStandInReach reach = luminelNoStandInReach();
     // Every light its tile holds: a vertex is cheap beside a pixel, so its depth bin is not asked.
     LuminelLightWords tried = luminelTileWords(view, -1);

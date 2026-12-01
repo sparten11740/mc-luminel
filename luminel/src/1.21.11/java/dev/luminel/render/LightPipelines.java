@@ -256,7 +256,7 @@ public final class LightPipelines {
             builder.withShaderDefine(ShaderContract.BEFORE_LIGHTS_DEFINE);
             blocks.add(ShaderContract.PARTICLE_CAMERA_BLOCK);
         }
-        read(builder, blocks, ShaderContract.particleSamplers());
+        read(builder, blocks, ShaderContract.particleShaderSamplers());
         //? if <26.1 {
         if (translucent) {
             builder.withBlend(BlendFunction.TRANSLUCENT);
@@ -265,7 +265,7 @@ public final class LightPipelines {
         /*builder.withColorTargetState(translucent ? new ColorTargetState(BlendFunction.TRANSLUCENT)
             : ColorTargetState.DEFAULT);
         *///?}
-        return named(builder.build(), samplers(ShaderContract.particleSamplers()));
+        return named(builder.build(), samplers(ShaderContract.particleShaderSamplers()));
     }
 
     /** Names the uniform blocks and samplers a pipeline's shader declares, as its version takes them. */

@@ -15,12 +15,18 @@
 #moj_import <luminel:stand_in.glsl>
 #moj_import <luminel:light_blocks.glsl>
 
-// The game's lightmap this frame, a texel a block light level across and a sky light level up.
+// The game's lightmap this frame, a texel a block light level across and a sky light level up, and the same without
+// its block light's flicker (render.SteadyLightmap).
 uniform sampler2D LightmapSampler;
+uniform sampler2D SteadyLightmapSampler;
 
-// The game's lightmap at block and sky light levels, as particle_light.glsl reads it.
+// The game's lightmap at block and sky light levels, as particle_light.glsl reads it; both lightmaps are read so.
 vec3 luminelLightmapColour(vec2 levels) {
     return texelFetch(LightmapSampler, ivec2(levels), 0).rgb;
+}
+
+vec3 luminelSteadyLightmapColour(vec2 levels) {
+    return texelFetch(SteadyLightmapSampler, ivec2(levels), 0).rgb;
 }
 
 #moj_import <luminel:particle_light.glsl>
@@ -30,5 +36,6 @@ out vec4 fragColor;
 
 void main() {
     ivec2 texel = ivec2(gl_FragCoord.xy);
-    fragColor = luminelHandLight(texelFetch(LightmapSampler, texel, 0), float(texel.x));
+    fragColor = luminelHandLight(texelFetch(LightmapSampler, texel, 0), texelFetch(SteadyLightmapSampler, texel, 0).rgb,
+        float(texel.x));
 }

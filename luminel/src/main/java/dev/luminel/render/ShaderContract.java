@@ -128,18 +128,25 @@ public final class ShaderContract {
         return samplers;
     }
 
-    /** The samplers Luminel's particle shader reads besides the game's own ({@code ParticleLights}). */
+    /** The samplers Luminel's particle shader reads of the pass besides the game's own ({@code ParticleLights}). */
     public static List<String> particleSamplers() {
         return List.of(TILE_SAMPLER, VOLUME_SAMPLER, GAME_LIGHT_SAMPLER, GAME_LIGHT_WITHOUT_SAMPLER);
+    }
+
+    /** The samplers Luminel's particle shader declares: the pass's and the steady lightmap. */
+    public static List<String> particleShaderSamplers() {
+        List<String> samplers = new ArrayList<>(particleSamplers());
+        samplers.add(STEADY_LIGHTMAP_SAMPLER);
+        return samplers;
     }
 
     /**
      * The samplers the hand's lightmap is drawn from ({@code HandLight}): the particles' but the tiles, as only the
      * lights round the camera reach the eye, and the game's light grid, as the eye needs only the light without the
-     * blocks lights stand in for; and the game's lightmap.
+     * blocks lights stand in for; and the game's lightmaps.
      */
     public static List<String> handSamplers() {
-        return List.of(VOLUME_SAMPLER, GAME_LIGHT_WITHOUT_SAMPLER, LIGHTMAP_SAMPLER);
+        return List.of(VOLUME_SAMPLER, GAME_LIGHT_WITHOUT_SAMPLER, LIGHTMAP_SAMPLER, STEADY_LIGHTMAP_SAMPLER);
     }
 
     /** A uniform block the renderer fills each frame, by the name the shader gives it, with the bytes written. */

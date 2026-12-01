@@ -21,13 +21,23 @@
 #moj_import <luminel:light_blocks.glsl>
 
 uniform sampler2D Sampler2;
+// The game's lightmap without its block light's flicker (render.SteadyLightmap).
+uniform sampler2D SteadyLightmapSampler;
 
-// The game's lightmap at block and sky light levels, as the game's own particle shader reads it.
+// The game's lightmap at block and sky light levels, as the game's own particle shader reads it; both lightmaps are
+// read so.
 vec3 luminelLightmapColour(vec2 levels) {
     //? if <26.1 {
     return texelFetch(Sampler2, ivec2(levels), 0).rgb;
     //?} else
     /*return texture(Sampler2, clamp((levels + 0.5) / 16.0, vec2(0.5 / 16.0), vec2(15.5 / 16.0))).rgb;*/
+}
+
+vec3 luminelSteadyLightmapColour(vec2 levels) {
+    //? if <26.1 {
+    return texelFetch(SteadyLightmapSampler, ivec2(levels), 0).rgb;
+    //?} else
+    /*return texture(SteadyLightmapSampler, clamp((levels + 0.5) / 16.0, vec2(0.5 / 16.0), vec2(15.5 / 16.0))).rgb;*/
 }
 
 #moj_import <luminel:particle_light.glsl>
@@ -63,9 +73,13 @@ layout(location = 2) out vec2 texCoord0;
 layout(location = 3) out vec4 vertexColor;
 *///?}
 
-// The game's light on the particle from its lightmap.
+// The game's light on the particle from its lightmap, and from the steady one.
 vec4 gameLight() {
     return vec4(luminelLightmapColour(vec2(UV2) / float(LUMINEL_LIGHT_LEVELS)), 1.0);
+}
+
+vec3 steadyGameLight() {
+    return luminelSteadyLightmapColour(vec2(UV2) / float(LUMINEL_LIGHT_LEVELS));
 }
 
 void main() {
@@ -78,10 +92,11 @@ void main() {
 #ifdef BEFORE_LIGHTS
     // Lit by the frame before's lights, from its camera, and marked so that this frame's pass leaves it alone.
     vec3 fromLights = Position + ParticleCamera.xyz;
-    vertexColor = Color * luminelParticleLight(gameLight(), fromLights, luminelParticleView(fromLights), ownLight);
+    vertexColor = Color * luminelParticleLight(gameLight(), steadyGameLight(), fromLights,
+        luminelParticleView(fromLights), ownLight);
     vertexColor.a = vertexColor.a < 0.1 ? vertexColor.a : LUMINEL_PARTICLE_MARK;
 #else
     vec3 view = (ModelViewMat * vec4(Position, 1.0)).xyz;
-    vertexColor = Color * luminelParticleLight(gameLight(), Position, view, ownLight);
+    vertexColor = Color * luminelParticleLight(gameLight(), steadyGameLight(), Position, view, ownLight);
 #endif
 }

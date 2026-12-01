@@ -29,7 +29,8 @@ vec3 luminelHandFacing(vec3 up) {
 
 // A texel of the hand's lightmap: gameLight, the game's own, with the lights reaching the eye added as to a particle,
 // each dimmed by the player's body too; the game's alone at the block light level (blockLevel) of a glowing thing.
-vec4 luminelHandLight(vec4 gameLight, float blockLevel) {
+// steadyLight is that texel of the steady lightmap.
+vec4 luminelHandLight(vec4 gameLight, vec3 steadyLight, float blockLevel) {
     if (blockLevel >= LUMINEL_HAND_GLOWS_AT) {
         return gameLight;
     }
@@ -41,7 +42,8 @@ vec4 luminelHandLight(vec4 gameLight, float blockLevel) {
     LuminelVolumePlace at = luminelVolumePlace(eye, vec3(0.0), viewToWorld, cameraFraction);
     int mayBeShadowed = Frame[1].y != 0 ? luminelMayBeShadowed(at, Frame[11], Frame[1].w) : 0;
     ivec3 inGrid = ivec3(floor(luminelInGrid(cameraFraction, intBitsToFloat(Frame[7].xyz))));
-    LitPoint hand = LitPoint(vec3(0.0), vec3(0.0), gameLight.rgb, inGrid, false, gameLight.rgb, vec4(0.0), vec3(0.0));
+    LitPoint hand = LitPoint(vec3(0.0), vec3(0.0), gameLight.rgb, steadyLight, inGrid, false, gameLight.rgb,
+        steadyLight, vec4(0.0), vec3(0.0));
     LuminelStandInReach reach = luminelNoStandInReach();
     // Only the lights reaching round the camera, the first in the block, reach the eye.
     for (int light = 0; light < Frame[10].z; light++) {

@@ -4,6 +4,7 @@
     "samplers": [
         { "name": "LightmapSampler" },
         { "name": "VolumeSampler" },
-        { "name": "GameLightWithoutSampler" }
+        { "name": "GameLightWithoutSampler" },
+        { "name": "SteadyLightmapSampler" }
     ]
 }

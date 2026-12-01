@@ -17,10 +17,17 @@
 #moj_import <luminel:light_blocks.glsl>
 
 uniform sampler2D Sampler2;
+// The game's lightmap without its block light's flicker (render.SteadyLightmap).
+uniform sampler2D SteadyLightmapSampler;
 
-// The game's lightmap at block and sky light levels, as the game's own particle shader reads it.
+// The game's lightmap at block and sky light levels, as the game's own particle shader reads it; both lightmaps are
+// read so.
 vec3 luminelLightmapColour(vec2 levels) {
     return texelFetch(Sampler2, ivec2(levels), 0).rgb;
+}
+
+vec3 luminelSteadyLightmapColour(vec2 levels) {
+    return texelFetch(SteadyLightmapSampler, ivec2(levels), 0).rgb;
 }
 
 #moj_import <luminel:particle_light.glsl>
@@ -44,6 +51,6 @@ void main() {
     vertexDistance = fog_distance(Position, FogShape);
     texCoord0 = UV0;
     vec3 view = (ModelViewMat * vec4(Position, 1.0)).xyz;
-    vertexColor = Color * luminelParticleLight(texelFetch(Sampler2, UV2 / 16, 0), Position, view,
-        float(UV2.x) / float(LUMINEL_LIGHT_LEVELS));
+    vertexColor = Color * luminelParticleLight(texelFetch(Sampler2, UV2 / 16, 0),
+        texelFetch(SteadyLightmapSampler, UV2 / 16, 0).rgb, Position, view, float(UV2.x) / float(LUMINEL_LIGHT_LEVELS));
 }
