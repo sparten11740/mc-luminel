@@ -5632,3 +5632,75 @@ after a read or two. Past them the lights written last, the least by the cap's r
 and a light standing in more than 512 blocks across or 256 up or down from the camera keeps none; either way those faces
 are relit as before the joints entry. Filled to its slots instead, as first built, 256 runs of 501 blocks took 2,296
 probes for a key, and a key absent walks as far in every pixel. A consumer's largest scene keys under 8,000.
+
+## A strip's edge seen at a slant, 1 Dec 2026
+
+A consumer's red LED strips standing in, seen from 1.8 blocks up and 3 to 6 off at 1708 by 960 on 1.21.11 NeoForge,
+showed single pixels at a strip's edge whiter than both the floor and the strip: 235 114 129 between 199 59 88 and
+249 47 63, where the game alone drew a blend (their shots, 1280 by 719). Each lay on the crease where the strip's side,
+a 16th tall, meets the floor. There the depths on each side of the pixel run straight on to its own, so each row took
+its shorter step, one on the floor and the other on the strip's side: a normal of neither, turned up and towards the
+camera. Its step back left the strip's block, and the game's light read for a face turned so, darkened by the floor's
+corners and the face's shade, was dimmer than the picture: the pixel was taken for glowing, kept unrecoloured, and the
+strip's light added. Now both steps come from one face (docs/plan.md, Normals).
+
+Painted by a scratch include and read raw a pixel at a time with `pixels` (a screenshot's crop resamples it a little),
+on a bar as the check's below, on 1.21.11 at 1708 by 960 with main's include files: each of the 6 specks in its 8 views lay on
+the bar's side within a thousandth of a block of the pad, its normal 0.00 0.38 to 0.48 0.87 to 0.93, taken for no
+axis, its step back in the pad's block, the glow test 1.00 at a face shade of 0.83 to 0.85. Its neighbours on the pad
+(normal up) and on the bar's side (its own block) gave 0. It read 204 to 216, 147 to 155, 146 to 155 against 168 to
+172, 149 to 157, 146 to 156 by the game's light alone, the pad beside 184 68 88. With the fix each took the pad's
+normal, glow 0 and face shade 1, and read as the pad: 173 58 78 for the first.
+
+`stand-in-edge` lays three runs of 13 cells on the pad, each with a red light standing in a 32nd over it (reach 4):
+white carpets after a light block; lanterns drawn by a pack of the checks' own as a consumer's strip, a red bar a 16th
+thick and an eighth wide along the middle of each block; and a full-bright red bar as thin over light blocks, a block
+display. It shoots the part of the frame each run is in from eight cameras 1 to 2 blocks west of it, 1.4 to 2.4 up and
+2.5 to 6 south of the border its fifth cell ends at, the run going on past them, twice by the game's light alone and
+twice lit, at full and at half the resolution. A pixel is a speck where it reads brighter than both neighbours across
+(the row, the column or a diagonal) and the light lifted it more than either, each by more than the two shots' spread
+there and a step of rounding, while by the game's light alone it lies between neighbours that differ. Specks, main's
+includes against the fix's swapped into one client:
+
+| Node | main, full | main, half | fix, full | fix, half |
+|---|---|---|---|---|
+| 1.21.11 NeoForge | 23 | 21 | 0 | 0 |
+| 1.21.1 Fabric | 21 | 21 | 0 | 0 |
+| 26.3 Fabric | 27 | 28 | 0 | 0 |
+
+Main's specks stood 60 to 120 over their brighter neighbour, on all three runs; on 26.3 a pixel of the pad by the
+strip read 246 219 220 lit, 206 212 213 alone, beside the lit pad's 220 69 90. Kept with `--shots`, the crops of
+each view holding specks show them.
+
+With the fix, on 1.21.11 NeoForge, 1.21.1 Fabric and 26.3 Fabric: `stand-in`, `stand-in-joints` (the middles and the
+rest moved 0 to 3 in a channel), `stand-in-own-face` (the carpet's top 197 177 173 alone, 197 178 173 at full and 198
+179 175 at half on 1.21.11), `own-glow` (tops moved 0), `stand-in-first` (the icing within 1 of its own), `seam` (80
+against 88 and 79, on 26.3 79), `corner`, `end`, `cove`, `housing`, `wall-gradient`, `stand-in-graze`, `hatching` (with
+every normal rebuilt 3.41%, 3.67% and 0.00% of the middle on 1.21.11, 3.41% and 3.70% on 30 November), `surfaces`,
+`walls`, `texels`, `translucent-half`, `sky-path`, `strip-room` and `quiet` held, and `stand-in-joints` and
+`stand-in-own-face` at half the resolution too; on 26.3, where the pass goes untimed, `strip-room` skips its cost.
+
+Cost, on 1.21.11 NeoForge at the dev window (1708 by 960, shaded at full), vsync off and `maxFps` 260, in one client:
+main's include files and the fix's loaded in turn (`luminel:packs reload`), A B B A, the status read 34 and 64 s after
+each switch, each switch waiting for the machine's load over a minute to fall under 8; no other client ran. The pass,
+ms:
+
+| Scene | main | fix | against |
+|---|---|---|---|
+| floor of loose strips, reach 6 | 8.32, 8.32; 8.39, 8.51 | 8.51, 8.50; 8.49, 8.49 | 1.01 |
+| floor of loose strips, reach 12 | 19.25, 19.28; 19.27, 19.22 | 19.53, 19.58; 19.53, 19.54 | 1.02 |
+| strip room | 4.65, 4.65; 4.64, 4.63 | 4.79, 4.80; 4.78, 4.79 | 1.03 |
+
+The floors, seen from above, hold no crease, so what they pay is the crease's code, which few pixels run, as this
+Mac's GPU pays for what a pixel may hold (26 and 28 November). A cheaper rule was tried in the same way: on a crease,
+each row's side whose depths run straighter, with no world axis and no second normal. It left 4 of main's 21 specks on
+1.21.1 Fabric at full and at half, none on 26.3: within the depth's rounding of both planes the rows still chose apart.
+
+Not fixed: a pixel where three faces meet can still take a blend, as no side of a row runs two pixels straight there.
+On 1.21.11 a floor pixel in the gap of an eighth between two pressure plates read so in 2 of 24 views before and after,
+and on 26.3 a pixel where a strip's side and end meet the pad (the check's runs once ended in view) read 5 over its
+brighter neighbour. Taking those steps from either side too would reach thin silhouettes, where neither side runs
+either.
+
+Not played: the consumer's own strips in game; NeoForge 1.21.1 and 26.x but 26.3 Fabric; Sodium, Iris and Veil; the
+cost at half the resolution, on 26.x or on a GPU other than this Mac's.

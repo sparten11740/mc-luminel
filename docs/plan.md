@@ -2322,9 +2322,10 @@ Older versions (1.20.1) and Forge after 1.20.1 come when asked.
   than the picture, so the pixel was taken for glowing: kept unrecoloured, the strip's light added, a speck whiter than
   the floor and the strip. Now, on what may be a block's face, of the ways to take a crease's steps from either side,
   those taken wholly for a world axis are faces, and the pixel takes the one whose sides' depths run straightest on to
-  its own (`creaseNormal`); every other pixel is as before. A floor in a narrow gap between thin blocks, at a corner of
-  three faces where no side runs two pixels straight, can still take a blend (docs/checks.md, 1 December;
-  `stand-in-edge`).
+  its own (`creaseNormal`); every other pixel is as before. It costs the pass 1 to 3% on this Mac, though few pixels
+  take it; taking each row's straighter side alone was cheaper but left a fifth of the specks. A pixel where three
+  faces meet, as a floor in a narrow gap between thin blocks, where no side runs two pixels straight, can still take a
+  blend (docs/checks.md, 1 December; `stand-in-edge`).
 - **Cost**: screen-space light volumes, on every tree. The CPU works out the part of the screen each light reaches as
   a rectangle of view-space slopes (`render.LightVolume`: the tangent planes through the eye of the sphere round each
   end of its stretch, a quarter block wider for the view bobbing), set up at the farthest depth the light reaches; the
