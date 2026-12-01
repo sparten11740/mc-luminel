@@ -1443,24 +1443,26 @@ Older versions (1.20.1) and Forge after 1.20.1 come when asked.
   and 27 52 69 at half), and dark full-bright art. Telling those apart needs a mark from the game's own item, entity
   and text pipelines, which Luminel does not change.
 
-  A still scene is lit alike from frame to frame, however the game's block light flickers (1 December 2026, every
-  tree). The game walks its block light's brightness a little each tick, about 2% either way, and bakes it into its
-  8-bit lightmap; what it draws full-bright, as glowing sign text, display entities at full brightness or a
-  consumer's screen, takes no lightmap and holds still. The shader read the game's light through that lightmap and
-  judged by it with ramps a tenth of a light or so wide: whether a pixel glows by its own light, how far a surface's
-  hue and its picture count. A lightmap step moved such a judgement by up to 6%, and full-bright art beside a light
-  standing in moved with it in whole squares where the game had not moved it: a consumer's orange swatch read green
-  147 to 177 in steps of 6, each held 3 to 8 ticks, where the game drew 137 throughout. The game now draws its
-  lightmap a second time as it draws it, by its own code with the flicker held at 0, into a texture of Luminel's
-  (`SteadyLightmap`; from 1.21.2 its lightmap pass drawn into that texture from a uniform ring of Luminel's, from 26.1
-  at the factor its state carries less the flicker; on 1.21.1 its CPU lightmap worked out into it), and the shader
-  judges by that one: the glow, in the stand-in base, the sky's yield and a surface's colour, and the hue's and the
-  picture's shares. What divides the picture stays the lightmap as it flickers, which a lit face's picture carries
-  alike, so the lights on a lit face hold still and the flicker stays in what is left of the game's light. A pixel
-  judged to glow by its own light was drawn in full light, as the game draws such art, so its surface's colour is its
-  picture, not the picture over a light it never had, and it takes the lights screened into its headroom as any
-  surface. Full-bright art judged lit, no brighter than white under the game's light, is relit as a lit face and moves
-  with the flicker about as a lit face does there; a pixel between, from 0.1 past white to 0.2, takes some of each.
+  A still scene is lit alike from frame to frame, however the game's block light flickers (1 December 2026, every tree).
+  The game walks its block light's brightness a little each tick, about 2% either way, and bakes it into its 8-bit
+  lightmap; what it draws full-bright, as glowing sign text, display entities at full brightness or a consumer's screen,
+  takes no lightmap and holds still. The shader read the game's light through that lightmap and judged by it with ramps
+  a tenth of a light or so wide: whether a pixel glows by its own light, how far a surface's hue and its picture count.
+  A lightmap step moved such a judgement by up to 6%, and full-bright art beside a light standing in moved with it in
+  whole squares where the game had not moved it: a consumer's orange swatch read green 147 to 177 in steps of 6, each
+  held 3 to 8 ticks, where the game drew 137 throughout. The game now draws its lightmap a second time as it draws it,
+  by its own code with the flicker held at 0, into a texture of Luminel's (`SteadyLightmap`; from 1.21.2 its lightmap
+  pass drawn into that texture from a uniform ring of Luminel's, from 26.1 at the factor its state carries less the
+  flicker; on 1.21.1 its CPU lightmap worked out into it), and the shader judges by that one: the glow, in the stand-in
+  base, the sky's yield and a surface's colour, the hue's and the picture's shares, and how far the lights standing in
+  replace their blocks' share, their delivery against that share as it stands without the flicker, so a light as strong
+  as its blocks' light replaces it whole however it flickers and a weaker one leaves the rest flickering as much less.
+  What divides the picture stays the lightmap as it flickers, which a lit face's picture carries alike, so the lights on
+  a lit face hold still and the flicker stays in what is left of the game's light. A pixel judged to glow by its own
+  light was drawn in full light, as the game draws such art, so its surface's colour is its picture, not the picture
+  over a light it never had, and it takes the lights screened into its headroom as any surface. Full-bright art judged
+  lit, no brighter than white under the game's light, is relit as a lit face and moves with the flicker about as a lit
+  face does there; a pixel between, from 0.1 past white to 0.2, takes some of each.
 
   A glowing block's own faces keep its own glow (16 November 2026, every tree). The game lights such a block's faces
   by its own light in the air before them, so its stand-in light took that share out and recoloured it, so did every
