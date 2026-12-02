@@ -215,6 +215,11 @@ const STILL_LOOK = "20t";
 const STILL_LOOKS = 30;
 // The one step of the picture's rounding by which two readings' movements may differ, each rounded on its own.
 const STILL_ROUNDING = 1;
+// How far the lit pad without the light must move over a reading for the game's flicker to show past that rounding,
+// and how many readings are taken at most for it to: in a calm window it moves less than a step, and a comparison
+// against it shows nothing of the flicker.
+const STILL_FLICKER_SHOWN = 2;
+const STILL_READS = 5;
 
 // The light-blue strip on the pad standing in with its colour running from end to end: red to blue, then light blue
 // to this share of it, a chase's tail; the spots beside it, at its first end, its middle and just past its second end
@@ -1311,6 +1316,15 @@ function stillSettled(node, steps) {
   must(node, `wait ${STILL_SETTLE}`);
 }
 
+/** Readings by read until the lit pad without the light shows the game's flicker, at most STILL_READS of them. */
+function whileFlickering(read) {
+  let rows = read();
+  for (let tries = 1; tries < STILL_READS && spreadOf(rows, "padTwin") < STILL_FLICKER_SHOWN; tries++) {
+    rows = read();
+  }
+  return rows;
+}
+
 /** The most a spot's reading moves between frames, in its most moving channel, 0-255. */
 const spreadOf = (rows, name) => Math.max(...["r", "g", "b"].map((channel) =>
   Math.round(Math.max(...rows.map((row) => row[name][channel])) - Math.min(...rows.map((row) => row[name][channel])))));
@@ -1336,7 +1350,7 @@ function checkStandInStill(node, start) {
     must(node, `camera at ${pos(scene.camera)} look ${pos(scene.look)}`);
     const unlit = must(node, `wait ${STAND_IN_SETTLE}; ${pixels}`);
     stillSettled(node, strip);
-    const placed = must(node, `sample ${pixels} every 1t x${STILL_TICKS}`).rows;
+    const placed = whileFlickering(() => must(node, `sample ${pixels} every 1t x${STILL_TICKS}`).rows);
     photograph(node, "stand-in-still");
     const lit = placed.at(-1);
     const twinsStill = squares.every((name) => spreadOf(placed, `${name}Twin`) === 0);
@@ -1348,7 +1362,7 @@ function checkStandInStill(node, start) {
     must(node, "luminel:light clear; luminel:groups place");
     stillSettled(node, `${strip} group=a`);
     const ticks = Array(STILL_TICKS).fill(`${strip} group=a; wait 1t; ${pixels}`).join("; ");
-    const again = mustAll(node, ticks).filter((reply) => reply[names[0]]);
+    const again = whileFlickering(() => mustAll(node, ticks).filter((reply) => reply[names[0]]));
     judged(again, "and set again unchanged each tick by its group");
   } finally {
     send(node, "?luminel:light clear; ?luminel:groups key; ?server kill @e[type=minecraft:block_display]");
