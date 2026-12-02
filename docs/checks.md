@@ -5777,3 +5777,21 @@ these scenes. The second draw of the lightmap a tick, 256 pixels, falls outside 
 Not played: the consumer's own screen; NeoForge 1.21.1 and 26.x but 26.3 Fabric; Sodium, Iris and Veil; a GPU other than
 this Mac's. Full-bright art judged lit still divides by the flickering lightmap and moves about as a lit face does;
 telling it apart needs a mark from the game's own pipelines, which Luminel does not change.
+
+## The steady lightmap's loose ends, 2 Dec 2026
+
+A consumer's review of the steady lightmap (above) found three loose ends. Whether the lights standing in have a share
+to replace was asked of the share as it flickered, though how much they replace was judged without the flicker; it is
+judged without it now, in the screened share too, below a byte where it flips, so the shader's pins show it (they
+fail on the old text). Particles and the hand's lightmap, which share the stand-in maths, judged by the flickering
+lightmap alone; they read the steady one too now. And should the steady lightmap's mixins not apply, nothing said so:
+the log now names the lightmap the pass reads as it first reads one, and again should that change.
+
+Played with all three on 1.21.11 NeoForge, 1.21.1 Fabric and 26.3 Fabric: `particles` (dust +36, +38 and +47 by a red
+light, campfire smoke +18, +14 and +20; glowing particles kept their light), `hand` (the wool +85, +122 and +85 by a
+red light at the eye, the light-blue standing in at the eye red share 0.208), `stand-in`, `stand-in-glow-text`,
+`stand-in-item`, `glass` and `quiet` held, and each client's log said once "The light pass reads Luminel's steady
+lightmap". `stand-in-still` held on 1.21.1 and 26.3, but failed once on 1.21.11 in a calm window: the lit pad without
+the light moved 0 over its 20 frames, under a step, and a wool square judged lit, relit as a lit face, moved 2. A pad
+that shows no flicker measures none, so each reading is now taken again, at most five times, until the lit pad without
+the light moves two steps or more.
