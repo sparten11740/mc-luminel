@@ -105,6 +105,7 @@ Rules that catch people out:
 `node tools/audit.mjs` audits the jars. `.githooks/checker RepoChecks --rules` lists what the checks hold. Gradle turns
 on the git hooks in `.githooks`, so git checks each commit and builds before each push.
 `.githooks/gate` builds and audits the commit checked out and records it, so that pushing it after runs nothing more.
+The tests compile every shader with glslang (`brew install glslang`); without it they skip those, and CI installs it.
 
 ## Licence
 
