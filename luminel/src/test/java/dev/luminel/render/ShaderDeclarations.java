@@ -266,7 +266,7 @@ final class ShaderDeclarations {
         return !kept.contains(false);
     }
 
-    private static String resource(String path) throws IOException {
+    static String resource(String path) throws IOException {
         try (InputStream in = ShaderDeclarations.class.getResourceAsStream(path)) {
             assertNotNull(in, path);
             return new String(in.readAllBytes(), StandardCharsets.UTF_8);

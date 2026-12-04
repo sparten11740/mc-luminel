@@ -34,7 +34,7 @@ class CoreShaderProgramsTest {
      * partially and wrapping, drawn whole and at half the resolution, the first filling in what its composite leaves
      * and the second putting its own together.
      */
-    private static List<String> programs() {
+    static List<String> programs() {
         List<String> programs = new ArrayList<>(List.of("particle", "hand_light", "depth_lights_composite"));
         for (String reads : List.of("", "_partial", "_wrapping")) {
             for (String form : List.of("", "_half", "_composite")) {
