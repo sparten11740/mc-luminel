@@ -5795,3 +5795,39 @@ lightmap". `stand-in-still` held on 1.21.1 and 26.3, but failed once on 1.21.11 
 the light moved 0 over its 20 frames, under a step, and a wool square judged lit, relit as a lit face, moved 2. A pad
 that shows no flicker measures none, so each reading is now taken again, at most five times, until the lit pad without
 the light moves two steps or more.
+
+## Near its source by its face's colour, 5 Dec 2026
+
+A consumer's report: a red LED strip lying on a stone wall left the wall under it a flat red. Within a block of a light
+its gain was capped for each pixel at what white shows, so every texel there grew to the same colour. In a dev client
+with the consumer's own strip on 1.21.1 NeoForge the wall kept 0.73 of the stone's local contrast against the strip's
+blocks' light alone at the strip's own reach, 0.71 at a reach of 12. The gain is now its face's (docs/plan.md, near its
+source a light grows by its face's colour).
+
+`stone-by-strip` on main (3551b158, the check copied in) and with the fix, each node in a client of its own: main kept
+0.77, 0.78 and 0.78 of the stone's contrast along the strip on 1.21.11 NeoForge, 1.21.1 NeoForge and 26.3 Fabric, and
+failed; the fix kept 1.01, 1.02 and 1.03, red 108.0 to 140.1, 102.2 to 136.1 and 108.6 to 141.2, green 97.0 to 20.4,
+95.8 to 21.7 and 97.9 to 20.5 as the strip took its blocks' light over. The stone's own contrast read 0.071 to 0.076
+in main's runs and 0.058 in the fix's, stone's random models at the block, which the ratio leaves out. An earlier
+form of the check, red over 1.1, read 0.76 on main and 1.01 to 1.02 with the fix, 1.02 at half the resolution.
+
+With the fix on 1.21.11 NeoForge, 1.21.1 NeoForge and 26.3 Fabric, the 34 checks played held on each, none skipped:
+`loads`, `in-world`, `lights`, `stone-by-strip`, `grey-wall` (+70, +70 and +71), `dim-room` (blackstone 0.36 under
+the strip against 0.36 alone at level 0 on 1.21.11), `surface` (lime wool +38 and black concrete +2 on each),
+`strength`, `dark-wall`, `end` (+36, +35 and +36), `cove`, `corner` (+55 to +60 by the strip, +11 and +12 0.9 blocks
+off), `housing`, `seam`, `gradient`, `stand-in`, `stand-in-warm`, `stand-in-graze`, `stand-in-facing`,
+`stand-in-own-face`, `own-glow`, `colours`, `steady`, `wall-gradient`, `hatching`, `texels`, `surfaces`, `room`,
+`walls`, `glass-tint`, `water`, `hand`, `particles` and `quiet`. At half the resolution on 1.21.11 (`--half-res on`),
+`stone-by-strip`, `grey-wall`, `dim-room`, `surface`, `own-glow` and `stand-in-own-face` held.
+Under Sodium 0.8.14 on 1.21.11 Fabric, main and the fix in turn: `stone-by-strip` kept 0.76 on main, failing, and
+1.02 with the fix; `grey-wall` +70, `corner` +59, +47 and +11 from the strip and `end` +36 on both, the strips on
+white and grey reading alike.
+
+The pass's cost on 1.21.11 NeoForge, main, fix, fix, main, each in a client of its own with no other running: the
+timer's 64 lights seen from 48 blocks up 2.135, 2.211, 2.226 and 2.152 ms, about 0.075 ms more, not traced to a cause
+(one light 0.72, 0.73, 0.64 and 0.57); the strip room standing in 5.441, 5.653, 5.446 and 5.446 ms, one fix run 0.21
+ms more and the other the same, and with shadows 5.400, 5.455, 5.377 and 5.365.
+
+Not played: a strip aboard a ship or on a contraption, where the gain is still each pixel's; Iris and Veil, NeoForge
+on 26.x, Fabric on 1.21.1; other GPUs, NVIDIA's among them; daylight; the consumer's own scene with the fix; an entity
+standing in a coloured block's cell, or a face whose palette colour is black, both reasoned from the shader alone.
