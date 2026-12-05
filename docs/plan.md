@@ -830,6 +830,31 @@ Older versions (1.20.1) and Forge after 1.20.1 come when asked.
   three rounds, with another agent's game client running throughout, 0.05 to 0.11 ms more for 64 lights seen from 48
   blocks up (1.1 to 1.2 ms), 0.14 and 0.16 ms more (once 0.65) in the strip room with light blocks along its strips (2.7
   to 3.3 ms), and lost in the noise for 256 lights from above and 32 round the camera.
+  Near its source a light grows by its face's colour (5 December 2026, every tree, `luminelNearSource`). The cap was
+  worked out for each pixel from its own surface, so right by a strip every texel of a textured face grew to the same
+  colour and its texture went: in a dev client a consumer's red strip lying on a stone wall left the wall 0.73 of the
+  stone's local contrast at the strip's own reach and 0.71 at a reach of 12, on 1.21.1 NeoForge. b is now the share of
+  white the face's own colour reaches, its palette entry (`luminelBlockColour`), as far as that colour is known
+  (`LuminelBlock.known`, read at any brightness, where `counts` still gives way to a bright picture) and the pixel reads
+  as one of the face's texels, weighed by exp(-(a / (4 c + 0.1))^2), a the pixel's own share over the face's less 1 and
+  c the face's contrast: a sheep on black carpet, in the carpet's cell, grows by its own. A face's texels grow alike and
+  keep their ratio, the face's colour held to what white shows and a brighter texel passing it by its ratio as far as
+  the headroom lets each channel in; blackstone's texels by a light keep 0.28 and 1.54 of its mean where the cap for
+  each pixel gave 0.18 and 1.91. The two aims meet near the cap: a texel 2 to 3 deviations off its face's colour grows
+  less than one nearer it, by up to 0.14 of white on stone and 0.3 to 0.45 on faces of contrast 0.3 and more, bright
+  specks above the colour (ore in deepslate) and, on a bright face, pixels just under it. No one curve keeps both a
+  texel's ratio and an outlier's own gain; it shows only within about a block of the light, plainest where the game's
+  light is dim. A share of 0 grows by at most 1, not 1 / 0.0001, as one may now come with a surface that is not black. A
+  dark pixel in a textured block's cell, a mob on a brick slab, keeps some of the face's pull (at contrast 0.25, a black
+  one 0.37 of the face's share). Where the surface grid holds no colour the gain is still each pixel's own, so a strip
+  still flattens a stone deck aboard one of Sable's ships, a moving Create contraption, a block entity drawn without the
+  block's quads, a plant, and anything past 48 blocks. `stone-by-strip` keeps 1.01 to 1.03 of a stone block's contrast
+  along a strip standing in, where main keeps 0.76 to 0.78, on 1.21.11 and 1.21.1 NeoForge, 26.3 Fabric and under
+  Sodium; every check played held, `grey-wall` at +70 to +71. The palette is now read for bright pixels too, two texels
+  once a pixel, and a texel's light passing 1 by a source sends a few more pixels between two strong lights through the
+  stand-in shader's light-by-light path: 64 lights seen from 48 blocks up cost 2.21 and 2.23 ms against 2.14 and 2.15
+  (main, fix, fix, main, on 1.21.11 NeoForge), about 0.075 ms not traced to a cause, and the strip room standing in read
+  0.21 ms more in one fix run of two and the same in the other (docs/checks.md, 5 December).
   No RGBA16F light buffer until every tree has a float colour format. The spike's falloff was too steep;
   it now falls by the distance as a share of the reach, tuned by screenshots, so a light keeps 45% of its strength
   halfway to its reach and a longer reach lights its middle more strongly.
@@ -1594,9 +1619,10 @@ Older versions (1.20.1) and Forge after 1.20.1 come when asked.
   when the game loads its models again; a state whose sprites come from no file takes its map colour. Past 255
   entries a face takes the nearest, and a full palette is cleared, the grid read again, at most every five minutes.
   The shader finds a pixel's block a thirty-second of a block behind its surface and reads two texels, the byte and
-  the entry's face (`luminelBlockColour`), as the pixel's first light is added, and not for a pixel the picture shows
-  bright (its brightest channel from 0.4 to 0.6 of white, where the block's colour gives way to the reading). It
-  then weighs the picture's reading against the block's colour (`luminelSurface`, `luminelPictureCounts`), both told
+  the entry's face (`luminelBlockColour`), as the pixel's first light is added, however bright the picture shows it
+  (since 5 December, for the gain near a light; the colour gives way to the reading where its brightest channel shows
+  from 0.4 to 0.6 of white). It then weighs the picture's reading against the block's colour (`luminelSurface`,
+  `luminelPictureCounts`), both told
   in the picture's 8-bit steps by the colour's brightest channel as the game's light shows it: the reading counts by
   t^2 / (t^2 + 0.15^2), t the face's contrast times those steps, what the texture itself varies by against the
   rounding; and what that leaves out counts again as the steps grow many, half of it where the colour spans 64 of
