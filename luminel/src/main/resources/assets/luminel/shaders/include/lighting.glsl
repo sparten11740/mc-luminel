@@ -399,6 +399,11 @@ const float LUMINEL_NEAR_SOURCE_GAIN = 6.0;
 // How far from a light's stretch that gain reaches, in blocks: it falls as exp(-(distance / reach)^2), so a light
 // hung at a lamp's height gains next to nothing on the floor.
 const float LUMINEL_NEAR_SOURCE_REACH = 1.0;
+// How far a pixel's share of white may lie from its face's colour's, over it, and still grow as one of the face's
+// texels: in deviations of the face's texture, past what the game light's model and the picture's rounding leave
+// uncertain. Beyond, as an entity in the block's cell, it grows by its own.
+const float LUMINEL_FACE_SPREAD = 4.0;
+const float LUMINEL_FACE_ROUNDING = 0.1;
 
 // The game's lightmap texel for where a light hangs, from its colour's w: across the block light, up the sky light. A
 // surface beyond the grid of the game's light round the camera is taken to lie in that light.
@@ -458,12 +463,14 @@ float luminelStandInStrength(vec4 colour) {
 }
 
 // The own colour of the block a pixel's surface belongs to (luminelBlockColour): its colour on the face the pixel
-// shows, how much its texture varies round that colour (the deviation of its texels over their mean), and how far the
-// colour counts, 0 for a pixel whose block has none.
+// shows, how much its texture varies round that colour (the deviation of its texels over their mean), how far the
+// colour counts against the picture, and how far it is known, whatever the picture shows; all 0 for a pixel whose block
+// has none.
 struct LuminelBlock {
     vec3 colour;
     float contrast;
     float counts;
+    float known;
 };
 
 // How far the rounding of the picture's 8-bit steps counts against a block's texture, in steps: at 0.15 blackstone
@@ -541,17 +548,24 @@ vec3 luminelSurface(vec3 scene, vec3 gameLight, vec3 steadyLight, float shading,
 }
 
 // How a surface grows a light near its source, worked out once a surface (luminelOnSurface): x the gain right at the
-// source, LUMINEL_NEAR_SOURCE_GAIN times the surface's share of white, 0 on a surface showing light whole; y the most
-// a light grows, to what white shows.
-vec2 luminelNearSource(vec3 surface) {
-    float brightest = max(max(surface.r, surface.g), surface.b);
+// source, LUMINEL_NEAR_SOURCE_GAIN times its share of white, 0 at white; y the most a light grows, till that share
+// shows white, and 1 wherever x is 0, as luminelOnSurface takes y at every distance there. The share is its face's
+// colour's as far as that is known and the pixel reads as one of the face's texels, so they grow alike and keep their
+// texture; else the pixel's own.
+vec2 luminelNearSource(vec3 surface, LuminelBlock block) {
+    float own = max(max(surface.r, surface.g), surface.b);
+    float faceShare = min(max(max(block.colour.r, block.colour.g), block.colour.b) / LUMINEL_SURFACE_WHITE, 1.0);
+    float apart = (own / max(faceShare, LUMINEL_SURFACE_LEAST_LIGHT) - 1.0)
+        / (LUMINEL_FACE_SPREAD * block.contrast + LUMINEL_FACE_ROUNDING);
+    float brightest = mix(own, faceShare, block.known * exp(-apart * apart));
     float gain = brightest < 1.0 ? LUMINEL_NEAR_SOURCE_GAIN * brightest : 0.0;
-    return vec2(gain, 1.0 / max(brightest, 1e-4));
+    float most = brightest > 0.0 ? 1.0 / brightest : 1.0;
+    return vec2(gain, most);
 }
 
 // The colour one light shows on a surface: light and distanceSquared from luminelShadeMeasured, times luminelSurface's
-// surface, grown within about a block of its source by nearSource but never past what white shows, so a strip lights
-// grey concrete by it in its colour while black wool stays dark. The surface's hue is kept.
+// surface, grown within about a block of its source by nearSource but the face never past what white shows, so a strip
+// lights grey concrete by it in its colour while black wool stays dark. The surface's hue is kept.
 vec3 luminelOnSurface(vec3 light, vec3 surface, vec2 nearSource, float distanceSquared) {
     float gain = nearSource.y;
     if (nearSource.x > 0.0) {

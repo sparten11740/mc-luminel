@@ -85,7 +85,7 @@ struct Lit {
     // changes: lights crowding a pixel mostly hang in the same light.
     float hangsIn;
     vec3 surface;
-    // luminelNearSource of that surface.
+    // luminelNearSource of that surface and its block.
     vec2 nearSource;
     // Whether a light worked the surface out again (onSurface).
     bool surfaceRedone;
@@ -407,7 +407,7 @@ void surfaceUnder(vec4 colour, inout Lit lit) {
     vec3 steadyLight = luminelGameLightUnder(vec4(lit.steadyFromGrid, lit.fromGrid.a), lit.near, lit.faceShade,
         texelFetch(SteadyLightmapSampler, texel, 0).rgb, aboard).rgb;
     lit.surface = luminelSurface(lit.scene, gameLight.rgb, steadyLight, gameLight.a, lit.block);
-    lit.nearSource = luminelNearSource(lit.surface);
+    lit.nearSource = luminelNearSource(lit.surface, lit.block);
 #ifdef HALF_LIGHT
     lit.surfaceShare = luminelPictureShare(lit.scene, steadyLight, gameLight.a, lit.block);
 #endif

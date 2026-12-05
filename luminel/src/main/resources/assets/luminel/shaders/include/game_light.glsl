@@ -128,7 +128,7 @@ const float LUMINEL_SURFACE_MOST_CONTRAST = 0.5;
 const float LUMINEL_SURFACE_CONTRAST_STEPS = 240.0;
 
 // How bright a pixel shows in the picture, in its brightest channel, from where its block's colour starts to give way
-// to the picture's reading alone and where it is no longer read: so bright, the picture's steps show no contour.
+// to the picture's reading alone and where wholly: so bright, the picture's steps show no contour.
 const float LUMINEL_SURFACE_BRIGHT_FROM = 0.4;
 const float LUMINEL_SURFACE_BRIGHT = 0.6;
 
@@ -151,23 +151,22 @@ bool luminelMayBeBlockFace(vec3 position, mat4 viewToWorld, vec3 cameraFraction,
 
 // The own colour of the block a pixel's surface belongs to, on the face the pixel shows, from the surface grid (a
 // byte a block laid out as the game light's, naming a column of the palette, whose rows are the faces down, up,
-// north, south, west and east, a texel's alpha the face's contrast): counting for nothing for a block without one,
-// for anything in no such block, beyond the grid, and where scene, what the pixel shows, is bright. With
+// north, south, west and east, a texel's alpha the face's contrast): unknown, all 0, for a block without one, anything
+// in no such block and beyond the grid; counting for nothing where scene, what the pixel shows, is bright. With
 // luminelSurfaceGridTexel and luminelSurfacePaletteTexel defined; cameraFraction and cameraInGrid as
 // luminelGameLightAt's.
 LuminelBlock luminelBlockColour(vec3 position, vec3 normal, vec3 scene, mat4 viewToWorld, vec3 cameraFraction,
     vec3 cameraInGrid) {
-    float counts = luminelGameLightNear(position) * (1.0 - smoothstep(LUMINEL_SURFACE_BRIGHT_FROM,
-        LUMINEL_SURFACE_BRIGHT, max(max(scene.r, scene.g), scene.b)));
-    if (counts <= 0.0) {
-        return LuminelBlock(vec3(0.0), 0.0, 0.0);
+    float known = luminelGameLightNear(position);
+    if (known <= 0.0) {
+        return LuminelBlock(vec3(0.0), 0.0, 0.0, 0.0);
     }
     vec3 inside = position + normalize(position) * LUMINEL_SURFACE_BLOCK_ON - normal * LUMINEL_SURFACE_BLOCK_STEP;
     vec3 place = luminelInGrid(luminelGridPlace(inside, viewToWorld, cameraFraction), cameraInGrid);
     ivec3 texel = luminelGameLightPlace(ivec3(floor(place)));
     int entry = int(luminelGameLightLane(luminelSurfaceGridTexel(texel.xy), texel.z));
     if (entry == 0) {
-        return LuminelBlock(vec3(0.0), 0.0, 0.0);
+        return LuminelBlock(vec3(0.0), 0.0, 0.0, 0.0);
     }
     vec3 worldNormal = mat3(viewToWorld) * normal;
     vec3 extent = abs(worldNormal);
@@ -178,8 +177,13 @@ LuminelBlock luminelBlockColour(vec3 position, vec3 normal, vec3 scene, mat4 vie
         face = worldNormal.x < 0.0 ? 4 : 5;
     }
     vec4 colour = luminelSurfacePaletteTexel(ivec2(entry, face));
+    if (colour.a <= 0.0) {
+        return LuminelBlock(vec3(0.0), 0.0, 0.0, 0.0);
+    }
     float contrast = (colour.a * 255.0 - 1.0) / LUMINEL_SURFACE_CONTRAST_STEPS * LUMINEL_SURFACE_MOST_CONTRAST;
-    return LuminelBlock(colour.rgb, max(contrast, 0.0), colour.a > 0.0 ? counts : 0.0);
+    float counts = known * (1.0 - smoothstep(LUMINEL_SURFACE_BRIGHT_FROM, LUMINEL_SURFACE_BRIGHT,
+        max(max(scene.r, scene.g), scene.b)));
+    return LuminelBlock(colour.rgb, max(contrast, 0.0), counts, known);
 }
 
 // With LUMINEL_STAND_IN: both grids, the game's light with and without the blocks lights stand in for, read round a
