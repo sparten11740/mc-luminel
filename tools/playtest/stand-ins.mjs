@@ -1,12 +1,12 @@
 // The checks of lights standing in for their blocks' game light: in their own colour, warm white, fading, facing away
-// from a wall, dim along a wall they graze, in a dim room, over a glowing block's own faces, across the joints of a
-// strip's own thin blocks and where they meet the pad seen at a slant, beside text the game draws full-bright, the hue
-// of the nearest light's blocks where their game light is left, a hall's floor out to where that light ends, a strip
-// whose colour runs from one end to the other, on the pad and on a wall, a strip read every tick once the camera is
-// back from a jump, and one passed between groups by key or place and switched dark with its blocks, or taken over by
-// another group as a block is placed beside it, a run lengthened over a block placed in the same tick or shortened off
-// one put out; the sky path drawing a moonlit frame with no light standing in as the stand-in shader did; and a still
-// scene beside a light standing in held still.
+// from a wall, dim along a wall they graze, in a dim room, right by stone, over a glowing block's own faces, across the
+// joints of a strip's own thin blocks and where they meet the pad seen at a slant, beside text the game draws
+// full-bright, the hue of the nearest light's blocks where their game light is left, a hall's floor out to where that
+// light ends, a strip whose colour runs from one end to the other, on the pad and on a wall, a strip read every tick
+// once the camera is back from a jump, and one passed between groups by key or place and switched dark with its blocks,
+// or taken over by another group as a block is placed beside it, a run lengthened over a block placed in the same tick
+// or shortened off one put out; the sky path drawing a moonlit frame with no light standing in as the stand-in shader
+// did; and a still scene beside a light standing in held still.
 import { copyFileSync, mkdirSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { must, mustAll, REPLY_SECONDS, send } from "../blockpilot.mjs";
@@ -133,13 +133,21 @@ const DIM_ROOM_BRIGHTNESS = { default: 0.5, Moody: 0 };
 // The blackstone under it, read at every other texel of a block's 16, each spot this wide, in blocks.
 const TEXELS = 16;
 const TEXEL_SPOT = 1 / 40;
-// The share of its contrast at level 6 and default brightness it must keep, and how much brighter it may read a level
-// down, 0-255 (its hue comes to count from level 6).
+// The share of a texture's contrast a light must keep: the dim room's against level 6 at default brightness, the stone
+// by a strip's against its blocks' light alone; and how much brighter the dim room may read a level down, 0-255 (its
+// hue comes to count from level 6).
 const TEXTURE_KEPT = [0.85, 1.15];
 const DIM_ROOM_RISE = 2;
 // Where the white floor is read, south of the strip in blocks, and at which level and setting.
 const DIM_ROOM_WHITE_SOUTH = 2;
 const DIM_ROOM_WHITE_AT = { level: 4, brightness: "default" };
+// The stone-by-strip check's red strip, standing in for light blocks of a strip block's full glow: how far over the
+// floor and north of the stone block's edge it lies inside its cells, and the camera's height, in blocks; how many
+// times as red the stone must read under it, and how much of its green it may keep, as the strip takes that light over.
+const STONE_OFF = 0.06;
+const STONE_CAMERA_HIGH = 4;
+const STONE_REDDER = 1.2;
+const STONE_GREEN_KEPT = 0.8;
 // The own-glow check's blocks, east of the centre and up (the sea lantern over the glowstone's top), their lights'
 // reach, how far past each outer face the pad is read, in blocks, and how much bluer it must turn.
 const OWN_GLOW_BLOCKS = [["glowstone", -1, 0], ["sea_lantern", 1, 2]];
@@ -1102,6 +1110,47 @@ function checkDimRoom(node, start) {
   } finally {
     send(node, "?option reset");
     send(node, `?server fill ${strip.cells} minecraft:air`);
+    send(node, `?server fill ${x - 1} ${y - 1} ${z - 1} ${x + 1} ${y - 1} ${z + 1} minecraft:white_concrete`);
+  }
+}
+
+/**
+ * A texture's contrast along a strip lying east and west by it: the contrast of each row of spots at one distance
+ * south, which the strip's light reaches alike, averaged over the rows, so the light falling off away from the strip
+ * counts for none of it; and the spots' mean colour.
+ */
+function contrastAlong(reading, spots) {
+  const names = Object.keys(spots);
+  const rows = [...Map.groupBy(names, (name) => spots[name][2]).values()]
+    .map((row) => contrast(reading, Object.fromEntries(row.map((name) => [name, spots[name]]))).contrast);
+  const meanContrast = rows.reduce((sum, row) => sum + row, 0) / rows.length;
+  return { contrast: meanContrast, ...meanOf(names.map((name) => reading[name])) };
+}
+
+function checkStoneByStrip(node, start) {
+  const centre = layPad(node, start);
+  const [x, y, z] = centre.map(Math.floor);
+  const cells = `${x - 1} ${y} ${z - 1} ${x + 1} ${y} ${z - 1}`;
+  const ends = [x - 1, x + 2].map((east) => pos([east, y + STONE_OFF, z - STONE_OFF])).join(" ");
+  const spots = texelSpots(centre);
+  try {
+    layPatch(node, centre, 1, "stone");
+    fillBlocks(node, cells, `light[level=${STRIP_BLOCK_LIGHT}]`);
+    must(node, `camera at ${pos(over(centre, STONE_CAMERA_HIGH))} look ${pos(centre)}`);
+    const alone = contrastAlong(readPoints(node, `wait ${STAND_IN_SETTLE}`, spots, TEXEL_SPOT), spots);
+    must(node, `luminel:light add strip ${ends} colour=ff0000 reach=${STRIP_BLOCK_LIGHT} facing=0,1,0 standin=on`);
+    const under = contrastAlong(readPoints(node, `wait ${STAND_IN_SETTLE}`, spots, TEXEL_SPOT), spots);
+    photograph(node, "stone-by-strip");
+    const kept = under.contrast / alone.contrast;
+    expect(kept >= TEXTURE_KEPT[0] && kept <= TEXTURE_KEPT[1] && under.r >= STONE_REDDER * alone.r
+      && under.g <= STONE_GREEN_KEPT * alone.g,
+      "stone right by a strip standing in keeps its texture, lit in the strip's red",
+      `contrast along the strip ${alone.contrast.toFixed(3)} by its blocks' light alone, ${under.contrast.toFixed(3)} `
+      + `under it (${kept.toFixed(2)} kept), red ${alone.r.toFixed(1)}, ${under.r.toFixed(1)}, green `
+      + `${alone.g.toFixed(1)}, ${under.g.toFixed(1)}`);
+  } finally {
+    send(node, "?luminel:light remove strip");
+    send(node, `?server fill ${cells} minecraft:air`);
     send(node, `?server fill ${x - 1} ${y - 1} ${z - 1} ${x + 1} ${y - 1} ${z + 1} minecraft:white_concrete`);
   }
 }
@@ -2531,6 +2580,8 @@ export const CHECKS = [
       + " each tick" },
   { name: "dim-room", needs: ["drawing", "own-shading"], run: checkDimRoom,
     about: "a dim room's blackstone keeps its texture under a strip, and reads no brighter the dimmer the room" },
+  { name: "stone-by-strip", needs: ["drawing", "stand-ins"], run: checkStoneByStrip,
+    about: "stone right by a strip standing in keeps its texture, lit in the strip's red" },
   { name: "own-glow", needs: ["drawing", "stand-ins"], run: checkOwnGlow,
     about: "a glowing block's light standing in leaves the block's own faces as the game lights them" },
   { name: "stand-in-provenance", needs: ["drawing", "stand-ins", "shadows"], run: checkStandInProvenance,
