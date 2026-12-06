@@ -38,9 +38,7 @@ public final class PackPatch {
      * Patches held from players, each with why, whose files only the tests and the dev jar carry (src/held). Once its
      * pack allows publishing it, a patch's file moves to src/main/resources and its name to SHIPPED, in one commit.
      */
-    private static final List<String> HELD = List.of(
-        // awaiting its author's permission to publish a modified version
-        "bsl-v10.1.8.patch");
+    private static final List<String> HELD = List.of();
     /** Where the patches' files lie, beside this class. */
     private static final String PATCHES = "patches/";
     /** What starts a line of text in a patch, and the same line blank. */

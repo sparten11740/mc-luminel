@@ -45,9 +45,8 @@ block, item or entity: [docs/light-files.md](docs/light-files.md).
 
 A pack that supports Luminel draws the lights itself, inside its own lighting. For Photon v1.4 and MakeUp Ultra Fast
 9.6, install the optional Luminel for Shader Packs jar with Luminel and Iris, put the pack's zip from Modrinth in
-`shaderpacks` and pick the "+ Luminel" copy in Iris's list. BSL v10.1.8 is ready too and waits on its author's
-permission. Pack authors add support with one line, one include and one call:
-[docs/shader-packs.md](docs/shader-packs.md).
+`shaderpacks` and pick the "+ Luminel" copy in Iris's list. Pack authors add support with one line, one include and
+one call: [docs/shader-packs.md](docs/shader-packs.md).
 
 ## For mod developers
 

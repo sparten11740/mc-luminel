@@ -121,8 +121,6 @@ const OTHER_MODS = {
 const PACKS = {
   complementary: { project: "complementary-reimagined", name: "Complementary Reimagined",
     build: ["Bqen1mJX", "r5.9.3", "838139b54cddb56b2e83cd260d8efd960ac536d6"] },
-  bsl: { project: "bsl-shaders", name: "BSL",
-    build: ["Y68yiql9", "10.1.8", "e89818c8827d0131c102fb480c3c3446624db0df"] },
   photon: { project: "photon-shader", name: "Photon",
     build: ["BnGklH5y", "v1.4", "96c7730f5891a42e39bbf1f0f5a98fa99628a7fe"] },
   sildurs: { project: "sildurs-vibrant-shaders", name: "Sildur's Vibrant High",
@@ -139,15 +137,12 @@ const LOCAL_PACKS = {
 // The pinned packs Luminel for Shader Packs patches, for iris:<pack>+luminel: the options written for the copy, and
 // whether the pack's bloom carries a light's pool past its edge (the bloom check is skipped where not). Photon runs
 // on macOS only with these four off: SH_SKYLIGHT needs compute shaders, and shadows take more samplers than allowed.
-// BSL fogs the edge of what the game draws in the overworld only with its far vanilla fog set to 3, which the fog
-// check's far look needs.
 const PATCHED = {
   photon: {
     options: { SHADOW: "false", CLOUD_SHADOWS: "false", SHADOW_COLOR: "false", SH_SKYLIGHT: "false" },
     blooms: false,
   },
   makeup: { options: {}, blooms: false },
-  bsl: { options: { FAR_VANILLA_FOG: "3" }, blooms: false },
 };
 // What a setup's pack name adds for the patched copy, and what the copy's name adds to the zip's (as PackCopies).
 const PATCHED_SETUP = "+luminel";

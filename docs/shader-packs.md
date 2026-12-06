@@ -87,14 +87,9 @@ serves them:
 |---|---|---|---|---|---|
 | Photon | v1.4 | `get_diffuse_lighting`, with the block light | linear, Rec. 2020 | `blocklight_scale` x 2.0 | changes for personal use, by its license |
 | MakeUp Ultra Fast | 9.6 | `realLight`, in the solid and water programs | sRGB-encoded | 0.65 | LGPL 3.0 |
-| BSL | v10.1.8, held | `GetLighting`, with the block light | linear, Rec. 709 | `BLOCKLIGHT_I`² x 4.4 | changes for personal use, by its Modrinth page (read 23 Nov 2026); held until its author permits publishing a modified version |
 
-BSL's patch is held: the jar players get leaves it out until its author's permission comes, and only Luminel's own
-development runs apply it.
-
-The scales make a torch-colored Luminel light look like a torch in that pack. Where BSL grays the dark, Luminel's
-light counts as block light of the same brightness, so its color stays as vivid as a torch's. On macOS, Iris runs
-Photon only with `SHADOW`, `CLOUD_SHADOWS`, `SHADOW_COLOR` and `SH_SKYLIGHT` off.
+The scales make a torch-colored Luminel light look like a torch in that pack. On macOS, Iris runs Photon only with
+`SHADOW`, `CLOUD_SHADOWS`, `SHADOW_COLOR` and `SH_SKYLIGHT` off.
 
 The player installs Luminel, Iris and the jar, puts the pack's zip in `shaderpacks` and starts the game. A patched
 copy appears next to it, named after the zip plus " + Luminel"; the zip is never changed, and any other release gets
