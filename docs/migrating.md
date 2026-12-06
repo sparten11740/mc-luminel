@@ -1,8 +1,7 @@
 # Coming from Veil's lights or LambDynamicLights
 
-This page maps what a mod does with Veil's light renderer or LambDynamicLights to Luminel's calls, and at its end
-what changed between Luminel's alphas. The [guide](guide.md) has the rest: the dependency lines, leases, poses and the
-fallback.
+This page maps what a mod does with Veil's light renderer or LambDynamicLights to Luminel's calls. The
+[guide](guide.md) has the rest: the dependency lines, leases, poses and the fallback.
 
 Luminel gives colored point, strip and spot lights with shadows, through one API on every version and loader it
 runs on, where Veil is 1.21.1 only.
@@ -61,25 +60,3 @@ A light has a color now, so give a torch-like light a warm one, such as `#FFAA55
 installed, both light what both list, white under color, and Luminel warns in the log. To keep LambDynamicLights for
 clients where Luminel draws nothing, have your `EntityLuminance` return 0 while `LuminelApi.drawing()` is true, behind
 your check that Luminel is installed, so the two don't add up.
-
-## From an earlier Luminel alpha
-
-Raise your range's lower bound to the alpha whose names you compile against.
-
-| Before | Now | Since |
-|---|---|---|
-| `frame.quads()` | `frame.beforeTranslucents()` | 0.1.0-alpha.24 |
-| `frame.additiveQuads()` | `frame.additiveBeforeTranslucents()` | 0.1.0-alpha.24 |
-| `frame.overlayQuads()` | `frame.afterTranslucents()` | 0.1.0-alpha.24 |
-| `TestLuminel.corners(frame)`, `overlayCorners(frame)` | `cornersBeforeTranslucents`, `cornersAfterTranslucents` | 0.1.0-alpha.24 |
-
-The old names still work, deprecated.
-
-From 0.1.0-alpha.25 a key you built from a piece's place yourself, its ends rounded, put least first and its colors
-turned to match, can go: `group.setByPlace(lights)` keys each light by `LightKey.at(light)`, and a segment set the other
-way round now keeps its colors where they were whichever way you key it (guide, section 3). Each line of
-`/luminel lights` gains the light's place key before its outcome, `place LightKey[...]:`, if you read it in a harness.
-
-From 0.1.0-alpha.24 the test kit's `TestLuminel.start()` also drops what earlier tests handed to `drawAfterLights`, so
-a test no longer needs to begin with `dropAfterLights()`. If your code hands its drawing over once a JVM, keep the kit
-and call `reset()` on it between tests instead, which keeps the drawings.

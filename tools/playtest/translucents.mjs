@@ -89,7 +89,7 @@ const HALF_LOOK = [0, -2, 0.5];
 const HALF_CROP = "0.15,0.05,0.85,0.95";
 // How many frames are read each way, the game held still by its ticks frozen.
 const HALF_READS = 3;
-// The first pass's bar at half the resolution (docs/plan.md, 22 November), held over the pixels the second lights:
+// The first pass's bar at half the resolution, held over the pixels the second lights:
 // at most this share of them differs from full resolution, and by more than this step in a channel.
 const HALF_APART_SHARE = 0.002;
 const HALF_APART_BY = 4;
@@ -650,7 +650,7 @@ function halfPicture(node, steps) {
 /**
  * Glass set in a wall, a column of glass and one of red panes before it and a pool of still water, lit, read with the
  * first pass at half the resolution and the second at full and at half in turn, the game held still: the second at
- * half keeps the picture as the first did at half (docs/plan.md, 22 November), along glass's edges against the wall in
+ * half keeps the picture as the first did at half, along glass's edges against the wall in
  * its plane and the world behind it too.
  */
 function checkTranslucentHalf(node, start) {

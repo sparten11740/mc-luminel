@@ -31,7 +31,7 @@ float luminelGameLightWithoutByte(ivec3 block) {
 // whatever stands between or faces: wholly where those blocks may give light, its reach being their level
 // (Light.reachOfLevel), fading over the last level; within its cone, as far as it stands in (share), however dim
 // (luminelStandInTint gives that light back at its strength). No tuning knob: what is left is the light's own out to
-// its reach, and stopping short of it leaves a warm band before the dark (docs/plan.md 5, the hall play test).
+// its reach, and stopping short of it leaves a warm band before the dark (the hall play test).
 float luminelStandInReachedAt(vec3 position, float distanceSquared, vec4 first, vec4 second, float share,
     vec4 facing) {
     return clamp(first.w - sqrt(distanceSquared), 0.0, 1.0) * share

@@ -1792,7 +1792,7 @@ function offSettled(seen, settled) {
  * Walks the camera in from outside the grids' window toward a run of pieces standing in, reading the floor beside each
  * piece every tick: each spot within WALK_NEAR of the camera keeps the moon's blue and reads no redder than its blocks
  * alone or the run settled, every reference read from where the walk ends; how far a reading lies from settled is
- * told, the view moving it by up to 7 (docs/checks.md).
+ * told, the view moving it by up to 7.
  */
 function checkWalkIn(node, center) {
   const [x, y, z] = center.map(Math.floor);

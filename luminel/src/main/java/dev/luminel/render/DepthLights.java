@@ -27,7 +27,7 @@ import net.minecraft.world.phys.Vec3;
  * of the screen the lights reach ({@link TiledLights}), each light taking on the surface's own color by the game's
  * light on it ({@link GameLightGrid}) and dimmed where solid blocks hide it ({@link VisibilityVolumes}); where the
  * game draws translucent geometry afterwards, a second pass lights what that brought nearer. The GPU calls are the
- * version's ({@link DepthGpu}); docs/plan.md section 5 says why it draws as it does.
+ * version's ({@link DepthGpu}).
  */
 public final class DepthLights implements Backend {
     /** The backend's id, as the status names it. */

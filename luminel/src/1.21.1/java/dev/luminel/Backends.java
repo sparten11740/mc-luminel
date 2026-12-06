@@ -12,7 +12,7 @@ import java.util.function.BooleanSupplier;
 
 /**
  * The backends 1.21.1 draws with, best first: a shader pack declaring Luminel's contract, our renderer in plain OpenGL
- * and Veil's lights, which cost more (docs/plan.md section 5); the player may put Veil first.
+ * and Veil's lights, which cost more; the player may put Veil first.
  */
 public final class Backends {
     private Backends() {

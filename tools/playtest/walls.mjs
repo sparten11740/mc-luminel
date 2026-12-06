@@ -156,7 +156,7 @@ const FLOOR_SPOT = 0.05;
 // east face, and once so far west of its west face, each spot so wide; the camera so far east of the row's east face
 // and so high; the most a slab row may raise each spot past it, as a share of what it raises with shadows off, a
 // byte more for the picture's rounding: the known limit, a band behind a step lower than the cell a place is read in
-// (docs/plan.md 5), a little over the level 2cce437 holds, which counting the slab's cell whole passes; in blocks.
+// a little over the level 2cce437 holds, which counting the slab's cell whole passes; in blocks.
 const STEPS = ["white_concrete", "smooth_quartz_slab[type=bottom]", "snow[layers=7]", "dirt_path"];
 const STEP_HALF = 2;
 const STEP_LIGHT = [0.5, 0.45];
@@ -185,7 +185,7 @@ const SHELF_SAME = 3;
 // center; the side wall read so far under the shelf at these places off the shelf's face, west of it negative, each
 // spot so wide, from a camera so far north of the side wall and so high; the most the read may step across the face
 // beyond its slope either side, as a share of what it reads under the shelf, and a byte: the known limit, a cell
-// reached only round a corner (docs/plan.md 5), a little over the level the reach holds; in blocks.
+// reached only round a corner, a little over the level the reach holds; in blocks.
 const SHELF_END_WALL = "light_gray_concrete";
 const SHELF_END_NORTH = 3;
 const SHELF_END_LIGHT = [1.5, 1.3, 1.5];

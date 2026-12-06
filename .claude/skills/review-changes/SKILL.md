@@ -1,6 +1,6 @@
 ---
 name: review-changes
-description: Review Luminel's uncommitted changes (staged, unstaged and untracked) against this repo's own rules (the checks of luminel-checks, docs/plan.md) for correctness, open/closed design, the layers of shared code, version trees and loader halves, simplicity, consistency, duplication and hygiene, and report ranked findings. Use before every commit, when asked to check or review the working tree. Pass "fix" to apply the findings afterwards.
+description: Review Luminel's uncommitted changes (staged, unstaged and untracked) against this repo's own rules (the checks of luminel-checks, the rules in docs/plan.md) for correctness, open/closed design, the layers of shared code, version trees and loader halves, simplicity, consistency, duplication and hygiene, and report ranked findings. Use before every commit, when asked to check or review the working tree. Pass "fix" to apply the findings afterwards.
 ---
 
 # Review changes
@@ -14,8 +14,8 @@ The rules a machine can hold are held by `luminel-checks`: `.githooks/checker Re
 packages' layers, the mods each package may name, mixins, the API's types, line width, javadoc on classes, nesting,
 lambdas in calls, Stonecutter, CI's trigger, and 1.21.1's shaders for Veil), the build runs them as `checkRepo`, and
 the git hooks in `.githooks` run them on what is staged and hold each commit message to its form. This review covers
-what they cannot judge. Read the sections of `docs/plan.md` the change touches: what it decides is what the change
-must do, and a change that does otherwise must say so in the plan. The checks below apply on top of the general ones;
+what they cannot judge. `docs/plan.md` is short: its rules bind every change, and a change that lands one of its open
+items deletes that item. The checks below apply on top of the general ones;
 where they are more specific, they win.
 
 If the directory is not a git repository, or has no commits yet, say so and stop: there is nothing to diff against.
@@ -48,7 +48,7 @@ Run these and treat any failure as a finding:
   must start and stop cleanly without starting Luminel's client half.
 - **Repository checks:** `./gradlew :luminel-checks:checkRepo`, or `.githooks/checker RepoChecks` without Gradle,
   takes seconds and prints each rule broken as `path:line: rule: message`; the build runs it too.
-- **Docs:** `README.md` (short) and `docs/plan.md` still say what the code does.
+- **Docs:** `README.md` and `docs/guide.md` still say what the code does, and no long log or record was added.
 
 ## 3. Review
 
@@ -99,7 +99,7 @@ surrounding code does not share.
 - Every member whose purpose is not obvious has javadoc, in plain English saying what the thing is and why. No
   comments narrating the next line.
 - Comments are concise: one line where it suffices, rarely more than two sentences. A comment that restates the code,
-  tells its history or carries rationale that belongs in docs/plan.md or the commit message is a finding; suggest the
+  tells its history or carries rationale that belongs in the commit message is a finding; suggest the
   trimmed text.
 - A tunable number is a named constant with its meaning and unit.
 - No unused imports, fields, methods or files; no debug output, commented-out code (beyond Stonecutter's), TODOs

@@ -1,7 +1,7 @@
 # Luminel for mod authors
 
 Luminel's build compiles and runs every example. Imports are left out, `Entity`, `BlockPos` and the like are the
-game's, and the mod id is `mymod`. Coming from Veil's lights, LambDynamicLights or an earlier alpha:
+game's, and the mod id is `mymod`. Coming from Veil's lights or LambDynamicLights:
 [migrating.md](migrating.md).
 
 ## 1. Depending on Luminel
@@ -19,8 +19,9 @@ dependencies {
 ```
 
 Don't bundle or shade it: Luminel's jar carries the same classes. For your dev client, put Luminel's jar in the
-run's `mods` folder (`./gradlew :luminel:<minecraft>-<loader>:build` until it is published). Declare it optional, on
-the client only:
+run's `mods` folder (`./gradlew :luminel:<minecraft>-<loader>:build` until it is published). On CurseForge, list
+Luminel as a required dependency so it installs with your mod. In your metadata, declare it optional, on the client
+only, as Luminel doesn't load on servers:
 
 ```toml
 # neoforge.mods.toml
@@ -110,7 +111,7 @@ The block entity makes one at its first client tick where `LuminelCheck.lightsIn
 
 ### Block entities you don't own
 
-From 0.1.0-alpha.17, Luminel keeps a group for each object you key it by, so lights on another mod's block entities,
+Luminel keeps a group for each object you key it by, so lights on another mod's block entities,
 or vanilla's, need no map of your own. `groupFor(key, level)` gives the same group for the same object, told apart by
 identity, as long as the object lives:
 
@@ -213,7 +214,7 @@ final class LuminelStrip {
 
 ### Lights kept by key
 
-From 0.1.0-alpha.23, `set(Map)` keeps each light by a key of yours instead of its index. A key given again keeps its
+`set(Map)` keeps each light by a key of yours instead of its index. A key given again keeps its
 light whatever order the map comes in, so pieces coming and going around it never move it or fade it; a key left out
 fades out. Groups that `shareKeys(true)` pass lights between them: a key one group drops and another sets before the
 next frame is drawn keeps its light, with its fade, the game light it stands in for and its shadow, where a new light
@@ -264,7 +265,7 @@ final class LuminelRun {
 
 ### Lights kept by place
 
-From 0.1.0-alpha.25 Luminel keys a light by where it lies, so groups passing lights between them need no key of
+Luminel can also key a light by where it lies, so groups passing lights between them need no key of
 yours. In the run above, `run.setByPlace(lights)` takes a list in place of the map and keeps each light by
 `LightKey.at(light)`, and `run.shownFor(LightKey.at(light))` asks after it.
 
@@ -412,7 +413,7 @@ final class LuminelHalos {
   renderer draws, until it throws or you `remove()` it, and `drawing.called()` says so for the whole frame, so any of
   your renderers may ask; otherwise draw the halo from your own render hook. Once your drawing has thrown or been
   removed, `called()` stays false.
-- `corner(x, y, z, argb)` adds a corner in the world, four to a quad. From 0.1.0-alpha.16,
+- `corner(x, y, z, argb)` adds a corner in the world, four to a quad.
   `cornerFromCamera(dx, dy, dz, argb)` takes one from the camera along the world's axes, as a block entity renderer's
   pose stack places it. Quads show from both sides and hide behind nearer blocks. One may lie exactly on a block's
   face: Luminel draws quads a hair nearer than they lie, at most a 32nd of a block, so at most that much of one behind
@@ -422,8 +423,7 @@ final class LuminelHalos {
   the floor, and blending turns it the light's color where adding washes it out towards white.
 - Both are drawn before water and glass, which tint them; as they write no depth, even glass farther back covers a
   glow hung in mid-air. `afterTranslucents()`, for a placement preview or a selection box, are drawn after them, so
-  they show over water and glass. Before 0.1.0-alpha.24 the three were `quads()`, `additiveQuads()` and
-  `overlayQuads()`, which still work.
+  they show over water and glass.
 - Quads are drawn back to front by their middles, so split a long one that overlaps others. Past `LitQuads.max()` a
   frame, every mod's together, the last added are dropped: add those you want most first, and ask `room(n)` before a
   shape of n quads, as a placement preview asks `room(3)` for the faces of its block the camera sees.

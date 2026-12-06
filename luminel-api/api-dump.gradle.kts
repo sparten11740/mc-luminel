@@ -111,7 +111,7 @@ abstract class ApiSignatures : DefaultTask() {
         val found = signatures.lines().filter { constant.containsMatchIn(it) }.map { it.trim() }
         if (found.isNotEmpty()) {
             throw GradleException("${dumpName.get()} may hold no compile-time constant, which a mod would compile "
-                + "into itself (docs/plan.md section 4); set it through a call instead:\n  "
+                + "into itself (docs/plan.md, API and versioning); set it through a call instead:\n  "
                 + found.joinToString("\n  "))
         }
     }
@@ -164,8 +164,9 @@ abstract class CheckApiDump : ApiSignatures() {
             val after = flat(parse(now))
             val changes = (before - after).map { "- $it" } + (after - before).map { "+ $it" }
             throw GradleException("The public signatures differ from ${dumpName.get()}:\n  "
-                + changes.joinToString("\n  ") + "\nIf the change is meant, as docs/plan.md section 4 allows, raise "
-                + "mod_version in luminel/gradle.properties, run `./gradlew ${dumpTask.get()}` and commit both.")
+                + changes.joinToString("\n  ") + "\nIf the change is meant, as docs/plan.md's API and versioning"
+                + " allows, raise mod_version in luminel/gradle.properties, run `./gradlew ${dumpTask.get()}`"
+                + " and commit both.")
         }
         refuseConstants(now)
         val head = headDump(dump.get().asFile) ?: return

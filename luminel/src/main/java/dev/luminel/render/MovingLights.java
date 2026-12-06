@@ -26,8 +26,7 @@ public final class MovingLights<K> {
     /** The most lights placed at once: half of what a backend draws at most. */
     public static final int MOST_LIT = 128;
     /**
-     * The most of them that cast shadows, the nearest, as each one moving has its visibility volume worked out again
-     * (docs/plan.md 9).
+     * The most of them that cast shadows, the nearest, as each one moving has its visibility volume worked out again.
      */
     public static final int MOST_SHADOWED = 4;
     /** How many places past {@link #MOST_SHADOWED} a light casting shadows may fall before it casts none. */

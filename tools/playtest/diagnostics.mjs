@@ -7,8 +7,8 @@ import {
 } from "./pad.mjs";
 import { expect, logLines, skip } from "./run.mjs";
 
-// The timer check's grid round the player at eye height, as docs/plan.md 5 measures cost: spacing and reach, how many
-// lights, the camera's height over them, in blocks, and how long times come in before reading.
+// The timer check's grid round the player at eye height: spacing and reach, how many lights, the camera's height
+// over them, in blocks, and how long times come in before reading.
 const TIMER_SPACING = 4;
 const TIMER_REACH = 8;
 const TIMER_MANY = 64;

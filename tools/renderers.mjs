@@ -44,7 +44,7 @@ export const GRAPHICS = {
 };
 
 // The mods by Modrinth project, a build per node as [version id, version, SHA-1]. Sodium's are the builds Iris
-// requires on each node, but for 26.3 NeoForge, which has a beta of Sodium and no Iris (docs/checks.md).
+// requires on each node, but for 26.3 NeoForge, which has a beta of Sodium and no Iris.
 const MODS = {
   sodium: {
     name: "Sodium",
