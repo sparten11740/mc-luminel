@@ -6,7 +6,8 @@ import java.util.Locale;
  * When the light pass's OpenGL timer times a frame and when it first makes the GPU finish everything sent before it.
  * Waiting for the GPU drains the driver and stalls the frame, so players never pay for it: everywhere but macOS the
  * pass is timed as it runs. macOS's OpenGL keeps no timestamps and misreads a timer query begun on a busy or an idle
- * GPU, so there the pass is timed, on a settled GPU, only while someone reads its times: the status or debug screen.
+ * GPU, so there the pass is timed, on a settled GPU, only for a while after a status; the debug screen, which a player
+ * may keep open, never starts it.
  */
 public final class PassTiming {
     /** How long after its times were last read the pass is still timed on macOS, in nanoseconds. */
