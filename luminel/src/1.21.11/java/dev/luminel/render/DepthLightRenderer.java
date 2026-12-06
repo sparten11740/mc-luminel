@@ -79,7 +79,7 @@ public final class DepthLightRenderer implements DepthGpu {
     //?} else {
     /*private final PassClock timer = new TimestampPassTimer(PassTimes.PASS);
     private final PassClock translucentTimer = new TimestampPassTimer(PassTimes.TRANSLUCENTS);
-    /^* Whether a main target of another colour format has been logged, which is done once. ^/
+    /^* Whether a main target of another color format has been logged, which is done once. ^/
     private boolean warnedFormat;
     *///?}
     /** The usage of the buffers mods' quads are drawn from: vertices written by mapping. */
@@ -120,11 +120,11 @@ public final class DepthLightRenderer implements DepthGpu {
     private MappableRingBuffer quadVertices;
     /** Mods' overlay quads, in a buffer of their own, as a buffer is written once a frame. */
     private MappableRingBuffer overlayVertices;
-    /** The copy of the main colour the passes read where they cannot read it in place. */
-    private final ColourCopy sceneCopy = new ColourCopy("Luminel scene copy");
+    /** The copy of the main color the passes read where they cannot read it in place. */
+    private final ColorCopy sceneCopy = new ColorCopy("Luminel scene copy");
     //? if <26.1
-    private final ColourCopy itemCopy = new ColourCopy("Luminel item copy");
-    /** The main colour as the first pass reads it this frame: the target's own view, or its copy's. */
+    private final ColorCopy itemCopy = new ColorCopy("Luminel item copy");
+    /** The main color as the first pass reads it this frame: the target's own view, or its copy's. */
     private GpuTextureView sceneView;
     /** The target the first pass keeps every other pixel of every other row in at half the resolution. */
     private final HalfLightTarget halfLight = new HalfLightTarget();
@@ -145,11 +145,11 @@ public final class DepthLightRenderer implements DepthGpu {
     private GpuTexture depthCopy;
     private GpuTextureView depthCopyView;
     /**
-     * The main colour as overlay quads draw into it against the depth's copy: a view of Luminel's own, closed with the
+     * The main color as overlay quads draw into it against the depth's copy: a view of Luminel's own, closed with the
      * copy, as 1.21.11's views keep the framebuffer of each depth they were drawn against by its GL name, which a copy
      * made later may be given again; null while none is kept.
      */
-    private GpuTextureView overlayColour;
+    private GpuTextureView overlayColor;
     /** The lightmap the first-person hand is drawn by in a frame a light reaches round the camera; null till then. */
     private GpuTexture handLightmap;
     private GpuTextureView handLightmapView;
@@ -201,28 +201,28 @@ public final class DepthLightRenderer implements DepthGpu {
         }
     }
 
-    /** A copy of a target's colour for a pass to read, since a pass cannot read what it writes; null until taken. */
-    private static final class ColourCopy {
+    /** A copy of a target's color for a pass to read, since a pass cannot read what it writes; null until taken. */
+    private static final class ColorCopy {
         private final String label;
         private GpuTexture texture;
         private GpuTextureView view;
 
-        ColourCopy(String label) {
+        ColorCopy(String label) {
             this.label = label;
         }
 
-        /** Copies the colour in, remade at its size and in its format, and answers the copy. */
-        GpuTextureView take(GpuTexture colour) {
+        /** Copies the color in, remade at its size and in its format, and answers the copy. */
+        GpuTextureView take(GpuTexture color) {
             GpuDevice device = RenderSystem.getDevice();
-            int width = colour.getWidth(0);
-            int height = colour.getHeight(0);
+            int width = color.getWidth(0);
+            int height = color.getHeight(0);
             if (texture == null || texture.getWidth(0) != width || texture.getHeight(0) != height) {
                 close();
-                texture = device.createTexture(() -> label, SAMPLED_COPY_USAGE, colour.getFormat(), width, height, 1,
+                texture = device.createTexture(() -> label, SAMPLED_COPY_USAGE, color.getFormat(), width, height, 1,
                     1);
                 view = device.createTextureView(texture);
             }
-            device.createCommandEncoder().copyTextureToTexture(colour, texture, 0, 0, 0, 0, 0, width, height);
+            device.createCommandEncoder().copyTextureToTexture(color, texture, 0, 0, 0, 0, 0, width, height);
             return view;
         }
 
@@ -272,7 +272,7 @@ public final class DepthLightRenderer implements DepthGpu {
         /*return RenderSystem.getDevice().getDeviceInfo().isZZeroToOne();*/
     }
 
-    /** From 26.2 the target's colour must be in the pipelines' format, as the game refuses a pipeline that differs. */
+    /** From 26.2 the target's color must be in the pipelines' format, as the game refuses a pipeline that differs. */
     @Override
     public boolean ready(Frame frame) {
         RenderTarget target = frame.target();
@@ -297,7 +297,7 @@ public final class DepthLightRenderer implements DepthGpu {
     private void warnOfFormat(RenderTarget target) {
         if (!warnedFormat) {
             warnedFormat = true;
-            Luminel.LOGGER.warn("The main target's colour is {}, not {}; the lights are not drawn",
+            Luminel.LOGGER.warn("The main target's color is {}, not {}; the lights are not drawn",
                 target.getColorTexture().getFormat(), LightPipelines.TARGET_FORMAT);
         }
     }
@@ -350,7 +350,7 @@ public final class DepthLightRenderer implements DepthGpu {
     /** In place behind the driver's texture barrier where it has one, the copy freed; else copied. */
     @Override
     public void readyScene(Frame frame) {
-        dropStaleOverlayColour(frame.target());
+        dropStaleOverlayColor(frame.target());
         if (textureBarrier() != null) {
             sceneCopy.close();
             sceneView = frame.target().getColorTextureView();
@@ -376,7 +376,7 @@ public final class DepthLightRenderer implements DepthGpu {
         return textureBarrier;
     }
 
-    /** Has what was drawn so far seen by the first pass, where it reads the main colour in place. */
+    /** Has what was drawn so far seen by the first pass, where it reads the main color in place. */
     private void barrierIfInPlace() {
         if (textureBarrier != null) {
             textureBarrier.run();
@@ -472,7 +472,7 @@ public final class DepthLightRenderer implements DepthGpu {
      */
     @Override
     public void keepTranslucentDepth(Frame frame) {
-        dropStaleOverlayColour(frame.target());
+        dropStaleOverlayColor(frame.target());
         RenderTarget own = translucentsComposited() ? translucentTarget() : null;
         if (own != null && drawnInto(own) && sameSize(own, frame.target())) {
             copyDepth(own.getDepthTexture());
@@ -496,7 +496,7 @@ public final class DepthLightRenderer implements DepthGpu {
 
     /**
      * At half the resolution where the pass asks: every other pixel of every other row kept in the half target, which
-     * reads the scene and writes none of it, then put together into the target's colour, the one draw writing it.
+     * reads the scene and writes none of it, then put together into the target's color, the one draw writing it.
      */
     @Override
     public Drawn draw(Frame frame, Pass pass) {
@@ -574,7 +574,7 @@ public final class DepthLightRenderer implements DepthGpu {
 
     /**
      * With Fabulous graphics 1.21.11 draws the items in the level into a target of their own, its depth begun as the
-     * opaque terrain's: the quad is drawn again into it, read from a copy of its colour, so the items take the lights
+     * opaque terrain's: the quad is drawn again into it, read from a copy of its color, so the items take the lights
      * as the main target's surfaces do.
      */
     private void drawItems(Frame frame, Pass pass) {
@@ -600,7 +600,7 @@ public final class DepthLightRenderer implements DepthGpu {
     }
 
     /**
-     * The second pass into a target's colour by its pipelines in order, at half the resolution where the pass asks and
+     * The second pass into a target's color by its pipelines in order, at half the resolution where the pass asks and
      * the device has not refused the half target, which the first pass of the frame has then taken; answers whether it
      * was drawn at half. The one putting the kept pixels together reads what the other wrote, the half target, alone,
      * so no barrier parts them.
@@ -626,8 +626,8 @@ public final class DepthLightRenderer implements DepthGpu {
     }
 
     /**
-     * Draws the quad into a target's colour by a pipeline of the light shader's, which reads that target's depth, the
-     * copy of its colour and, if given it, the depth as it was before the translucents.
+     * Draws the quad into a target's color by a pipeline of the light shader's, which reads that target's depth, the
+     * copy of its color and, if given it, the depth as it was before the translucents.
      */
     private void draw(RenderTarget target, Pass pass, RenderPipeline pipeline, GpuTextureView depthBefore,
         GpuTextureView scene) {
@@ -661,8 +661,8 @@ public final class DepthLightRenderer implements DepthGpu {
      * The render pass a pipeline of the light shader's draws in: one keeping pixels at half the resolution into the
      * half target, which the one putting them together reads, cleared first unless it draws a frame split by distance
      * past the marks, where its marks lie beside it; that one, which clears the marks, and those filling in the pixels
-     * it marks against the marks, through their own view of the target's colour, as does a frame split by distance at
-     * full; any other into the target's colour. Marks drawn into are cleared first.
+     * it marks against the marks, through their own view of the target's color, as does a frame split by distance at
+     * full; any other into the target's color. Marks drawn into are cleared first.
      */
     private RenderPass lightsPass(CommandEncoder encoder, RenderTarget target, RenderPipeline pipeline) {
         boolean marked = LightPipelines.drawsAgainstMarks(pipeline);
@@ -677,7 +677,7 @@ public final class DepthLightRenderer implements DepthGpu {
                 : encoder.createRenderPass(() -> "Luminel depth lights", halfView, cleared);
         }
         if (marked) {
-            return encoder.createRenderPass(() -> "Luminel depth lights", fillMarks.colour(target),
+            return encoder.createRenderPass(() -> "Luminel depth lights", fillMarks.color(target),
                 OptionalInt.empty(), fillMarks.marks(target), marksCleared);
         }
         return encoder.createRenderPass(() -> "Luminel depth lights", target.getColorTextureView(),
@@ -690,7 +690,7 @@ public final class DepthLightRenderer implements DepthGpu {
                 : encoder.createRenderPass(() -> "Luminel depth lights", halfView, cleared);
         }
         if (marked) {
-            return encoder.createRenderPass(() -> "Luminel depth lights", fillMarks.colour(target), Optional.empty(),
+            return encoder.createRenderPass(() -> "Luminel depth lights", fillMarks.color(target), Optional.empty(),
                 fillMarks.marks(target), marksCleared);
         }
         return encoder.createRenderPass(() -> "Luminel depth lights", target.getColorTextureView(), Optional.empty());
@@ -698,7 +698,7 @@ public final class DepthLightRenderer implements DepthGpu {
     }
 
     /**
-     * Binds what the first pass reads a surface's colour by, of what the pipeline names: the scene's copy, the game's
+     * Binds what the first pass reads a surface's color by, of what the pipeline names: the scene's copy, the game's
      * lightmaps and light, without the blocks lights stand in for too, and the surface grid.
      */
     private void bindSurface(RenderPass drawn, RenderPipeline pipeline, Pass pass, GpuSampler nearest,
@@ -856,8 +856,8 @@ public final class DepthLightRenderer implements DepthGpu {
     }
 
     /**
-     * Drawn in a pass of their own onto the target's colour against its depth, through the game's projection, fog
-     * and its block for the model-view matrix, as the game draws its own coloured quads; overlay quads against the
+     * Drawn in a pass of their own onto the target's color against its depth, through the game's projection, fog
+     * and its block for the model-view matrix, as the game draws its own colored quads; overlay quads against the
      * depth kept of the translucents' own target where they have one.
      */
     @Override
@@ -883,9 +883,9 @@ public final class DepthLightRenderer implements DepthGpu {
         RenderSystem.AutoStorageIndexBuffer indices = RenderSystem.getSequentialBuffer(PrimitiveTopology.QUADS);
         *///?}
         GpuBuffer indexBuffer = indices.getBuffer(indexCount);
-        GpuTextureView colour = depth == depthCopyView ? overlayColour(frame.target())
+        GpuTextureView color = depth == depthCopyView ? overlayColor(frame.target())
             : frame.target().getColorTextureView();
-        try (RenderPass drawn = quadsPass(colour, depth)) {
+        try (RenderPass drawn = quadsPass(color, depth)) {
             setPipeline(drawn, LightPipelines.quads(fogged));
             RenderSystem.bindDefaultUniforms(drawn);
             drawn.setUniform(TRANSFORMS_UNIFORM, transforms);
@@ -903,18 +903,18 @@ public final class DepthLightRenderer implements DepthGpu {
 
     private static boolean sameSize(RenderTarget one, RenderTarget other) {
         GpuTexture depth = one.getDepthTexture();
-        GpuTexture colour = other.getColorTexture();
-        return depth.getWidth(0) == colour.getWidth(0) && depth.getHeight(0) == colour.getHeight(0);
+        GpuTexture color = other.getColorTexture();
+        return depth.getWidth(0) == color.getWidth(0) && depth.getHeight(0) == color.getHeight(0);
     }
 
-    /** A pass onto the target's colour against a depth of its size, clearing neither. */
-    private static RenderPass quadsPass(GpuTextureView colour, GpuTextureView depth) {
+    /** A pass onto the target's color against a depth of its size, clearing neither. */
+    private static RenderPass quadsPass(GpuTextureView color, GpuTextureView depth) {
         CommandEncoder encoder = RenderSystem.getDevice().createCommandEncoder();
         //? if <26.2 {
-        return encoder.createRenderPass(() -> "Luminel lit quads", colour, OptionalInt.empty(), depth,
+        return encoder.createRenderPass(() -> "Luminel lit quads", color, OptionalInt.empty(), depth,
             OptionalDouble.empty());
         //?} else {
-        /*return encoder.createRenderPass(() -> "Luminel lit quads", colour, Optional.empty(), depth,
+        /*return encoder.createRenderPass(() -> "Luminel lit quads", color, Optional.empty(), depth,
             OptionalDouble.empty());
         *///?}
     }
@@ -1062,34 +1062,34 @@ public final class DepthLightRenderer implements DepthGpu {
         closeDepthCopy();
     }
 
-    /** The view of the main colour overlay quads draw into against the depth's copy, made again for a new target. */
-    private GpuTextureView overlayColour(RenderTarget target) {
-        if (overlayColour == null || overlayColour.texture() != target.getColorTexture()) {
-            closeOverlayColour();
-            overlayColour = RenderSystem.getDevice().createTextureView(target.getColorTexture());
+    /** The view of the main color overlay quads draw into against the depth's copy, made again for a new target. */
+    private GpuTextureView overlayColor(RenderTarget target) {
+        if (overlayColor == null || overlayColor.texture() != target.getColorTexture()) {
+            closeOverlayColor();
+            overlayColor = RenderSystem.getDevice().createTextureView(target.getColorTexture());
         }
-        return overlayColour;
+        return overlayColor;
     }
 
     /**
-     * Closes that view at once where the target's colour is no longer its texture, as after a resize, on a lit frame
+     * Closes that view at once where the target's color is no longer its texture, as after a resize, on a lit frame
      * or one with overlay quads; after a resize with neither it goes when the copies are next freed or the renderer is.
      */
-    private void dropStaleOverlayColour(RenderTarget target) {
-        if (overlayColour != null && overlayColour.texture() != target.getColorTexture()) {
-            closeOverlayColour();
+    private void dropStaleOverlayColor(RenderTarget target) {
+        if (overlayColor != null && overlayColor.texture() != target.getColorTexture()) {
+            closeOverlayColor();
         }
     }
 
-    private void closeOverlayColour() {
-        if (overlayColour != null) {
-            overlayColour.close();
-            overlayColour = null;
+    private void closeOverlayColor() {
+        if (overlayColor != null) {
+            overlayColor.close();
+            overlayColor = null;
         }
     }
 
     private void closeDepthCopy() {
-        closeOverlayColour();
+        closeOverlayColor();
         if (depthCopyView != null) {
             depthCopyView.close();
             depthCopyView = null;

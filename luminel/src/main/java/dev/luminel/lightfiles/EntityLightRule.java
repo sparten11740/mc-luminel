@@ -11,10 +11,10 @@ import java.util.Set;
 /**
  * One light of a pack's file for an item or an entity (docs/light-files.md): what must be so of the entity, or of the
  * one holding the item, for the light to hold ({@code asked} the conditions named, {@code wanted} those that must be
- * true), its colour, intensity and reach (0 for the reach of the light level of the item's block), and where it lies
+ * true), its color, intensity and reach (0 for the reach of the light level of the item's block), and where it lies
  * from the middle of the entity's feet, null for where Luminel puts it.
  */
-record EntityLightRule(int asked, int wanted, int colour, float intensity, float reach, double[] at) {
+record EntityLightRule(int asked, int wanted, int color, float intensity, float reach, double[] at) {
     /** The conditions a light may ask for in {@code when}, each a bit of {@link #asked} in this order. */
     static final List<String> CONDITIONS = List.of("on_fire", "in_water", "glowing");
     private static final Set<String> ITEM_KEYS = Set.of("light_color", "when", "intensity", "reach");
@@ -58,7 +58,7 @@ record EntityLightRule(int asked, int wanted, int colour, float intensity, float
         return read(written, problems, kind.keys, !kind.ownBlock);
     }
 
-    /** Reads what LambDynamicLights' files are lit with: a colour, and an intensity if written. */
+    /** Reads what LambDynamicLights' files are lit with: a color, and an intensity if written. */
     static EntityLightRule readDynamicLights(Node written, LightFile.Problems problems) throws Unreadable {
         return read(written, problems, DYNAMIC_LIGHTS_KEYS, false);
     }
@@ -67,12 +67,12 @@ record EntityLightRule(int asked, int wanted, int colour, float intensity, float
     private static EntityLightRule read(Node written, LightFile.Problems problems, Set<String> keys,
         boolean needsReach) throws Unreadable {
         Map<String, Node> said = Written.members(written, keys, problems);
-        int colour = Written.colour(written, said);
+        int color = Written.color(written, said);
         if (needsReach && !said.containsKey("reach")) {
             throw new Unreadable(written, "a light in this section needs a \"reach\"");
         }
         int[] when = when(said.get("when"));
-        return new EntityLightRule(when[0], when[1], colour,
+        return new EntityLightRule(when[0], when[1], color,
             (float) Written.number(said.get("intensity"), "intensity", 1, 1),
             (float) Written.number(said.get("reach"), "reach", 0, Light.MAX_REACH), at(said.get("at")));
     }
@@ -119,7 +119,7 @@ record EntityLightRule(int asked, int wanted, int colour, float intensity, float
 
     /** The same light with that reach and those conditions asked besides its own, as a file of another format gives. */
     EntityLightRule with(float reaches, int alsoAsked, int alsoWanted) {
-        return new EntityLightRule(asked | alsoAsked, wanted | alsoWanted, colour, intensity, reaches, at);
+        return new EntityLightRule(asked | alsoAsked, wanted | alsoWanted, color, intensity, reaches, at);
     }
 
     /** Whether the light holds for an entity of which those conditions are so. */
@@ -133,6 +133,6 @@ record EntityLightRule(int asked, int wanted, int colour, float intensity, float
      */
     Light light(int level) {
         float reaches = reach > 0 ? reach : level;
-        return reaches <= 0 ? null : PointLight.at(0, 0, 0).colour(colour).intensity(intensity).reach(reaches);
+        return reaches <= 0 ? null : PointLight.at(0, 0, 0).color(color).intensity(intensity).reach(reaches);
     }
 }

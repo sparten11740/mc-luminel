@@ -67,13 +67,13 @@ public class MovedLight implements DrawnLight {
     }
 
     @Override
-    public int colour() {
-        return light.colour();
+    public int color() {
+        return light.color();
     }
 
     @Override
-    public int endColour() {
-        return light.endColour();
+    public int endColor() {
+        return light.endColor();
     }
 
     @Override

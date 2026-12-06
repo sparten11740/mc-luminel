@@ -42,7 +42,7 @@ class KeyedLightsTest {
     /** The key the tests pass between groups, as a mod's record of a piece's place would be. */
     private static final Piece KEY = new Piece(4, 64, 0);
     /** A strip standing in for the blocks it lies in, over five blocks along x. */
-    private static final Light STRIP = SegmentLight.between(4, 64.5, 0.5, 9, 64.5, 0.5).colour(0xFF3030).reach(12)
+    private static final Light STRIP = SegmentLight.between(4, 64.5, 0.5, 9, 64.5, 0.5).color(0xFF3030).reach(12)
         .standingIn(true);
 
     private final LightRegistry registry = TestEngine.freshRegistry();
@@ -85,7 +85,7 @@ class KeyedLightsTest {
         settle();
         PlacedLight passed = lightsOf(from).get(KEY);
         from.set(Map.of());
-        to.set(Map.of(KEY, STRIP.colour(0x30FF30)));
+        to.set(Map.of(KEY, STRIP.color(0x30FF30)));
         assertTrue(to.continued(KEY));
         List<? extends DrawnLight> drawn = TestEngine.frame(registry, ROOMY, 0.5F);
         assertSame(passed, lightsOf(to).get(KEY));
@@ -100,7 +100,7 @@ class KeyedLightsTest {
     void aStripPassedByPlaceFromOtherCornersTheOtherWayRoundIsTheSameLightEasedNowhere() {
         LightGroup from = owner.group().shareKeys(true);
         LightGroup to = owner.group().shareKeys(true);
-        SegmentLight running = SegmentLight.between(4, 64.5, 0.5, 9, 64.5, 0.5).colours(0xFF3030, 0x3030FF).reach(12)
+        SegmentLight running = SegmentLight.between(4, 64.5, 0.5, 9, 64.5, 0.5).colors(0xFF3030, 0x3030FF).reach(12)
             .standingIn(true);
         from.setByPlace(List.of(running));
         settle();
@@ -108,15 +108,15 @@ class KeyedLightsTest {
         int version = registry.standInVersion();
         from.setByPlace(List.of());
         SegmentLight otherWay = SegmentLight.between((7 + 2.1) - 0.1, 64.5, 0.5, (3 + 1.1) - 0.1, 64.5, 0.5)
-            .colours(0x3030FF, 0xFF3030).reach(12).standingIn(true);
+            .colors(0x3030FF, 0xFF3030).reach(12).standingIn(true);
         to.setByPlace(List.of(otherWay));
         assertTrue(to.continued(LightKey.at(otherWay)));
         assertSame(passed, registry.recordOf(to).lights.get(0));
         registry.tick();
         TestEngine.frame(registry, ROOMY, 0.5F);
         assertEquals(4, passed.x1(), 1e-9, "its first end where it lay");
-        assertEquals(0xFF3030, passed.colour(), "red where red was, nothing eased");
-        assertEquals(0x3030FF, passed.endColour());
+        assertEquals(0xFF3030, passed.color(), "red where red was, nothing eased");
+        assertEquals(0x3030FF, passed.endColor());
         assertEquals(version, registry.standInVersion(), "the blocks stood in for never changed");
     }
 
@@ -165,7 +165,7 @@ class KeyedLightsTest {
     void passedByIndexToAGroupListingAnotherLightAfterItTheLightsMoveAndTheBlocksChange() {
         LightGroup from = owner.group();
         LightGroup to = owner.group();
-        Light other = SegmentLight.between(4, 64.5, 4.5, 9, 64.5, 4.5).colour(0x3030FF).reach(12).standingIn(true);
+        Light other = SegmentLight.between(4, 64.5, 4.5, 9, 64.5, 4.5).color(0x3030FF).reach(12).standingIn(true);
         from.set(List.of(STRIP));
         to.set(List.of(other));
         settle();
@@ -305,24 +305,24 @@ class KeyedLightsTest {
         LightGroup high = owner.group().shareKeys(true).priority(LightPriority.HIGH);
         LightGroup unsmooth = owner.group().shareKeys(true).smooth(false);
         owner.group().set(List.of(PointLight.at(1, 0, 0).reach(16)));
-        Light red = PointLight.at(4, 0, 0).colour(0xFF0000);
+        Light red = PointLight.at(4, 0, 0).color(0xFF0000);
         low.set(Map.of(KEY, red));
         settle(1);
         PlacedLight passed = lightsOf(low).get(KEY);
         assertFalse(passed.drawn, "ranked under the other light at a cap of one");
         low.set(Map.of());
-        high.set(Map.of(KEY, red.colour(0x0000FF)));
+        high.set(Map.of(KEY, red.color(0x0000FF)));
         assertSame(passed, lightsOf(high).get(KEY));
         registry.tick();
         TestEngine.frame(registry, 1, 0.5F);
-        assertEquals(0x800080, passed.colour(), "eased half way to its new colour, its new group smooth");
+        assertEquals(0x800080, passed.color(), "eased half way to its new color, its new group smooth");
         settle(1);
         assertEquals(List.of(passed), TestEngine.frame(registry, 1, 0F), "ranked first, its new group high");
         high.set(Map.of());
-        unsmooth.set(Map.of(KEY, red.colour(0x00FF00)));
+        unsmooth.set(Map.of(KEY, red.color(0x00FF00)));
         assertSame(passed, lightsOf(unsmooth).get(KEY));
         TestEngine.frame(registry, 1, 0.5F);
-        assertEquals(0x00FF00, passed.colour(), "drawn as set at once, its new group not smooth");
+        assertEquals(0x00FF00, passed.color(), "drawn as set at once, its new group not smooth");
     }
 
     @Test
@@ -473,7 +473,7 @@ class KeyedLightsTest {
 
     /** The strip moved that many blocks east, onto other blocks. */
     private static Light shifted(int east) {
-        return SegmentLight.between(4 + east, 64.5, 0.5, 9 + east, 64.5, 0.5).colour(0xFF3030).reach(12)
+        return SegmentLight.between(4 + east, 64.5, 0.5, 9 + east, 64.5, 0.5).color(0xFF3030).reach(12)
             .standingIn(true);
     }
 

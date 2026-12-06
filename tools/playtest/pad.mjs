@@ -7,22 +7,22 @@ import { must, send } from "../blockpilot.mjs";
 import { minecraftAtLeast } from "../nodes.mjs";
 import { RUN } from "./run.mjs";
 
-// The pad's centre north of the player's start, past the cap check's grid, and its half width, in blocks.
+// The pad's center north of the player's start, past the cap check's grid, and its half width, in blocks.
 const PAD_NORTH = 24;
 export const PAD_HALF = 8;
-// The camera's height over the pad's centre, looking straight down, in blocks.
+// The camera's height over the pad's center, looking straight down, in blocks.
 export const CAMERA_HEIGHT = 10;
 // A test light's height over the pad and its reach, in blocks (at reach 3 the falloff of 19 November leaves the pad
 // under it little more than the flicker).
 export const LIGHT_HEIGHT = 1.5;
 export const LIGHT_REACH = 6;
 // How far south of a light's spot its control spot lies, past its reach where that meets the pad, in blocks: south, as
-// the camera looking straight down sees only 7 blocks east and west of its centre.
+// the camera looking straight down sees only 7 blocks east and west of its center.
 export const CONTROL_OFF = 7;
-// A spot's radius, and how far over a surface it is named (Blockpilot takes whole coordinates for a block's centre).
+// A spot's radius, and how far over a surface it is named (Blockpilot takes whole coordinates for a block's center).
 export const SPOT = 0.3;
 export const SURFACE = 0.01;
-// The least a light raises its colour's tint at its spot (40 before the falloff of 19 November, times the 0.59 of its
+// The least a light raises its color's tint at its spot (40 before the falloff of 19 November, times the 0.59 of its
 // strength the light keeps there at reach 6 against 3), and the most a spot it should leave be may move, 0-255.
 export const LIT = 23;
 export const STILL = 5;
@@ -33,7 +33,7 @@ export const SETTLE = "20t";
 export const FADE_SAMPLES = 8;
 export const FADE_GONE_BY = 6;
 export const FADE_BETWEEN = [0.15, 0.85];
-// A light eased between two colours over a tick: the share of the way between them a part-way frame lies within, and
+// A light eased between two colors over a tick: the share of the way between them a part-way frame lies within, and
 // how far it may stray from its partial tick.
 export const PART_WAY = [0.05, 0.95];
 export const EASED_WITHIN = 0.02;
@@ -43,7 +43,7 @@ const STEADY_EVERY = "5t";
 // The game's light a strip block gives off at full glow, given as light blocks in a strip's cells.
 export const STRIP_BLOCK_LIGHT = 12;
 
-// The wall: one block thick, this far east of the pad's centre block, this high, reaching this far north and south.
+// The wall: one block thick, this far east of the pad's center block, this high, reaching this far north and south.
 export const WALL_EAST = 1;
 export const WALL_HIGH = 3;
 export const WALL_HALF = 3;
@@ -51,7 +51,7 @@ export const WALL_HALF = 3;
 const FACE_CAMERA_OFF = 4;
 export const FACE_CAMERA_HIGH = 1.5;
 
-// The closed room: its centre south of the player's start, clear of the pad and the cap check's grid, the half width
+// The closed room: its center south of the player's start, clear of the pad and the cap check's grid, the half width
 // of its white floor, its height inside, and the camera's height over its floor, in blocks.
 const ROOM_SOUTH = 24;
 export const ROOM_HALF = 4;
@@ -94,16 +94,16 @@ export function layPatch(node, at, half, block) {
   }
 }
 
-/** Lays the pad north of the start, level with the player's feet, and hangs the camera over it; its centre. */
+/** Lays the pad north of the start, level with the player's feet, and hangs the camera over it; its center. */
 export function layPad(node, start) {
   const [x, y, z] = start.map(Math.floor);
-  const centre = [x + 0.5, y, z - PAD_NORTH + 0.5];
-  layPatch(node, centre, PAD_HALF, "white_concrete");
-  must(node, `camera at ${pos(over(centre, CAMERA_HEIGHT))} look ${pos(centre)}; wait ${SETTLE}`);
-  return centre;
+  const center = [x + 0.5, y, z - PAD_NORTH + 0.5];
+  layPatch(node, center, PAD_HALF, "white_concrete");
+  must(node, `camera at ${pos(over(center, CAMERA_HEIGHT))} look ${pos(center)}; wait ${SETTLE}`);
+  return center;
 }
 
-/** Runs steps, if any, lets the picture settle and reads the named points of the pad's surface: their mean colours. */
+/** Runs steps, if any, lets the picture settle and reads the named points of the pad's surface: their mean colors. */
 export function read(node, steps, spots) {
   const lifted = Object.fromEntries(Object.entries(spots).map(([name, at]) => [name, over(at, SURFACE)]));
   return readPoints(node, steps, lifted, SPOT);
@@ -136,7 +136,7 @@ export function readSteady(node, steps, spots) {
   return readPointsSteady(node, steps, lifted, SPOT);
 }
 
-/** A hex colour's channels, 0-255. */
+/** A hex color's channels, 0-255. */
 export function channels(hex) {
   const value = parseInt(hex, 16);
   return { r: value >> 16 & 0xFF, g: value >> 8 & 0xFF, b: value & 0xFF };
@@ -177,10 +177,10 @@ export function photograph(node, scene, hud = false) {
 const PNG_SIGNATURE = 8;
 const PNG_CHUNK_HEAD = 8;
 const PNG_CHUNK_TAIL = 4;
-// Its header's width, height and colour type, as byte offsets; the channels each colour type Blockpilot writes holds.
+// Its header's width, height and color type, as byte offsets; the channels each color type Blockpilot writes holds.
 const PNG_WIDTH = 16;
 const PNG_HEIGHT = 20;
-const PNG_COLOUR_TYPE = 25;
+const PNG_COLOR_TYPE = 25;
 const PNG_CHANNELS = { 2: 3, 6: 4 };
 
 /**
@@ -189,7 +189,7 @@ const PNG_CHANNELS = { 2: 3, 6: 4 };
  */
 export function readPicture(file) {
   const png = readFileSync(file);
-  const channels = PNG_CHANNELS[png[PNG_COLOUR_TYPE]];
+  const channels = PNG_CHANNELS[png[PNG_COLOR_TYPE]];
   const [width, height] = [png.readUInt32BE(PNG_WIDTH), png.readUInt32BE(PNG_HEIGHT)];
   const data = [];
   for (let at = PNG_SIGNATURE; at < png.length;) {
@@ -234,9 +234,9 @@ export function tellStatus(node) {
     + `shader pack ${status.shader_pack}, under packs ${status.under_packs}, ${status.pass}`);
 }
 
-/** A step adding a point light by that name, of that colour and reach. */
-export function addLight(name, at, colour, reach = LIGHT_REACH) {
-  return `luminel:light add ${name} ${pos(at)} colour=${colour} reach=${reach}`;
+/** A step adding a point light by that name, of that color and reach. */
+export function addLight(name, at, color, reach = LIGHT_REACH) {
+  return `luminel:light add ${name} ${pos(at)} color=${color} reach=${reach}`;
 }
 
 /** Fills the blocks between two corners, x y z x y z, with a block, its state named or not, and checks it took. */
@@ -251,7 +251,7 @@ export function fillBlocks(node, corners, block) {
 
 /**
  * Whether a block as Blockpilot reads it is the one named, `id[key=value,...]`: its id and each property named. A fill
- * naming a property 1.21.1 works out from the block's neighbours, as a stair's shape, so fails its check there; none
+ * naming a property 1.21.1 works out from the block's neighbors, as a stair's shape, so fails its check there; none
  * does.
  */
 export function holds(laid, block) {
@@ -260,27 +260,27 @@ export function holds(laid, block) {
   return laid.id === id && named.every(([key, value]) => laid.props?.[key] === value);
 }
 
-/** The corners of the wall east of the pad's centre, as a fill takes them: x y z x y z. */
-export function wallBlocks(centre) {
-  const [x, y, z] = centre.map(Math.floor);
+/** The corners of the wall east of the pad's center, as a fill takes them: x y z x y z. */
+export function wallBlocks(center) {
+  const [x, y, z] = center.map(Math.floor);
   return `${x + WALL_EAST} ${y} ${z - WALL_HALF} ${x + WALL_EAST} ${y + WALL_HIGH - 1} ${z + WALL_HALF}`;
 }
 
-/** A point just off the wall's western face, so high over the pad, level with the pad's centre north to south. */
-export function onFace(centre, high) {
-  return [Math.floor(centre[0]) + WALL_EAST - SURFACE, centre[1] + high, centre[2]];
+/** A point just off the wall's western face, so high over the pad, level with the pad's center north to south. */
+export function onFace(center, high) {
+  return [Math.floor(center[0]) + WALL_EAST - SURFACE, center[1] + high, center[2]];
 }
 
 /** Stands the wall, white unless named (white takes a light whole), and turns the camera to its western face. */
-export function faceTheWall(node, centre, block = "white_concrete") {
-  fillBlocks(node, wallBlocks(centre), block);
-  const camera = [Math.floor(centre[0]) + WALL_EAST - FACE_CAMERA_OFF, centre[1] + FACE_CAMERA_HIGH, centre[2]];
-  must(node, `camera at ${pos(camera)} look ${pos(onFace(centre, FACE_CAMERA_HIGH / 2))}; wait ${SETTLE}`);
+export function faceTheWall(node, center, block = "white_concrete") {
+  fillBlocks(node, wallBlocks(center), block);
+  const camera = [Math.floor(center[0]) + WALL_EAST - FACE_CAMERA_OFF, center[1] + FACE_CAMERA_HIGH, center[2]];
+  must(node, `camera at ${pos(camera)} look ${pos(onFace(center, FACE_CAMERA_HIGH / 2))}; wait ${SETTLE}`);
 }
 
 /**
- * Builds the closed room south of the start, unless an earlier check has: grey concrete round a white floor level with
- * the ground, shut off from the sky. The centre of its floor.
+ * Builds the closed room south of the start, unless an earlier check has: gray concrete round a white floor level with
+ * the ground, shut off from the sky. The center of its floor.
  */
 export function buildRoom(node, start) {
   const [x, y, z] = start.map(Math.floor);
@@ -292,7 +292,7 @@ export function buildRoom(node, start) {
     + "minecraft:white_concrete");
   const laid = must(node, `block ${cx},${y + ROOM_HEIGHT},${cz}`).id;
   if (laid !== "gray_concrete") {
-    throw new Error(`the room's ceiling is ${laid}, not grey concrete`);
+    throw new Error(`the room's ceiling is ${laid}, not gray concrete`);
   }
   return [cx + 0.5, y, cz + 0.5];
 }

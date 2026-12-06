@@ -1,5 +1,5 @@
 // The checks of how Luminel's renderer shades light on a surface: overlapping lights' headroom, a light's strength on
-// a lit surface, the surface's own colour, the game's fog over it, and the normal it is shaded by.
+// a lit surface, the surface's own color, the game's fog over it, and the normal it is shaded by.
 import { spawnSync } from "node:child_process";
 import { mkdirSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
@@ -21,8 +21,8 @@ const STACKED = 3;
 const HEADROOM = 5;
 // The least share of what a red light adds to the dark room's white floor that it must add to the moonlit pad: grown,
 // the pad keeps 91% (+100 against +110); screened alone it kept under 80%.
-const KEEPS_ON_GREY = 0.85;
-// The surface check: how far west of the centre its lime wool lies and east its black concrete, each patch's half
+const KEEPS_ON_GRAY = 0.85;
+// The surface check: how far west of the center its lime wool lies and east its black concrete, each patch's half
 // width, in blocks; and the most of the pad's rise the lime's redness, and the black concrete's red, may show.
 const SURFACE_OFF = 3;
 const PATCH_HALF = 1;
@@ -151,14 +151,14 @@ const TEXELS_READS = 2;
 const TEXELS_STILL = 0.5;
 const TEXELS_LIT_SHARE = 0.05;
 const TEXELS_STRIP = 5;
-// The surfaces check's second strip, fading in: its colour, the seconds a frame is given to settle with the game
+// The surfaces check's second strip, fading in: its color, the seconds a frame is given to settle with the game
 // paused, as waits in ticks cannot run then, and the game to go on once let go, and how many times it is placed to
 // catch its fade, which a stall as its shader is first compiled can let get away before the pause.
-const FADING_COLOUR = "ff8040";
+const FADING_COLOR = "ff8040";
 const PAUSED_SETTLE_SECONDS = 1;
 const FADE_CATCH_TRIES = 3;
 // Its far patch, lit past where the grid's light fades by two lights hanging in other light whose reach meets: how far
-// north of the pad's centre it lies and its half width; the camera's height over the pad's south edge, looking at it;
+// north of the pad's center it lies and its half width; the camera's height over the pad's south edge, looking at it;
 // the light block of level 15 one light hangs in, and how far east of it the other hangs, in 11, and their reach.
 const FAR_NORTH = 38;
 const FAR_HALF = 4;
@@ -169,24 +169,24 @@ const FAR_REACH = 8;
 
 /**
  * A blue lamp in a closed room of red wool, east of the start: how much bluer the floor under it turns, and its
- * colour there.
+ * color there.
  */
 function checkDarkWall(node, start) {
   const [x, y, z] = start.map(Math.floor);
-  const centre = [x + DARK_WALL_EAST + 0.5, y, z + 0.5];
-  const [cx, , cz] = centre.map(Math.floor);
+  const center = [x + DARK_WALL_EAST + 0.5, y, z + 0.5];
+  const [cx, , cz] = center.map(Math.floor);
   const room = `${cx - DARK_WALL_HALF} ${y - 1} ${cz - DARK_WALL_HALF} ${cx + DARK_WALL_HALF} `
     + `${y + DARK_WALL_HEIGHT} ${cz + DARK_WALL_HALF}`;
-  const spots = { floor: centre };
+  const spots = { floor: center };
   try {
     must(node, `server fill ${room} minecraft:red_wool hollow; luminel:light clear; `
-      + `camera at ${pos(over(centre, DARK_WALL_HEIGHT - 0.5))} look ${pos(centre)}`);
+      + `camera at ${pos(over(center, DARK_WALL_HEIGHT - 0.5))} look ${pos(center)}`);
     const before = read(node, "", spots);
-    const lit = read(node, addLight("lamp", over(centre, LIGHT_HEIGHT), "blue"), spots);
+    const lit = read(node, addLight("lamp", over(center, LIGHT_HEIGHT), "blue"), spots);
     photograph(node, "dark-wall");
     const bluer = change(before, lit, "floor", "b");
     expect(bluer >= DARK_WALL_LIT,
-      "a blue lamp in a dark room of red wool keeps its own colour on the floor, as dark as the wool is",
+      "a blue lamp in a dark room of red wool keeps its own color on the floor, as dark as the wool is",
       `blueness +${bluer}; the floor ${["r", "g", "b"].map((c) => Math.round(before.floor[c])).join(" ")} by the `
         + `game's light alone, ${["r", "g", "b"].map((c) => Math.round(lit.floor[c])).join(" ")} under the lamp`);
   } finally {
@@ -196,24 +196,24 @@ function checkDarkWall(node, start) {
 }
 
 function checkOverlap(node, start) {
-  const centre = layPad(node, start);
-  const spots = { lit: centre };
-  const at = over(centre, LIGHT_HEIGHT);
+  const center = layPad(node, start);
+  const spots = { lit: center };
+  const at = over(center, LIGHT_HEIGHT);
   const one = read(node, addLight("warm0", at, "warm"), spots).lit;
   const more = Array.from({ length: STACKED - 1 }, (_, i) => addLight(`warm${i + 1}`, at, "warm"));
   const all = read(node, more.join("; "), spots).lit;
   const brightness = (region) => region.r + region.g + region.b;
-  const colour = (region) => [region.r, region.g, region.b].map(Math.round).join(" ");
+  const color = (region) => [region.r, region.g, region.b].map(Math.round).join(" ");
   expect(brightness(all) >= brightness(one) + LIT && Math.max(all.r, all.g, all.b) <= 255 - HEADROOM,
     `${STACKED} warm lights together light the pad more than one, every channel short of white`,
-    `one ${colour(one)}, ${STACKED} ${colour(all)}`);
+    `one ${color(one)}, ${STACKED} ${color(all)}`);
 }
 
 function checkStrength(node, start) {
-  const centre = layPad(node, start);
-  const onPad = { pad: centre };
+  const center = layPad(node, start);
+  const onPad = { pad: center };
   const padBefore = read(node, "", onPad);
-  const padLit = read(node, addLight("onPad", over(centre, LIGHT_HEIGHT), "red"), onPad);
+  const padLit = read(node, addLight("onPad", over(center, LIGHT_HEIGHT), "red"), onPad);
   const room = buildRoom(node, start);
   const onFloor = { floor: room };
   must(node, `luminel:light clear; camera at ${pos(over(room, ROOM_CAMERA_HEIGHT))} look ${pos(room)}`);
@@ -221,14 +221,14 @@ function checkStrength(node, start) {
   const floorLit = read(node, addLight("onFloor", over(room, LIGHT_HEIGHT), "red"), onFloor);
   const pad = Math.round(padLit.pad.r - padBefore.pad.r);
   const floor = Math.round(floorLit.floor.r - floorBefore.floor.r);
-  expect(floor >= LIT && pad >= KEEPS_ON_GREY * floor,
+  expect(floor >= LIT && pad >= KEEPS_ON_GRAY * floor,
     "a red light brightens the moonlit pad's red nearly as much as a dark room's white floor",
     `pad ${Math.round(padBefore.pad.r)} +${pad}, the closed room's floor ${Math.round(floorBefore.floor.r)} +${floor}`);
 }
 
 function checkSurface(node, start) {
-  const centre = layPad(node, start);
-  const spots = { pad: centre, lime: onPad(centre, -SURFACE_OFF), black: onPad(centre, SURFACE_OFF) };
+  const center = layPad(node, start);
+  const spots = { pad: center, lime: onPad(center, -SURFACE_OFF), black: onPad(center, SURFACE_OFF) };
   layPatch(node, spots.lime, PATCH_HALF, "lime_wool");
   layPatch(node, spots.black, PATCH_HALF, "black_concrete");
   const before = read(node, "", spots);
@@ -239,7 +239,7 @@ function checkSurface(node, start) {
   const [padRed, blackRed] = ["pad", "black"].map((name) => Math.round(lit[name].r - before[name].r));
   expect(pad >= LIT && lime <= LIME_KEEPS * pad && blackRed <= BLACK_KEEPS * padRed,
     "a red light reddens lime wool much less than the moonlit pad and barely reddens black concrete, taking on each"
-      + " surface's own colour",
+      + " surface's own color",
     `redness: pad ${Math.round(tint(before.pad, "r"))} +${pad}, lime wool ${Math.round(tint(before.lime, "r"))} `
       + `+${lime}; red: pad +${padRed}, black concrete ${Math.round(before.black.r)} +${blackRed}`);
 }
@@ -282,8 +282,8 @@ function checkAlpha(node, start) {
     skip("alpha", "from 26.1 a block whose texture's alpha is under 255 is translucent terrain");
     return;
   }
-  const centre = layPad(node, start);
-  const spots = { pad: centre };
+  const center = layPad(node, start);
+  const spots = { pad: center };
   const pack = testPackFolder(node, ALPHA_PACK, ALPHA_PACK_DESCRIPTION);
   writeAlphaPack(pack);
   try {
@@ -312,7 +312,7 @@ function dimWallSpots(x, y, z) {
     [`w${row}_${at}`, [x, y + height, z + 0.5 - DIM_WALL_HALF + (at + 0.5) * DIM_WALL_APART]])));
 }
 
-/** The largest step of red between neighbouring places of a row beyond the middle slope of the four round them. */
+/** The largest step of red between neighboring places of a row beyond the middle slope of the four round them. */
 function largestStep(reading, spots) {
   const reds = Object.keys(spots).map((name) => reading[name].r);
   const slopes = reds.slice(1).map((red, at) => red - reds[at]);
@@ -324,21 +324,21 @@ function largestStep(reading, spots) {
 }
 
 function checkDimWall(node, start) {
-  const centre = buildRoom(node, start);
-  const [x, y, z] = centre.map(Math.floor);
+  const center = buildRoom(node, start);
+  const [x, y, z] = center.map(Math.floor);
   const face = x - ROOM_HALF;
   const lamp = `${face} ${y} ${z - DIM_WALL_HALF} ${face} ${y} ${z - DIM_WALL_HALF}`;
   const rows = dimWallSpots(face + SURFACE, y, z);
   try {
     fillBlocks(node, lamp, `light[level=${DIM_WALL_LEVEL}]`);
     must(node, `luminel:light clear; camera at ${pos([x + 2, y + 2, z + 0.5])} look ${pos([face, y + 2, z + 0.5])}; `
-      + `luminel:light add red ${pos([face + 2, y + 2, z + 0.5])} colour=ff0000 reach=${DIM_WALL_REACH}`);
+      + `luminel:light add red ${pos([face + 2, y + 2, z + 0.5])} color=ff0000 reach=${DIM_WALL_REACH}`);
     for (const [brightness, gamma] of Object.entries(DIM_WALL_BRIGHTNESS)) {
       must(node, `option gamma ${gamma}`);
       const read = rows.map((spots) => largestStep(readPoints(node, "", spots, DIM_WALL_SPOT), spots));
       photograph(node, `dim-wall-${brightness.toLowerCase()}`);
       expect(read.every(({ step, most }) => most >= DIM_WALL_LIT && step <= DIM_WALL_STEP),
-        `at ${brightness} brightness, a plain grey wall in a dim room reads smooth under a red light, no contours`,
+        `at ${brightness} brightness, a plain gray wall in a dim room reads smooth under a red light, no contours`,
         read.map(({ step, most }, row) => `${DIM_WALL_HEIGHTS[row]} blocks up: red up to ${Math.round(most)}, `
           + `largest step ${step.toFixed(1)}`).join("; "));
     }
@@ -395,7 +395,7 @@ function checkHatching(node, start) {
   const strip = (south) => pos([face + HATCH_STRIP_OFF, y + HATCH_STRIP_HIGH, z + 0.5 + south]);
   try {
     fillBlocks(node, corners, "white_concrete");
-    must(node, `luminel:light add strip ${strip(-HATCH_STRIP_HALF)} ${strip(HATCH_STRIP_HALF)} colour=ffffff `
+    must(node, `luminel:light add strip ${strip(-HATCH_STRIP_HALF)} ${strip(HATCH_STRIP_HALF)} color=ffffff `
       + `reach=${HATCH_REACH} facing=1,0,0`);
     const near = hatchingFrom(node, look, HATCH_CAMERA, "hatching");
     expect(near.own <= HATCH_MOST && near.rebuilt >= HATCH_SHOWN,
@@ -463,7 +463,7 @@ function checkTurnedEntity(node, start) {
     const dark = readPoints(node, "", spots, TURNED_SPOT);
     mustHaveRead(node, mark);
     const lit = `luminel:light add side ${pos(turnedFrom(middleAt, TURNED_DEGREES + 45, TURNED_LIGHT_OFF))} `
-      + `colour=ffffff reach=${TURNED_REACH}`;
+      + `color=ffffff reach=${TURNED_REACH}`;
     const own = readPoints(node, lit, spots, TURNED_SPOT);
     const rebuilt = readPoints(node, "luminel:facenormals off", spots, TURNED_SPOT);
     const apart = apartAtMost(own.face, rebuilt.face);
@@ -490,7 +490,7 @@ function checkTiltedEntity(node, start) {
   const mark = logMark(node);
   try {
     must(node, `${turnedCube(node, standing, TILTED_DEGREES, half)}; luminel:light add strip ${strip(half - 1)} `
-      + `${strip(1 - half)} colour=ffffff reach=${HATCH_REACH} facing=${facing}; camera at ${pos(camera)} `
+      + `${strip(1 - half)} color=ffffff reach=${HATCH_REACH} facing=${facing}; camera at ${pos(camera)} `
       + `look ${pos(look)}; wait ${GRIDS_READ}`);
     mustHaveRead(node, mark);
     const own = middle(node, "luminel:coarsedepth off");
@@ -506,37 +506,37 @@ function checkTiltedEntity(node, start) {
   }
 }
 
-/** What shows a red pool under a light over the pad's centre, and what takes it away again. */
-function pool(centre) {
-  return { show: addLight("red", over(centre, LIGHT_HEIGHT), "red"), hide: "luminel:light clear" };
+/** What shows a red pool under a light over the pad's center, and what takes it away again. */
+function pool(center) {
+  return { show: addLight("red", over(center, LIGHT_HEIGHT), "red"), hide: "luminel:light clear" };
 }
 
-/** What shows a mod's red glow lying on the pad's centre, as quads drawn after the lights, and what hides it. */
-function glowOn(centre) {
-  return { show: `luminel:glow over ${pos(over(centre, GLOW_HEIGHT))} quads=${GLOW_SQUARES}`,
+/** What shows a mod's red glow lying on the pad's center, as quads drawn after the lights, and what hides it. */
+function glowOn(center) {
+  return { show: `luminel:glow over ${pos(over(center, GLOW_HEIGHT))} quads=${GLOW_SQUARES}`,
     hide: "luminel:glow off" };
 }
 
-/** How much what is shown, a red pool unless given, tints the pad's centre, seen from each height over the pad. */
-function poolFrom(node, centre, heights, shown = pool(centre)) {
-  const spots = { lit: centre };
+/** How much what is shown, a red pool unless given, tints the pad's center, seen from each height over the pad. */
+function poolFrom(node, center, heights, shown = pool(center)) {
+  const spots = { lit: center };
   return heights.map((height) => {
-    const before = read(node, `${shown.hide}; camera at ${pos(over(centre, height))} look ${pos(centre)}`, spots);
+    const before = read(node, `${shown.hide}; camera at ${pos(over(center, height))} look ${pos(center)}`, spots);
     const lit = read(node, shown.show, spots);
     return change(before, lit, "lit", "r");
   });
 }
 
 /** The red pool under water, in a glass tank over the pad, from near and far; the tank is taken away again. */
-function poolUnderWater(node, centre, shown, scene = "fog-water") {
-  const [x, y, z] = centre.map(Math.floor);
+function poolUnderWater(node, center, shown, scene = "fog-water") {
+  const [x, y, z] = center.map(Math.floor);
   const low = `${x - PAD_HALF - 1} ${y} ${z - PAD_HALF - 1}`;
   const high = `${x + PAD_HALF + 1} ${y + TANK_DEPTH} ${z + PAD_HALF + 1}`;
   must(node, `server fill ${low} ${high} minecraft:glass hollow`);
   try {
     must(node, `server fill ${x - PAD_HALF} ${y} ${z - PAD_HALF} ${x + PAD_HALF} ${y + TANK_DEPTH - 1} `
       + `${z + PAD_HALF} minecraft:water; wait 60t`);
-    const tints = poolFrom(node, centre, WATER_HEIGHTS, shown);
+    const tints = poolFrom(node, center, WATER_HEIGHTS, shown);
     photograph(node, scene);
     return tints;
   } finally {
@@ -545,29 +545,29 @@ function poolUnderWater(node, centre, shown, scene = "fog-water") {
 }
 
 /** The red pool through blindness's fog, from each of its heights; the effect is taken away again. */
-function poolThroughBlindness(node, centre, shown) {
+function poolThroughBlindness(node, center, shown) {
   must(node, "server effect give @p minecraft:blindness infinite 0 true; wait 40t");
   try {
-    return poolFrom(node, centre, BLIND_HEIGHTS, shown);
+    return poolFrom(node, center, BLIND_HEIGHTS, shown);
   } finally {
     send(node, "?server effect clear @p");
   }
 }
 
 /** The red pool at noon from ten blocks and from near the render distance's edge, and that height. */
-function poolAtNoon(node, centre, shown, scene = "fog-noon-far") {
+function poolAtNoon(node, center, shown, scene = "fog-noon-far") {
   must(node, `server time set ${NOON}; wait 40t`);
   const far = Math.round(NOON_SHARE * renderDistance(node));
-  const tints = poolFrom(node, centre, [CAMERA_HEIGHT, far], shown);
+  const tints = poolFrom(node, center, [CAMERA_HEIGHT, far], shown);
   photograph(node, scene);
   return [...tints, far];
 }
 
 function checkGameFog(node, start) {
-  const centre = layPad(node, start);
-  const [wet, deep] = poolUnderWater(node, centre);
-  const [clear, dimmed, hidden] = poolThroughBlindness(node, centre);
-  const [near, edge, far] = poolAtNoon(node, centre);
+  const center = layPad(node, start);
+  const [wet, deep] = poolUnderWater(node, center);
+  const [clear, dimmed, hidden] = poolThroughBlindness(node, center);
+  const [near, edge, far] = poolAtNoon(node, center);
   const blindShare = dimmed / clear;
   expect(wet >= LIT && deep <= WATER_KEEPS * wet,
     `a red pool under water keeps at most ${WATER_KEEPS * 100}% of its tint seen through ${WATER_HEIGHTS[1]} blocks`
@@ -583,11 +583,11 @@ function checkGameFog(node, start) {
 
 /** A mod's glow, drawn as quads after the lights, through the same three fogs as the pool. */
 function checkGlowFog(node, start) {
-  const centre = layPad(node, start);
-  const glow = glowOn(centre);
-  const [wet, deep] = poolUnderWater(node, centre, glow, "glow-fog-water");
-  const [clear, dimmed, hidden] = poolThroughBlindness(node, centre, glow);
-  const [near, edge, far] = poolAtNoon(node, centre, glow, "glow-fog-noon-far");
+  const center = layPad(node, start);
+  const glow = glowOn(center);
+  const [wet, deep] = poolUnderWater(node, center, glow, "glow-fog-water");
+  const [clear, dimmed, hidden] = poolThroughBlindness(node, center, glow);
+  const [near, edge, far] = poolAtNoon(node, center, glow, "glow-fog-noon-far");
   send(node, `?${glow.hide}`);
   const blindShare = dimmed / clear;
   expect(wet >= GLOW_LIT && deep <= WATER_KEEPS * wet && clear >= GLOW_LIT && blindShare >= BLIND_KEEPS[0]
@@ -624,19 +624,19 @@ function checkSurfaces(node, start) {
  * patch apart, as a split letting the once variant draw that far would.
  */
 function farSurfaces(node, start) {
-  const centre = layPad(node, start);
-  const far = onPad(centre, 0, -FAR_NORTH);
+  const center = layPad(node, start);
+  const far = onPad(center, 0, -FAR_NORTH);
   const [x, y, z] = far.map(Math.floor);
   const lamp = `${x - FAR_APART / 2} ${y} ${z} ${x - FAR_APART / 2} ${y} ${z}`;
   try {
     layPatch(node, far, FAR_HALF, "white_concrete");
     fillBlocks(node, lamp, `light[level=${FAR_LEVEL}]`);
     send(node, "?luminel:light clear");
-    must(node, `camera at ${pos(over(onPad(centre, 0, PAD_HALF + 0.4), FAR_CAMERA_HIGH))} look ${pos(far)}; `
+    must(node, `camera at ${pos(over(onPad(center, 0, PAD_HALF + 0.4), FAR_CAMERA_HIGH))} look ${pos(far)}; `
       + `wait ${SETTLE}`);
     const unlit = settledPicture(node, "surfaces", "once").picture;
-    must(node, [standingStrip(centre, "standing", 2.5, "60c8ff"),
-      addLight("red", over(onPad(centre, -2, -1), LIGHT_HEIGHT), "ff3030"),
+    must(node, [standingStrip(center, "standing", 2.5, "60c8ff"),
+      addLight("red", over(onPad(center, -2, -1), LIGHT_HEIGHT), "ff3030"),
       addLight("farA", [x - FAR_APART / 2 + 0.5, y + 0.5, z + 0.5], "ffa040", FAR_REACH),
       addLight("farB", [x + FAR_APART / 2 + 0.5, y + 0.5, z + 0.5], "40a0ff", FAR_REACH)].join("; "));
     const { paused } = must(node, `wait ${SETTLE}; luminel:pause on`);
@@ -658,8 +658,8 @@ function farSurfaces(node, start) {
 }
 
 /**
- * Has a judge build its scene and read it round the centre of a white patch under the moon, then in a box shut from
- * the sky with a white light over it: the judge is handed the centre, where it is and the shaders that draw the frame
+ * Has a judge build its scene and read it round the center of a white patch under the moon, then in a box shut from
+ * the sky with a white light over it: the judge is handed the center, where it is and the shaders that draw the frame
  * there without and with a light standing in.
  */
 function underTheMoonAndInTheDark(node, start, judged) {
@@ -686,29 +686,29 @@ function underTheMoonAndInTheDark(node, start, judged) {
 }
 
 /**
- * Builds the texels scene round the centre of a white patch and reads it with every texel read once a block and once
+ * Builds the texels scene round the center of a white patch and reads it with every texel read once a block and once
  * for the blocks sharing it, without and then with a light standing in, each drawn by the shader named; the blocks and
  * lights taken away after.
  */
-function texelsJudged(node, centre, where, shaders) {
-  texelsScene(node, centre, (unlit) => {
+function texelsJudged(node, center, where, shaders) {
+  texelsScene(node, center, (unlit) => {
     texelsRead(node, `${where}, ${shaders[0]}`, shaders[0], unlit);
-    standInTexelsScene(node, centre);
+    standInTexelsScene(node, center);
     texelsRead(node, `${where}, a light standing in`, shaders[1], unlit);
   });
 }
 
 /**
- * Builds the texels scene with a light standing in round the centre of a white patch and reads it with a stand-in
+ * Builds the texels scene with a light standing in round the center of a white patch and reads it with a stand-in
  * pixel's surface worked out once and for each light; the blocks and lights taken away after.
  */
-function surfacesJudged(node, centre, where, shaders) {
-  texelsScene(node, centre, (unlit) => {
-    standInTexelsScene(node, centre);
+function surfacesJudged(node, center, where, shaders) {
+  texelsScene(node, center, (unlit) => {
+    standInTexelsScene(node, center);
     readBothWays(node, `${where}, a light standing in`, unlit, { command: "surfaces",
       ways: [["each", `${shaders[1]} per light`], ["once", shaders[1]]],
       claim: "a stand-in pixel's surface worked out once draws the frame as worked out for each light" });
-    pausedFading(node, centre, () => readBothWays(node, `${where}, a light standing in fading in`, unlit,
+    pausedFading(node, center, () => readBothWays(node, `${where}, a light standing in fading in`, unlit,
       { command: "surfaces", paused: true, ways: [["each", "stand-in fading per light"], ["once", "stand-in fading"]],
         claim: "a stand-in pixel's surface worked out once while a light standing in fades draws the frame as worked"
           + " out for each light" }));
@@ -720,13 +720,13 @@ function surfacesJudged(node, centre, where, shaders) {
  * with it fading, for read to do its readings, placing it again where the fade got away; the game going on and the
  * strip taken away after.
  */
-function pausedFading(node, centre, read) {
+function pausedFading(node, center, read) {
   try {
-    let caught = catchFading(node, centre);
+    let caught = catchFading(node, center);
     let tries = 1;
     for (; !caught.fading && tries < FADE_CATCH_TRIES; tries++) {
       must(node, `luminel:pause off; luminel:light remove fading; wait ${SETTLE}`);
-      caught = catchFading(node, centre);
+      caught = catchFading(node, center);
     }
     expect(caught.paused && caught.fading, "the game pauses a tick into the strip's fade, holding it",
       `paused ${caught.paused}, drawn by ${caught.shader}, placed ${tries} times`);
@@ -739,19 +739,19 @@ function pausedFading(node, centre, read) {
 }
 
 /** Places the fading strip and pauses the game a tick later: whether it paused, and the shader then and if it fades. */
-function catchFading(node, centre) {
-  const { paused } = must(node, `${standingStrip(centre, "fading", -2.5, FADING_COLOUR)}; wait 1t; luminel:pause on`);
+function catchFading(node, center) {
+  const { paused } = must(node, `${standingStrip(center, "fading", -2.5, FADING_COLOR)}; wait 1t; luminel:pause on`);
   spawnSync("sleep", [String(PAUSED_SETTLE_SECONDS)]);
   const { shader } = must(node, "luminel:status");
   return { paused, shader, fading: shader.startsWith("stand-in fading") };
 }
 
 /**
- * Builds the texels scene's blocks round the centre of a white patch, reads the frame unlit, places its lights and has
+ * Builds the texels scene's blocks round the center of a white patch, reads the frame unlit, places its lights and has
  * read do its readings, handed that unlit frame; the blocks and lights taken away after.
  */
-function texelsScene(node, centre, read) {
-  const [x, y, z] = centre.map(Math.floor);
+function texelsScene(node, center, read) {
+  const [x, y, z] = center.map(Math.floor);
   const blocks = [[`${x + 1} ${y} ${z - 1} ${x + 1} ${y + 1} ${z - 1}`, "white_concrete"],
     [`${x - 3} ${y} ${z + 4} ${x + 3} ${y} ${z + 4}`, "smooth_quartz_slab[type=bottom]"],
     [`${x - 3} ${y} ${z} ${x - 3} ${y} ${z}`, "stone_stairs[facing=east]"],
@@ -760,12 +760,12 @@ function texelsScene(node, centre, read) {
   try {
     blocks.forEach(([corners, block]) => fillBlocks(node, corners, block));
     send(node, "?luminel:light clear");
-    must(node, `${texelsCamera(centre)}; wait ${SETTLE}`);
+    must(node, `${texelsCamera(center)}; wait ${SETTLE}`);
     const unlit = settledPicture(node, "texels", "once").picture;
-    must(node, [addLight("red", over(onPad(centre, -2, -1), LIGHT_HEIGHT), "ff3030"),
-      addLight("blue", over(onPad(centre, 2, 1), LIGHT_HEIGHT), "3050ff"),
-      `luminel:light add run ${pos(over(onPad(centre, -2, -3.5), 3 * SURFACE))} `
-        + `${pos(over(onPad(centre, 2, -3.5), 3 * SURFACE))} colour=ff3030 endcolour=3050ff reach=6 facing=0,1,0`]
+    must(node, [addLight("red", over(onPad(center, -2, -1), LIGHT_HEIGHT), "ff3030"),
+      addLight("blue", over(onPad(center, 2, 1), LIGHT_HEIGHT), "3050ff"),
+      `luminel:light add run ${pos(over(onPad(center, -2, -3.5), 3 * SURFACE))} `
+        + `${pos(over(onPad(center, 2, -3.5), 3 * SURFACE))} color=ff3030 endcolor=3050ff reach=6 facing=0,1,0`]
       .join("; "));
     read(unlit);
   } finally {
@@ -776,26 +776,26 @@ function texelsScene(node, centre, read) {
 }
 
 /** Adds the texels scene's strip standing in, over no light block, whose game light would flicker. */
-function standInTexelsScene(node, centre) {
-  must(node, standingStrip(centre, "standing", 2.5, "60c8ff"));
+function standInTexelsScene(node, center) {
+  must(node, standingStrip(center, "standing", 2.5, "60c8ff"));
 }
 
 /**
- * The step adding a strip of the texels scene standing in over no light block, by name, that far south of the centre's
- * block and in that colour.
+ * The step adding a strip of the texels scene standing in over no light block, by name, that far south of the center's
+ * block and in that color.
  */
-function standingStrip(centre, name, south, colour) {
-  const [x, y, z] = centre.map(Math.floor);
+function standingStrip(center, name, south, color) {
+  const [x, y, z] = center.map(Math.floor);
   return `luminel:light add ${name} ${pos([x - 2, y + 1 / 32, z + south])} `
-    + `${pos([x - 2 + TEXELS_STRIP, y + 1 / 32, z + south])} colour=${colour} reach=${STRIP_BLOCK_LIGHT} `
+    + `${pos([x - 2 + TEXELS_STRIP, y + 1 / 32, z + south])} color=${color} reach=${STRIP_BLOCK_LIGHT} `
     + "facing=0,1,0 standin=on";
 }
 
 /** The step putting the camera over the patch's south edge, looking down at the patch north of it. */
-function texelsCamera(centre) {
+function texelsCamera(center) {
   const edge = PAD_HALF + 0.4;
-  return `camera at ${pos(over(onPad(centre, 0, edge), TEXELS_HIGH))} `
-    + `look ${pos(onPad(centre, 0, edge - TEXELS_AHEAD))}`;
+  return `camera at ${pos(over(onPad(center, 0, edge), TEXELS_HIGH))} `
+    + `look ${pos(onPad(center, 0, edge - TEXELS_AHEAD))}`;
 }
 
 /**
@@ -873,12 +873,12 @@ export const CHECKS = [
   { name: "strength", needs: ["drawing", "own-shading"], moonWhole: true, run: checkStrength,
     about: "a lone light keeps its strength on a surface the night already lights, as on a dark room's floor" },
   { name: "surface", needs: ["drawing", "own-shading"], run: checkSurface,
-    about: "light takes on a surface's own colour: less on lime wool, little on black, all of it on the white pad" },
+    about: "light takes on a surface's own color: less on lime wool, little on black, all of it on the white pad" },
   { name: "alpha", needs: ["drawing", "own-shading"], run: checkAlpha,
     about: "a surface whose texture's alpha is 254, the mark of a particle lit already, is lit where no such particle "
       + "was drawn" },
   { name: "dim-wall", needs: ["drawing", "own-shading"], run: checkDimWall,
-    about: "a plain grey wall in a dim room reads smooth under a light, free of the picture's rounding contours" },
+    about: "a plain gray wall in a dim room reads smooth under a light, free of the picture's rounding contours" },
   { name: "hatching", needs: ["drawing", "own-shading", "own-normals"], run: checkHatching,
     about: "a wall a strip lies on reads smooth, unhatched, with the depth as coarse as NVIDIA's 24 bits at 3840 by"
       + " 2054, as block faces take their axis for their normal" },
@@ -889,7 +889,7 @@ export const CHECKS = [
     about: "an entity's face turned 6 degrees, in the air, keeps the normal rebuilt from the depth under a strip lying"
       + " on it" },
   { name: "dark-wall", needs: ["drawing", "own-shading"], run: checkDarkWall,
-    about: "a lamp in a dark room keeps its own colour on a wall of another: blue on red wool" },
+    about: "a lamp in a dark room keeps its own color on a wall of another: blue on red wool" },
   { name: "game-fog", needs: ["drawing", "own-shading"], run: checkGameFog,
     about: "the game's own fog thins a pool with the surface under it: water, blindness, the render distance's edge" },
   { name: "glow-fog", needs: ["drawing", "after-lights", "own-shading"], run: checkGlowFog,

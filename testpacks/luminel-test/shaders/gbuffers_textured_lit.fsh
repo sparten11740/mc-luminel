@@ -1,7 +1,7 @@
 #version 330 compatibility
 #include "/lib/settings.glsl"
 #include "/lib/luminel.glsl"
-// Lit as the game lights it, in linear light: the surface's colour times its light, which is the game's lightmap (sky
+// Lit as the game lights it, in linear light: the surface's color times its light, which is the game's lightmap (sky
 // and block light) plus Luminel's lights, added on the block-light line as the contract asks.
 
 uniform sampler2D gtexture;
@@ -14,7 +14,7 @@ in vec3 playerPos;
 in vec3 worldNormal;
 
 /* RENDERTARGETS: 0 */
-layout(location = 0) out vec4 colour0;
+layout(location = 0) out vec4 color0;
 
 void main() {
     vec4 albedo = texture(gtexture, texcoord) * tint;
@@ -23,5 +23,5 @@ void main() {
     }
     vec3 light = pow(texture(lightmap, lightcoord).rgb, vec3(GAMMA));
     light += luminelLight(playerPos, normalize(worldNormal)) * LUMINEL_BLOCKLIGHT_SCALE;
-    colour0 = vec4(pow(albedo.rgb, vec3(GAMMA)) * light, albedo.a);
+    color0 = vec4(pow(albedo.rgb, vec3(GAMMA)) * light, albedo.a);
 }

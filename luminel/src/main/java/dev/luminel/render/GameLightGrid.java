@@ -11,9 +11,9 @@ import java.util.function.LongSupplier;
 /**
  * The game's own light round the camera, a byte a block, in the window of sections round the camera
  * ({@link SectionWindow}), from which our renderer's shader finds the game's light on each lit surface, and so the
- * surface's own colour. A block's byte is its block light times 16 plus its sky light, as the game packs them to read
+ * surface's own color. A block's byte is its block light times 16 plus its sky light, as the game packs them to read
  * its lightmap, and 0 for a block giving neither, which the shader leaves out as smooth lighting leaves out a dark
- * neighbour.
+ * neighbor.
  *
  * <p>Each section's 4096 bytes, in the game's order ({@code (y * 16 + z) * 16 + x}), go to the GPU as a rectangle of 64
  * by 16 RGBA8 texels ({@link #textureX}, {@link #textureY}), a row a layer along y, as the trees' GPU APIs make no 3D

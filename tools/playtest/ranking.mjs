@@ -28,9 +28,9 @@ const BESIDE_REACH = 6;
 // The owner the script's lights are placed as.
 const SCRIPT_OWNER = "luminel-test";
 // The bins check: points of this reach in a grid so many across and deep, so many blocks apart, so far south of the
-// pad's centre at most and at the lights' height, seen from so high over the pad's south edge looking down at the pad
+// pad's center at most and at the lights' height, seen from so high over the pad's south edge looking down at the pad
 // so far north, so they lie at every depth before the camera and no sky shows, whose clouds move; with them a white
-// spot aimed down, a strip lying on the pad whose colour runs, a row of bottom slabs, a lectern and a column of red
+// spot aimed down, a strip lying on the pad whose color runs, a row of bottom slabs, a lectern and a column of red
 // panes, and then a strip told to stand in over no light block, so the stand-in shader draws without its blocks'
 // flicker. Read under the moon and in the dark box, each picture the middle of the frame cut to half its width so the
 // screenshot keeps the frame's own pixels, so many times with every bin holding every light and with the bins in turn,
@@ -48,16 +48,16 @@ const BINS_READS = 2;
 const BINS_STILL = 0.5;
 const BINS_LIT_SHARE = 0.05;
 const BINS_HOLDING = 3;
-const BINS_COLOURS = ["ff3030", "30ff60", "3050ff", "ffd030", "30ffff", "ff40ff"];
+const BINS_COLORS = ["ff3030", "30ff60", "3050ff", "ffd030", "30ffff", "ff40ff"];
 // How far south of the dark box's camera the player stands meanwhile, out of the camera's sight, in blocks.
 const BINS_PLAYER_SOUTH = 10;
 
 function checkCap(node, start) {
-  const centre = layPad(node, start);
+  const center = layPad(node, start);
   const { max } = must(node, "luminel:status");
-  const spots = { lit: centre };
+  const spots = { lit: center };
   const before = read(node, "", spots);
-  const lit = read(node, `${addLight("best", over(centre, LIGHT_HEIGHT), "red")}; `
+  const lit = read(node, `${addLight("best", over(center, LIGHT_HEIGHT), "red")}; `
     + `luminel:grid ${max + CAP_EXTRA} ${CAP_SPACING} ${CAP_REACH}`, spots);
   const full = must(node, "luminel:status");
   const cleared = must(node, `luminel:light clear; wait ${SETTLE}; luminel:status`);
@@ -69,14 +69,14 @@ function checkCap(node, start) {
 }
 
 function checkSight(node, start) {
-  const centre = layPad(node, start);
+  const center = layPad(node, start);
   const { max } = must(node, "luminel:status");
-  const spots = { lit: centre };
+  const spots = { lit: center };
   const before = read(node, "", spots);
-  const [above, back] = [over(centre, CAMERA_HEIGHT + SIGHT_ABOVE), start].map((at) => pos(at).replaceAll(",", " "));
+  const [above, back] = [over(center, CAMERA_HEIGHT + SIGHT_ABOVE), start].map((at) => pos(at).replaceAll(",", " "));
   must(node, `fly on; server tp @p ${above}; wait 5t; luminel:grid ${max + CAP_EXTRA} ${SIGHT_SPACING} `
     + `${SIGHT_REACH}; server tp @p ${back}; fly off`);
-  const lit = read(node, addLight("seen", over(centre, LIGHT_HEIGHT), "red"), spots);
+  const lit = read(node, addLight("seen", over(center, LIGHT_HEIGHT), "red"), spots);
   const { drawn } = must(node, "luminel:status");
   const rise = change(before, lit, "lit", "r");
   expect(rise >= LIT && drawn === max,
@@ -89,11 +89,11 @@ function checkSight(node, start) {
  * of the plane through the eye, is left out of the frame, and one over the pad drawn.
  */
 function checkScreen(node, start) {
-  const centre = layPad(node, start);
-  const spots = { lit: centre };
+  const center = layPad(node, start);
+  const spots = { lit: center };
   const before = read(node, "", spots);
-  const lit = read(node, `${addLight("seen", over(centre, LIGHT_HEIGHT), "red")}; `
-    + addLight("beside", onPad(over(centre, CAMERA_HEIGHT), BESIDE_EAST), "blue", BESIDE_REACH), spots);
+  const lit = read(node, `${addLight("seen", over(center, LIGHT_HEIGHT), "red")}; `
+    + addLight("beside", onPad(over(center, CAMERA_HEIGHT), BESIDE_EAST), "blue", BESIDE_REACH), spots);
   const { screen } = must(node, "luminel:status");
   const rise = change(before, lit, "lit", "r");
   expect(!screen.startsWith("unknown") && screen.endsWith(" 1 of 2 lights written") && rise >= LIT,
@@ -107,30 +107,30 @@ function chat(node, command) {
 }
 
 /** Keeps a screenshot of the debug overlay over a red point, a green strip facing up and a yellow spot aimed down. */
-function photographOverlay(node, centre) {
+function photographOverlay(node, center) {
   if (!RUN.shots) {
     return;
   }
-  must(node, `luminel:light clear; ${addLight("point", onPad(over(centre, LIGHT_HEIGHT), -4), "red")}; `
-    + `luminel:light add strip ${pos(onPad(over(centre, 1), 0, -2))} ${pos(onPad(over(centre, 1), 5, -2))} `
-    + `colour=00ff80 reach=2 facing=0,1,0; luminel:light add spot ${pos(onPad(over(centre, 3), 4, 3))} `
-    + `colour=ffcc00 reach=5 aim=0,-1,0 cone=15,30; `
-    + `camera at ${pos(onPad(over(centre, CAMERA_HEIGHT), 0, PAD_HALF - 2))} look ${pos(centre)}; wait ${SETTLE}`);
+  must(node, `luminel:light clear; ${addLight("point", onPad(over(center, LIGHT_HEIGHT), -4), "red")}; `
+    + `luminel:light add strip ${pos(onPad(over(center, 1), 0, -2))} ${pos(onPad(over(center, 1), 5, -2))} `
+    + `color=00ff80 reach=2 facing=0,1,0; luminel:light add spot ${pos(onPad(over(center, 3), 4, 3))} `
+    + `color=ffcc00 reach=5 aim=0,-1,0 cone=15,30; `
+    + `camera at ${pos(onPad(over(center, CAMERA_HEIGHT), 0, PAD_HALF - 2))} look ${pos(center)}; wait ${SETTLE}`);
   photograph(node, "debug-overlay");
 }
 
 function checkDebug(node, start) {
-  const centre = layPad(node, start);
+  const center = layPad(node, start);
   const { max, backend } = must(node, "luminel:status");
-  const [onPad, back] = [centre, start].map((at) => pos(at).replaceAll(",", " "));
+  const [onPad, back] = [center, start].map((at) => pos(at).replaceAll(",", " "));
   must(node, `server tp @p ${onPad}; wait 5t; luminel:grid ${max + CAP_EXTRA} ${CAP_SPACING} ${CAP_REACH}; `
-    + `server tp @p ${back}; luminel:light add dim ${pos(over(centre, CAMERA_HEIGHT - DIM_BELOW))} colour=${DIM} `
+    + `server tp @p ${back}; luminel:light add dim ${pos(over(center, CAMERA_HEIGHT - DIM_BELOW))} color=${DIM} `
     + `reach=${DIM_REACH}; wait ${SETTLE}`);
   const nearest = chat(node, `luminel lights ${SCRIPT_OWNER}`).find((line) => line.startsWith(`${SCRIPT_OWNER} #`));
   const owner = chat(node, "luminel owners").find((line) => line.startsWith(`${SCRIPT_OWNER}:`));
   const on = chat(node, "luminel debug on");
   photograph(node, "debug-capped");
-  photographOverlay(node, centre);
+  photographOverlay(node, center);
   const off = chat(node, "luminel debug off");
   const placed = max + CAP_EXTRA + 1;
   const capped = new RegExp(`not drawn, (out of sight, )?ranked below the backend's cap of ${max}$`);
@@ -200,23 +200,23 @@ function checkBins(node, start) {
 }
 
 /**
- * Builds the bins scene round the centre of a white patch and reads it with the bins held whole and not, without and
+ * Builds the bins scene round the center of a white patch and reads it with the bins held whole and not, without and
  * then with a light standing in, each drawn by the shader named; the blocks and lights taken away after.
  */
-function binsJudged(node, centre, where, shaders) {
-  const [x, y, z] = centre.map(Math.floor);
+function binsJudged(node, center, where, shaders) {
+  const [x, y, z] = center.map(Math.floor);
   const blocks = [[`${x - 3} ${y} ${z + 4} ${x + 3} ${y} ${z + 4}`, "smooth_quartz_slab[type=bottom]"],
     [`${x + 4} ${y} ${z - 1} ${x + 4} ${y} ${z - 1}`, "lectern[facing=south]"],
     [`${x - 5} ${y} ${z - 2} ${x - 5} ${y + 2} ${z - 2}`, "red_stained_glass_pane"]];
   try {
     blocks.forEach(([corners, block]) => fillBlocks(node, corners, block));
     send(node, "?luminel:light clear");
-    must(node, `${binsCamera(centre)}; wait ${SETTLE}`);
+    must(node, `${binsCamera(center)}; wait ${SETTLE}`);
     const unlit = binsPicture(node, "on").picture;
-    must(node, binsLights(centre).join("; "));
+    must(node, binsLights(center).join("; "));
     binsRead(node, `${where}, ${shaders[0]}`, shaders[0], unlit);
-    must(node, `luminel:light add standing ${pos(over(onPad(centre, 1, 2), 0.04))} `
-      + `${pos(over(onPad(centre, 3, 2), 0.04))} colour=60c8ff reach=${BINS_REACH} facing=0,1,0 standin=on`);
+    must(node, `luminel:light add standing ${pos(over(onPad(center, 1, 2), 0.04))} `
+      + `${pos(over(onPad(center, 3, 2), 0.04))} color=60c8ff reach=${BINS_REACH} facing=0,1,0 standin=on`);
     binsRead(node, `${where}, a light standing in`, shaders[1], unlit);
   } finally {
     send(node, "?luminel:light clear; ?luminel:zbins on; ?luminel:halfres auto; ?camera reset");
@@ -225,26 +225,26 @@ function binsJudged(node, centre, where, shaders) {
 }
 
 /** The step putting the camera over the patch's south edge, looking down at the patch north of it. */
-function binsCamera(centre) {
+function binsCamera(center) {
   const edge = PAD_HALF + 0.4;
-  return `camera at ${pos(over(onPad(centre, 0, edge), BINS_HIGH))} look ${pos(onPad(centre, 0, edge - BINS_AHEAD))}`;
+  return `camera at ${pos(over(onPad(center, 0, edge), BINS_HIGH))} look ${pos(onPad(center, 0, edge - BINS_AHEAD))}`;
 }
 
-/** The steps adding the bins scene's lights round the centre of its patch. */
-function binsLights(centre) {
+/** The steps adding the bins scene's lights round the center of its patch. */
+function binsLights(center) {
   const steps = [];
   for (let across = 0; across < BINS_ACROSS; across++) {
     for (let deep = 0; deep < BINS_DEEP; deep++) {
       const east = (across - (BINS_ACROSS - 1) / 2) * BINS_APART;
-      const at = over(onPad(centre, east, BINS_SOUTH - deep * BINS_APART), LIGHT_HEIGHT);
+      const at = over(onPad(center, east, BINS_SOUTH - deep * BINS_APART), LIGHT_HEIGHT);
       steps.push(addLight(`bins${across}_${deep}`, at,
-        BINS_COLOURS[(across + deep) % BINS_COLOURS.length], BINS_REACH));
+        BINS_COLORS[(across + deep) % BINS_COLORS.length], BINS_REACH));
     }
   }
-  steps.push(`luminel:light add spot ${pos(over(onPad(centre, -1.5, 1.5), 3))} colour=ffffff reach=8 aim=0,-1,0 `
+  steps.push(`luminel:light add spot ${pos(over(onPad(center, -1.5, 1.5), 3))} color=ffffff reach=8 aim=0,-1,0 `
     + "cone=20,40");
-  steps.push(`luminel:light add run ${pos(over(onPad(centre, -2, -4.5), 0.03))} `
-    + `${pos(over(onPad(centre, 2, -4.5), 0.03))} colour=ff3030 endcolour=3050ff reach=${BINS_REACH} facing=0,1,0`);
+  steps.push(`luminel:light add run ${pos(over(onPad(center, -2, -4.5), 0.03))} `
+    + `${pos(over(onPad(center, 2, -4.5), 0.03))} color=ff3030 endcolor=3050ff reach=${BINS_REACH} facing=0,1,0`);
   return steps;
 }
 

@@ -75,8 +75,8 @@ class GuideExamplesTest {
         lamp.clientTick();
         lamp.clientTick();
         assertEquals(List.of("lease 20", "set 1 lights", "set 1 lights"), luminel.calls());
-        assertEquals(List.of(PointLight.at(4.5, 64.5, -1.5).colour(0xFFAA33).reach(14).standingIn(true)),
-            luminel.lights(mymod), "the lamp's colour, reaching as far as its block's light level, standing in");
+        assertEquals(List.of(PointLight.at(4.5, 64.5, -1.5).color(0xFFAA33).reach(14).standingIn(true)),
+            luminel.lights(mymod), "the lamp's color, reaching as far as its block's light level, standing in");
         assertEquals(0F, lamp.haloStrength(), "Luminel draws the light whole, so the halo is gone");
         luminel.shown(0.25F);
         assertEquals(0.75F, lamp.haloStrength(), "the halo fades out as the light fades in");
@@ -112,8 +112,8 @@ class GuideExamplesTest {
             ForeignLamps.tick(other, 0xFF3311);
             luminel.tick();
         }
-        PointLight otherLight = PointLight.at(8.5, 64.5, -1.5).colour(0xFF3311).reach(8);
-        assertEquals(List.of(PointLight.at(4.5, 64.5, -1.5).colour(0x33AAFF).reach(8), otherLight),
+        PointLight otherLight = PointLight.at(8.5, 64.5, -1.5).color(0xFF3311).reach(8);
+        assertEquals(List.of(PointLight.at(4.5, 64.5, -1.5).color(0x33AAFF).reach(8), otherLight),
             luminel.lights(mymod), "a group each, its lease renewed every tick");
         assertEquals(2, luminel.groups(mymod).size());
         assertEquals(1F, ForeignLamps.shown(lamp), "drawn whole, so its halo is gone");
@@ -131,7 +131,7 @@ class GuideExamplesTest {
         List<LuminelStrip.Run> runs = List.of(new LuminelStrip.Run(0, 65, 0, 4, 65, 0, 0xFF2010, 0x1020FF, 1F),
             new LuminelStrip.Run(4, 65, 0, 4, 65, 6, 0xFF2010, 0xFF2010, 0.5F));
         strip.tick(runs, 0, -1, 0);
-        assertEquals(SegmentLight.between(0, 65, 0, 4, 65, 0).colours(0xFF2010, 0x1020FF).reach(6).facing(0, -1, 0),
+        assertEquals(SegmentLight.between(0, 65, 0, 4, 65, 0).colors(0xFF2010, 0x1020FF).reach(6).facing(0, -1, 0),
             luminel.lights(mymod).get(0), "the first run red at its first end, blue at its second");
         strip.tick(runs.subList(0, 1), 0, -1, 0);
         assertEquals(List.of("lease 20", "set 2 lights", "set 1 lights"), luminel.calls());
@@ -162,9 +162,9 @@ class GuideExamplesTest {
         LuminelRun.Piece blue = new LuminelRun.Piece(second, 0x1020FF);
         east.tick(List.of(red, blue));
         east.tick(List.of(blue, red));
-        SegmentLight blueStrip = SegmentLight.between(1, 64.05, 0.5, 2, 64.05, 0.5).colour(0x1020FF).facing(0, 1, 0)
+        SegmentLight blueStrip = SegmentLight.between(1, 64.05, 0.5, 2, 64.05, 0.5).color(0x1020FF).facing(0, 1, 0)
             .standingInFor(10);
-        assertEquals(Map.of(first.asLong(), SegmentLight.between(0, 64.05, 0.5, 1, 64.05, 0.5).colour(0xFF2010)
+        assertEquals(Map.of(first.asLong(), SegmentLight.between(0, 64.05, 0.5, 1, 64.05, 0.5).color(0xFF2010)
             .facing(0, 1, 0).standingInFor(10), second.asLong(), blueStrip),
             luminel.keyedLights(luminel.groups(mymod).get(0)), "a strip each, kept by its block in either order");
         luminel.shownFor(luminel.groups(mymod).get(0), second.asLong(), 0.4F);
@@ -213,7 +213,7 @@ class GuideExamplesTest {
         ContraptionLamp.tick(context);
         PoseSource lamp = (PoseSource) context.temporaryData;
         assertEquals(List.of("follow " + lamp + ", lease 20", "set 1 lights", "set 1 lights"), luminel.calls());
-        assertEquals(List.of(PointLight.at(3.5, 0.5, 0.5).colour(0xFFAA33).reach(14)), luminel.lights(mymod));
+        assertEquals(List.of(PointLight.at(3.5, 0.5, 0.5).color(0xFFAA33).reach(14)), luminel.lights(mymod));
         Matrix4d localToWorld = new Matrix4d();
         assertTrue(lamp.pose(0.5F, localToWorld));
         Vector3d lit = localToWorld.transformPosition(new Vector3d(3.5, 0.5, 0.5));
@@ -243,7 +243,7 @@ class GuideExamplesTest {
         luminel.callAfterLights(frame);
         assertEquals(4, frame.beforeTranslucents().size(), "a strip each side of the lamp");
         assertEquals(Corner.blended(0x30FFAA33), TestLuminel.cornersBeforeTranslucents(frame).get(0).argb(),
-            "blended, recolouring the game light the halo shows over");
+            "blended, recoloring the game light the halo shows over");
         luminel.status(LuminelApi.status().afterLights(false));
         assertTrue(LuminelHalos.drawnInOwnPass(), "Luminel does not call, so the mod's own hook draws");
         LitFrame uncalled = new LitFrame(new Matrix4f(), 4, 64, -2, 0.5F);

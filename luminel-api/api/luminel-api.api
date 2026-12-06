@@ -1,6 +1,6 @@
-version 0.1.0-alpha.26
+version 0.2.0-alpha.1
 public abstract sealed class dev.luminel.api.Light permits dev.luminel.api.PointLight, dev.luminel.api.SegmentLight, dev.luminel.api.SpotLight {
-  public abstract dev.luminel.api.Light colour(int);
+  public abstract dev.luminel.api.Light color(int);
   public abstract dev.luminel.api.Light facing(double, double, double);
   public abstract dev.luminel.api.Light intensity(float);
   public abstract dev.luminel.api.Light reach(float);
@@ -13,11 +13,11 @@ public abstract sealed class dev.luminel.api.Light permits dev.luminel.api.Point
   public double facingZ();
   public float intensity();
   public float reach();
-  public int colour();
+  public int color();
   public static final float DEFAULT_INTENSITY;
   public static final float DEFAULT_REACH;
   public static final float MAX_REACH;
-  public static final int DEFAULT_COLOUR;
+  public static final int DEFAULT_COLOR;
   public static float reachOfLevel(int);
 }
 
@@ -34,7 +34,6 @@ public final class dev.luminel.api.LightEngine$GroupSettings {
 }
 
 public final class dev.luminel.api.LightGroup {
-  @Deprecated public void set(java.util.Collection<? extends dev.luminel.api.Light>);
   public boolean continued(java.lang.Object);
   public boolean drawn(int);
   public boolean drawnFor(java.lang.Object);
@@ -136,9 +135,6 @@ public final class dev.luminel.api.LitDrawing {
 }
 
 public final class dev.luminel.api.LitFrame {
-  @Deprecated public dev.luminel.api.LitQuads additiveQuads();
-  @Deprecated public dev.luminel.api.LitQuads overlayQuads();
-  @Deprecated public dev.luminel.api.LitQuads quads();
   public dev.luminel.api.LitFrame(org.joml.Matrix4fc, double, double, double, float);
   public dev.luminel.api.LitQuads additiveBeforeTranslucents();
   public dev.luminel.api.LitQuads afterTranslucents();
@@ -160,7 +156,6 @@ public final class dev.luminel.api.LitQuads {
 }
 
 public final class dev.luminel.api.LuminelApi {
-  @Deprecated public static void afterLights(java.util.function.Consumer<dev.luminel.api.LitFrame>);
   public static boolean atLeast(int, int);
   public static boolean drawing();
   public static dev.luminel.api.LightOwner owner(java.lang.String);
@@ -171,13 +166,13 @@ public final class dev.luminel.api.LuminelApi {
 
 public final class dev.luminel.api.PointLight extends dev.luminel.api.Light {
   public boolean equals(java.lang.Object);
-  public dev.luminel.api.Light colour(int);
+  public dev.luminel.api.Light color(int);
   public dev.luminel.api.Light facing(double, double, double);
   public dev.luminel.api.Light intensity(float);
   public dev.luminel.api.Light reach(float);
   public dev.luminel.api.Light standingIn(boolean);
   public dev.luminel.api.Light standingInFor(int);
-  public dev.luminel.api.PointLight colour(int);
+  public dev.luminel.api.PointLight color(int);
   public dev.luminel.api.PointLight facing(double, double, double);
   public dev.luminel.api.PointLight intensity(float);
   public dev.luminel.api.PointLight movedTo(double, double, double);
@@ -194,14 +189,14 @@ public final class dev.luminel.api.PointLight extends dev.luminel.api.Light {
 
 public final class dev.luminel.api.SegmentLight extends dev.luminel.api.Light {
   public boolean equals(java.lang.Object);
-  public dev.luminel.api.Light colour(int);
+  public dev.luminel.api.Light color(int);
   public dev.luminel.api.Light facing(double, double, double);
   public dev.luminel.api.Light intensity(float);
   public dev.luminel.api.Light reach(float);
   public dev.luminel.api.Light standingIn(boolean);
   public dev.luminel.api.Light standingInFor(int);
-  public dev.luminel.api.SegmentLight colour(int);
-  public dev.luminel.api.SegmentLight colours(int, int);
+  public dev.luminel.api.SegmentLight color(int);
+  public dev.luminel.api.SegmentLight colors(int, int);
   public dev.luminel.api.SegmentLight facing(double, double, double);
   public dev.luminel.api.SegmentLight intensity(float);
   public dev.luminel.api.SegmentLight movedTo(double, double, double, double, double, double);
@@ -214,24 +209,24 @@ public final class dev.luminel.api.SegmentLight extends dev.luminel.api.Light {
   public double y2();
   public double z1();
   public double z2();
-  public int colour();
-  public int endColour();
+  public int color();
+  public int endColor();
   public int hashCode();
-  public int startColour();
+  public int startColor();
   public java.lang.String toString();
   public static dev.luminel.api.SegmentLight between(double, double, double, double, double, double);
 }
 
 public final class dev.luminel.api.SpotLight extends dev.luminel.api.Light {
   public boolean equals(java.lang.Object);
-  public dev.luminel.api.Light colour(int);
+  public dev.luminel.api.Light color(int);
   public dev.luminel.api.Light facing(double, double, double);
   public dev.luminel.api.Light intensity(float);
   public dev.luminel.api.Light reach(float);
   public dev.luminel.api.Light standingIn(boolean);
   public dev.luminel.api.Light standingInFor(int);
   public dev.luminel.api.SpotLight aim(double, double, double);
-  public dev.luminel.api.SpotLight colour(int);
+  public dev.luminel.api.SpotLight color(int);
   public dev.luminel.api.SpotLight cone(float, float);
   public dev.luminel.api.SpotLight facing(double, double, double);
   public dev.luminel.api.SpotLight intensity(float);

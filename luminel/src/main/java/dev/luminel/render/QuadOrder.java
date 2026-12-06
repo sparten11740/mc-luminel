@@ -9,7 +9,7 @@ import java.util.Arrays;
  * show right only so; a quad's four corners stay together, and quads as far off keep the order added.
  */
 final class QuadOrder {
-    /** A corner's bytes as {@code LitQuads.corners} gives them: x, y and z from the camera as floats, then colour. */
+    /** A corner's bytes as {@code LitQuads.corners} gives them: x, y and z from the camera as floats, then color. */
     private static final int CORNER_BYTES = 16;
     private static final int QUAD_CORNERS = 4;
     private static final int QUAD_BYTES = QUAD_CORNERS * CORNER_BYTES;

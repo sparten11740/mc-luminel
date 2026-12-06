@@ -59,7 +59,7 @@ public final class LightVolume {
 
     /**
      * Works out the volume of a spot light from that view-space apex along {@code aim} (unit length), its outer cone
-     * that angle from the aim in radians: by the sphere holding its reach within the cone, centred on the aim
+     * that angle from the aim in radians: by the sphere holding its reach within the cone, centered on the aim
      * {@code reach / (2 cos angle)} from the apex with that radius, smaller than the reach for a cone narrower than 60
      * degrees; else by its reach round the apex.
      */
@@ -111,7 +111,7 @@ public final class LightVolume {
     }
 
     /**
-     * The least slope of the planes through the eye that touch a sphere of that radius, its centre {@code across}
+     * The least slope of the planes through the eye that touch a sphere of that radius, its center {@code across}
      * blocks to the side (along x or y) and {@code depth} blocks in front, more than its radius.
      */
     private static float leastSlope(float across, float depth, float radius) {

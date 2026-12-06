@@ -291,7 +291,7 @@ class ShipVolumesTest {
         }
 
         @Override
-        public int colour() {
+        public int color() {
             return 0xFFFFFF;
         }
 

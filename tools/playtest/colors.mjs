@@ -1,5 +1,5 @@
-// The check of how lights of many colours mix: a closed hall with a strip of its own colour on every surface, the
-// line where two of them balance, and the owner's room, whose walls each take their nearest run's colour.
+// The check of how lights of many colors mix: a closed hall with a strip of its own color on every surface, the
+// line where two of them balance, and the owner's room, whose walls each take their nearest run's color.
 import { must, send } from "../blockpilot.mjs";
 import {
   buildRoom, channels, fillBlocks, layPad, LIT, over, photograph, pos, read, ROOM_CAMERA_HEIGHT, SETTLE, SPOT, STILL,
@@ -7,15 +7,15 @@ import {
 } from "./pad.mjs";
 import { expect } from "./run.mjs";
 
-// The hall: how far east and south of the player's start its centre lies, clear of the closed room, how far its floor
-// stretches from its centre east and south, and how high it is inside, in blocks; white concrete all round.
+// The hall: how far east and south of the player's start its center lies, clear of the closed room, how far its floor
+// stretches from its center east and south, and how high it is inside, in blocks; white concrete all round.
 const HALL_AWAY = [24, 24];
 const HALL_HALF = [5, 4];
 const HALL_HEIGHT = 4;
-// Its six strips, each lying on a surface of its own and facing out of it: their colours, reach and distance off the
+// Its six strips, each lying on a surface of its own and facing out of it: their colors, reach and distance off the
 // surface; how far short of the corners the walls' strips end and how high they run; and half the length of the
 // floor's and the ceiling's, along the middle. In blocks.
-const HALL_COLOURS = { north: "ff00ff", south: "00ffff", east: "2040ff", west: "30ff30", floor: "ff8000",
+const HALL_COLORS = { north: "ff00ff", south: "00ffff", east: "2040ff", west: "30ff30", floor: "ff8000",
   ceiling: "8000ff" };
 const HALL_REACH = 8;
 const HALL_OFF = 1 / 16;
@@ -30,14 +30,14 @@ const TURN = "10t";
 // The least of its own strip's saturation the six surfaces must keep on average with all six lit, and each of them
 // (0.47 and the west wall 0.10; screened into one another, dimmer, 0.45 and 0.18), each lit alone no paler than PALE,
 // and the least a channel must stay below 255.
-const COLOUR_KEPT = 0.44;
-const COLOUR_KEPT_EACH = 0.07;
+const COLOR_KEPT = 0.44;
+const COLOR_KEPT_EACH = 0.07;
 const HEADROOM = 5;
 // The balance line: how far each way from the wall's middle it is read, how far apart and how far round each sample,
 // in blocks, and the two strips' reach there, at which the falloff of 19 November turns the green's share along the
 // line about as fast as the hall's reach did before (1.13 times, where 8 turns it 2.9 times as fast); the saturation
 // under which a sample is pale, the least width of the pale band in blocks, short of the whole line (added, the two
-// lights leave 2.5; the strongest setting the colour left 1.25), and the most the saturation may change over a block
+// lights leave 2.5; the strongest setting the color left 1.25), and the most the saturation may change over a block
 // (0.26 added, 0.44 then).
 const BALANCE_HALF = 4.5;
 const BALANCE_REACH = 16;
@@ -46,7 +46,7 @@ const BALANCE_SPOT = 0.1;
 const PALE = 0.3;
 const PALE_BAND = 2;
 const STEEPEST = 0.33;
-// The steady check: a magenta light and a cyan so far either side of the closed room's floor's centre, this high over
+// The steady check: a magenta light and a cyan so far either side of the closed room's floor's center, this high over
 // it and of this reach, in blocks, so the two share the floor's blue between them near its knee (reach 16 keeps 0.86
 // of the strength reach 4 gave before the falloff of 19 November); the intensities the cyan is brought up through;
 // and the most a channel may fall, 0-255 (its red fell 42 while one factor scaled every channel).
@@ -64,15 +64,15 @@ const STAND_IN_SETTLE = "80t";
 // 32nd over it, facing up and standing in for light blocks of STRIP_BLOCK_LIGHT in their cells, as far reaching: red
 // so far west of the hall's middle, 1.5 blocks from the west wall, cyan along the middle and orange as far east, each
 // so long either side of the middle; the wall nearest each read so high over the floor from a camera at eye height by
-// the south wall; the least each wall's colour, less its grey, leans toward its own run's over either other's, as a
-// cosine; and none may read paler than PALE, as a wall of one cream colour did. In blocks.
+// the south wall; the least each wall's color, less its gray, leans toward its own run's over either other's, as a
+// cosine; and none may read paler than PALE, as a wall of one cream color did. In blocks.
 const OWNER_RUNS = { west: ["ff3030", -4], north: ["30ffff", 0], east: ["ff8000", 4] };
 const OWNER_RUN_HALF = 3.5;
 const OWNER_WALL_HIGH = 1;
 const OWNER_EYE = [1.6, 4];
 const OWNER_LEADS = 0.05;
 
-/** Builds the hall, unless an earlier check has; the centre of its floor. */
+/** Builds the hall, unless an earlier check has; the center of its floor. */
 function buildHall(node, start) {
   const [x, y, z] = start.map(Math.floor);
   const [cx, cz] = [x + HALL_AWAY[0], z + HALL_AWAY[1]];
@@ -86,7 +86,7 @@ function buildHall(node, start) {
   return [cx + 0.5, y, cz + 0.5];
 }
 
-/** A strip along the wall so far east (or south) of the hall's centre: its ends, its facing and where it is read. */
+/** A strip along the wall so far east (or south) of the hall's center: its ends, its facing and where it is read. */
 function wallStrip([x, y, z], out, eastern) {
   const run = (eastern ? HALL_HALF[1] : HALL_HALF[0]) + 0.5 - HALL_SHORT;
   const inward = -Math.sign(out);
@@ -106,27 +106,27 @@ function middleStrip([x, y, z], up) {
 }
 
 /** The hall's six strips by the surface each lies on, with the step that places each as luminel:light takes it. */
-function hallStrips(centre) {
+function hallStrips(center) {
   const [east, south] = HALL_HALF.map((half) => half + 0.5);
-  const strips = { north: wallStrip(centre, -south, false), south: wallStrip(centre, south, false),
-    east: wallStrip(centre, east, true), west: wallStrip(centre, -east, true), floor: middleStrip(centre, 1),
-    ceiling: middleStrip(centre, -1) };
+  const strips = { north: wallStrip(center, -south, false), south: wallStrip(center, south, false),
+    east: wallStrip(center, east, true), west: wallStrip(center, -east, true), floor: middleStrip(center, 1),
+    ceiling: middleStrip(center, -1) };
   for (const [name, strip] of Object.entries(strips)) {
-    strip.add = `luminel:light add ${name} ${pos(strip.from)} ${pos(strip.to)} colour=${HALL_COLOURS[name]} `
+    strip.add = `luminel:light add ${name} ${pos(strip.from)} ${pos(strip.to)} color=${HALL_COLORS[name]} `
       + `reach=${HALL_REACH} facing=${strip.facing.join(",")}`;
   }
   return strips;
 }
 
-/** A colour's saturation, from 0 for a grey to 1 for a pure colour. */
+/** A color's saturation, from 0 for a gray to 1 for a pure color. */
 function saturation({ r, g, b }) {
   const most = Math.max(r, g, b);
   return most > 0 ? (most - Math.min(r, g, b)) / most : 0;
 }
 
 /** Runs the steps and reads each strip's own surface from the hall's middle, by the strip's name. */
-function readHall(node, steps, centre, strips) {
-  const eye = pos(over(centre, HALL_EYE));
+function readHall(node, steps, center, strips) {
+  const eye = pos(over(center, HALL_EYE));
   must(node, `${steps}; wait ${SETTLE}`);
   return Object.fromEntries(Object.entries(strips).map(([name, { spot }]) =>
     [name, must(node, `camera at ${eye} look ${pos(spot)}; wait ${TURN}; pixels spot=@${pos(spot)} r=${SPOT}`).spot]));
@@ -136,15 +136,15 @@ function readHall(node, steps, centre, strips) {
  * The hall with all six lit, drawn by the stand-in shader: the floor's strip stands in for a block of the faintest
  * game light, which changes next to nothing itself. Not played where no light stands in.
  */
-function hallStandingIn(node, centre, strips, all) {
+function hallStandingIn(node, center, strips, all) {
   if (!must(node, "luminel:status").stand_ins) {
     return;
   }
-  const cell = centre.map(Math.floor).join(" ");
+  const cell = center.map(Math.floor).join(" ");
   try {
     fillBlocks(node, `${cell} ${cell}`, `light[level=${STAND_IN_LEVEL}]`);
     const standing = readHall(node, `${strips.floor.add.replace(" add ", " move ")} standin=on; `
-      + `wait ${STAND_IN_SETTLE}`, centre, strips);
+      + `wait ${STAND_IN_SETTLE}`, center, strips);
     const apart = Object.keys(strips).map((name) => Math.round(Math.max(...["r", "g", "b"].map((channel) =>
       Math.abs(standing[name][channel] - all[name][channel])))));
     expect(Math.max(...apart) <= STILL, "drawn by the shader of stand-ins, every surface reads as it did",
@@ -156,10 +156,10 @@ function hallStandingIn(node, centre, strips, all) {
 
 /**
  * The north wall under its magenta strip and the west wall's green alone, read along a line across where the two
- * balance, from a camera at the south wall: each sample's colour, west to east.
+ * balance, from a camera at the south wall: each sample's color, west to east.
  */
-function readBalance(node, centre, strips) {
-  const [x, y, z] = centre;
+function readBalance(node, center, strips) {
+  const [x, y, z] = center;
   const north = z - HALL_HALF[1] - 0.5 + SURFACE;
   const count = Math.round(2 * BALANCE_HALF / BALANCE_STEP) + 1;
   const spots = Array.from({ length: count }, (_, at) => [x - BALANCE_HALF + at * BALANCE_STEP, y + HALL_EYE, north]);
@@ -177,32 +177,32 @@ function steepest(saturations) {
   return Math.max(...saturations.slice(apart).map((share, at) => Math.abs(share - saturations[at])));
 }
 
-function checkColours(node, start) {
-  const centre = buildHall(node, start);
-  const strips = hallStrips(centre);
+function checkColors(node, start) {
+  const center = buildHall(node, start);
+  const strips = hallStrips(center);
   const names = Object.keys(strips);
   const alone = Object.fromEntries(names.map((name) =>
-    [name, readHall(node, `luminel:light clear; ${strips[name].add}`, centre, strips)[name]]));
-  const all = readHall(node, `luminel:light clear; ${names.map((name) => strips[name].add).join("; ")}`, centre,
+    [name, readHall(node, `luminel:light clear; ${strips[name].add}`, center, strips)[name]]));
+  const all = readHall(node, `luminel:light clear; ${names.map((name) => strips[name].add).join("; ")}`, center,
     strips);
-  const corner = [centre[0] - HALL_HALF[0], centre[1] + HALL_EYE, centre[2] + HALL_HALF[1]];
-  must(node, `camera at ${pos(corner)} look ${pos([centre[0] + 2, centre[1] + 2, centre[2] - HALL_HALF[1]])}; `
+  const corner = [center[0] - HALL_HALF[0], center[1] + HALL_EYE, center[2] + HALL_HALF[1]];
+  must(node, `camera at ${pos(corner)} look ${pos([center[0] + 2, center[1] + 2, center[2] - HALL_HALF[1]])}; `
     + `wait ${SETTLE}`);
-  photograph(node, "colours");
+  photograph(node, "colors");
   const kept = names.map((name) => saturation(all[name]) / saturation(alone[name]));
   const mean = kept.reduce((sum, share) => sum + share, 0) / kept.length;
   const brightest = Math.max(...names.flatMap((name) => [all[name].r, all[name].g, all[name].b]));
-  const colour = (region) => [region.r, region.g, region.b].map(Math.round).join(" ");
-  const coloured = names.every((name) => saturation(alone[name]) >= PALE);
-  expect(coloured && mean >= COLOUR_KEPT && Math.min(...kept) >= COLOUR_KEPT_EACH && brightest <= 255 - HEADROOM,
-    `six strips of six colours leave the surfaces ${COLOUR_KEPT} of the saturation each one's own strip gives it on `
-      + `average, none under ${COLOUR_KEPT_EACH}, every channel short of white`,
-    `${mean.toFixed(2)} on average; ${names.map((name, at) => `${name} ${colour(alone[name])} alone `
-      + `(${saturation(alone[name]).toFixed(2)}), ${colour(all[name])} (${saturation(all[name]).toFixed(2)}, `
+  const color = (region) => [region.r, region.g, region.b].map(Math.round).join(" ");
+  const colored = names.every((name) => saturation(alone[name]) >= PALE);
+  expect(colored && mean >= COLOR_KEPT && Math.min(...kept) >= COLOR_KEPT_EACH && brightest <= 255 - HEADROOM,
+    `six strips of six colors leave the surfaces ${COLOR_KEPT} of the saturation each one's own strip gives it on `
+      + `average, none under ${COLOR_KEPT_EACH}, every channel short of white`,
+    `${mean.toFixed(2)} on average; ${names.map((name, at) => `${name} ${color(alone[name])} alone `
+      + `(${saturation(alone[name]).toFixed(2)}), ${color(all[name])} (${saturation(all[name]).toFixed(2)}, `
       + `${kept[at].toFixed(2)} of it)`).join("; ")}`);
-  hallStandingIn(node, centre, strips, all);
-  const balance = readBalance(node, centre, strips).map(saturation);
-  photograph(node, "colours-balance");
+  hallStandingIn(node, center, strips, all);
+  const balance = readBalance(node, center, strips).map(saturation);
+  photograph(node, "colors-balance");
   const band = balance.filter((share) => share < PALE).length * BALANCE_STEP;
   expect(band >= PALE_BAND && band < balance.length * BALANCE_STEP && steepest(balance) <= STEEPEST,
     "where magenta and green balance on a wall they run into one another through a wide pale band, no seam",
@@ -210,37 +210,37 @@ function checkColours(node, start) {
       + `a block apart ${balance.filter((_, at) => at % 4 === 0).map((share) => share.toFixed(2)).join(" ")}`);
 }
 
-/** A light's step for the steady check: so far east of the pad's centre, of that colour and intensity. */
-function besideCentre(verb, name, centre, east, colour, intensity) {
-  return `luminel:light ${verb} ${name} ${pos([centre[0] + east, centre[1] + STEADY_HEIGHT, centre[2]])} `
-    + `colour=${colour} reach=${STEADY_REACH} intensity=${intensity}`;
+/** A light's step for the steady check: so far east of the pad's center, of that color and intensity. */
+function besideCenter(verb, name, center, east, color, intensity) {
+  return `luminel:light ${verb} ${name} ${pos([center[0] + east, center[1] + STEADY_HEIGHT, center[2]])} `
+    + `color=${color} reach=${STEADY_REACH} intensity=${intensity}`;
 }
 
 /** In the closed room, shut from the moon, whose light would yield to the cyan on purpose, lowering what it gave. */
 function checkSteady(node, start) {
-  const centre = buildRoom(node, start);
-  must(node, `camera at ${pos(over(centre, ROOM_CAMERA_HEIGHT))} look ${pos(centre)}; wait ${SETTLE}`);
-  const spots = { pad: centre };
-  const alone = read(node, besideCentre("add", "steady", centre, -STEADY_OFF, "ff00ff", 1), spots).pad;
+  const center = buildRoom(node, start);
+  must(node, `camera at ${pos(over(center, ROOM_CAMERA_HEIGHT))} look ${pos(center)}; wait ${SETTLE}`);
+  const spots = { pad: center };
+  const alone = read(node, besideCenter("add", "steady", center, -STEADY_OFF, "ff00ff", 1), spots).pad;
   const pulsed = STEADY_PHASES.map((intensity, at) =>
-    read(node, besideCentre(at ? "move" : "add", "pulse", centre, STEADY_OFF, "00ffff", intensity), spots).pad);
+    read(node, besideCenter(at ? "move" : "add", "pulse", center, STEADY_OFF, "00ffff", intensity), spots).pad);
   const rows = [alone, ...pulsed];
   const fell = Math.max(...rows.slice(1).flatMap((row, at) =>
     ["r", "g", "b"].map((channel) => rows[at][channel] - row[channel])));
-  const colour = (region) => [region.r, region.g, region.b].map(Math.round).join(" ");
+  const color = (region) => [region.r, region.g, region.b].map(Math.round).join(" ");
   expect(alone.r - Math.min(...pulsed.map((row) => row.r)) <= STEADY_FALL && fell <= STEADY_FALL
     && pulsed.at(-1).g - alone.g >= LIT,
     "a cyan light brightening beside a steady magenta one lowers no channel of the pad between them",
-    `magenta alone ${colour(alone)}; with cyan at ${STEADY_PHASES.join(", ")}: ${pulsed.map(colour).join(", ")}`);
+    `magenta alone ${color(alone)}; with cyan at ${STEADY_PHASES.join(", ")}: ${pulsed.map(color).join(", ")}`);
 }
 
-/** A colour's hue, as its channels less the least of them: none for a grey. */
+/** A color's hue, as its channels less the least of them: none for a gray. */
 function chroma({ r, g, b }) {
   const least = Math.min(r, g, b);
   return [r - least, g - least, b - least];
 }
 
-/** The cosine between two hues, 0 where either is grey. */
+/** The cosine between two hues, 0 where either is gray. */
 function alike(one, other) {
   const length = (v) => Math.hypot(...v);
   const product = one[0] * other[0] + one[1] * other[1] + one[2] * other[2];
@@ -256,15 +256,15 @@ function ownersWalls([x, y, z]) {
 
 /** A run of the owner's room by the wall it lies nearest: its cells, as a fill takes them, and the step adding it. */
 function ownersRun([x, y, z], name) {
-  const [colour, east] = OWNER_RUNS[name];
+  const [color, east] = OWNER_RUNS[name];
   const [column, north] = [Math.floor(x + east), Math.floor(z - OWNER_RUN_HALF)];
   const end = (off) => pos([x + east, y + 1 / 32, z + off]);
   return { cells: `${column} ${y} ${north} ${column} ${y} ${north + 2 * OWNER_RUN_HALF - 1}`,
-    add: `luminel:light add ${name} ${end(-OWNER_RUN_HALF)} ${end(OWNER_RUN_HALF)} colour=${colour} `
+    add: `luminel:light add ${name} ${end(-OWNER_RUN_HALF)} ${end(OWNER_RUN_HALF)} color=${color} `
       + `reach=${STRIP_BLOCK_LIGHT} facing=0,1,0 standin=on` };
 }
 
-/** How far a wall's colour, less its grey, leans toward its own run's over the nearer of the other two, as a cosine. */
+/** How far a wall's color, less its gray, leans toward its own run's over the nearer of the other two, as a cosine. */
 function leadOf(seen, wall) {
   const toward = (run) => alike(chroma(seen), chroma(channels(OWNER_RUNS[run][0])));
   const others = Object.keys(OWNER_RUNS).filter((run) => run !== wall).map(toward);
@@ -272,11 +272,11 @@ function leadOf(seen, wall) {
 }
 
 function checkOwnersRoom(node, start) {
-  const centre = buildHall(node, start);
-  const [x, y, z] = centre;
+  const center = buildHall(node, start);
+  const [x, y, z] = center;
   const names = Object.keys(OWNER_RUNS);
-  const runs = names.map((name) => ownersRun(centre, name));
-  const walls = ownersWalls(centre);
+  const runs = names.map((name) => ownersRun(center, name));
+  const walls = ownersWalls(center);
   const eye = pos([x, y + OWNER_EYE[0], z + OWNER_EYE[1]]);
   const readWall = (wall) => must(node, `camera at ${eye} look ${pos(walls[wall])}; wait ${TURN}; `
     + `pixels spot=@${pos(walls[wall])} r=${SPOT}`).spot;
@@ -289,7 +289,7 @@ function checkOwnersRoom(node, start) {
     const shown = ({ r, g, b }) => `${Math.round(r)},${Math.round(g)},${Math.round(b)}`;
     expect(names.every((wall) => leadOf(seen[wall], wall) >= OWNER_LEADS && saturation(seen[wall]) >= PALE),
       "in a room with a red, a cyan and an orange run on its floor standing in, each wall takes its nearest run's "
-        + "colour",
+        + "color",
       names.map((wall) => `${wall} ${shown(seen[wall])}, saturation ${saturation(seen[wall]).toFixed(2)}, leading `
         + `its run's hue by ${leadOf(seen[wall], wall)}`).join("; "));
   } finally {
@@ -299,11 +299,11 @@ function checkOwnersRoom(node, start) {
 }
 
 export const CHECKS = [
-  { name: "colours", needs: ["drawing", "own-shading"], run: checkColours,
-    about: "six strips of six colours in a closed hall keep their colours, and two run into one another seamlessly" },
+  { name: "colors", needs: ["drawing", "own-shading"], run: checkColors,
+    about: "six strips of six colors in a closed hall keep their colors, and two run into one another seamlessly" },
   { name: "steady", needs: ["drawing", "own-shading"], run: checkSteady,
-    about: "a light brightening beside a steady one of another colour lowers no channel between them" },
+    about: "a light brightening beside a steady one of another color lowers no channel between them" },
   { name: "owners-room", needs: ["drawing", "own-shading", "stand-ins"], run: checkOwnersRoom,
     about: "in a room with a red, a cyan and an orange run on its floor standing in, each wall takes its nearest run's "
-      + "colour" },
+      + "color" },
 ];

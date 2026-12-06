@@ -1,11 +1,11 @@
 # Light files
 
-A resource pack, or a mod's own assets, can give blocks, items and entities coloured lights without a line of Java.
+A resource pack, or a mod's own assets, can give blocks, items and entities colored lights without a line of Java.
 With Luminel's own renderer a block's light stands in for its game light, so a soul lantern's pool turns cyan instead
 of warm white. Listed entities, those holding a listed item and listed items on the ground carry their light with them.
 Light levels and mob spawning stay as they are.
 
-Luminel lists nothing itself. Its jar carries a resource pack, "Luminel: coloured vanilla lights", for vanilla's
+Luminel lists nothing itself. Its jar carries a resource pack, "Luminel: colored vanilla lights", for vanilla's
 glowing blocks, items and mobs, off until you turn it on under Resource Packs.
 
 ![Vanilla's glowing blocks lighting a white floor at night](images/block-lights.jpg)
@@ -57,8 +57,8 @@ value is one light, or a list of lights of which the first that holds is taken; 
 | `stand_in` | Whether the light stands in for the block's game light, in Luminel's own renderer. | `true` |
 | `light_type` | `point_light` or `static_light`, read alike. | |
 
-Standing in, the block's game light comes back in the light's colour, as bright as its brightest channel times
-`intensity`: give the colour a channel at 255 to keep the block's own brightness.
+Standing in, the block's game light comes back in the light's color, as bright as its brightest channel times
+`intensity`: give the color a channel at 255 to keep the block's own brightness.
 
 A state that gives off no light and has no `reach` gets none, so an unlit redstone lamp needs no `when`. Entries
 from Bedrock's `local_lighting.json` paste in as they are.
@@ -87,7 +87,7 @@ move, so they stand in for no game light.
 
 Mods and packs list their glowing items and entities for LambDynamicLights in `assets/<namespace>/dynamiclights/`.
 A light file can have Luminel read those too, as the built-in pack does, lighting what no light file lists in one
-colour at the reach of its `luminance`:
+color at the reach of its `luminance`:
 
 ```json
 {
@@ -105,7 +105,7 @@ brighter and paler than either: turn off its item and entity lights, or Luminel'
 A block, item or entity takes the entry of its own id or, failing that, of the first tag written that holds it; an
 entity with neither takes `"*"`. Between files listing the same id or tag, the higher `"priority"` wins (a whole
 number beside `format_version`, 0 unless written), then the file whose id sorts first, and the whole entry is
-replaced, not merged, so a pack can recolour another's lamp or switch it off with `[]`. LambDynamicLights' files are
+replaced, not merged, so a pack can recolor another's lamp or switch it off with `[]`. LambDynamicLights' files are
 asked last.
 
 ## Mistakes
@@ -126,9 +126,9 @@ and ids naming no block in this game are only counted.
 - Blocks are lit within about 48 to 64 blocks of the camera, at most 1,024, the nearest first, ranking below mods'
   own lights. Blocks side by side along x that share a point light are one strip, a light a row.
 - A solid block shut in on all six sides by solid blocks of its own 16-block section gets no light.
-- Lights stand in for the nearest 256 blocks' game light; farther ones show their colour over it, paler.
+- Lights stand in for the nearest 256 blocks' game light; farther ones show their color over it, paler.
 - Entities are lit within 64 blocks of the camera, at most 128, the nearest first; only the nearest four cast shadows.
-- Item frames, worn armour, display entities, and blocks aboard Sable's ships or Create's contraptions are not lit.
+- Item frames, worn armor, display entities, and blocks aboard Sable's ships or Create's contraptions are not lit.
 - Under a shader pack nothing is drawn unless the pack supports Luminel or `drawUnderShaderPacks` is on.
 
 Leave out lava and other blocks that fill caves: overlapping lights cost the most.

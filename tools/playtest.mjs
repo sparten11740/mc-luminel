@@ -14,7 +14,7 @@
 // started (with Blockpilot's release, or the jar --blockpilot-jar names) unless one answers, and quit at the end unless
 // --keep. --backend holds the backend's pick for the run (none is the negative control), --ship-shadows off holds
 // Sable ships' shadows off, --game-fog off draws the lights unfogged (game-fog's control), --surface-grid off reads
-// surfaces' colours off the picture alone (dim-wall's control), and --face-normals off keeps every normal as rebuilt
+// surfaces' colors off the picture alone (dim-wall's control), and --face-normals off keeps every normal as rebuilt
 // from the depth (hatching's control), and --half-res holds our renderer to shading at half the resolution or full
 // whatever the window's size (auto, as players have it, by default), and --moon-yield off keeps the sky's light whole
 // under the lights (wall-gradient's control). --renderer plays under
@@ -36,7 +36,7 @@ import { checkedIn, nodeProperties, nodes, ROOT, treeProperties } from "./nodes.
 import {
   clearRenderer, described, GRAPHICS, otherModsOn, prepareRenderer, rendererLeft, setupOn,
 } from "./renderers.mjs";
-import * as colours from "./playtest/colours.mjs";
+import * as colors from "./playtest/colors.mjs";
 import * as diagnostics from "./playtest/diagnostics.mjs";
 import * as hand from "./playtest/hand.mjs";
 import * as lightFiles from "./playtest/light-files.mjs";
@@ -60,7 +60,7 @@ import * as walls from "./playtest/walls.mjs";
  * player starts and luminel:status as it starts. A smoke check plays on every node; needs are named in {@link NEEDS};
  * one judging what a light adds over the moonlit pad against the pad without it plays with the moon's light whole.
  */
-const CHECKS = [start, packs, lights, shading, colours, ranking, walls, translucents, particles, hand, strips, standIns,
+const CHECKS = [start, packs, lights, shading, colors, ranking, walls, translucents, particles, hand, strips, standIns,
   lightFiles, ships, diagnostics].flatMap((topic) => topic.CHECKS);
 
 /** A need judged from luminel:status, skipping the check with why and what was seen where it is not met. */

@@ -18,7 +18,7 @@ import org.junit.jupiter.api.Test;
 
 /**
  * The texture a shader pack reads the lights from (docs/shader-packs.md), read back as the include reads it: words,
- * floats to the bit, the header, lights relative to the camera with linear colour and cones as cosines, at most 256,
+ * floats to the bit, the header, lights relative to the camera with linear color and cones as cosines, at most 256,
  * and each tile's lights, at most 32, so that every light reaching a position is found in its tile.
  */
 class ShaderPackLightsTest {
@@ -49,7 +49,7 @@ class ShaderPackLightsTest {
         assertEquals('N', pack.bytes.get(2));
         assertEquals('L', pack.bytes.get(3));
         assertEquals(ShaderPackLights.MAGIC, pack.word(0));
-        assertEquals(3, pack.word(1), "version 3, whose lights carry their second end's colour");
+        assertEquals(3, pack.word(1), "version 3, whose lights carry their second end's color");
         assertEquals(1, pack.word(2));
         assertEquals(32, pack.word(3));
         assertEquals(20, pack.word(4));
@@ -86,29 +86,29 @@ class ShaderPackLightsTest {
         assertBits(-7.5F, pack.floatAt(at + 6));
         assertBits(0.75F * LightBlocks.BRIGHTNESS, pack.floatAt(at + 7));
         assertBits(1F, pack.floatAt(at + 8));
-        assertEquals(0.2158605F, pack.floatAt(at + 9), 1e-6F, "the colour's green with the sRGB curve taken off");
+        assertEquals(0.2158605F, pack.floatAt(at + 9), 1e-6F, "the color's green with the sRGB curve taken off");
         assertBits(0F, pack.floatAt(at + 10));
         assertBits(0.5F, pack.floatAt(at + 11));
         assertBits(1F, pack.floatAt(at + 14));
         assertBits(-1F, pack.floatAt(at + 15));
         assertBits(-1F, pack.floatAt(at + 16));
         assertBits(1F, pack.floatAt(at + 17));
-        assertEquals(0.2158605F, pack.floatAt(at + 18), 1e-6F, "one colour, so its second end's is the same");
+        assertEquals(0.2158605F, pack.floatAt(at + 18), 1e-6F, "one color, so its second end's is the same");
         assertBits(0F, pack.floatAt(at + 19));
     }
 
     @Test
-    void aSegmentWhoseColourRunsCarriesItsSecondEndsLinearColourAfterItsCones() {
+    void aSegmentWhoseColorRunsCarriesItsSecondEndsLinearColorAfterItsCones() {
         Light running = new Light(CAMERA.x, CAMERA.y, CAMERA.z - 3, CAMERA.x + 4, CAMERA.y, CAMERA.z - 3, 0xFF0000,
             1F, 6F, new Vector3f(), 1F, DrawnLight.OPEN_CONE, DrawnLight.OPEN_CONE, 0x0080FF);
         Pack pack = write(List.of(running), 0);
         int at = pack.lightAt(0);
         assertBits(1F, pack.floatAt(at + 8));
         assertBits(0F, pack.floatAt(at + 10));
-        assertBits(0F, pack.floatAt(at + ShaderPackLights.LIGHT_END_COLOUR));
-        assertEquals(0.2158605F, pack.floatAt(at + ShaderPackLights.LIGHT_END_COLOUR + 1), 1e-6F,
+        assertBits(0F, pack.floatAt(at + ShaderPackLights.LIGHT_END_COLOR));
+        assertEquals(0.2158605F, pack.floatAt(at + ShaderPackLights.LIGHT_END_COLOR + 1), 1e-6F,
             "the second end's green, 0x80, with the sRGB curve taken off");
-        assertBits(1F, pack.floatAt(at + ShaderPackLights.LIGHT_END_COLOUR + 2));
+        assertBits(1F, pack.floatAt(at + ShaderPackLights.LIGHT_END_COLOR + 2));
         assertBits(-1F, pack.floatAt(at + 16));
     }
 
@@ -244,11 +244,11 @@ class ShaderPackLightsTest {
      */
     private static void assertFoundRound(Pack pack, int light, Random random) {
         int at = pack.lightAt(light);
-        Vector3f centre = new Vector3f(pack.floatAt(at), pack.floatAt(at + 1), pack.floatAt(at + 2));
+        Vector3f center = new Vector3f(pack.floatAt(at), pack.floatAt(at + 1), pack.floatAt(at + 2));
         float reach = pack.floatAt(at + 3);
         for (int tried = 0; tried < TRIES; tried++) {
             Vector3f position = new Vector3f((float) random.nextGaussian(), (float) random.nextGaussian(),
-                (float) random.nextGaussian()).normalize(reach * random.nextFloat() * 0.999F).add(centre);
+                (float) random.nextGaussian()).normalize(reach * random.nextFloat() * 0.999F).add(center);
             assertListed(pack, light, position);
         }
     }
@@ -383,15 +383,15 @@ class ShaderPackLightsTest {
 
     /**
      * A light as a backend is handed it, its facing zero when it faces every way, its cones open but a spot's, its
-     * colour at its second end the first's but where it runs.
+     * color at its second end the first's but where it runs.
      */
-    private record Light(double x1, double y1, double z1, double x2, double y2, double z2, int colour,
-        float intensity, float reach, Vector3f facing, float fade, float coneInner, float coneOuter, int endColour)
+    private record Light(double x1, double y1, double z1, double x2, double y2, double z2, int color,
+        float intensity, float reach, Vector3f facing, float fade, float coneInner, float coneOuter, int endColor)
         implements DrawnLight {
-        /** A light of one colour. */
-        Light(double x1, double y1, double z1, double x2, double y2, double z2, int colour, float intensity,
+        /** A light of one color. */
+        Light(double x1, double y1, double z1, double x2, double y2, double z2, int color, float intensity,
             float reach, Vector3f facing, float fade, float coneInner, float coneOuter) {
-            this(x1, y1, z1, x2, y2, z2, colour, intensity, reach, facing, fade, coneInner, coneOuter, colour);
+            this(x1, y1, z1, x2, y2, z2, color, intensity, reach, facing, fade, coneInner, coneOuter, color);
         }
 
         @Override

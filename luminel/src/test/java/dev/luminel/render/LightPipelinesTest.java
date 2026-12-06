@@ -101,7 +101,7 @@ class LightPipelinesTest {
     /**
      * The pass keeping pixels at half the resolution writes all four channels unblended, alpha holding each one's code,
      * into the half target's format, and is the one pipeline drawing there; the pass putting them together, one for
-     * every shader, and those filling in the pixels it leaves write the finished colour unblended into the main
+     * every shader, and those filling in the pixels it leaves write the finished color unblended into the main
      * target, its alpha left alone, the first writing the marks every pixel passing and the others tested against
      * them, writing none; the second pass's keeps its pixels alike and puts them together screened into the target,
      * against no marks; no other pipeline of the light shader tests depth.
@@ -123,8 +123,8 @@ class LightPipelinesTest {
                 assertTrue(LightPipelines.fillsHalf(fill) && !blended(fill) && !writesAlpha(fill)
                     && depthTest(fill).equals("greater, unwritten"), name);
                 //? if >=26.2 {
-                /*assertEquals(LightPipelines.HALF_FORMAT, colourTarget(kept).format(), kept.getLocation().toString());
-                assertEquals(LightPipelines.TARGET_FORMAT, colourTarget(fill).format(), name);
+                /*assertEquals(LightPipelines.HALF_FORMAT, colorTarget(kept).format(), kept.getLocation().toString());
+                assertEquals(LightPipelines.TARGET_FORMAT, colorTarget(fill).format(), name);
                 *///?}
             }
         }
@@ -133,7 +133,7 @@ class LightPipelinesTest {
             && !LightPipelines.keepsHalf(composite) && !blended(composite) && !writesAlpha(composite)
             && depthTest(composite).equals("every pixel, written"), name);
         //? if >=26.2
-        /*assertEquals(LightPipelines.TARGET_FORMAT, colourTarget(composite).format(), name);*/
+        /*assertEquals(LightPipelines.TARGET_FORMAT, colorTarget(composite).format(), name);*/
         assertTranslucentHalfWritesWhatItsTargetsHold();
         long keeping = LightPipelines.all().stream().filter(LightPipelines::keepsHalf).count();
         assertEquals((DepthGpu.Shading.values().length + 1 + 2 * SPLIT_SHADINGS.size())
@@ -216,19 +216,19 @@ class LightPipelinesTest {
                 && LightPipelines.samplers(composite).equals(Set.copyOf(ShaderContract.translucentCompositeSamplers()))
                 && blended(LightPipelines.translucents(reads)), name);
             //? if >=26.2 {
-            /*assertEquals(LightPipelines.HALF_FORMAT, colourTarget(kept).format(), kept.getLocation().toString());
-            assertEquals(LightPipelines.TARGET_FORMAT, colourTarget(composite).format(), name);
+            /*assertEquals(LightPipelines.HALF_FORMAT, colorTarget(kept).format(), kept.getLocation().toString());
+            assertEquals(LightPipelines.TARGET_FORMAT, colorTarget(composite).format(), name);
             *///?}
         }
     }
 
     /**
      * The first pass at full resolution is screened into the scene by the plain shader alone: the sky path and the
-     * stand-in shader write each pixel's finished colour, as the sky's light yielding and a stand-in's block's light
+     * stand-in shader write each pixel's finished color, as the sky's light yielding and a stand-in's block's light
      * taken out darken the scene, which no blend can; the sky path reads no second grid.
      */
     @Test
-    void theSkyPathAndTheStandInsWriteTheFinishedColour() {
+    void theSkyPathAndTheStandInsWriteTheFinishedColor() {
         for (DepthGpu.VolumeRead reads : DepthGpu.VolumeRead.values()) {
             for (DepthGpu.Shading shading : DepthGpu.Shading.values()) {
                 RenderPipeline whole = LightPipelines.firstPass(shading, reads);
@@ -244,7 +244,7 @@ class LightPipelinesTest {
         //? if <26.1 {
         return pipeline.getBlendFunction().isPresent();
         //?} else
-        /*return colourTarget(pipeline).blendFunction().isPresent();*/
+        /*return colorTarget(pipeline).blendFunction().isPresent();*/
     }
 
     /**
@@ -280,17 +280,17 @@ class LightPipelinesTest {
         //? if <26.1 {
         return pipeline.isWriteAlpha();
         //?} else
-        /*return colourTarget(pipeline).writeAlpha();*/
+        /*return colorTarget(pipeline).writeAlpha();*/
     }
     //? if >=26.1 && <26.3 {
 
-    /*private static ColorTargetState colourTarget(RenderPipeline pipeline) {
+    /*private static ColorTargetState colorTarget(RenderPipeline pipeline) {
         return pipeline.getColorTargetState();
     }
     *///?}
     //? if >=26.3 {
 
-    /*private static ColorTargetState colourTarget(RenderPipeline pipeline) {
+    /*private static ColorTargetState colorTarget(RenderPipeline pipeline) {
         return pipeline.getColorTargetStates().getFirst();
     }
     *///?}

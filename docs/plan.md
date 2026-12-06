@@ -50,8 +50,8 @@ Older versions (1.20.1) and Forge after 1.20.1 come when asked.
   their cones in the contract's texture from its version 2.
   A segment's colour may run from one end to the other (20 November 2026, asked for by the first consumer, whose
   strips were cut into four-block pieces of one colour each, a step showing on the wall at each cut):
-  `SegmentLight.colours(start, end)`, a place taking the colour of the stretch's point nearest it, mixed straight
-  between the ends, `colour(rgb)` setting both and `colour()` answering the first's for code reading one. Standing in,
+  `SegmentLight.colors(start, end)`, a place taking the colour of the stretch's point nearest it, mixed straight
+  between the ends, `color(rgb)` setting both and `color()` answering the first's for code reading one. Standing in,
   each place stands in at the strength of the colour there, so a chase's dark tail looks as a dark strip would; the
   brighter end ranks the light at the cap. Each end eases on its own, and both are part of the light's value, so a
   change at one end alone is never taken as no change. Two ends only: a rainbow is still cut into pieces, now each a
@@ -63,7 +63,7 @@ Older versions (1.20.1) and Forge after 1.20.1 come when asked.
   unit (`reachOfLevel(int)` converts), and `standingInFor(level)` (20 November 2026) is a light standing in at the
   reach of its blocks' level, the colour given at full brightness and dimmed by intensity, as standing in measures
   its strength by both. Values are immutable final classes built fluently
-  (`PointLight.at(x, y, z).colour(0xFFAA33).intensity(0.8F).reach(9)`), not records, so fields can be added later.
+  (`PointLight.at(x, y, z).color(0xFFAA33).intensity(0.8F).reach(9)`), not records, so fields can be added later.
 - **Groups tied to a level** (20 November 2026, asked for by the first consumer, which checked on every call that
   its block's level was the client's and cleared its groups itself as the player left): `owner.group(level)` makes a
   group whose lights belong to that level, typed `Object` as the API names nothing of the game's and compared by
@@ -559,7 +559,7 @@ Older versions (1.20.1) and Forge after 1.20.1 come when asked.
   failed to compile against it with no clue why (17 November 2026): a new public symbol in the kit raises it too.
   0.1.0-alpha.11 changes no API but how every light looks, the falloff and brightness the owner chose (section 5, 19
   November 2026), so that a jar of either look says which it is. 0.1.0-alpha.12 adds a segment's colour running
-  from one end to the other (`SegmentLight.colours`), standing in for blocks of a light level (`Light.standingInFor`)
+  from one end to the other (`SegmentLight.colors`), standing in for blocks of a light level (`Light.standingInFor`)
   and groups tied to a level (`LightOwner.group(Object)`, with `LightEngine.level()` on Luminel's side and the kit's
   `enterLevel` and `leaveLevel`): three additions the first consumer asked for and reviewed as one release, so one
   version (20 November 2026). 0.1.0-alpha.16 adds corners given from the camera (`LitQuads.cornerFromCamera`,
@@ -821,7 +821,7 @@ Older versions (1.20.1) and Forge after 1.20.1 come when asked.
 
   On white and wherever the gate leaves a light its own colour the gain is held to 1, so the night floor's pools and the
   dark stone room are lit as before (the form with a reach of 0.75 shot the floor within 5 of as landed), and the closed
-  room and the torches read within 2 of the open wall under every variant of the first round. The `grey-wall` play test
+  room and the torches read within 2 of the open wall under every variant of the first round. The `gray-wall` play test
   holds the strip on grey to at least +90 0.35 blocks over it (+108 to +109 on 1.21.1, 1.21.11 and 26.3 NeoForge, +43 as
   landed on 1.21.11); the `surface` check's lime wool rises +58 against the pad's +88 to +89 where it rose +50, still
   within its 70%, and black concrete +8 as before; `end` and `cove`, on white, read as before. It costs a nearest point
@@ -834,7 +834,7 @@ Older versions (1.20.1) and Forge after 1.20.1 come when asked.
   worked out for each pixel from its own surface, so right by a strip every texel of a textured face grew to the same
   colour and its texture went: in a dev client a consumer's red strip lying on a stone wall left the wall 0.73 of the
   stone's local contrast at the strip's own reach and 0.71 at a reach of 12, on 1.21.1 NeoForge. b is now the share of
-  white the face's own colour reaches, its palette entry (`luminelBlockColour`), as far as that colour is known
+  white the face's own colour reaches, its palette entry (`luminelBlockColor`), as far as that colour is known
   (`LuminelBlock.known`, read at any brightness, where `counts` still gives way to a bright picture) and the pixel reads
   as one of the face's texels, weighed by exp(-(a / (4 c + 0.1))^2), a the pixel's own share over the face's less 1 and
   c the face's contrast: a sheep on black carpet, in the carpet's cell, grows by its own. A face's texels grow alike and
@@ -850,7 +850,7 @@ Older versions (1.20.1) and Forge after 1.20.1 come when asked.
   still flattens a stone deck aboard one of Sable's ships, a moving Create contraption, a block entity drawn without the
   block's quads, a plant, and anything past 48 blocks. `stone-by-strip` keeps 1.01 to 1.03 of a stone block's contrast
   along a strip standing in, where main keeps 0.76 to 0.78, on 1.21.11 and 1.21.1 NeoForge, 26.3 Fabric and under
-  Sodium; every check played held, `grey-wall` at +70 to +71. The palette is now read for bright pixels too, two texels
+  Sodium; every check played held, `gray-wall` at +70 to +71. The palette is now read for bright pixels too, two texels
   once a pixel, and a texel's light passing 1 by a source sends a few more pixels between two strong lights through the
   stand-in shader's light-by-light path: 64 lights seen from 48 blocks up cost 2.21 and 2.23 ms against 2.14 and 2.15
   (main, fix, fix, main, on 1.21.11 NeoForge), about 0.075 ms not traced to a cause, and the strip room standing in read
@@ -1123,7 +1123,7 @@ Older versions (1.20.1) and Forge after 1.20.1 come when asked.
   shadows and 0.1 standing in, and the lag scene's four strips none past their spread (docs/checks.md).
 - **Lights of many colours** (17 November 2026, at the owner's request, every tree): screened into one another, six
   coloured strips left a closed room pastel. A consumer measured each wall at 0.55 to 0.84 of full saturation under
-  its own strip and 0.28 to 0.39 under all six; the hall of the `colours` check reads the same way. Three ways of
+  its own strip and 0.28 to 0.39 under all six; the hall of the `colors` check reads the same way. Three ways of
   combining a pixel's lights were played against screening that day, and the third stays:
 
   1. The colour of the sum of each light times its own brightest channel, the strongest light's mostly, at the
@@ -1148,7 +1148,7 @@ Older versions (1.20.1) and Forge after 1.20.1 come when asked.
   brighter than screened (0.45), but the west wall, where five strips meet at near full strength, 0.10 against 0.18;
   three warm lights of the `overlap` check read 241 237 231 against 230 214 203. Lights with a channel at nothing
   keep their colour whatever stacks (two magenta lights 249 59 253). Keeping the sum's hue there would mean scaling
-  the channels together, which is the second way's dip. The `colours` check holds the saturation (0.44 on average,
+  the channels together, which is the second way's dip. The `colors` check holds the saturation (0.44 on average,
   0.07 each), the band (2 blocks paler than 0.3; 2.5 played) and the saturation's change over a block (0.33; 0.26
   played, 0.43 the first way); `steady` holds that a light coming up beside another lowers no channel by more than 2,
   which the first two ways fail. Cost: three multiplies and two adds a light, two square roots and a division a
@@ -1324,7 +1324,7 @@ Older versions (1.20.1) and Forge after 1.20.1 come when asked.
   taking a light whole. So as far as a stand-in light's hue is the game's block light's (`luminelLikeGameLight`:
   wholly at `LUMINEL_BLOCK_LIGHT_HUE`, 1 0.9 0.7, and close by, not at all from 0.3 off it in any channel), the light
   is drawn, and what is left of its blocks' share recoloured, in the hue that share has at the pixel
-  (`luminelStandInGameHue`, `luminelStandInColour`): what the lamps added there, known from a share of 8 of 255 up,
+  (`luminelStandInGameHue`, `luminelStandInColor`): what the lamps added there, known from a share of 8 of 255 up,
   so the strip's light joins the moonlight as the lamps' did. The same strip then reads 182 168 158 a block off, 162
   146 144 two and 150 133 136 three, against 178 165 163, 166 149 148 and 154 136 138 by the game's light alone, red
   over blue 24, 18 and 14 against 15, 18 and 16; a light-blue strip (60C8FF) 106 161 216 and a red one 180 59 104 a
@@ -1424,9 +1424,9 @@ Older versions (1.20.1) and Forge after 1.20.1 come when asked.
   colour (by its brightest channel), and its second w, a cone's cosine no segment uses, the other end's bytes against
   that brightest channel, never coarser than the colour's own bytes, with two bits above them: one marking the colour
   as running, which makes the w 2 to 32 as a float, past any cosine and never a denormal a GPU might flush to 0, and
-  one saying which end is written (`LightBlocks.runningColours`, `luminelColourAlong`). The brighter end is the one
+  one saying which end is written (`LightBlocks.runningColors`, `luminelColorAlong`). The brighter end is the one
   written as the shader knows neither the light's intensity nor its fade apart from its colour, so the other end must
-  be kept against something not black. Every shader reads a light's colour at its place (`colourAt`), a light of one
+  be kept against something not black. Every shader reads a light's colour at its place (`colorAt`), a light of one
   colour costing a compare. The colour's w now carries the light's fade, in 255 steps, where it carried its strength
   (`LightBlocks.STAND_IN_FADE_STEPS`), and the shader takes the strength at a place from the colour there over that
   fade and the brightness lights are drawn at (`LUMINEL_BRIGHTNESS`, 0.6): the same at full fade as the strength was,
@@ -1606,20 +1606,20 @@ Older versions (1.20.1) and Forge after 1.20.1 come when asked.
   leaves of its quarter millisecond, half of it while both fill, told of chunks and of every block the level
   changes). The byte names an entry of a palette (`render.SurfacePalette`, a 256 by 6 RGBA8 texture): six colours, a
   face each, so a log's ends and a grass block's top are their own, each the mean of its quads' sprites as the game
-  draws them (`render.FaceColours`: a sprite's pixels read from its texture's file, weighted by their alpha, an
+  draws them (`render.FaceColors`: a sprite's pixels read from its texture's file, weighted by their alpha, an
   overlay laid over the quad under it by what it covers, tinted quads times the game's tint where the block stands,
   so grass and leaves are their biome's; the tint is asked once for each four by four columns, as the game blends
   every column's from the biomes round it, which is most of what a first reading costs),
   kept to six bits a channel, with the face's contrast in alpha (the
   deviation of its texels' brightest channels over their mean, in 15 steps up to 0.5). A state's colours are worked
-  out once (`render.SurfaceColours`, within the frame's budget, a section with a state still to come read again, and
+  out once (`render.SurfaceColors`, within the frame's budget, a section with a state still to come read again, and
   one taking longer than the frame has, but a tenth of a millisecond at least, cut short after a layer and read
   again),
   only for blocks one can run into, as a plant or a torch shares its cell with whoever stands in it, and forgotten
   when the game loads its models again; a state whose sprites come from no file takes its map colour. Past 255
   entries a face takes the nearest, and a full palette is cleared, the grid read again, at most every five minutes.
   The shader finds a pixel's block a thirty-second of a block behind its surface and reads two texels, the byte and
-  the entry's face (`luminelBlockColour`), as the pixel's first light is added, however bright the picture shows it
+  the entry's face (`luminelBlockColor`), as the pixel's first light is added, however bright the picture shows it
   (since 5 December, for the gain near a light; the colour gives way to the reading where its brightest channel shows
   from 0.4 to 0.6 of white). It then weighs the picture's reading against the block's colour (`luminelSurface`,
   `luminelPictureCounts`), both told
@@ -2203,7 +2203,7 @@ Older versions (1.20.1) and Forge after 1.20.1 come when asked.
   1.5 ms for 16,384 particles). Beside a light standing in for its blocks' game light, a particle's light from its
   lightmap still held those blocks' warm light, and added to it the red light clipped in red and went grey (smoke by
   a red strip over light blocks of level 12 read red share 0.35 where beside the strip lit plainly it reads 0.47), so
-  it takes their share out and recolours it as a surface does (`luminelStandInBase`, `luminelStandInColour`, in
+  it takes their share out and recolours it as a surface does (`luminelStandInBase`, `luminelStandInColor`, in
   `stand_in.glsl`, which both shaders import), the game's light without those blocks read at its block from the
   second grid (the first again while there is none), as the first light standing in among its lights is added, each
   such light shaded once for its own light and for what it replaces; a particle glowing by its own light keeps its
@@ -3382,7 +3382,7 @@ read such lights from data, and Bedrock gives blocks coloured point lights throu
 get lights from data too. The Java API is untouched; a hook for mods to list blocks in code can come later.
 
 - **Nothing by default.** Luminel lists no block. A player who has it because another mod needs it sees no change.
-  The jar carries a resource pack, "Luminel: coloured vanilla lights" (`resourcepacks/coloured_vanilla_lights`), which
+  The jar carries a resource pack, "Luminel: colored vanilla lights" (`resourcepacks/colored_vanilla_lights`), which
   each loader offers as a built-in pack, off until turned on: torches, lanterns, glowstone, sea lanterns, lit redstone
   lamps and copper bulbs, candles, froglights, end rods, fire, campfires, furnaces, amethyst, beacons, portals and a
   few more. Lava is left out: it fills caves, and only the nearest of it would be lit.

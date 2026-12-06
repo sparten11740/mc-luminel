@@ -15,11 +15,11 @@ vec2 luminelLightmapPlace(vec2 levels) {
     return clamp(levels / levelCount, vec2(0.5 / levelCount), vec2(15.5 / levelCount));
 }
 
-vec3 luminelLightmapColour(vec2 levels) {
+vec3 luminelLightmapColor(vec2 levels) {
     return texture(LightmapSampler, luminelLightmapPlace(levels)).rgb;
 }
 
-vec3 luminelSteadyLightmapColour(vec2 levels) {
+vec3 luminelSteadyLightmapColor(vec2 levels) {
     return texture(SteadyLightmapSampler, luminelLightmapPlace(levels)).rgb;
 }
 
@@ -34,7 +34,7 @@ uniform vec4 FogColor;
 uniform int FogShape;
 
 // The game's fog at a place counted from the camera along the world's axes, as 1.21.1's terrain shader works it out:
-// its colour, and how far it hides the place.
+// its color, and how far it hides the place.
 vec4 luminelFog(vec3 fromCamera) {
     float away = FogShape == 0 ? length(fromCamera) : max(length(fromCamera.xz), abs(fromCamera.y));
     float hidden = away < FogEnd ? smoothstep(FogStart, FogEnd, away) : 1.0;

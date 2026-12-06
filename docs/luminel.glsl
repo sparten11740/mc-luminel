@@ -1,15 +1,15 @@
 // Luminel's lights in a shader pack: the include of Luminel's shader-pack contract, version 3, described in Luminel's
 // docs/shader-packs.md.
 //
-// Licence: CC0 1.0 Universal (creativecommons.org/publicdomain/zero/1.0). To the extent possible under law, Luminel's
-// authors waive all copyright and related or neighbouring rights to this file, so that any shader pack may copy it
-// under whatever licence the pack has. CC0 is the working assumption while the choice of licence for this file is
+// License: CC0 1.0 Universal (creativecommons.org/publicdomain/zero/1.0). To the extent possible under law, Luminel's
+// authors waive all copyright and related or neighboring rights to this file, so that any shader pack may copy it
+// under whatever license the pack has. CC0 is the working assumption while the choice of license for this file is
 // still open; Luminel itself is Apache-2.0 or MIT.
 //
 // A pack names Luminel's texture in its shaders.properties,
 //     customTexture.luminelLights = luminel:lights
 // includes this file where it lights surfaces, and adds Luminel's light to its block light before multiplying by the
-// surface's colour:
+// surface's color:
 //     blockLight += luminelLight(playerPos, worldNormal) * MY_BLOCKLIGHT_SCALE;
 // playerPos is the surface's position relative to the camera in world axes and blocks, worldNormal its unit normal in
 // world axes. The light is linear RGB, Rec. 709 primaries; 1 is what a white light of intensity 1 gives a surface
@@ -17,14 +17,14 @@
 // Without Luminel it is 0; luminelPresent() says whether Luminel hands the pack its lights this frame. The texture
 // holds at most 256 lights, and a tile lists at most 32.
 //
-// Needs GLSL 3.30 or newer. The marked parts are Luminel's own lighting maths, copied from its renderer
+// Needs GLSL 3.30 or newer. The marked parts are Luminel's own lighting math, copied from its renderer
 // (assets/luminel/shaders/include/lighting.glsl) by tools/include.mjs: change them there, not here.
 
 uniform sampler2D luminelLights;
 
 // The header's first word, the bytes L, M, N, L from red to alpha; the contract version this file is written for; the
 // oldest it reads, as the layout only grows (version 1's lights have no cones); and the first whose lights carry
-// their second end's colour.
+// their second end's color.
 const uint LUMINEL_MAGIC = 0x4C4E4D4Cu;
 const uint LUMINEL_CONTRACT = 3u;
 const uint LUMINEL_OLDEST_CONTRACT = 1u;
@@ -46,19 +46,19 @@ const int LUMINEL_AT_COLUMNS = 8;
 const int LUMINEL_AT_ROWS = 9;
 const int LUMINEL_AT_GRID = 10;
 const int LUMINEL_AT_VIEW = 14;
-// A light's words from its first: one end, its reach, the other end, its intensity, its linear colour, its fade, its
+// A light's words from its first: one end, its reach, the other end, its intensity, its linear color, its fade, its
 // facing (zero facing every way), the cosines of a spot light's outer and inner half-angles (else LUMINEL_OPEN_CONE),
-// and its linear colour at the other end, which a segment's may run to from the first.
+// and its linear color at the other end, which a segment's may run to from the first.
 const int LUMINEL_LIGHT_FIRST = 0;
 const int LUMINEL_LIGHT_REACH = 3;
 const int LUMINEL_LIGHT_SECOND = 4;
 const int LUMINEL_LIGHT_INTENSITY = 7;
-const int LUMINEL_LIGHT_COLOUR = 8;
+const int LUMINEL_LIGHT_COLOR = 8;
 const int LUMINEL_LIGHT_FADE = 11;
 const int LUMINEL_LIGHT_FACING = 12;
 const int LUMINEL_LIGHT_OUTER_CONE = 15;
 const int LUMINEL_LIGHT_INNER_CONE = 16;
-const int LUMINEL_LIGHT_END_COLOUR = 17;
+const int LUMINEL_LIGHT_END_COLOR = 17;
 // Lights' numbers a tile packs into each of its words, a byte each.
 const int LUMINEL_NUMBERS_A_WORD = 4;
 // The most lights luminelLight tests a pixel, a tile's least ranked left out beyond it; a pack may define it lower
@@ -73,7 +73,7 @@ const float LUMINEL_NEAREST = 1e-4;
 // <shared with luminel.glsl>
 // How tightly light gathers about its source within its reach, against the distance squared as a share of the reach
 // squared: 0 leaves only the smooth window; 16 leaves 11% of the strength halfway to the reach, so a wall takes its
-// nearest light's colour rather than every light's in reach alike.
+// nearest light's color rather than every light's in reach alike.
 const float LUMINEL_DISTANCE_FALLOFF = 16.0;
 // How far behind a facing light a surface fades out, in blocks: the wall a strip lies on is lit, the room behind not.
 const float LUMINEL_BEHIND_FADE = 0.5;
@@ -146,11 +146,11 @@ float luminelStretchLambert(vec3 normal, vec3 toStart, vec3 along, float lengthS
     return higher > 0.0 ? sqrt(min(squared, 1.0)) : 0.0;
 }
 
-// The colour one light adds to a surface at a position with that normal, from the light's four vec4s, all in one space
+// The color one light adds to a surface at a position with that normal, from the light's four vec4s, all in one space
 // (view space in Luminel's renderer, world axes relative to the camera in a pack): its falloff from its stretch's
 // nearest point, times how squarely the surface faces the stretch and how much its facing lets through.
 // distanceSquared is given the squared distance to that nearest point, so it is found once a light.
-vec3 luminelShadeMeasured(vec3 position, vec3 normal, vec4 first, vec4 second, vec4 colour, vec4 facing,
+vec3 luminelShadeMeasured(vec3 position, vec3 normal, vec4 first, vec4 second, vec4 color, vec4 facing,
     out float distanceSquared) {
     vec3 toStart = first.xyz - position;
     vec3 along = second.xyz - first.xyz;
@@ -160,14 +160,14 @@ vec3 luminelShadeMeasured(vec3 position, vec3 normal, vec4 first, vec4 second, v
     float liftShare = clamp(1.0 + dot(normal, toLight) / LUMINEL_LIFT_BEHIND, 0.0, 1.0);
     vec3 lift = normal * (LUMINEL_FACING_LIFT * max(dot(normal, facing.xyz), 0.0) * liftShare);
     float lambert = luminelStretchLambert(normal, toStart + lift, along, lengthSquared);
-    return colour.rgb
+    return color.rgb
         * (lambert * luminelFalloff(distanceSquared, first.w) * luminelFacingShare(toLight, facing.xyz));
 }
 
 // luminelShadeMeasured for a shader that needs no distance.
-vec3 luminelShade(vec3 position, vec3 normal, vec4 first, vec4 second, vec4 colour, vec4 facing) {
+vec3 luminelShade(vec3 position, vec3 normal, vec4 first, vec4 second, vec4 color, vec4 facing) {
     float distanceSquared;
-    return luminelShadeMeasured(position, normal, first, second, colour, facing, distanceSquared);
+    return luminelShadeMeasured(position, normal, first, second, color, facing, distanceSquared);
 }
 
 // How much of a light its cone lets through to a position: all within the inner cone, fading smoothly to none at the
@@ -232,8 +232,8 @@ int luminelTile(vec3 playerPos) {
 
 // The light one of Luminel's lights, its words from `at`, gives a surface at a camera-relative position facing that
 // way, in world axes: nothing beyond its reach or outside its cone, read no further than needed. hasCones says the
-// lights carry their cones, as from version 2, and hasEnds their second end's colour, as from version 3: a segment
-// takes the colour of its point nearest the position, mixed straight between its ends'.
+// lights carry their cones, as from version 2, and hasEnds their second end's color, as from version 3: a segment
+// takes the color of its point nearest the position, mixed straight between its ends'.
 vec3 luminelLightAt(int at, bool hasCones, bool hasEnds, vec3 playerPos, vec3 worldNormal) {
     vec4 first = vec4(luminelVec3(at + LUMINEL_LIGHT_FIRST), luminelFloat(at + LUMINEL_LIGHT_REACH));
     vec4 second = vec4(luminelVec3(at + LUMINEL_LIGHT_SECOND), LUMINEL_OPEN_CONE);
@@ -251,11 +251,11 @@ vec3 luminelLightAt(int at, bool hasCones, bool hasEnds, vec3 playerPos, vec3 wo
         return vec3(0.0);
     }
     float strength = luminelFloat(at + LUMINEL_LIGHT_INTENSITY) * luminelFloat(at + LUMINEL_LIGHT_FADE) * cone;
-    vec3 linear = luminelVec3(at + LUMINEL_LIGHT_COLOUR);
+    vec3 linear = luminelVec3(at + LUMINEL_LIGHT_COLOR);
     vec3 along = second.xyz - first.xyz;
     float lengthSquared = dot(along, along);
     if (hasEnds && lengthSquared > 0.0) {
-        linear = mix(linear, luminelVec3(at + LUMINEL_LIGHT_END_COLOUR),
+        linear = mix(linear, luminelVec3(at + LUMINEL_LIGHT_END_COLOR),
             luminelAlongStretch(first.xyz - playerPos, along, lengthSquared));
     }
     return luminelShade(playerPos, worldNormal, first, second, vec4(linear * strength, 0.0), facing);

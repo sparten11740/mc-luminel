@@ -9,7 +9,7 @@ import net.minecraft.world.phys.shapes.VoxelShape;
 
 /**
  * How the game's light engine lets block light through blocks, for {@link LightWithout}: what a block gives off, how
- * much it dims light, whether the faces two neighbours turn to each other stop it, and whether the client holds a
+ * much it dims light, whether the faces two neighbors turn to each other stop it, and whether the client holds a
  * chunk's light yet.
  */
 public final class LightRules {
@@ -34,7 +34,7 @@ public final class LightRules {
         return state.canOcclude() && state.useShapeForLightOcclusion();
     }
 
-    /** Whether light passes from a block to its neighbour that way, by the faces the two turn to each other. */
+    /** Whether light passes from a block to its neighbor that way, by the faces the two turn to each other. */
     public static boolean passes(BlockState from, BlockState to, Direction way) {
         return !Shapes.faceShapeOccludes(face(from, way), face(to, way.getOpposite()));
     }

@@ -13,11 +13,11 @@
 
 // The lightmap read between its texels, as the game's terrain shader reads it for a corner of a face; both lightmaps
 // are read so.
-vec3 luminelLightmapColour(vec2 levels) {
+vec3 luminelLightmapColor(vec2 levels) {
     return texture(LightmapSampler, (levels + 0.5) / float(LUMINEL_LIGHT_LEVELS)).rgb;
 }
 
-vec3 luminelSteadyLightmapColour(vec2 levels) {
+vec3 luminelSteadyLightmapColor(vec2 levels) {
     return texture(SteadyLightmapSampler, (levels + 0.5) / float(LUMINEL_LIGHT_LEVELS)).rgb;
 }
 
@@ -27,7 +27,7 @@ vec3 luminelSteadyLightmapColour(vec2 levels) {
 #moj_import <minecraft:fog.glsl>
 
 // The game's fog at a place counted from the camera along the world's axes, as its terrain shader works it out: its
-// colour, and how far it hides the place.
+// color, and how far it hides the place.
 vec4 luminelFog(vec3 fromCamera) {
     return vec4(FogColor.rgb, FogColor.a * total_fog_value(fog_spherical_distance(fromCamera),
         fog_cylindrical_distance(fromCamera), FogEnvironmentalStart, FogEnvironmentalEnd, FogRenderDistanceStart,

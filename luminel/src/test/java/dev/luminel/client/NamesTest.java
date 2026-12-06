@@ -7,17 +7,17 @@ import org.junit.jupiter.api.Test;
 
 /**
  * The command's names read the same under any system language: under Turkish, which lowers I to a dotless i, a
- * colour named in capitals is still found.
+ * color named in capitals is still found.
  */
 class NamesTest {
     private static final Locale TURKISH = Locale.forLanguageTag("tr-TR");
 
     @Test
-    void aColourNamedInCapitalsIsFoundUnderTurkish() {
+    void aColorNamedInCapitalsIsFoundUnderTurkish() {
         Locale was = Locale.getDefault();
         try {
             Locale.setDefault(TURKISH);
-            assertEquals(0xFFFFFF, Colours.parse("WHITE"));
+            assertEquals(0xFFFFFF, Colors.parse("WHITE"));
         } finally {
             Locale.setDefault(was);
         }

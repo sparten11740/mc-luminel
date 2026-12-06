@@ -11,8 +11,8 @@ uniform float aspectRatio;
 in vec2 texcoord;
 
 /* RENDERTARGETS: 3 */
-layout(location = 0) out vec4 colour3;
+layout(location = 0) out vec4 color3;
 
 void main() {
-    colour3 = vec4(blur(colortex2, texcoord, vec2(1.0, 0.0), aspectRatio), 1.0);
+    color3 = vec4(blur(colortex2, texcoord, vec2(1.0, 0.0), aspectRatio), 1.0);
 }

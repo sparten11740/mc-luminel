@@ -12,7 +12,7 @@ final class LampLight {
 
     /** Each client tick of the lamp's block entity, on screen or not. */
     void tick(double x, double y, double z) {
-        light.set(List.of(PointLight.at(x, y, z).colour(0xFFAA33).reach(Light.reachOfLevel(14))));  // 0xRRGGBB, blocks
+        light.set(List.of(PointLight.at(x, y, z).color(0xFFAA33).reach(Light.reachOfLevel(14))));  // 0xRRGGBB, blocks
     }
 
     /** As the block entity is removed: the light fades out. */

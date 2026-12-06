@@ -32,8 +32,8 @@ class LightKeyTest {
 
     @Test
     void aSegmentEitherWayRoundKeysAlike() {
-        SegmentLight forward = SegmentLight.between(1, 64, 2, 6, 64, 2).colours(0xFF0000, 0x0000FF);
-        SegmentLight back = SegmentLight.between(6, 64, 2, 1, 64, 2).colours(0x0000FF, 0xFF0000);
+        SegmentLight forward = SegmentLight.between(1, 64, 2, 6, 64, 2).colors(0xFF0000, 0x0000FF);
+        SegmentLight back = SegmentLight.between(6, 64, 2, 1, 64, 2).colors(0x0000FF, 0xFF0000);
         assertEquals(LightKey.at(forward), LightKey.at(back));
         SegmentLight upward = SegmentLight.between(1, 64, 2, 1, 66, 2);
         assertEquals(LightKey.at(upward), LightKey.at(SegmentLight.between(1, 66, 2, 1, 64, 2)), "ordered by y");
@@ -65,7 +65,7 @@ class LightKeyTest {
         SpotLight spot = SpotLight.at(3.5, 70, 3.5);
         assertEquals(LightKey.at(spot), LightKey.at(spot.aim(1, 0, 0).cone(5, 10)), "a spot turning keeps its key");
         PointLight lamp = PointLight.at(0.5, 64.5, 0.5);
-        assertEquals(LightKey.at(lamp), LightKey.at(lamp.colour(0x123456).intensity(0.2F).reach(3)
+        assertEquals(LightKey.at(lamp), LightKey.at(lamp.color(0x123456).intensity(0.2F).reach(3)
             .standingInFor(7)));
     }
 

@@ -4,9 +4,9 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 
-/** The colours the command takes by name, and hex colours as {@code rrggbb}, as test lights are asked for. */
-public final class Colours {
-    /** The named colours, as 0xRRGGBB. */
+/** The colors the command takes by name, and hex colors as {@code rrggbb}, as test lights are asked for. */
+public final class Colors {
+    /** The named colors, as 0xRRGGBB. */
     private static final Map<String, Integer> NAMED = Map.ofEntries(
         Map.entry("red", 0xFF2020),
         Map.entry("orange", 0xFF8000),
@@ -19,7 +19,7 @@ public final class Colours {
         Map.entry("white", 0xFFFFFF),
         Map.entry("warm", 0xFFC880));
 
-    private Colours() {
+    private Colors() {
     }
 
     /** The names the command suggests. */
@@ -27,7 +27,7 @@ public final class Colours {
         return NAMED.keySet().stream().sorted().toList();
     }
 
-    /** The colour of that name or hex, or -1 when it is neither. */
+    /** The color of that name or hex, or -1 when it is neither. */
     public static int parse(String word) {
         Integer named = NAMED.get(word.toLowerCase(Locale.ROOT));
         if (named != null) {

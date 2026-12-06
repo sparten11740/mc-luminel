@@ -26,8 +26,8 @@ import org.junit.jupiter.api.Test;
 @Tag("startsApi")
 class PlaceKeyedSetTest {
     private static final SegmentLight STRIP = SegmentLight.between(4, 64.05, 0.5, 9, 64.05, 0.5)
-        .colours(0xFF3030, 0x3030FF).facing(0, 1, 0);
-    private static final PointLight LAMP = PointLight.at(0.5, 64.5, 0.5).colour(0xFFAA33);
+        .colors(0xFF3030, 0x3030FF).facing(0, 1, 0);
+    private static final PointLight LAMP = PointLight.at(0.5, 64.5, 0.5).color(0xFFAA33);
 
     /** The API's log as Java's own logging holds it, where no other logging takes the API's. */
     private static final Logger LOG = Logger.getLogger("luminel");
@@ -109,7 +109,7 @@ class PlaceKeyedSetTest {
         luminel.shownFor(from, LightKey.at(STRIP), 0.75F);
         from.setByPlace(List.of());
         SegmentLight fromOtherCorner = SegmentLight.between((5 + 4.1) - 0.1, 64.05, 0.5, (3 + 1.1) - 0.1, 64.05, 0.5)
-            .colours(0x3030FF, 0xFF3030).facing(0, 1, 0);
+            .colors(0x3030FF, 0xFF3030).facing(0, 1, 0);
         to.setByPlace(new ArrayList<>(List.of(fromOtherCorner)));
         assertTrue(to.continued(LightKey.at(fromOtherCorner)));
         assertEquals(0.75F, to.shownFor(LightKey.at(STRIP)), "the same light, at its fade");

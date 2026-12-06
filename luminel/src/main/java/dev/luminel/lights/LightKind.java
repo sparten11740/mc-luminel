@@ -30,8 +30,8 @@ public enum LightKind {
         }
 
         @Override
-        int endColour(Light light) {
-            return ((SegmentLight) light).endColour();
+        int endColor(Light light) {
+            return ((SegmentLight) light).endColor();
         }
     },
     SPOT(SpotLight.class) {
@@ -67,9 +67,9 @@ public enum LightKind {
     /** Writes the light's two ends into {@code ends}: x, y and z of the first, then of the second. */
     abstract void ends(Light light, double[] ends);
 
-    /** The light's colour at its second end, 0xRRGGBB: its one colour but for a segment's that runs. */
-    int endColour(Light light) {
-        return light.colour();
+    /** The light's color at its second end, 0xRRGGBB: its one color but for a segment's that runs. */
+    int endColor(Light light) {
+        return light.color();
     }
 
     /** The angle from its facing within which the light shines at full strength, in radians, for a drawn light. */

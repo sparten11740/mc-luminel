@@ -71,14 +71,14 @@ public final class LightRegistry implements LightEngine {
     private final DoubleSupplier partialTick;
     /** The level the client is in now, or null, which groups made for a level are compared with. */
     private final Supplier<?> level;
-    /** Lights of smooth groups on their way to a new colour or intensity, so a tick keyframes only these. */
+    /** Lights of smooth groups on their way to a new color or intensity, so a tick keyframes only these. */
     private final List<PlacedLight> easing = new ArrayList<>();
     /** The blocks the placed lights stand in for, and the lights left standing in for nothing until they rest. */
     private final StandInPlaces standIns = new StandInPlaces();
     private final Set<PlacedLight> restless = new LinkedHashSet<>();
     /**
      * Lights taken away while drawn that keep standing in for their blocks until their fade ends, so the blocks' game
-     * light returns as the colour fades rather than at once.
+     * light returns as the color fades rather than at once.
      */
     private final Set<PlacedLight> fadingOut = new LinkedHashSet<>();
     /** Lights taken away by key, waiting under their keys until taken, faded out or the level left; some no longer. */
@@ -364,7 +364,7 @@ public final class LightRegistry implements LightEngine {
         waiting.subList(kept, waiting.size()).clear();
     }
 
-    /** Gives a placed light a new value, noting it as easing if its colour or intensity is on its way. */
+    /** Gives a placed light a new value, noting it as easing if its color or intensity is on its way. */
     private void set(PlacedLight placed, Light light) {
         if (placed.set(light)) {
             easeOn(placed);
@@ -372,7 +372,7 @@ public final class LightRegistry implements LightEngine {
         standIn(placed);
     }
 
-    /** Notes a light as easing, for the ticks to keyframe until its colour and intensity are as set. */
+    /** Notes a light as easing, for the ticks to keyframe until its color and intensity are as set. */
     private void easeOn(PlacedLight placed) {
         if (!placed.easing) {
             placed.easing = true;

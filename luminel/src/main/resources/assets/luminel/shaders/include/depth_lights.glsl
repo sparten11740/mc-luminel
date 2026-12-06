@@ -1,9 +1,9 @@
 // The depth renderer's light shader, the same on every version. Each tree's fragment shader imports lighting.glsl,
 // light_inputs.glsl, depth_lights_inputs.glsl, occlusion.glsl, game_light_grid.glsl, stand_in.glsl and
-// game_light.glsl, defines luminelLightmapColour and luminelFog, declares inverseProjection and fragColor, then imports
+// game_light.glsl, defines luminelLightmapColor and luminelFog, declares inverseProjection and fragColor, then imports
 // light_blocks.glsl and this. MAX_LIGHTS is the room in the lights' block; LUMINEL_SHIP_SHADOWS with MAX_SHIP_SHADOWS
 // reads Sable's ships' shadows; STAND_IN, for a frame with a light standing in for its block's game light, writes the
-// finished colour unblended (see main), the sky's light yielding to the lights (skyYielded) where its game light grid
+// finished color unblended (see main), the sky's light yielding to the lights (skyYielded) where its game light grid
 // holds any; SKY_YIELD, the sky path, draws a frame with sky light in that grid and no light standing in as the
 // stand-in variant draws a pixel no light stands in at, unblended too, reading the first grid alone; TRANSLUCENT is the
 // second pass, over the translucent geometry drawn since the first, read with DepthBeforeSampler, and never comes with
@@ -16,7 +16,7 @@
 // than LUMINEL_SURFACE_ONCE_WITHIN, its quad's depth marking them in a depth of their own, then the per-light variant
 // the rest, short of the marks (render.DepthGpu.Pass).
 // HALF_LIGHT shades every other pixel of every other row into a target half the size, keeping the light each adds over
-// its surface's colour; HALF_COMPOSITE then gives a kept pixel its own light and every other pixel its picture with the
+// its surface's color; HALF_COMPOSITE then gives a kept pixel its own light and every other pixel its picture with the
 // light of the kept pixels round it that lie on its own surface, marking in the depth it writes a pixel where none
 // does, which HALF_FILL shades whole, apart, so the composite holds none of shade()'s registers. Both take a pixel's
 // normal as the full pass does (shadingNormal) and share light by a world axis only where the normal is taken wholly
@@ -29,7 +29,7 @@
 // A pixel's view-space position comes back from its depth; it tries the lights its tile and its depth's bin both hold
 // (luminelLightsAt), in the order of the lights' block, is let go if none reaches it, and otherwise rebuilds its normal
 // once, taking the world axis for it where it lies within the depth's noise of one. Each light takes on the surface's
-// colour, grows by the headroom the surface had filled and is screened into the lights before it, as the blend (ONE,
+// color, grows by the headroom the surface had filled and is screened into the lights before it, as the blend (ONE,
 // ONE_MINUS_SRC_COLOR) screens them into the scene; a light with shadows is first dimmed by its visibility volume.
 //
 // Veil rewrites 1.21.1's core shaders, so they and what they import keep to what its writer takes, as luminel-checks'
@@ -59,7 +59,7 @@ vec2 screenSize() {
 // How far the game's fog hides a pixel for no light to be worked out there.
 const float LUMINEL_FOGGED = 0.99;
 
-// What a pixel showed before the game's fog, given the fog's colour and how far it hides the pixel (luminelFog).
+// What a pixel showed before the game's fog, given the fog's color and how far it hides the pixel (luminelFog).
 vec3 unfogged(vec3 shown, vec4 fog) {
     return clamp((shown - fog.rgb * fog.a) / (1.0 - fog.a), 0.0, 1.0);
 }
@@ -79,7 +79,7 @@ struct Lit {
     vec3 steadyFromGrid;
     float near;
     float faceShade;
-    // The own colour of the pixel's block, read as its first light is added (blockOf).
+    // The own color of the pixel's block, read as its first light is added (blockOf).
     LuminelBlock block;
     // surfaceKey of the last light (below 0 before any) and luminelSurface for it, worked out again only as that
     // changes: lights crowding a pixel mostly hang in the same light.
@@ -94,10 +94,10 @@ struct Lit {
     // The lights so far, summed, and the sum of their fourth powers (luminelTogether).
     vec3 light;
     vec3 fourths;
-    // How far the colour of the surface the last light was shaded on follows the picture (luminelPictureShare).
+    // How far the color of the surface the last light was shaded on follows the picture (luminelPictureShare).
     float pictureShare;
 #ifdef HALF_LIGHT
-    // How far the colour of the surface last worked out follows the picture.
+    // How far the color of the surface last worked out follows the picture.
     float surfaceShare;
 #endif
 };
@@ -221,10 +221,10 @@ vec3 creaseNormal(vec3 position, mat2x3 stepsAcross, mat2x3 stepsUp, vec2 misses
     return normal;
 }
 
-// The normal of the surface at a pixel, its depth as the buffer holds it, from its neighbours' positions, each step on
+// The normal of the surface at a pixel, its depth as the buffer holds it, from its neighbors' positions, each step on
 // the side continuing its plane (luminelPlaneStep) within the bound a plane's depths keep there, which grows with its
 // slope, the smaller step either side across and up; on a crease of what blockFace says may be block faces both from
-// one face (creaseNormal, toWorld and reach as its). A neighbour off the screen is taken as the mirror of the one
+// one face (creaseNormal, toWorld and reach as its). A neighbor off the screen is taken as the mirror of the one
 // across from it, so the step to it is never nothing.
 vec3 normalAt(ivec2 pixel, float depth, vec3 position, mat3 toWorld, bool blockFace, float reach) {
     ivec2 last = ivec2(screenSize()) - 1;
@@ -266,7 +266,7 @@ vec3 normalAt(ivec2 pixel, float depth, vec3 position, mat3 toWorld, bool blockF
         creaseUp ? missesUp : vec2(0.0), toWorld, reach, bound);
 }
 
-// The normal a pixel is shaded by: rebuilt from its neighbours (normalAt), turned to the world axis nearest it where
+// The normal a pixel is shaded by: rebuilt from its neighbors (normalAt), turned to the world axis nearest it where
 // blockFace says it may lie on a block's face (luminelFaceNormal), unless the play tests keep every normal rebuilt;
 // facesAxis says whether the rebuilt one lies near enough that axis to be taken wholly for it.
 vec3 shadingNormal(ivec2 pixel, float depth, vec3 position, mat4 viewToWorld, bool blockFace, out bool facesAxis) {
@@ -279,7 +279,7 @@ vec3 shadingNormal(ivec2 pixel, float depth, vec3 position, mat4 viewToWorld, bo
     return normal;
 }
 
-// Whether a light of the lights' block can add anything, or standing in recolour anything, at a view-space position.
+// Whether a light of the lights' block can add anything, or standing in recolor anything, at a view-space position.
 bool reaches(int light, vec3 position) {
 #ifdef STAND_IN
     if (luminelStandsIn(Lights[light * 4 + 2])) {
@@ -318,10 +318,10 @@ bool pastReach(int light, Lit lit, out float distanceSquared) {
     return distanceSquared >= Lights[light * 4].w * Lights[light * 4].w;
 }
 
-// How much of each channel of its colour, colour at the pixel (colourAt), a light delivers to a pixel before the
-// surface's colour: its shading and cone, dimmed by its shadows and turned by glass, read only where it gives
+// How much of each channel of its color, color at the pixel (colorAt), a light delivers to a pixel before the
+// surface's color: its shading and cone, dimmed by its shadows and turned by glass, read only where it gives
 // something, and nothing past its reach; distanceSquared is given the squared distance to its stretch.
-vec3 delivery(int light, Lit lit, vec3 colour, out float distanceSquared) {
+vec3 delivery(int light, Lit lit, vec3 color, out float distanceSquared) {
     if (pastReach(light, lit, distanceSquared)) {
         return vec3(0.0);
     }
@@ -336,14 +336,14 @@ vec3 delivery(int light, Lit lit, vec3 colour, out float distanceSquared) {
     if (share <= 0.0) {
         return vec3(0.0);
     }
-    return share * seenPastBlocks(light, lit.volumePlace, lit.mayBeShadowed, colour * share);
+    return share * seenPastBlocks(light, lit.volumePlace, lit.mayBeShadowed, color * share);
 }
 
 #ifdef LUMINEL_STAND_IN
 // delivery for a light within reach of a pixel (pastReach gave distanceSquared, which this gives again), that also
 // gives what of white the light's volume lets reach the pixel (seenPastBlocks), read only where the light gives
-// something; -1 where it was not read. Read for white, not the light's colour: the volume's read takes a light fainter
-// than a byte for seen, and such a light may still recolour its blocks' share (reachStandIn).
+// something; -1 where it was not read. Read for white, not the light's color: the volume's read takes a light fainter
+// than a byte for seen, and such a light may still recolor its blocks' share (reachStandIn).
 vec3 deliverySeen(int light, Lit lit, inout float distanceSquared, out vec3 seen) {
     seen = vec3(-1.0);
     float share = luminelShadeInConeMeasured(lit.position, lit.normal, Lights[light * 4], Lights[light * 4 + 1],
@@ -357,15 +357,15 @@ vec3 deliverySeen(int light, Lit lit, inout float distanceSquared, out vec3 seen
 }
 #endif
 
-// The light a light delivers to a pixel before the surface's colour (delivery).
+// The light a light delivers to a pixel before the surface's color (delivery).
 vec3 delivered(int light, Lit lit, out float distanceSquared) {
-    vec3 colour = colourAt(light, lit.position).rgb;
-    return colour * delivery(light, lit, colour, distanceSquared);
+    vec3 color = colorAt(light, lit.position).rgb;
+    return color * delivery(light, lit, color, distanceSquared);
 }
 
 #ifdef HALF_LIGHT
-// How far a surface's colour follows the picture, judged as luminelSurface judges it, by the steady light: from 0, the
-// block's own colour alone as in dim light, to 1, the picture over the light it was drawn in channel by channel.
+// How far a surface's color follows the picture, judged as luminelSurface judges it, by the steady light: from 0, the
+// block's own color alone as in dim light, to 1, the picture over the light it was drawn in channel by channel.
 float luminelPictureShare(vec3 scene, vec3 steadyLight, float shading, LuminelBlock block) {
     vec4 judged = luminelJudgedLight(steadyLight, shading, luminelGlows(scene, steadyLight * shading));
     vec3 lightOn = judged.xyz;
@@ -379,29 +379,29 @@ float luminelPictureShare(vec3 scene, vec3 steadyLight, float shading, LuminelBl
 #endif
 
 #ifndef TRANSLUCENT
-// The own colour of the block of a pixel at a view-space position, showing scene: read as its first light is added.
+// The own color of the block of a pixel at a view-space position, showing scene: read as its first light is added.
 LuminelBlock blockOf(vec3 position, vec3 normal, vec3 scene) {
     mat4 viewToWorld = luminelViewToWorld();
-    return luminelBlockColour(position, normal, scene, viewToWorld, intBitsToFloat(Frame[6].xyz),
+    return luminelBlockColor(position, normal, scene, viewToWorld, intBitsToFloat(Frame[6].xyz),
         intBitsToFloat(Frame[7].xyz));
 }
 
-// What of a light's colour (w) its surface at a pixel depends on: the lightmap texel it hangs in and whether it is
+// What of a light's color (w) its surface at a pixel depends on: the lightmap texel it hangs in and whether it is
 // aboard a ship; nothing off a ship where the grid's light is the pixel's whole (luminelGameLightUnder).
-float surfaceKey(vec4 colour, Lit lit) {
-    int hangs = int(colour.w + 0.5) % LUMINEL_STANDS_IN;
+float surfaceKey(vec4 color, Lit lit) {
+    int hangs = int(color.w + 0.5) % LUMINEL_STANDS_IN;
     if (lit.near >= 1.0 && hangs < LUMINEL_ABOARD_SHIP) {
         return 0.0;
     }
     return float(hangs);
 }
 
-// Works out the surface a light hanging in its colour's light (w) shows on (luminelSurface), with luminelNearSource of
+// Works out the surface a light hanging in its color's light (w) shows on (luminelSurface), with luminelNearSource of
 // it and, at half the resolution, how far it follows the picture.
-void surfaceUnder(vec4 colour, inout Lit lit) {
-    lit.hangsIn = surfaceKey(colour, lit);
-    ivec2 texel = luminelGameLightTexel(colour);
-    bool aboard = luminelAboardShip(colour);
+void surfaceUnder(vec4 color, inout Lit lit) {
+    lit.hangsIn = surfaceKey(color, lit);
+    ivec2 texel = luminelGameLightTexel(color);
+    bool aboard = luminelAboardShip(color);
     vec4 gameLight = luminelGameLightUnder(lit.fromGrid, lit.near, lit.faceShade,
         texelFetch(LightmapSampler, texel, 0).rgb, aboard);
     vec3 steadyLight = luminelGameLightUnder(vec4(lit.steadyFromGrid, lit.fromGrid.a), lit.near, lit.faceShade,
@@ -413,14 +413,14 @@ void surfaceUnder(vec4 colour, inout Lit lit) {
 #endif
 }
 
-// What a light shows on a pixel's surface before it grows by the headroom the surface had filled: colour its colour
+// What a light shows on a pixel's surface before it grows by the headroom the surface had filled: color its color
 // vec4, one what it delivers at distanceSquared.
-vec3 onSurface(vec4 colour, vec3 one, float distanceSquared, inout Lit lit) {
-    if (surfaceKey(colour, lit) != lit.hangsIn) {
+vec3 onSurface(vec4 color, vec3 one, float distanceSquared, inout Lit lit) {
+    if (surfaceKey(color, lit) != lit.hangsIn) {
         if (lit.hangsIn < 0.0) {
             lit.block = blockOf(lit.position, lit.normal, lit.scene);
         }
-        surfaceUnder(colour, lit);
+        surfaceUnder(color, lit);
         lit.surfaceRedone = true;
     }
 #ifdef HALF_LIGHT
@@ -437,13 +437,13 @@ void addGrown(vec3 grown, inout Lit lit) {
     lit.fourths += squared * squared;
 }
 
-// Adds what a light gives a pixel's surface: colour its colour vec4, one what it delivers at distanceSquared.
-void screenIn(vec4 colour, vec3 one, float distanceSquared, inout Lit lit) {
+// Adds what a light gives a pixel's surface: color its color vec4, one what it delivers at distanceSquared.
+void screenIn(vec4 color, vec3 one, float distanceSquared, inout Lit lit) {
 #ifdef TRANSLUCENT
-    // The picture there is the surface over the lit floor behind it, so no surface colour is read from it.
+    // The picture there is the surface over the lit floor behind it, so no surface color is read from it.
     addGrown(min(one * LUMINEL_TRANSLUCENT_STRENGTH, vec3(1.0)), lit);
 #else
-    addGrown(luminelHeadroomBoost(onSurface(colour, one, distanceSquared, lit), lit.base, LUMINEL_HEADROOM_BOOST),
+    addGrown(luminelHeadroomBoost(onSurface(color, one, distanceSquared, lit), lit.base, LUMINEL_HEADROOM_BOOST),
         lit);
 #endif
 }
@@ -483,11 +483,11 @@ void sumShownOn(vec3 on, inout Shown shown) {
     shown.strongest = max(shown.strongest, on);
 }
 
-// Adds what a light shows on a pixel's surface to the sums: colour its colour vec4, one what it delivers at
+// Adds what a light shows on a pixel's surface to the sums: color its color vec4, one what it delivers at
 // distanceSquared; one delivering nothing shows nothing.
-void sumShown(vec4 colour, vec3 one, float distanceSquared, inout Lit lit, inout Shown shown) {
+void sumShown(vec4 color, vec3 one, float distanceSquared, inout Lit lit, inout Shown shown) {
     if (max(max(one.r, one.g), one.b) > 0.0) {
-        sumShownOn(onSurface(colour, one, distanceSquared, lit), shown);
+        sumShownOn(onSurface(color, one, distanceSquared, lit), shown);
     }
 }
 
@@ -555,7 +555,7 @@ vec3 luminelDisplayed(vec3 shown) {
 // A pixel's base, the sky's part of it (skyPart) yielding to the lights screened in (mixed) as an eye adapted to them
 // sees it: by luminance in the light the screen gives off, the sky keeps sky^2 / (sky^2 + added^2) of its light. The
 // guard: it yields no more than leaves the pixel's luma, the same weights on its encoded values, at least unlit's,
-// whatever the lights' colour: a share f lowers a channel by at most f skyPart, of which the lights give mixed back,
+// whatever the lights' color: a share f lowers a channel by at most f skyPart, of which the lights give mixed back,
 // against the mixed (1 - base) they add.
 vec3 skyYielded(vec3 base, vec3 skyPart, vec3 mixed) {
     vec3 withSky = luminelDisplayed(base);
@@ -592,9 +592,9 @@ vec3 onFirstSurface(vec3 one, float distanceSquared, inout Lit lit) {
 
 // What a light shows on a stand-in pixel's surface before it grows: on the surface worked out before the walk, or with
 // SURFACE_PER_LIGHT as onSurface gives it.
-vec3 onStandInSurface(vec4 colour, vec3 one, float distanceSquared, inout Lit lit) {
+vec3 onStandInSurface(vec4 color, vec3 one, float distanceSquared, inout Lit lit) {
 #ifdef SURFACE_PER_LIGHT
-    return onSurface(colour, one, distanceSquared, lit);
+    return onSurface(color, one, distanceSquared, lit);
 #else
     return onFirstSurface(one, distanceSquared, lit);
 #endif
@@ -619,11 +619,11 @@ struct StandIn {
 // Adds how far a light standing in reaches to the sums, by distance and cone alone, as the game's light is there
 // whatever stands between or faces, as far as it stands in, or where one fades as far as it has taken its blocks over,
 // its fade summed by that reach: distanceSquared its distance squared, seen its volume's read if delivery read it.
-void reachStandIn(int light, Lit lit, vec4 colour, float distanceSquared, vec3 seen, inout StandIn sum) {
+void reachStandIn(int light, Lit lit, vec4 color, float distanceSquared, vec3 seen, inout StandIn sum) {
 #ifdef STAND_IN_FADING
     float share = 1.0;
 #else
-    float share = luminelStandInShare(colour);
+    float share = luminelStandInShare(color);
 #endif
     float reached = luminelStandInReachedAt(lit.position, distanceSquared, Lights[light * 4], Lights[light * 4 + 1],
         share, Lights[light * 4 + 3]);
@@ -635,11 +635,11 @@ void reachStandIn(int light, Lit lit, vec4 colour, float distanceSquared, vec3 s
     }
     float provenance = luminelStandInProvenanceAt(distanceSquared, Lights[light * 4].w, luminelBrightest(seen));
 #ifdef STAND_IN_FADING
-    sum.faded += luminelStandInFade(colour) * reached * provenance;
+    sum.faded += luminelStandInFade(color) * reached * provenance;
     sum.weighed += reached * provenance;
-    reached *= luminelStandInTakenOver(colour);
+    reached *= luminelStandInTakenOver(color);
 #endif
-    luminelReachStandIn(sum.reach, colour, hueAt(light, luminelHue(colour.rgb), seen), reached, provenance);
+    luminelReachStandIn(sum.reach, color, hueAt(light, luminelHue(color.rgb), seen), reached, provenance);
 }
 
 // Whether a pixel lies on the face of a block a light standing in lies in (render.OwnBlocks): the block a face's step
@@ -655,56 +655,56 @@ bool onLightsOwnBlock(Lit lit, mat4 viewToWorld) {
         && luminelOwnBlock(thin, LUMINEL_OWN_BEHIND + luminelSideBehind(mat3(viewToWorld) * lit.normal));
 }
 
-// A light standing in at a pixel: its colour there at its strength as it stands in now (luminelStandInColour), or
-// where one fades faded in whole, in the hue luminelStandInColourAt gives as far as it has taken its blocks over.
-vec3 colourStandingIn(vec4 colour, vec4 gameHue) {
+// A light standing in at a pixel: its color there at its strength as it stands in now (luminelStandInColor), or
+// where one fades faded in whole, in the hue luminelStandInColorAt gives as far as it has taken its blocks over.
+vec3 colorStandingIn(vec4 color, vec4 gameHue) {
 #ifdef STAND_IN_FADING
-    return luminelStandInColourAt(luminelStandInWhole(colour), luminelStandInTakenOver(colour), gameHue);
+    return luminelStandInColorAt(luminelStandInWhole(color), luminelStandInTakenOver(color), gameHue);
 #else
-    return luminelStandInColour(colour, gameHue);
+    return luminelStandInColor(color, gameHue);
 #endif
 }
 
-// Shades a light once for a stand-in pixel's sums, one past its reach giving nothing: one standing in in its colour
-// there (colourStandingIn), adding its undimmed delivery to the direct sum and how far it reaches to the reach sums.
+// Shades a light once for a stand-in pixel's sums, one past its reach giving nothing: one standing in in its color
+// there (colorStandingIn), adding its undimmed delivery to the direct sum and how far it reaches to the reach sums.
 void sumStandIn(int light, inout Lit lit, inout StandIn sum) {
     float distanceSquared;
     if (!pastReach(light, lit, distanceSquared)) {
-        vec4 colour = colourAt(light, lit.position);
+        vec4 color = colorAt(light, lit.position);
         vec3 seen;
         vec3 delivers = deliverySeen(light, lit, distanceSquared, seen);
-        vec3 one = colour.rgb * delivers;
-        if (luminelStandsIn(colour)) {
+        vec3 one = color.rgb * delivers;
+        if (luminelStandsIn(color)) {
 #ifdef STAND_IN_FADING
-            sum.direct += luminelStandInUndimmed(colour) * delivers * luminelStandInTakenOver(colour);
+            sum.direct += luminelStandInUndimmed(color) * delivers * luminelStandInTakenOver(color);
 #else
-            sum.direct += luminelStandInUndimmed(colour) * delivers * luminelStandInShare(colour);
+            sum.direct += luminelStandInUndimmed(color) * delivers * luminelStandInShare(color);
 #endif
-            one = colourStandingIn(colour, sum.gameHue) * delivers;
-            reachStandIn(light, lit, colour, distanceSquared, seen, sum);
+            one = colorStandingIn(color, sum.gameHue) * delivers;
+            reachStandIn(light, lit, color, distanceSquared, seen, sum);
         }
         if (max(max(one.r, one.g), one.b) > 0.0) {
-            sumShownOn(onStandInSurface(colour, one, distanceSquared, lit), sum.shown);
+            sumShownOn(onStandInSurface(color, one, distanceSquared, lit), sum.shown);
         }
     }
 }
 
-// Adds a light to a stand-in pixel grown by its base, as the plain path does: one standing in in its colour there
-// (colourStandingIn), or nothing on a face of a block a light standing in lies in, or anywhere where only those not
+// Adds a light to a stand-in pixel grown by its base, as the plain path does: one standing in in its color there
+// (colorStandingIn), or nothing on a face of a block a light standing in lies in, or anywhere where only those not
 // standing in are added (plainOnly).
 void growStandIn(int light, inout Lit lit, StandIn sum, bool plainOnly, bool perLight) {
-    vec4 colour = colourAt(light, lit.position);
+    vec4 color = colorAt(light, lit.position);
     float distanceSquared = 0.0;
     vec3 one = vec3(0.0);
-    if (!luminelStandsIn(colour)) {
-        one = colour.rgb * delivery(light, lit, colour.rgb, distanceSquared);
+    if (!luminelStandsIn(color)) {
+        one = color.rgb * delivery(light, lit, color.rgb, distanceSquared);
     } else if (!sum.onLightsBlock && !plainOnly) {
-        one = colourStandingIn(colour, sum.gameHue) * delivery(light, lit, colour.rgb, distanceSquared);
+        one = colorStandingIn(color, sum.gameHue) * delivery(light, lit, color.rgb, distanceSquared);
     }
     if (max(max(one.r, one.g), one.b) > 0.0) {
         vec3 on;
         if (perLight) {
-            on = onStandInSurface(colour, one, distanceSquared, lit);
+            on = onStandInSurface(color, one, distanceSquared, lit);
         } else {
             on = onFirstSurface(one, distanceSquared, lit);
         }
@@ -815,10 +815,10 @@ vec3 standInWritten(Lit lit, StandIn sum, vec3 written, vec3 shown, float clear,
 void sumSkyLight(int light, inout Lit lit, inout Shown shown) {
     float distanceSquared;
     if (!pastReach(light, lit, distanceSquared)) {
-        vec4 colour = colourAt(light, lit.position);
+        vec4 color = colorAt(light, lit.position);
         vec3 seen;
         vec3 delivers = deliverySeen(light, lit, distanceSquared, seen);
-        sumShown(colour, colour.rgb * delivers, distanceSquared, lit, shown);
+        sumShown(color, color.rgb * delivers, distanceSquared, lit, shown);
     }
 }
 
@@ -844,7 +844,7 @@ void addSkyLights(inout Lit lit, out vec3 skyPart, LuminelLightWords lights, int
 #endif
 
 // A pixel as its lights leave it: what the pass writes there, the picture before them and, for HALF_LIGHT, its normal,
-// whether that is taken wholly for a world axis, how far its surface's colour follows the picture and whether it lies
+// whether that is taken wholly for a world axis, how far its surface's color follows the picture and whether it lies
 // on the face of a light's own block.
 struct Shaded {
     vec3 written;
@@ -1014,9 +1014,9 @@ const int LUMINEL_HALF_SHARE_SHIFT = 3;
 const int LUMINEL_HALF_SHARE_CODE = 1 << LUMINEL_HALF_SHARE_SHIFT;
 const int LUMINEL_HALF_OWN_BLOCK_CODE = 256;
 
-// The colour a pixel finishes with: what the pass writes, or for the lights screened in by the blend, what that gives;
+// The color a pixel finishes with: what the pass writes, or for the lights screened in by the blend, what that gives;
 // in the second pass, which reads no picture, its light alone, for the blend to screen in.
-vec3 finishedColour(Shaded shaded) {
+vec3 finishedColor(Shaded shaded) {
 #ifdef LUMINEL_STAND_IN
     return shaded.written;
 #else
@@ -1025,7 +1025,7 @@ vec3 finishedColour(Shaded shaded) {
 }
 
 // What the light a pixel adds is divided by to be kept at half the resolution, and multiplied by again at each pixel
-// taking it: its picture as far as its surface's colour follows the picture (luminelPictureShare).
+// taking it: its picture as far as its surface's color follows the picture (luminelPictureShare).
 vec3 luminelHalfShare(vec3 shown, float pictureShare) {
     return mix(vec3(1.0), max(shown, vec3(LUMINEL_HALF_LEAST_SHOWN)), pictureShare);
 }
@@ -1122,9 +1122,9 @@ vec3 halfShown(ivec2 pixel) {
 #endif
 }
 
-// The finished colour of a pixel kept at half the resolution, from its own texel, which holds its light as shaded; let
+// The finished color of a pixel kept at half the resolution, from its own texel, which holds its light as shaded; let
 // go where no light reached it.
-vec4 keptColour(ivec2 pixel, vec4 kept) {
+vec4 keptColor(ivec2 pixel, vec4 kept) {
     int code = int(kept.a + 0.5);
     if (code == 0) {
         discard;
@@ -1162,7 +1162,7 @@ bool keptCounts(ivec2 base, ivec2 odd, ivec2 keptSize, vec3 position, vec3 norma
 }
 #endif
 
-// A pixel's finished colour, or in the second pass the light screened into it: a kept pixel's from its own texel, any
+// A pixel's finished color, or in the second pass the light screened into it: a kept pixel's from its own texel, any
 // other's from the kept pixels round it on its own surface, each one's light shared out by its picture; its picture as
 // it is, left to the fill (fill), where none lies on its surface or one makes it shade whole (halfWeight); let go where
 // none adds, or in the second pass where nothing was drawn since the depth's copy.
@@ -1180,7 +1180,7 @@ vec4 composite(ivec2 pixel, out bool fill) {
     ivec2 base = pixel / 2;
     ivec2 odd = pixel - base * 2;
     if (all(equal(odd, ivec2(0)))) {
-        return keptColour(pixel, texelFetch(HalfLightSampler, base, 0));
+        return keptColor(pixel, texelFetch(HalfLightSampler, base, 0));
     }
     vec3 position = viewPosition(pixel, depth);
     mat4 viewToWorld = luminelViewToWorld();
@@ -1214,7 +1214,7 @@ vec4 composite(ivec2 pixel, out bool fill) {
         }
     }
     if (whole || weight <= 0.0) {
-        // Left as shown for the fill, which reads the scene again: the composite writes colour alone, so a particle's
+        // Left as shown for the fill, which reads the scene again: the composite writes color alone, so a particle's
         // alpha mark survives and the fill does not light it twice.
         fill = true;
         return vec4(shown, 1.0);
@@ -1240,13 +1240,13 @@ void main() {
 #endif
 #else
 #ifdef HALF_FILL
-    fragColor = vec4(finishedColour(shade(ivec2(gl_FragCoord.xy))), 1.0);
+    fragColor = vec4(finishedColor(shade(ivec2(gl_FragCoord.xy))), 1.0);
 #else
 #ifdef HALF_LIGHT
     Shaded shaded = shade(ivec2(gl_FragCoord.xy) * 2);
     int shareSteps = int(round(shaded.pictureShare * LUMINEL_HALF_SHARE_STEPS));
     float roundedShare = float(shareSteps) / LUMINEL_HALF_SHARE_STEPS;
-    vec3 light = (finishedColour(shaded) - shaded.shown) / luminelHalfShare(shaded.shown, roundedShare);
+    vec3 light = (finishedColor(shaded) - shaded.shown) / luminelHalfShare(shaded.shown, roundedShare);
     int axis = luminelAxisOf(mat3(luminelViewToWorld()) * shaded.normal, shaded.facesAxis);
     int ownBlock = 0;
     if (shaded.onLightsBlock) {

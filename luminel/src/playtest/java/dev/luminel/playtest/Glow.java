@@ -13,7 +13,7 @@ import dev.luminel.api.LitQuads;
 final class Glow {
     /** A square's side, in blocks. */
     private static final double SIDE = 2;
-    /** The glow's colour unless told, rrggbb, and how much shows while its light is not shown at all, from 0 to 1. */
+    /** The glow's color unless told, rrggbb, and how much shows while its light is not shown at all, from 0 to 1. */
     static final int RED = 0xFF2010;
     static final float STRENGTH = 0.35F;
     /** How far over each square the square above it lies, in blocks: nearer a camera looking down. */
@@ -29,10 +29,10 @@ final class Glow {
     private int squares;
     private Blend blend;
     private float strength;
-    /** Whether the squares stand upright, facing west and east, centred on the glow's place, not lying flat. */
+    /** Whether the squares stand upright, facing west and east, centered on the glow's place, not lying flat. */
     private boolean upright;
     private int rgb;
-    /** The colour, rrggbb, of a square above each, added before it as a mod adds its nearest first; or null. */
+    /** The color, rrggbb, of a square above each, added before it as a mod adds its nearest first; or null. */
     private Integer above;
 
     /** Which of a frame's quads the glow is drawn as. */
@@ -58,7 +58,7 @@ final class Glow {
 
     /**
      * Draws the glow from the next frame, giving way to that light: so many squares side by side, laid out in a square
-     * centred there, drawn as its look says, in a colour, with a square of another above each or not.
+     * centered there, drawn as its look says, in a color, with a square of another above each or not.
      */
     void show(double x, double y, double z, String light, int squares, Look look, int rgb, Integer above) {
         this.x = x;

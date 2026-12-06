@@ -20,7 +20,7 @@ import java.util.regex.Pattern;
 public final class LuminelApi {
     /** The API's version, the mod's major.minor, held to the build's by a test; private so no mod compiles it in. */
     private static final int MAJOR = 0;
-    private static final int MINOR = 1;
+    private static final int MINOR = 2;
     /** Through Java's own logging, as the API names nothing but Java, JOML and itself. */
     static final System.Logger LOG = System.getLogger("luminel");
     /** What a mod id is made of, as the loaders allow it. */
@@ -74,18 +74,6 @@ public final class LuminelApi {
         OwnCall call = new OwnCall(drawing);
         engine.afterLights(call);
         return new LitDrawing(call);
-    }
-
-    /**
-     * Has {@code drawing} called each frame once Luminel has laid its light on the picture, as
-     * {@link #drawAfterLights} does.
-     *
-     * @deprecated A drawing that throws is no longer called while {@link LightStatus#afterLights()} stays true, so its
-     *     glow is drawn nowhere: use {@link #drawAfterLights}, whose handle says whether it is called.
-     */
-    @Deprecated(since = "0.1.0-alpha.7", forRemoval = true)
-    public static void afterLights(Consumer<LitFrame> drawing) {
-        drawAfterLights(drawing);
     }
 
     /**

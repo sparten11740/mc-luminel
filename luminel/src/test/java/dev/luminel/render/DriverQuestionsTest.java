@@ -28,7 +28,7 @@ class DriverQuestionsTest {
     private static final Pattern METHOD = Pattern.compile("^    \\w[\\w<>\\[\\], .]*?\\b(\\w+)\\s*\\([^;]*$");
     /** For each class, the methods that may ask, and when they run. */
     private static final Map<String, Set<String>> MAY_ASK = Map.of(
-        // ready: once a moment; complete: as the main colour's id changes; depthLike: as the depth copy is remade;
+        // ready: once a moment; complete: as the main color's id changes; depthLike: as the depth copy is remade;
         // bindOverTranslucents: its check only as the overlay's ids change.
         "DepthLightRenderer.java", Set.of("ready", "complete", "depthLike", "bindOverTranslucents"),
         // As a shader loads, and blockIndices once a program.

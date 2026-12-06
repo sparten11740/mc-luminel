@@ -54,7 +54,7 @@ class LeasesTest {
         LightHandle strip = panel.add(PointLight.at(1, 2, 3));
         for (int tick = 0; tick < LEASE * 4; tick++) {
             registry.tick();
-            panel.set(List.of(PointLight.at(1, 2, 3).colour(0xFF0000 >> tick % 3 * 8)));
+            panel.set(List.of(PointLight.at(1, 2, 3).color(0xFF0000 >> tick % 3 * 8)));
         }
         assertFalse(strip.removed());
     }

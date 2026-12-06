@@ -1,6 +1,6 @@
 # MakeUp Ultra Fast 9.6, by javiergcim (github.com/javiergcim/MakeUp-Ultra-Fast), under the LGPL 3.0: Luminel's lights
 # on its block-light lines, as Luminel's shader-pack contract asks (docs/shader-packs.md). MakeUp lights every surface
-# as it is drawn, summing its light (realLight) before it multiplies the surface's colour and fogs it: opaque surfaces
+# as it is drawn, summing its light (realLight) before it multiplies the surface's color and fogs it: opaque surfaces
 # in the solid-blocks programs, water, glass and the other translucents in the water programs, each told the surface's
 # position relative to the camera and its normal by its vertex shader.
 pack MakeUp Ultra Fast
@@ -9,15 +9,15 @@ zip 406830 71319ea5d0ad114143ef1c334890e315dbf1eeb2318d6bc35f3e5021fb3c8ba8
 
 add shaders/luminel/makeup.glsl
 | // Luminel's lights in MakeUp Ultra Fast, added by Luminel for Shader Packs: Luminel's include, and its light in
-| // MakeUp's terms. MakeUp lights as the game does, multiplying the colours of the surfaces' textures, which are sRGB,
+| // MakeUp's terms. MakeUp lights as the game does, multiplying the colors of the surfaces' textures, which are sRGB,
 | // by light in the same terms, so Luminel's light, linear, is put on sRGB's curve first, as linear light on linear
-| // colours would show, and scaled to MakeUp's block light.
+| // colors would show, and scaled to MakeUp's block light.
 | #if !defined LUMINEL_PACK_LIGHT
 | #define LUMINEL_PACK_LIGHT
 |
 | #include "/luminel/luminel.glsl"
 |
-| // How strong a light of Luminel's is in MakeUp: its brightest block light (its candle colour at level 15, about three
+| // How strong a light of Luminel's is in MakeUp: its brightest block light (its candle color at level 15, about three
 | // times CANDLE_BASELIGHT), as white, so that a light of Luminel's lights the ground under it as a torch does.
 | const float LUMINEL_MAKEUP_SCALE = 0.65;
 |

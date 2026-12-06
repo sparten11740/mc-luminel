@@ -60,7 +60,7 @@ final class Group {
     private int ticksLeft;
     /** Whether solid blocks stop the group's lights, where the backend draws shadows ({@link LightGroup#shadows}). */
     boolean shadows;
-    /** Whether the group's lights' colour and intensity are eased between ticks ({@link LightGroup#smooth}). */
+    /** Whether the group's lights' color and intensity are eased between ticks ({@link LightGroup#smooth}). */
     boolean smooth;
     /** Whether lights taken away by key pass between it and the owner's groups sharing keys too. */
     boolean sharesKeys;

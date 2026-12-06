@@ -60,7 +60,7 @@ surrounding code does not share.
   results used unchecked.
 - **Client only:** nothing a dedicated server loads touches a client class; the NeoForge entry point stays
   `dist = Dist.CLIENT` and fabric.mod.json `"environment": "client"`; the boots prove it.
-- **Every node:** shared code means ten nodes. Behaviour a version tree implements agrees across its siblings
+- **Every node:** shared code means ten nodes. Behavior a version tree implements agrees across its siblings
   (`src/1.21.1`, `src/1.21.11`); a fix in one tree is checked in the others, and on both loaders.
 - **Cost:** the pass runs once a frame and only when lights are placed; nothing scans anything every tick without a
   bound; a performance claim is measured in game, never assumed.
@@ -109,7 +109,7 @@ surrounding code does not share.
 
 Lead with a one-line verdict: ready to commit, or not and why. Then list findings ranked by severity:
 
-1. **Blocking**: wrong behaviour, crashes, a node that does not build, a server that a jar breaks.
+1. **Blocking**: wrong behavior, crashes, a node that does not build, a server that a jar breaks.
 2. **Should fix**: open/closed, architecture, duplication, consistency and quality problems that will cost later.
 3. **Nits**: hygiene and small polish.
 
@@ -117,7 +117,7 @@ Each finding gives `path:line`, what is wrong, why it matters and the suggested 
 what was checked mechanically (build, audit, boots, repository checks, docs) and the result of each. If
 nothing is wrong in an area, say so in one line.
 
-Then say what the change still needs checked in game that the build cannot show (how light falls, its colour, what it
+Then say what the change still needs checked in game that the build cannot show (how light falls, its color, what it
 does at a wall, the frame cost, the lights under a shader pack), or that it needs none.
 
 If the change set splits naturally into several commits, suggest the split (one atomic commit per change, Conventional

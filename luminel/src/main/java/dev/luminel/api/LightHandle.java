@@ -12,7 +12,7 @@ public final class LightHandle {
     }
 
     /**
-     * Replaces the light, to move, recolour or dim it, drawn from the next frame, its colour and intensity eased over
+     * Replaces the light, to move, recolor or dim it, drawn from the next frame, its color and intensity eased over
      * the tick while its group is smooth ({@link LightGroup#smooth}). A removed handle does nothing.
      */
     public void set(Light light) {

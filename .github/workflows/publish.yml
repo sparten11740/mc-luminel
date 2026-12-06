@@ -9,7 +9,7 @@ on:
 permissions:
   contents: read
 
-# One upload at a time, never cancelled halfway.
+# One upload at a time, never canceled halfway.
 concurrency:
   group: publish
   cancel-in-progress: false

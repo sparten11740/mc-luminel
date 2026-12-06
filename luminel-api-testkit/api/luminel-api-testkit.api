@@ -1,7 +1,5 @@
-version 0.1.0-alpha.26
+version 0.2.0-alpha.1
 public final class dev.luminel.testkit.TestLuminel {
-  @Deprecated public static java.util.List<dev.luminel.testkit.TestLuminel$Corner> corners(dev.luminel.api.LitFrame);
-  @Deprecated public static java.util.List<dev.luminel.testkit.TestLuminel$Corner> overlayCorners(dev.luminel.api.LitFrame);
   public dev.luminel.testkit.TestLuminel dropAfterLights();
   public dev.luminel.testkit.TestLuminel enterLevel(java.lang.Object);
   public dev.luminel.testkit.TestLuminel leaveLevel();

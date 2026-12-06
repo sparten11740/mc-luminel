@@ -109,14 +109,6 @@ class AfterLightsTest {
     }
 
     @Test
-    @SuppressWarnings("removal")
-    void aDrawingHandedOverByTheOldCallIsCalledAsBefore() {
-        LuminelApi.afterLights(frame -> called.add("draws"));
-        registry.announce(new LitFrame(new Matrix4f(), 0, 0, 0, 0F));
-        assertEquals(List.of("draws"), called);
-    }
-
-    @Test
     void aQuadOneModLeavesShortTakesNoCornerOfTheNextMods() {
         LuminelApi.drawAfterLights(AfterLightsTest::cornerThenMistake);
         LuminelApi.drawAfterLights(frame -> frame.beforeTranslucents().corner(1, 0, 0, 0xFFFF0000));

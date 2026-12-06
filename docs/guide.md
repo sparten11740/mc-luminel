@@ -14,7 +14,7 @@ repositories {
 }
 
 dependencies {
-    compileOnly("dev.luminel:luminel-api:0.1.0-alpha.12")
+    compileOnly("dev.luminel:luminel-api:0.2.0-alpha.1")
 }
 ```
 
@@ -27,7 +27,7 @@ the client only:
 [[dependencies.mymod]]
 modId = "luminel"
 type = "optional"
-versionRange = "[0.1.0-alpha.12,0.2-alpha)"
+versionRange = "[0.2.0-alpha.1,0.3-alpha)"
 ordering = "NONE"
 side = "CLIENT"
 ```
@@ -35,12 +35,12 @@ side = "CLIENT"
 In `fabric.mod.json`:
 
 ```json
-"suggests": { "luminel": ">=0.1.0-alpha.12 <0.2.0-" },
-"breaks": { "luminel": ["<0.1.0-alpha.12", ">=0.2.0-"] }
+"suggests": { "luminel": ">=0.2.0-alpha.1 <0.3.0-" },
+"breaks": { "luminel": ["<0.2.0-alpha.1", ">=0.3.0-"] }
 ```
 
 Start the range at the version you compiled against: `LuminelApi.atLeast` can't tell alphas apart. End it before
-0.2, which may change the API. On NeoForge that bound is `0.2-alpha`, as `0.2.0-alpha.1` sorts before `0.2`. Fabric
+0.3, which may change the API. On NeoForge that bound is `0.3-alpha`, as `0.3.0-alpha.1` sorts before `0.3`. Fabric
 never enforces `suggests`, so `breaks` holds both bounds.
 
 Luminel's classes exist only where it is installed, so ask the loader first (`ModList.get().isLoaded("luminel")` or
@@ -49,7 +49,7 @@ Luminel's classes exist only where it is installed, so ask the loader first (`Mo
 ```java
 /** Whether this mod lights anything through Luminel. */
 final class LuminelCheck {
-    /** Luminel is installed and has the API this mod was built against, 0.1. */
+    /** Luminel is installed and has the API this mod was built against, 0.2. */
     static volatile boolean active;
 
     private LuminelCheck() {
@@ -57,7 +57,7 @@ final class LuminelCheck {
 
     /** Called once as the client starts, with whether the loader has the mod "luminel". */
     static void clientStarted(boolean installed) {
-        active = installed && LuminelApi.atLeast(0, 1);
+        active = installed && LuminelApi.atLeast(0, 2);
     }
 
     /** Lights belong to the client's own level, never to a copy of the world drawn elsewhere. */
@@ -79,7 +79,7 @@ final class LuminelLamp {
 
     /** Each client tick, on screen or not: a light in the middle of the block, standing in for its game light. */
     void tick(BlockPos pos) {
-        light.set(List.of(PointLight.at(pos.getX() + 0.5, pos.getY() + 0.5, pos.getZ() + 0.5).colour(0xFFAA33)
+        light.set(List.of(PointLight.at(pos.getX() + 0.5, pos.getY() + 0.5, pos.getZ() + 0.5).color(0xFFAA33)
             .standingInFor(14)));
     }
 
@@ -99,13 +99,13 @@ The block entity makes one at its first client tick where `LuminelCheck.lightsIn
 `tick(getBlockPos())` from its client ticker and `removed()` from `setRemoved()`.
 
 - Set lights every client tick, never from a renderer: the game skips renderers out of view, but their light still
-  falls in view. `set` renews the lease; Luminel eases colour and intensity between ticks, so animate from the tick.
+  falls in view. `set` renews the lease; Luminel eases color and intensity between ticks, so animate from the tick.
 - `set(List.of())` switches the lamp off. `Light.reachOfLevel(0)` throws, so check a level read from the block state.
-- Colour is `0xRRGGBB`, reach in blocks up to 32. Luminel draws a light at 60% of its colour, so several meet short of
-  white, and it fades fast: halfway to its reach it keeps about a tenth of its strength, so a wall takes the colour of
+- Color is `0xRRGGBB`, reach in blocks up to 32. Luminel draws a light at 60% of its color, so several meet short of
+  white, and it fades fast: halfway to its reach it keeps about a tenth of its strength, so a wall takes the color of
   the light nearest it. `standingInFor(14)` replaces the block's own game light of level 14, which would turn the
   light pale (section 9), and reaches as far; for a block that gives none, give `reach(...)` instead.
-- A light standing in takes its brightness from the level, so give it the lamp's full colour: one darkened to match a
+- A light standing in takes its brightness from the level, so give it the lamp's full color: one darkened to match a
   dim lamp is dimmed twice.
 
 ### Block entities you don't own
@@ -123,7 +123,7 @@ final class ForeignLamps {
     static void tick(BlockEntity lamp, int rgb) {
         BlockPos pos = lamp.getBlockPos();
         OWNER.groupFor(lamp, lamp.getLevel()).lease(10)
-            .set(List.of(PointLight.at(pos.getX() + 0.5, pos.getY() + 0.5, pos.getZ() + 0.5).colour(rgb).reach(8)));
+            .set(List.of(PointLight.at(pos.getX() + 0.5, pos.getY() + 0.5, pos.getZ() + 0.5).color(rgb).reach(8)));
     }
 
     /** As the block entity is removed: its light goes at once. */
@@ -164,8 +164,8 @@ final class LuminelStrip {
         strip = LuminelApi.owner("mymod").group(level).lease(20);
     }
 
-    /** One straight run: its ends, its colour at each end at full brightness, and its brightness from 0 to 1. */
-    record Run(double x1, double y1, double z1, double x2, double y2, double z2, int startColour, int endColour,
+    /** One straight run: its ends, its color at each end at full brightness, and its brightness from 0 to 1. */
+    record Run(double x1, double y1, double z1, double x2, double y2, double z2, int startColor, int endColor,
         float brightness) {
     }
 
@@ -174,7 +174,7 @@ final class LuminelStrip {
         List<Light> lights = new ArrayList<>(runs.size());
         for (Run run : runs) {
             lights.add(SegmentLight.between(run.x1(), run.y1(), run.z1(), run.x2(), run.y2(), run.z2())
-                .colours(run.startColour(), run.endColour()).intensity(run.brightness()).reach(REACH)
+                .colors(run.startColor(), run.endColor()).intensity(run.brightness()).reach(REACH)
                 .facing(nx, ny, nz));
         }
         strip.set(lights);
@@ -195,16 +195,16 @@ final class LuminelStrip {
 ![A corridor lit by orange and cyan strips](images/strips.jpg)
 *Four segment lights, each a quarter block out of its corner.*
 
-- A run's colour runs from its first end's to its second's, each place taking the colour of the run's point nearest
-  it; `colour(rgb)` gives a run one. Cut a rainbow or a chase into short runs, each with the colours at its own two
-  ends, and no step shows between them. Veil draws a run facing one way in its middle's colour.
+- A run's color runs from its first end's to its second's, each place taking the color of the run's point nearest
+  it; `color(rgb)` gives a run one. Cut a rainbow or a chase into short runs, each with the colors at its own two
+  ends, and no step shows between them. Veil draws a run facing one way in its middle's color.
 - `group(level)` ties the strip to its level, `getLevel()` of its block entity: leaving the level clears it, and a
   last tick from the old level lights nothing in the next.
-- Lights are matched by index: keep the order stable and one that moves or changes colour won't fade. Where lights
+- Lights are matched by index: keep the order stable and one that moves or changes color won't fade. Where lights
   come and go mid-list or pass between groups, keep them by key instead (below).
 - Put the line at or just over the surface; `facing` keeps light off what lies behind it. In a corner, face it along
   the sum of the two normals, a quarter block out that way.
-- Dim with `intensity`, not colour: the brightest are kept when there are too many.
+- Dim with `intensity`, not color: the brightest are kept when there are too many.
 - `group.smooth(false)` turns off the easing, for a chase or a strobe.
 - `group.add(light)` returns a handle to one light, dead once it is gone (`removed()`). Don't mix `add` and `set` in
   one group.
@@ -225,7 +225,7 @@ time: a key dropped at frame time and set at the next tick fades for the frames 
 final class LuminelRun {
     private final LightGroup run = LuminelApi.owner("mymod").group().lease(20).shareKeys(true);
 
-    /** One piece of the run: the block it lies on and its colour. */
+    /** One piece of the run: the block it lies on and its color. */
     record Piece(BlockPos pos, int rgb) {
     }
 
@@ -235,7 +235,7 @@ final class LuminelRun {
         for (Piece piece : pieces) {
             BlockPos pos = piece.pos();
             lights.put(pos.asLong(), SegmentLight.between(pos.getX(), pos.getY() + 0.05, pos.getZ() + 0.5,
-                pos.getX() + 1, pos.getY() + 0.05, pos.getZ() + 0.5).colour(piece.rgb()).facing(0, 1, 0)
+                pos.getX() + 1, pos.getY() + 0.05, pos.getZ() + 0.5).color(piece.rgb()).facing(0, 1, 0)
                 .standingInFor(10));
         }
         run.set(lights);
@@ -270,8 +270,8 @@ yours. In the run above, `run.setByPlace(lights)` takes a list in place of the m
 
 - A key is the light's kind, its point or both ends, and its facing, each to a 64th of a block. Two owners working a
   strip's ends out from different corners, or giving them the other way round, get the same key, and the light carries
-  on with each colour where it was. A spot keys by its place alone, so it may turn.
-- Colour, intensity, reach, a spot's cone and standing in belong to the light, not its key: change them freely.
+  on with each color where it was. A spot keys by its place alone, so it may turn.
+- Color, intensity, reach, a spot's cone and standing in belong to the light, not its key: change them freely.
 - A light that moves gets a new key each time, and fades out as a new one fades in. Key a moving light yourself or give
   it a handle; a group whose every light has moved each set for a second is logged once.
 - Two lights lying alike in one list both stay, told apart by their order, and the log says so once for the group, as
@@ -292,7 +292,7 @@ A `SpotLight` shines in a cone round its aim, full within the inner angle and go
 final class Flashlight implements PoseSource {
     /** The beam in the view's own coordinates: at the eyes, aimed along +z. */
     private static final List<Light> BEAM = List.of(SpotLight.at(0, 0, 0).aim(0, 0, 1).cone(12, 25)
-        .colour(0xFFF4E0).reach(24));
+        .color(0xFFF4E0).reach(24));
 
     private final LightGroup beam = LuminelApi.owner("mymod").group().priority(LightPriority.HIGH).lease(10);
 
@@ -351,7 +351,7 @@ from its `MovementBehaviour`'s `tick`, at `context.localPos`, with a pose from t
 ## 6. Flashes
 
 `group.flash(light, ticks)` lights a light for a moment, with nothing to remove, as a muzzle flash:
-`flash(PointLight.at(x, y, z).colour(0xFFC46B).reach(12), 2)`. It holds that many ticks, fades over three more and
+`flash(PointLight.at(x, y, z).color(0xFFC46B).reach(12), 2)`. It holds that many ticks, fades over three more and
 takes its group's pose, priority and shadows.
 
 ## 7. Your own fallback
@@ -361,7 +361,7 @@ and `handle.shown()` or `group.shown(index)` how strongly one is this frame, fro
 waits for its shadow, or for a kind the backend doesn't draw).
 
 Draw a fallback halo at `1 - shown()`: it shows past the cap and fades out as the light fades in. A glow you want
-always ignores `shown()`. Draw either over the light, never under it: Luminel reads each surface's colour from the
+always ignores `shown()`. Draw either over the light, never under it: Luminel reads each surface's color from the
 picture, so a glow already there makes the light flare. `drawAfterLights` calls you once the light is on the picture,
 after your renderers have run: they collect the halos and your drawing draws them:
 
@@ -388,7 +388,7 @@ final class LuminelHalos {
         return drawing == null || !drawing.called();
     }
 
-    /** A soft halo on the floor round a lamp: four strips, each at full colour by the lamp and gone at the edge. */
+    /** A soft halo on the floor round a lamp: four strips, each at full color by the lamp and gone at the edge. */
     static void floor(LitQuads quads, double x, double y, double z, int rgb, float strength) {
         if (!quads.room(4)) {
             return;
@@ -419,7 +419,7 @@ final class LuminelHalos {
   a surface shows.
 - `beforeTranslucents()` blend by their alpha; `additiveBeforeTranslucents()` only add light, for a glow over dark
   surfaces. Blend the fallback halo of a light that stands in: where it shows, the block's own game light is still on
-  the floor, and blending turns it the light's colour where adding washes it out towards white.
+  the floor, and blending turns it the light's color where adding washes it out towards white.
 - Both are drawn before water and glass, which tint them; as they write no depth, even glass farther back covers a
   glow hung in mid-air. `afterTranslucents()`, for a placement preview or a selection box, are drawn after them, so
   they show over water and glass. Before 0.1.0-alpha.24 the three were `quads()`, `additiveQuads()` and
@@ -445,12 +445,12 @@ is lit too, and so is anything drawn after water and glass that writes depth. Dr
 
 Every group casts shadows unless told otherwise: a full opaque block between a light and a surface keeps the light
 off it, with a soft edge. A light's own block never shadows it, so a light inside a lamp block lights the room round
-it. With Luminel's own renderer, light through stained glass or panes takes the glass's colour, and tinted glass
+it. With Luminel's own renderer, light through stained glass or panes takes the glass's color, and tinted glass
 stops it. Slabs, stairs and snow stop light by their shapes, and so do closed doors and trapdoors, though the game's
 own light passes them.
 
 ![A room lit magenta and cyan](images/room.jpg)
-*Each pillar's shadow from one light takes the other's colour.*
+*Each pillar's shadow from one light takes the other's color.*
 
 `group.shadows(false)` lets a group's light through walls, for many small lights moving fast. A new light waits for
 its shadow, a few frames for a long reach. Shadows end 48 blocks from the camera.
@@ -464,20 +464,20 @@ shader or pipelines.
 ![A pool and a stained-glass window at night](images/translucents.jpg)
 *A light sunk in a pool and one by a window, with `translucents` off (left) and on (right).*
 
-## 9. Coloured lamps that give off game light
+## 9. Colored lamps that give off game light
 
-A lamp block's own game light turns a coloured light over it pale, so section 2's lamp stands in for it with
+A lamp block's own game light turns a colored light over it pale, so section 2's lamp stands in for it with
 `standingInFor(level)`, at the reach of its block's light level. It stands in for the light-giving blocks it lies in
-or touches, in the picture only: light levels and mob spawning stay the game's. Their light takes the lamp's colour
-as far as the lamp's reach, so a room's far corners are lit dimly in its colour; at the reach of the block's level
+or touches, in the picture only: light levels and mob spawning stay the game's. Their light takes the lamp's color
+as far as the lamp's reach, so a room's far corners are lit dimly in its color; at the reach of the block's level
 that is all of it. Its own block's faces keep their glow. The block's light level sets how bright that light is and
-how far it spreads, so pass the light's full colour: `colour(0xFFAA33).standingInFor(7)` is a level-7 lamp in orange,
-and a colour darkened for level 7 is dimmed twice. A darker colour or lower intensity dims it further, as for a
-pulsing lamp. A run whose colour changes along it stands in by the colour of each part, so a chase's dark tail looks
-as a dark lamp would. What it lights takes its colour as under a real lamp: under a red one a diamond
+how far it spreads, so pass the light's full color: `color(0xFFAA33).standingInFor(7)` is a level-7 lamp in orange,
+and a color darkened for level 7 is dimmed twice. A darker color or lower intensity dims it further, as for a
+pulsing lamp. A run whose color changes along it stands in by the color of each part, so a chase's dark tail looks
+as a dark lamp would. What it lights takes its color as under a real lamp: under a red one a diamond
 sword goes dark. Art drawn full-bright, as glowing sign text or a screen, keeps its look where it shows brighter than
 a white block beside it, and holds still while the game's lamps flicker; dimmer art, and an item in a glow item frame,
-take the colour like any surface. A light that changes blocks more than once a second stands in for none until it
+take the color like any surface. A light that changes blocks more than once a second stands in for none until it
 settles. Only Luminel's own renderer stands lights in (`status().standIns()`), and not in posed groups, aboard ships
 or for flashes.
 
@@ -536,7 +536,7 @@ Three commands, a call and a line on the F3 screen say what Luminel made of your
 
 ## 13. A lamp without a block entity
 
-A block that needs only one fixed colour needs no Java: a file in your mod's assets,
+A block that needs only one fixed color needs no Java: a file in your mod's assets,
 `assets/mymod/luminel/lights/<name>.json`, gives it a light that stands in for its game light
 ([light-files.md](light-files.md)). The same file lights items, held or dropped, and entities.
 
@@ -564,7 +564,7 @@ class LuminelLampTest {
     void theLampLightsItsBlockUntilItStopsTicking() {
         LuminelLamp lamp = new LuminelLamp();
         lamp.tick(new BlockPos(4, 64, -2));
-        assertEquals(List.of(PointLight.at(4.5, 64.5, -1.5).colour(0xFFAA33).standingInFor(14)),
+        assertEquals(List.of(PointLight.at(4.5, 64.5, -1.5).color(0xFFAA33).standingInFor(14)),
             luminel.lights(mymod));
         assertEquals(1F, lamp.shown());
         luminel.tick(20);

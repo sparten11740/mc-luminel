@@ -313,7 +313,7 @@ class PixelLightsTest {
     private record World(double x1, double y1, double z1, double x2, double y2, double z2, float reach,
         Vector3f facing, float coneOuter, boolean standsIn) implements DrawnLight {
         @Override
-        public int colour() {
+        public int color() {
             return 0xFFFFFF;
         }
 

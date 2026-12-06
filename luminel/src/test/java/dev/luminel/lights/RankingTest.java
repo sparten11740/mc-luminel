@@ -104,31 +104,31 @@ class RankingTest {
     }
 
     @Test
-    void aDimColourAtFullIntensityRanksBelowWhite() {
-        owner.group().add(PointLight.at(-3, 0, 0).colour(0x202020));
-        owner.group().add(PointLight.at(3, 0, 0).colour(0xFFFFFF));
+    void aDimColorAtFullIntensityRanksBelowWhite() {
+        owner.group().add(PointLight.at(-3, 0, 0).color(0x202020));
+        owner.group().add(PointLight.at(3, 0, 0).color(0xFFFFFF));
         assertEquals(Set.of(3.0), xs(TestEngine.frame(registry, 1, 0F)));
     }
 
     @Test
-    void aSegmentWhoseColourRunsRanksByItsBrighterEnd() {
-        owner.group().add(SegmentLight.between(-3, 0, -1, -3, 0, 1).colours(0x202020, 0xFFFFFF));
-        owner.group().add(PointLight.at(3, 0, 0).colour(0xC0C0C0));
-        assertEquals(Set.of(-3.0), xs(TestEngine.frame(registry, 1, 0F)), "white at one end wins over light grey");
+    void aSegmentWhoseColorRunsRanksByItsBrighterEnd() {
+        owner.group().add(SegmentLight.between(-3, 0, -1, -3, 0, 1).colors(0x202020, 0xFFFFFF));
+        owner.group().add(PointLight.at(3, 0, 0).color(0xC0C0C0));
+        assertEquals(Set.of(-3.0), xs(TestEngine.frame(registry, 1, 0F)), "white at one end wins over light gray");
         LightRegistry darker = TestEngine.freshRegistry();
-        owner.group().add(SegmentLight.between(-3, 0, -1, -3, 0, 1).colours(0x202020, 0x808080));
-        owner.group().add(PointLight.at(3, 0, 0).colour(0xC0C0C0));
-        assertEquals(Set.of(3.0), xs(TestEngine.frame(darker, 1, 0F)), "mid grey at its brighter end loses");
+        owner.group().add(SegmentLight.between(-3, 0, -1, -3, 0, 1).colors(0x202020, 0x808080));
+        owner.group().add(PointLight.at(3, 0, 0).color(0xC0C0C0));
+        assertEquals(Set.of(3.0), xs(TestEngine.frame(darker, 1, 0F)), "mid gray at its brighter end loses");
     }
 
     @Test
-    void howBrightALightIsIsItsColoursLuminanceTimesItsIntensity() {
-        owner.group().add(PointLight.at(-3, 0, 0).colour(0xFFFFFF).intensity(0.25F));
-        owner.group().add(PointLight.at(3, 0, 0).colour(0x808080));
-        assertEquals(Set.of(3.0), xs(TestEngine.frame(registry, 1, 0F)), "mid grey at full intensity, 0.5, wins");
+    void howBrightALightIsIsItsColorsLuminanceTimesItsIntensity() {
+        owner.group().add(PointLight.at(-3, 0, 0).color(0xFFFFFF).intensity(0.25F));
+        owner.group().add(PointLight.at(3, 0, 0).color(0x808080));
+        assertEquals(Set.of(3.0), xs(TestEngine.frame(registry, 1, 0F)), "mid gray at full intensity, 0.5, wins");
         LightRegistry blue = TestEngine.freshRegistry();
-        owner.group().add(PointLight.at(-3, 0, 0).colour(0x0000FF));
-        owner.group().add(PointLight.at(3, 0, 0).colour(0xFFFFFF).intensity(0.25F));
+        owner.group().add(PointLight.at(-3, 0, 0).color(0x0000FF));
+        owner.group().add(PointLight.at(3, 0, 0).color(0xFFFFFF).intensity(0.25F));
         assertEquals(Set.of(3.0), xs(TestEngine.frame(blue, 1, 0F)), "white at a quarter wins over blue, 0.07");
     }
 

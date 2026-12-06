@@ -16,7 +16,7 @@ import org.junit.jupiter.api.Test;
  * a light placed in that frame outlasts the tick, and moving things' lights are placed again in the next level.
  */
 class LevelChangeTest {
-    private static final PointLight LAMP = PointLight.at(2, 64, 0).colour(0xFFB866).reach(8);
+    private static final PointLight LAMP = PointLight.at(2, 64, 0).color(0xFFB866).reach(8);
 
     @Test
     void theFirstFrameInTheNextLevelLeavesTheLastAndWhatItPlacesOutlastsTheTick() {

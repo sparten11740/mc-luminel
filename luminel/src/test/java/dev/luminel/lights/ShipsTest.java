@@ -165,7 +165,7 @@ class ShipsTest {
         assertEquals(PLOT_Y, inLevel.y2(), CLOSE);
         assertEquals(PLOT_Z, inLevel.z1(), CLOSE);
         assertEquals(1, inLevel.facingZ(), CLOSE, "its facing as given, not turned with the ship");
-        assertEquals(lights.get(0).colour(), inLevel.colour());
+        assertEquals(lights.get(0).color(), inLevel.color());
         assertSame(inLevel, lights.get(0).inLevel(), "the same object every frame");
     }
 }

@@ -90,15 +90,15 @@ public final class LuminelCommand<S> {
 
     /** The command's words and arguments, each running its part. */
     private LiteralArgumentBuilder<S> tree() {
-        SuggestionProvider<S> colours =
-            (context, builder) -> SharedSuggestionProvider.suggest(Colours.names(), builder);
+        SuggestionProvider<S> colors =
+            (context, builder) -> SharedSuggestionProvider.suggest(Colors.names(), builder);
         SuggestionProvider<S> backends = (context, builder) -> SharedSuggestionProvider.suggest(
             Stream.concat(Stream.of(ClientConfig.AUTO), client.selector().ids().stream()), builder);
         SuggestionProvider<S> owners = (context, builder) -> SharedSuggestionProvider.suggest(
             Inspection.owners(client.registry()).stream().map(Inspection.OwnerRow::owner), builder);
         return literal(Luminel.MOD_ID)
             .then(literal("light")
-                .then(argument("colour", StringArgumentType.word()).suggests(colours)
+                .then(argument("color", StringArgumentType.word()).suggests(colors)
                     .executes(context -> light(context, DEFAULT_REACH, DEFAULT_INTENSITY))
                     .then(argument("reach", FloatArgumentType.floatArg(0.1F, Light.MAX_REACH))
                         .executes(context -> light(context, FloatArgumentType.getFloat(context, "reach"),
@@ -107,7 +107,7 @@ public final class LuminelCommand<S> {
                             .executes(context -> light(context, FloatArgumentType.getFloat(context, "reach"),
                                 FloatArgumentType.getFloat(context, "intensity")))))))
             .then(literal("segment")
-                .then(argument("colour", StringArgumentType.word()).suggests(colours)
+                .then(argument("color", StringArgumentType.word()).suggests(colors)
                     .executes(context -> segment(context, DEFAULT_LENGTH, DEFAULT_REACH))
                     .then(argument("length", FloatArgumentType.floatArg(0.5F, LONGEST_SEGMENT))
                         .executes(context -> segment(context, FloatArgumentType.getFloat(context, "length"),
@@ -162,30 +162,30 @@ public final class LuminelCommand<S> {
     }
 
     private int light(CommandContext<S> context, float reach, float intensity) {
-        String word = StringArgumentType.getString(context, "colour");
-        int rgb = colour(context, word);
+        String word = StringArgumentType.getString(context, "color");
+        int rgb = color(context, word);
         if (rgb < 0) {
             return 0;
         }
         Vec3 at = lookedAt(OFF_FACE);
-        testLights.add(List.of(PointLight.at(at.x, at.y, at.z).colour(rgb).reach(reach).intensity(intensity)));
+        testLights.add(List.of(PointLight.at(at.x, at.y, at.z).color(rgb).reach(reach).intensity(intensity)));
         feedback.success(context.getSource(), Component.literal(String.format(Locale.ROOT,
             "Light %s, reach %.1f, at %.1f %.1f %.1f", word, reach, at.x, at.y, at.z)));
         return 1;
     }
 
-    /** Places a segment light centred where the player looks, lying on the face looked at and facing out of it. */
+    /** Places a segment light centered where the player looks, lying on the face looked at and facing out of it. */
     private int segment(CommandContext<S> context, float length, float reach) {
-        String word = StringArgumentType.getString(context, "colour");
-        int rgb = colour(context, word);
+        String word = StringArgumentType.getString(context, "color");
+        int rgb = color(context, word);
         if (rgb < 0) {
             return 0;
         }
-        Vec3 centre = lookedAt(SEGMENT_OFF_FACE);
+        Vec3 center = lookedAt(SEGMENT_OFF_FACE);
         Direction face = faceLookedAt();
         Vec3 half = alongFace(face).scale(length / 2.0);
-        SegmentLight segment = SegmentLight.between(centre.x - half.x, centre.y - half.y, centre.z - half.z,
-            centre.x + half.x, centre.y + half.y, centre.z + half.z).colour(rgb).reach(reach);
+        SegmentLight segment = SegmentLight.between(center.x - half.x, center.y - half.y, center.z - half.z,
+            center.x + half.x, center.y + half.y, center.z + half.z).color(rgb).reach(reach);
         testLights.add(List.of(face == null ? segment
             : segment.facing(face.getStepX(), face.getStepY(), face.getStepZ())));
         feedback.success(context.getSource(), Component.literal(String.format(Locale.ROOT,
@@ -194,12 +194,12 @@ public final class LuminelCommand<S> {
         return 1;
     }
 
-    /** The colour of that word, or -1, the player told so, when it names none. */
-    private int colour(CommandContext<S> context, String word) {
-        int rgb = Colours.parse(word);
+    /** The color of that word, or -1, the player told so, when it names none. */
+    private int color(CommandContext<S> context, String word) {
+        int rgb = Colors.parse(word);
         if (rgb < 0) {
-            feedback.failure(context.getSource(), Component.literal("No colour called " + word + ": a name ("
-                + String.join(", ", Colours.names()) + ") or rrggbb"));
+            feedback.failure(context.getSource(), Component.literal("No color called " + word + ": a name ("
+                + String.join(", ", Colors.names()) + ") or rrggbb"));
         }
         return rgb;
     }

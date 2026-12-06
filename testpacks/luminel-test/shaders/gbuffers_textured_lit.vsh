@@ -1,6 +1,6 @@
 #version 330 compatibility
 // Everything the game lights by its lightmap (terrain, entities, block entities, the hand, water, particles): texture,
-// colour, lightmap coordinates, and the position and normal Luminel's light needs, relative to the camera in world
+// color, lightmap coordinates, and the position and normal Luminel's light needs, relative to the camera in world
 // axes.
 
 uniform mat4 gbufferModelViewInverse;

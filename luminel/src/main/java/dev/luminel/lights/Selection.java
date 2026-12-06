@@ -16,27 +16,27 @@ import java.util.function.Predicate;
  * Each frame's choice of the lights a backend draws. Lights beyond the view distance plus their reach are left out;
  * the rest are ranked those in {@link Sight} first, then by group priority, then by what each adds to the picture
  * (luminance times intensity times reach squared over square distance, by the light as set rather than as eased),
- * those drawn last frame favoured so lights near the cap do not trade places. A light of a kind the backend does not
+ * those drawn last frame favored so lights near the cap do not trade places. A light of a kind the backend does not
  * draw is never chosen, and is dropped at once when the backend changes, so a mod reading the status draws its
  * fallback for it.
  *
  * <p>Lights fade in and out over {@link #FADE_TICKS}, and a newly chosen one takes a place only once one is free, so
  * the backend never draws more than it takes and no light pops in or out; only a flash starts at full strength. A light
  * placed lying just as one taken away and still drawn takes over its place and fade, and in a smooth group eases from
- * its colour and intensity as a set would, so the two are drawn as one.
+ * its color and intensity as a set would, so the two are drawn as one.
  */
 final class Selection {
     /** Ticks a light takes to fade fully in or out. */
     static final float FADE_TICKS = 3F;
     /** How many times more a light drawn last frame counts in the ranking than one that was not. */
-    private static final double DRAWN_FAVOUR = 1.5;
+    private static final double DRAWN_FAVOR = 1.5;
     /** The least square distance the ranking divides by, in square blocks, so a light at the camera ranks finitely. */
     private static final double NEAREST_SQUARED = 1;
-    /** How much each channel of a colour counts towards how bright it looks, as Rec. 709 weighs them. */
+    /** How much each channel of a color counts towards how bright it looks, as Rec. 709 weighs them. */
     private static final double RED_LUMINANCE = 0.2126;
     private static final double GREEN_LUMINANCE = 0.7152;
     private static final double BLUE_LUMINANCE = 0.0722;
-    /** A channel's brightest value in a 0xRRGGBB colour, and the bits of one channel. */
+    /** A channel's brightest value in a 0xRRGGBB color, and the bits of one channel. */
     private static final double CHANNEL_MAX = 255;
     private static final int CHANNEL_BITS = 0xFF;
     /** The lights drawn, the most faded in first, as the faintest give up their places first. */
@@ -52,7 +52,7 @@ final class Selection {
     private final Map<PlacedLight.Lying, Integer> takenAway = new HashMap<>();
     /** The ships whose plots lights may be given in, which place them aboard. */
     private final Ships ships;
-    /** Told of a light taking over another's place whose colour or intensity is on its way, to be keyframed. */
+    /** Told of a light taking over another's place whose color or intensity is on its way, to be keyframed. */
     private final Consumer<PlacedLight> easing;
 
     Selection(Ships ships, Consumer<PlacedLight> easing) {
@@ -134,15 +134,15 @@ final class Selection {
             return;
         }
         light.look(view);
-        double favour = light.drawn ? DRAWN_FAVOUR : 1;
-        light.contribution = Math.max(luminance(set.colour()), luminance(LightKind.of(set).endColour(set)))
+        double favor = light.drawn ? DRAWN_FAVOR : 1;
+        light.contribution = Math.max(luminance(set.color()), luminance(LightKind.of(set).endColor(set)))
             * set.intensity() * set.reach() * set.reach()
-            / Math.max(light.distanceSquared, NEAREST_SQUARED) * favour;
+            / Math.max(light.distanceSquared, NEAREST_SQUARED) * favor;
         light.gathered = candidates.size();
         candidates.add(light);
     }
 
-    /** How bright a colour, 0xRRGGBB as it looks on a block, looks: from 0 for black to 1 for white. */
+    /** How bright a color, 0xRRGGBB as it looks on a block, looks: from 0 for black to 1 for white. */
     static double luminance(int rgb) {
         return (RED_LUMINANCE * (rgb >> 16 & CHANNEL_BITS) + GREEN_LUMINANCE * (rgb >> 8 & CHANNEL_BITS)
             + BLUE_LUMINANCE * (rgb & CHANNEL_BITS)) / CHANNEL_MAX;
@@ -166,7 +166,7 @@ final class Selection {
 
     /**
      * Has each chosen light not drawn yet that lies just as a drawn light taken away ({@link PlacedLight#lying}) take
-     * over that one's place, fade and showing, and its colour and intensity to ease from, the one taken away dropped at
+     * over that one's place, fade and showing, and its color and intensity to ease from, the one taken away dropped at
      * once.
      */
     private void takeOver(List<PlacedLight> best, float partialTick) {
@@ -192,7 +192,7 @@ final class Selection {
         }
     }
 
-    /** Has a light that took over another's place ease from that one's colour and intensity, if its group eases. */
+    /** Has a light that took over another's place ease from that one's color and intensity, if its group eases. */
     private void easeOn(PlacedLight light, PlacedLight gone, float partialTick) {
         if (light.easeOnFrom(gone, partialTick)) {
             easing.accept(light);

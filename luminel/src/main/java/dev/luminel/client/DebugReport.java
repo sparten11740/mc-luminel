@@ -71,13 +71,13 @@ public final class DebugReport {
             client.drawnLights(), client.registry().count(), summary == null ? "" : ", " + summary);
     }
 
-    /** A light's line: whose it is, what and where, whether it was drawn or why not, and its place key, coloured. */
+    /** A light's line: whose it is, what and where, whether it was drawn or why not, and its place key, colored. */
     private static MutableComponent lightLine(LuminelClient client, Inspection.LightRow row) {
         DrawnLight light = row.light();
-        String colours = String.format(Locale.ROOT, "%06x", light.colour())
-            + (light.coloursRun() ? String.format(Locale.ROOT, " to %06x", light.endColour()) : "");
+        String colors = String.format(Locale.ROOT, "%06x", light.color())
+            + (light.colorsRun() ? String.format(Locale.ROOT, " to %06x", light.endColor()) : "");
         String text = String.format(Locale.ROOT, "%s #%d %s %s, %s, reach %.1f, %.1f away, place %s: %s", row.owner(),
-            row.group(), row.kind(), where(light), colours, light.reach(), row.distance(), row.place(),
+            row.group(), row.kind(), where(light), colors, light.reach(), row.distance(), row.place(),
             outcome(client, row));
         return Component.literal(text).withColor(row.state().look().rgb());
     }

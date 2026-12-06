@@ -141,7 +141,7 @@ class QuadOrderTest {
             "a view reading in another order sorts the same, byte for byte");
     }
 
-    /** Which quad added this was, from the colour {@link #quadsInAnyOrderComeOutFarthestFirst} gives it. */
+    /** Which quad added this was, from the color {@link #quadsInAnyOrderComeOutFarthestFirst} gives it. */
     private static int added(ByteBuffer corners, int quad) {
         int at = quad * QUAD_BYTES + RED_AT;
         return (corners.get(at) & 0xFF) << 16 | (corners.get(at + 1) & 0xFF) << 8 | corners.get(at + 2) & 0xFF;

@@ -13,7 +13,7 @@ import org.joml.Matrix4d;
 final class Flashlight implements PoseSource {
     /** The beam in the view's own coordinates: at the eyes, aimed along +z. */
     private static final List<Light> BEAM = List.of(SpotLight.at(0, 0, 0).aim(0, 0, 1).cone(12, 25)
-        .colour(0xFFF4E0).reach(24));
+        .color(0xFFF4E0).reach(24));
 
     private final LightGroup beam = LuminelApi.owner("mymod").group().priority(LightPriority.HIGH).lease(10);
 

@@ -161,7 +161,7 @@ public interface LightEngine {
             return shadows;
         }
 
-        /** Whether the group's lights' colour and intensity are eased between client ticks. */
+        /** Whether the group's lights' color and intensity are eased between client ticks. */
         public Boolean smooth() {
             return smooth;
         }

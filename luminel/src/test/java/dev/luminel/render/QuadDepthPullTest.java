@@ -34,7 +34,7 @@ class QuadDepthPullTest {
             double expected = Math.min(Math.scalb(1.0, -23) / 0.05 * distance * distance, 1.0 / 32);
             assertEquals(expected, distance - length(to), 1e-6 + 4 * Math.ulp((float) distance),
                 "it is pulled two 24-bit steps at its distance, up to a 32nd: " + at);
-            assertEquals(at, pulled.getInt(at * CORNER_BYTES + 12), "its colour is kept: " + at);
+            assertEquals(at, pulled.getInt(at * CORNER_BYTES + 12), "its color is kept: " + at);
         }
     }
 
@@ -53,7 +53,7 @@ class QuadDepthPullTest {
         ByteBuffer asWritten = new QuadDepthPull().pulled(corners, CORNERS.length / 4);
         ByteBuffer bigEndian = corners.duplicate().order(ByteOrder.BIG_ENDIAN);
         assertEquals(asWritten, new QuadDepthPull().pulled(bigEndian, CORNERS.length / 4),
-            "a view reading in another order hands on the same corners and colours, byte for byte");
+            "a view reading in another order hands on the same corners and colors, byte for byte");
     }
 
     @Test

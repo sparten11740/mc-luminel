@@ -102,7 +102,7 @@ tasks.named("check") {
     dependsOn(checkApiSources)
 }
 
-// Both licences in every jar published.
+// Both licenses in every jar published.
 tasks.withType<Jar>().configureEach {
     from(rootProject.files("LICENSE-APACHE", "LICENSE-MIT")) { rename { "${it}_$apiId" } }
 }
@@ -123,5 +123,5 @@ mavenPublishing {
 }
 extra["pomName"] = "Luminel API"
 extra["pomDescription"] =
-    "Coloured light for Minecraft mods: the client API a mod places point, strip and spot lights through."
+    "Colored light for Minecraft mods: the client API a mod places point, strip and spot lights through."
 apply(from = "publishing.gradle.kts")

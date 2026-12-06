@@ -50,7 +50,7 @@ class ReachesTest {
     private record TestLight(double x1, double y1, double z1, double x2, double y2, double z2, float reach)
         implements DrawnLight {
         @Override
-        public int colour() {
+        public int color() {
             return 0xFFFFFF;
         }
 

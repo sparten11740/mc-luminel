@@ -13,10 +13,10 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
 /**
- * Lights changing smoothly between ticks: the colour and intensity last set in a tick are its keyframe, each frame
+ * Lights changing smoothly between ticks: the color and intensity last set in a tick are its keyframe, each frame
  * easing from the one before by its partial tick; place and reach are never eased, the cap ranks lights as set, a
  * group not smooth, or turned so, draws each light as set, and a light placed just as one taken away eases from that
- * one's colour as a set on it would.
+ * one's color as a set on it would.
  */
 class SmoothTest {
     /** How close two intensities must be to count as the same. */
@@ -37,15 +37,15 @@ class SmoothTest {
     void freshRegistry() {
         registry = TestEngine.freshRegistry();
         lamps = LuminelApi.owner("mymod").group();
-        lamp = lamps.add(PointLight.at(1, 0, 0).colour(RED));
+        lamp = lamps.add(PointLight.at(1, 0, 0).color(RED));
         for (int tick = 0; tick < SETTLE_TICKS; tick++) {
             TestEngine.tickAndFrame(registry, 8);
         }
     }
 
     @Test
-    void colourAndIntensityAreEasedOverTheTickFromTheKeyframeBefore() {
-        lamp.set(PointLight.at(1, 0, 0).colour(BLUE).intensity(0.5F));
+    void colorAndIntensityAreEasedOverTheTickFromTheKeyframeBefore() {
+        lamp.set(PointLight.at(1, 0, 0).color(BLUE).intensity(0.5F));
         assertDrawn(RED, 1F, frame(0.5F), "before the tick's keyframe");
         registry.tick();
         assertDrawn(RED, 1F, frame(0F), "the keyframe before, as the tick begins");
@@ -57,69 +57,69 @@ class SmoothTest {
 
     @Test
     void onlyTheLastSetOfATickIsItsKeyframe() {
-        lamp.set(PointLight.at(1, 0, 0).colour(GREEN));
-        lamp.set(PointLight.at(1, 0, 0).colour(BLUE));
+        lamp.set(PointLight.at(1, 0, 0).color(GREEN));
+        lamp.set(PointLight.at(1, 0, 0).color(BLUE));
         registry.tick();
         assertDrawn(HALF_RED_HALF_BLUE, 1F, frame(0.5F), "red to blue, the green between never drawn");
     }
 
     @Test
-    void eachEndOfARunningColourIsEasedOnItsOwn() {
+    void eachEndOfARunningColorIsEasedOnItsOwn() {
         LightGroup strip = LuminelApi.owner("mymod").group();
         SegmentLight run = SegmentLight.between(-2, 0, 1, 2, 0, 1);
-        strip.set(List.of(run.colours(RED, BLUE)));
+        strip.set(List.of(run.colors(RED, BLUE)));
         for (int tick = 0; tick < SETTLE_TICKS; tick++) {
             TestEngine.tickAndFrame(registry, 8);
         }
-        strip.set(List.of(run.colours(RED, RED)));
+        strip.set(List.of(run.colors(RED, RED)));
         registry.tick();
         DrawnLight drawn = drawnSegment(0.5F);
-        assertEquals(String.format("%06x", RED), String.format("%06x", drawn.colour()), "the first end stays");
-        assertEquals(String.format("%06x", HALF_RED_HALF_BLUE), String.format("%06x", drawn.endColour()),
+        assertEquals(String.format("%06x", RED), String.format("%06x", drawn.color()), "the first end stays");
+        assertEquals(String.format("%06x", HALF_RED_HALF_BLUE), String.format("%06x", drawn.endColor()),
             "the second half way from blue to red");
-        assertEquals(String.format("%06x", RED), String.format("%06x", drawnSegment(1F).endColour()),
+        assertEquals(String.format("%06x", RED), String.format("%06x", drawnSegment(1F).endColor()),
             "and there as the tick ends");
-        assertFalse(drawnSegment(1F).coloursRun(), "one colour again");
+        assertFalse(drawnSegment(1F).colorsRun(), "one color again");
     }
 
     @Test
-    void aSegmentSetTheOtherWayRoundKeepsItsWayRoundSoNoColourEasesAlongIt() {
+    void aSegmentSetTheOtherWayRoundKeepsItsWayRoundSoNoColorEasesAlongIt() {
         LightGroup strip = LuminelApi.owner("mymod").group();
-        LightHandle run = strip.add(SegmentLight.between(-2, 0, 1, 2, 0, 1).colours(RED, BLUE));
+        LightHandle run = strip.add(SegmentLight.between(-2, 0, 1, 2, 0, 1).colors(RED, BLUE));
         for (int tick = 0; tick < SETTLE_TICKS; tick++) {
             TestEngine.tickAndFrame(registry, 8);
         }
-        SegmentLight reversed = SegmentLight.between(2 + 1e-9, 0, 1, -2, 0, 1 - 1e-9).colours(BLUE, RED);
+        SegmentLight reversed = SegmentLight.between(2 + 1e-9, 0, 1, -2, 0, 1 - 1e-9).colors(BLUE, RED);
         run.set(reversed);
         registry.tick();
         DrawnLight drawn = drawnSegment(0.5F);
         assertEquals(-2, drawn.x1(), "its first end where it lay, so its volume still fits");
-        assertEquals(String.format("%06x", RED), String.format("%06x", drawn.colour()), "red where red was");
-        assertEquals(String.format("%06x", BLUE), String.format("%06x", drawn.endColour()), "blue where blue was");
+        assertEquals(String.format("%06x", RED), String.format("%06x", drawn.color()), "red where red was");
+        assertEquals(String.format("%06x", BLUE), String.format("%06x", drawn.endColor()), "blue where blue was");
         assertEquals(reversed, run.light(), "read back as set");
     }
 
     @Test
     void aSegmentWhoseEndsMeetIsKeptAsGiven() {
         LightGroup strip = LuminelApi.owner("mymod").group();
-        LightHandle run = strip.add(SegmentLight.between(2, 0, 1, 2, 0, 1).colours(RED, BLUE));
+        LightHandle run = strip.add(SegmentLight.between(2, 0, 1, 2, 0, 1).colors(RED, BLUE));
         for (int tick = 0; tick < SETTLE_TICKS; tick++) {
             TestEngine.tickAndFrame(registry, 8);
         }
-        run.set(SegmentLight.between(2, 0, 1, 2, 0, 1).colours(BLUE, RED));
+        run.set(SegmentLight.between(2, 0, 1, 2, 0, 1).colors(BLUE, RED));
         registry.tick();
         DrawnLight drawn = drawnSegment(1F);
-        assertEquals(String.format("%06x", BLUE), String.format("%06x", drawn.colour()), "a tie keeps it as given");
+        assertEquals(String.format("%06x", BLUE), String.format("%06x", drawn.color()), "a tie keeps it as given");
     }
 
     @Test
     void aLightsPlaceAndReachAreDrawnAsSetFromTheNextFrame() {
-        lamps.set(List.of(PointLight.at(5, 0, 0).colour(BLUE).reach(3)));
+        lamps.set(List.of(PointLight.at(5, 0, 0).color(BLUE).reach(3)));
         DrawnLight drawn = frame(0.5F);
         assertEquals(5, drawn.x1(), "moved at once, never swept across");
         assertEquals(3F, drawn.reach());
-        assertEquals(RED, drawn.colour(), "its colour waits for the tick's keyframe");
-        assertEquals(PointLight.at(5, 0, 0).colour(BLUE).reach(3), lamp.light(), "read back as set");
+        assertEquals(RED, drawn.color(), "its color waits for the tick's keyframe");
+        assertEquals(PointLight.at(5, 0, 0).color(BLUE).reach(3), lamp.light(), "read back as set");
     }
 
     @Test
@@ -128,7 +128,7 @@ class SmoothTest {
         for (int tick = 0; tick < SETTLE_TICKS; tick++) {
             TestEngine.tickAndFrame(registry, 1);
         }
-        lamp.set(PointLight.at(1, 0, 0).colour(RED).intensity(0.01F));
+        lamp.set(PointLight.at(1, 0, 0).color(RED).intensity(0.01F));
         registry.tick();
         PlacedLight dimmed = (PlacedLight) TestEngine.frame(registry, 1, 0F).get(0);
         assertEquals(1F, dimmed.intensity(), CLOSE, "still drawn bright as the tick begins");
@@ -138,13 +138,13 @@ class SmoothTest {
     @Test
     void aGroupNotSmoothDrawsEachLightAsSetFromTheNextFrame() {
         lamps.smooth(false);
-        lamp.set(PointLight.at(1, 0, 0).colour(BLUE).intensity(0.5F));
+        lamp.set(PointLight.at(1, 0, 0).color(BLUE).intensity(0.5F));
         assertDrawn(BLUE, 0.5F, frame(0F), "the next frame, no tick passed");
     }
 
     @Test
     void aGroupTurnedNotSmoothDrawsItsLightsAsSetAtOnce() {
-        lamp.set(PointLight.at(1, 0, 0).colour(BLUE));
+        lamp.set(PointLight.at(1, 0, 0).color(BLUE));
         registry.tick();
         assertDrawn(HALF_RED_HALF_BLUE, 1F, frame(0.5F), "eased");
         lamps.smooth(false);
@@ -155,17 +155,17 @@ class SmoothTest {
     void aGroupTurnedSmoothAgainEasesFromItsNextTick() {
         lamps.smooth(false);
         lamps.smooth(true);
-        lamp.set(PointLight.at(1, 0, 0).colour(BLUE));
+        lamp.set(PointLight.at(1, 0, 0).color(BLUE));
         assertDrawn(RED, 1F, frame(0.5F), "the change waits for the tick's keyframe");
         registry.tick();
         assertDrawn(HALF_RED_HALF_BLUE, 1F, frame(0.5F), "eased");
     }
 
     @Test
-    void aLightPlacedJustAsOneTakenAwayEasesFromItsColourAsASetWould() {
+    void aLightPlacedJustAsOneTakenAwayEasesFromItsColorAsASetWould() {
         lamp.remove();
-        lamps.add(PointLight.at(1, 0, 0).colour(BLUE).intensity(0.5F));
-        assertDrawn(RED, 1F, frame(0.5F), "the one taken away's colour, before the tick's keyframe");
+        lamps.add(PointLight.at(1, 0, 0).color(BLUE).intensity(0.5F));
+        assertDrawn(RED, 1F, frame(0.5F), "the one taken away's color, before the tick's keyframe");
         registry.tick();
         assertDrawn(RED, 1F, frame(0F), "the keyframe before, as the tick begins");
         assertDrawn(HALF_RED_HALF_BLUE, 0.75F, frame(0.5F), "half way through the tick");
@@ -178,7 +178,7 @@ class SmoothTest {
     void aLightPlacedJustAsOneTakenAwayInAGroupNotSmoothIsDrawnAsSet() {
         lamps.smooth(false);
         lamp.remove();
-        lamps.add(PointLight.at(1, 0, 0).colour(BLUE).intensity(0.5F));
+        lamps.add(PointLight.at(1, 0, 0).color(BLUE).intensity(0.5F));
         assertDrawn(BLUE, 0.5F, frame(0F), "the next frame, no tick passed");
     }
 
@@ -193,9 +193,9 @@ class SmoothTest {
         return TestEngine.frame(registry, 8, partialTick).get(0);
     }
 
-    /** Checks the colour and intensity a light was drawn with, saying when. */
-    private static void assertDrawn(int colour, float intensity, DrawnLight drawn, String when) {
-        assertEquals(String.format("%06x", colour), String.format("%06x", drawn.colour()), when);
+    /** Checks the color and intensity a light was drawn with, saying when. */
+    private static void assertDrawn(int color, float intensity, DrawnLight drawn, String when) {
+        assertEquals(String.format("%06x", color), String.format("%06x", drawn.color()), when);
         assertEquals(intensity, drawn.intensity(), CLOSE, when);
     }
 }

@@ -14,17 +14,17 @@ const NEAR = 1.5;
 const BEYOND = 7;
 // The wait once the wool is in hand, the hand raising it over some ticks, and once a light block's light has spread.
 const RAISED = "30t";
-// A light-blue light at the eye standing in for a light block there: the block's level, the light's colour, the wait
+// A light-blue light at the eye standing in for a light block there: the block's level, the light's color, the wait
 // for it to take the block over, and how much more of the wool's three channels red may be than by the light alone.
 const STAND_IN_LEVEL = 12;
-const STAND_IN_COLOUR = "4090ff";
+const STAND_IN_COLOR = "4090ff";
 const STAND_IN_SETTLE = "80t";
 const STAND_IN_RED_MORE = 0.05;
 
 const holds = (item) => `server item replace entity @p weapon.mainhand with minecraft:${item}`;
-const light = (at, colour) => `luminel:light add hand ${pos(at)} colour=${colour} reach=${LIGHT_REACH}`;
+const light = (at, color) => `luminel:light add hand ${pos(at)} color=${color} reach=${LIGHT_REACH}`;
 const reddens = (from, to) => Math.round(tint(to, "r") - tint(from, "r"));
-/** A colour's red as a share of its three channels. */
+/** A color's red as a share of its three channels. */
 const redShare = ({ r, g, b }) => r / Math.max(r + g + b, 1);
 const told = ({ r, g, b }) => [r, g, b].map(Math.round).join(",");
 
@@ -40,11 +40,11 @@ function readWool(node, steps) {
 }
 
 function checkHand(node, start) {
-  const centre = layPad(node, start);
-  const eye = over(centre, EYE);
+  const center = layPad(node, start);
+  const eye = over(center, EYE);
   const eyeBlock = eye.map(Math.floor).join(" ");
   try {
-    must(node, `camera reset; server tp @p ${pos(centre).replaceAll(",", " ")} 180 0; ${holds("white_wool")}; `
+    must(node, `camera reset; server tp @p ${pos(center).replaceAll(",", " ")} 180 0; ${holds("white_wool")}; `
       + `wait ${RAISED}`);
     const dark = readWool(node, "");
     const lit = readWool(node, light(eye, "red"));
@@ -56,7 +56,7 @@ function checkHand(node, start) {
     photograph(node, "hand-red-before", true);
     const behind = readWool(node, light(onPad(eye, 0, NEAR), "red"));
     photograph(node, "hand-red-behind", true);
-    const beyond = readWool(node, light(over(onPad(centre, 0, -BEYOND), 1.5), "red"));
+    const beyond = readWool(node, light(over(onPad(center, 0, -BEYOND), 1.5), "red"));
     expect(reddens(dark, lit) >= LIT && swapped > 0 && Math.abs(reddens(dark, heldOff)) <= STILL,
       "a red light at the eye reddens the white wool in the player's hand, drawn by Luminel's lightmap, and not with"
         + " luminel:hand off",
@@ -78,7 +78,7 @@ function checkHand(node, start) {
  * light block there, lit plainly and standing in for the block.
  */
 function checkStandIn(node, eye, block) {
-  const blue = `luminel:light add hand ${pos(eye)} colour=${STAND_IN_COLOUR} reach=${LIGHT_REACH}`;
+  const blue = `luminel:light add hand ${pos(eye)} color=${STAND_IN_COLOR} reach=${LIGHT_REACH}`;
   const forNone = readWool(node, `luminel:light remove hand; ${blue} standin=on`);
   const lone = readWool(node, `luminel:light remove hand; ${blue}`);
   const apart = Math.max(...["r", "g", "b"].map((channel) => Math.abs(Math.round(forNone[channel] - lone[channel]))));

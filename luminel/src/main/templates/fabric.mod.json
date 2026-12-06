@@ -3,7 +3,7 @@
   "id": "${mod_id}",
   "version": "${mod_version}",
   "name": "${mod_name}",
-  "description": "Coloured light for other mods: one small client API, drawn by whichever backend the game in hand supports.",
+  "description": "Colored light for other mods: one small client API, drawn by whichever backend the game in hand supports.",
   "license": "${mod_license}",
   "environment": "client",
   "entrypoints": {

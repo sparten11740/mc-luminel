@@ -106,7 +106,7 @@ class ShaderPackBackendTest {
         }
 
         @Override
-        public int colour() {
+        public int color() {
             return 0xFFFFFF;
         }
 

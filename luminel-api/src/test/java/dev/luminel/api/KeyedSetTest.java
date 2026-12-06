@@ -29,8 +29,8 @@ import org.junit.jupiter.api.Test;
 class KeyedSetTest {
     /** The API's log as Java's own logging holds it, where no other logging takes the API's. */
     private static final Logger LOG = Logger.getLogger("luminel");
-    private static final PointLight LAMP = PointLight.at(0.5, 64.5, 0.5).colour(0xFFAA33);
-    private static final PointLight OTHER = PointLight.at(3.5, 64.5, 0.5).colour(0x33AAFF);
+    private static final PointLight LAMP = PointLight.at(0.5, 64.5, 0.5).color(0xFFAA33);
+    private static final PointLight OTHER = PointLight.at(3.5, 64.5, 0.5).color(0x33AAFF);
 
     /** What was handed over as Luminel started, the groups set before it, and the kit. */
     private static List<String> handedOver;

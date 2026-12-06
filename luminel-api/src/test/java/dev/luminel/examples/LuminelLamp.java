@@ -12,7 +12,7 @@ final class LuminelLamp {
 
     /** Each client tick, on screen or not: a light in the middle of the block, standing in for its game light. */
     void tick(BlockPos pos) {
-        light.set(List.of(PointLight.at(pos.getX() + 0.5, pos.getY() + 0.5, pos.getZ() + 0.5).colour(0xFFAA33)
+        light.set(List.of(PointLight.at(pos.getX() + 0.5, pos.getY() + 0.5, pos.getZ() + 0.5).color(0xFFAA33)
             .standingInFor(14)));
     }
 

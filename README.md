@@ -1,6 +1,6 @@
 # Luminel
 
-Coloured light for Minecraft mods. A mod places point, strip and spot lights through a small client API, and Luminel
+Colored light for Minecraft mods. A mod places point, strip and spot lights through a small client API, and Luminel
 draws them in the game's own fog, with soft shadows behind solid blocks. They light water, glass, particles and the
 player's hand too. At night a strong light owns what it lights, the moonlight there giving way to it as your eyes
 would. Where nothing can draw them, the API says so and the mod keeps its own glow.
@@ -31,10 +31,10 @@ Settings are in `config/luminel.json`:
 `/luminel segment cyan` lays a strip on the face you look at, and `/luminel clear` removes them. `/luminel backend`,
 `shadows`, `translucents`, `halfres` and `shaderpacks` override the settings until you restart.
 
-### Coloured vanilla lights
+### Colored vanilla lights
 
-Luminel's jar carries a resource pack, "Luminel: coloured vanilla lights", that gives torches, lanterns, froglights
-and vanilla's other glowing blocks light in their own colour, and lights the world round a torch in your hand, a
+Luminel's jar carries a resource pack, "Luminel: colored vanilla lights", that gives torches, lanterns, froglights
+and vanilla's other glowing blocks light in their own color, and lights the world round a torch in your hand, a
 blaze, a glow squid or a dropped lantern. Turn it on under Options, Resource Packs. Any pack can do the same for any
 block, item or entity: [docs/light-files.md](docs/light-files.md).
 
@@ -59,7 +59,7 @@ Maven repository with `./gradlew :luminel-api:publishToMavenLocal` in Luminel's 
 your repositories ([guide, section 1](docs/guide.md#1-depending-on-luminel)).
 
 ```kotlin
-dependencies { compileOnly("dev.luminel:luminel-api:0.1.0-alpha.12") }
+dependencies { compileOnly("dev.luminel:luminel-api:0.2.0-alpha.1") }
 ```
 
 Don't bundle or shade it: Luminel's jar carries the same classes. Declare Luminel an optional client dependency,
@@ -75,7 +75,7 @@ final class LampLight {
 
     /** Each client tick of the lamp's block entity, on screen or not. */
     void tick(double x, double y, double z) {
-        light.set(List.of(PointLight.at(x, y, z).colour(0xFFAA33).reach(Light.reachOfLevel(14))));  // 0xRRGGBB, blocks
+        light.set(List.of(PointLight.at(x, y, z).color(0xFFAA33).reach(Light.reachOfLevel(14))));  // 0xRRGGBB, blocks
     }
 
     /** As the block entity is removed: the light fades out. */
@@ -107,6 +107,6 @@ on the git hooks in `.githooks`, so git checks each commit and builds before eac
 `.githooks/gate` builds and audits the commit checked out and records it, so that pushing it after runs nothing more.
 The tests compile every shader with glslang (`brew install glslang`); without it they skip those, and CI installs it.
 
-## Licence
+## License
 
-Luminel is under the Apache License 2.0 or the MIT Licence, at your choice: see `LICENSE-APACHE` and `LICENSE-MIT`.
+Luminel is under the Apache License 2.0 or the MIT License, at your choice: see `LICENSE-APACHE` and `LICENSE-MIT`.

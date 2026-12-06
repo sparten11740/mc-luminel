@@ -1,5 +1,5 @@
 #version 330 compatibility
-// Untextured geometry (lines, the sky's colour): its vertex colour.
+// Untextured geometry (lines, the sky's color): its vertex color.
 
 out vec4 tint;
 

@@ -25,7 +25,7 @@ import org.junit.jupiter.api.Test;
  * them. tools/include.mjs writes the shared parts and the copies.
  */
 class ShaderPackIncludeTest {
-    /** The renderer's lighting maths and the include, as the jar holds them. */
+    /** The renderer's lighting math and the include, as the jar holds them. */
     private static final String LIGHTING = "/assets/luminel/shaders/include/lighting.glsl";
     private static final String INCLUDE = "/assets/luminel/shaderpack/luminel.glsl";
     /** The lines a shared part lies between. */
@@ -36,7 +36,7 @@ class ShaderPackIncludeTest {
         Pattern.MULTILINE);
 
     @Test
-    void theSharedPartsAreTheRenderersLightingMaths() throws IOException {
+    void theSharedPartsAreTheRenderersLightingMath() throws IOException {
         List<String> lighting = sharedParts(resource(LIGHTING));
         List<String> include = sharedParts(resource(INCLUDE));
         assertFalse(lighting.isEmpty(), "lighting.glsl marks the parts packs share");
@@ -82,12 +82,12 @@ class ShaderPackIncludeTest {
             Map.entry("LUMINEL_LIGHT_REACH", ShaderPackLights.LIGHT_REACH),
             Map.entry("LUMINEL_LIGHT_SECOND", ShaderPackLights.LIGHT_SECOND),
             Map.entry("LUMINEL_LIGHT_INTENSITY", ShaderPackLights.LIGHT_INTENSITY),
-            Map.entry("LUMINEL_LIGHT_COLOUR", ShaderPackLights.LIGHT_COLOUR),
+            Map.entry("LUMINEL_LIGHT_COLOR", ShaderPackLights.LIGHT_COLOR),
             Map.entry("LUMINEL_LIGHT_FADE", ShaderPackLights.LIGHT_FADE),
             Map.entry("LUMINEL_LIGHT_FACING", ShaderPackLights.LIGHT_FACING),
             Map.entry("LUMINEL_LIGHT_OUTER_CONE", ShaderPackLights.LIGHT_OUTER_CONE),
             Map.entry("LUMINEL_LIGHT_INNER_CONE", ShaderPackLights.LIGHT_INNER_CONE),
-            Map.entry("LUMINEL_LIGHT_END_COLOUR", ShaderPackLights.LIGHT_END_COLOUR),
+            Map.entry("LUMINEL_LIGHT_END_COLOR", ShaderPackLights.LIGHT_END_COLOR),
             Map.entry("LUMINEL_NUMBERS_A_WORD", ShaderPackLights.TILE_LIGHTS / (ShaderPackLights.TILE_WORDS - 1)));
         assertEquals(written.keySet(), declared.keySet(), "the include declares each place the packing writes");
         written.forEach((name, value) -> assertEquals(Integer.toUnsignedLong(value), declared.get(name), name));

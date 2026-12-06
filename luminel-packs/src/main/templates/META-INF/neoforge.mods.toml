@@ -7,7 +7,7 @@ modId="${mod_id}"
 version="${mod_version}"
 displayName="${mod_name}"
 description='''
-Luminel's coloured lights inside shader packs that do not draw them yet: a patched copy of each pack it knows, written beside the original, to pick in Iris's list.
+Luminel's colored lights inside shader packs that do not draw them yet: a patched copy of each pack it knows, written beside the original, to pick in Iris's list.
 '''
 
 [[dependencies.${mod_id}]]

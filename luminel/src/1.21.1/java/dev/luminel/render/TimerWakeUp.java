@@ -7,7 +7,7 @@ import org.lwjgl.opengl.GL30;
 
 /**
  * Has a settled GPU clear one pixel before the pass the {@link GlPassTimer} times, so the pass is not charged for its
- * waking; the clear colour is left as the game set it and the bound framebuffer restored.
+ * waking; the clear color is left as the game set it and the bound framebuffer restored.
  */
 final class TimerWakeUp implements Runnable {
     /** The one-pixel framebuffer cleared; 0 until first woken. */

@@ -2,7 +2,7 @@ package dev.luminel.api;
 
 /**
  * A light shining from one point in a cone round its aim: a flashlight, a headlight, a searchlight, built as
- * {@code SpotLight.at(x, y, z).aim(0, -1, 0).cone(20, 30).colour(0xFFF4E0).reach(24)}, each step giving a new light.
+ * {@code SpotLight.at(x, y, z).aim(0, -1, 0).cone(20, 30).color(0xFFF4E0).reach(24)}, each step giving a new light.
  * It starts white, at full intensity, reaching {@link Light#DEFAULT_REACH}, aimed straight down, in a cone of
  * {@link #DEFAULT_INNER_ANGLE} to {@link #DEFAULT_OUTER_ANGLE} degrees; positions are as {@link Light} says, and under
  * a pose its aim turns with the pose.
@@ -92,8 +92,8 @@ public final class SpotLight extends Light {
     }
 
     @Override
-    public SpotLight colour(int rgb) {
-        return new SpotLight(x, y, z, shine().colour(rgb), innerAngle, outerAngle);
+    public SpotLight color(int rgb) {
+        return new SpotLight(x, y, z, shine().color(rgb), innerAngle, outerAngle);
     }
 
     @Override

@@ -14,7 +14,7 @@ import { plainPng } from "./shading.mjs";
 import { expect, PLAIN, RUN } from "./run.mjs";
 
 // A block of white stained glass a sticky piston pushes east, held as its push begins by freezing the game's ticks in
-// the tick the piston is powered: the piston's place west of the pad's centre, the light's height and how far south
+// the tick the piston is powered: the piston's place west of the pad's center, the light's height and how far south
 // of the glass it hangs, its reach, and the camera's height and distance south of the glass, in blocks.
 const PUSHED_PISTON_WEST = 2;
 const PUSHED_LIGHT_HIGH = 1.6;
@@ -26,7 +26,7 @@ const PUSHED_CAMERA_SOUTH = 3;
 const GLASS_LIGHT_OFF = 1.5;
 const GLASS_REACH = 8;
 // The pool: a square of water one deep in a rim of white concrete on the pad, its half width inside the rim, how far
-// west of the pad's centre it lies, and how high over the pad its surface is, in blocks.
+// west of the pad's center it lies, and how high over the pad its surface is, in blocks.
 const POOL_HALF = 2;
 const POOL_WEST = 3;
 const WATER_SURFACE = 8 / 9;
@@ -61,15 +61,15 @@ const UNDER_WATER_KEEPS = 0.8;
 // The window the flush overlay check resizes to mid-check, in screen points, which makes the depth's copy again.
 const RESIZED_WINDOW = [800, 450];
 // How long the flush overlay check leaves every frame unlit, past the renderer's five seconds after which it frees its
-// copies, and how far from the pad's centre the dim light that lights frames before hangs, in blocks.
+// copies, and how far from the pad's center the dim light that lights frames before hangs, in blocks.
 const UNLIT_FOR = "140t";
 const DIM_LIGHT_OFF = 6;
 // How far the flush overlay check lifts its second square off the pad, in blocks, as a mod's halo stands off a face.
 const FACE_LIFT = 0.002;
-// The half-resolution check's scene round the pad's centre, in blocks: a white wall so far north, so wide each way and
+// The half-resolution check's scene round the pad's center, in blocks: a white wall so far north, so wide each way and
 // so high, a window of white stained glass in it so wide each way and so high off the pad, and before it a column of
 // glass and one of red panes so far north, east and west, as high as the window's top; a pool one deep south of the
-// centre, its water so wide each way, in a rim of white concrete.
+// center, its water so wide each way, in a rim of white concrete.
 const HALF_WALL_NORTH = 3;
 const HALF_WALL_HALF = 4;
 const HALF_WALL_HIGH = 4;
@@ -79,10 +79,10 @@ const HALF_COLUMN_NORTH = 1;
 const HALF_COLUMN_OFF = 3;
 const HALF_POOL_SOUTH = 2;
 const HALF_POOL_HALF = 1;
-// Its lights, each a place east, south and up from the centre and a colour, at the pad's reach.
+// Its lights, each a place east, south and up from the center and a color, at the pad's reach.
 const HALF_LIGHTS = [[[-0.5, -1.5, 2], "red"], [[2.5, -0.5, 1.5], "3050ff"], [[-2.5, 0, 2], "30ff60"],
   [[-0.5, 2, 2], "white"]];
-// The camera: so far south of the centre and so high, looking at a point so far north and so high.
+// The camera: so far south of the center and so high, looking at a point so far north and so high.
 const HALF_CAMERA = [0, 6, 3];
 const HALF_LOOK = [0, -2, 0.5];
 // The middle of the frame read, as Blockpilot's screenshot crops it, narrower than the 1280 pixels a shot keeps.
@@ -103,8 +103,8 @@ const STILL_WATER_DESCRIPTION = "Luminel's play tests: water of one plain frame"
 const STILL_WATER_SIDE = 16;
 const STILL_WATER_TEXEL = [176, 176, 176, 180];
 
-// The skip check's scene round the pad's centre, in blocks east, south and up: its lights, two points and a strip
-// lying on the pad, each a colour at the pad's reach; the camera, looking at a point on the pad so far north; glass and
+// The skip check's scene round the pad's center, in blocks east, south and up: its lights, two points and a strip
+// lying on the pad, each a color at the pad's reach; the camera, looking at a point on the pad so far north; glass and
 // a red pane within the lights' reach, a pool there (its half width inside its rim), a wall of glass so far north that
 // its section lies beyond their reach too, so wide each way and so high, a sticky piston pushing glass east beside the
 // red light, and a glass block dropped as an item.
@@ -121,7 +121,7 @@ const SKIP_FAR_HALF = 4;
 const SKIP_FAR_HIGH = 3;
 const SKIP_PISTON = [-7, 0];
 const SKIP_ITEM = [-1, 3, 0.5];
-// A beacon on its base of iron so far east and south of the pad's centre, a red light so high over the pad and so far
+// A beacon on its base of iron so far east and south of the pad's center, a red light so high over the pad and so far
 // east of its beam, its reach meeting the beam and not the beacon's section, and the camera a block under the light,
 // so far south of the beam, looking up at it against the sky, in blocks; how long the beacon takes to show its beam,
 // and the least share of that frame the light moves, the beam alone.
@@ -137,7 +137,7 @@ const SKIP_CROP = "0.1,0.1,0.9,0.9";
 const SKIP_READS = 2;
 const SKIP_LIT_SHARE = 0.05;
 const SKIP_STILL = 0.9;
-// The frame-by-frame scene, east of the pad's centre: a wall of black concrete so far north, so wide each way and so
+// The frame-by-frame scene, east of the pad's center: a wall of black concrete so far north, so wide each way and so
 // high; the block glass is placed in (or pushed into, from the block west of it) just south of it, the red light so far
 // south of the glass and so high over the pad, its reach, and the camera so far south of the glass at its height.
 const FRAMES_EAST = 4;
@@ -159,12 +159,12 @@ const SHOWN_SHARE = 0.75;
 const LIT_SHARE = 0.5;
 
 function checkGlass(node, start) {
-  const centre = layPad(node, start);
-  const face = onFace(centre, FACE_CAMERA_HIGH);
+  const center = layPad(node, start);
+  const face = onFace(center, FACE_CAMERA_HIGH);
   const lamp = [face[0] - GLASS_LIGHT_OFF, face[1], face[2]];
-  const points = { glass: face, pad: [lamp[0], centre[1] + SURFACE, lamp[2]] };
+  const points = { glass: face, pad: [lamp[0], center[1] + SURFACE, lamp[2]] };
   try {
-    faceTheWall(node, centre, "white_stained_glass");
+    faceTheWall(node, center, "white_stained_glass");
     const before = readPoints(node, "", points, SPOT);
     const lit = readPoints(node, addLight("lamp", lamp, "red", GLASS_REACH), points, SPOT);
     photograph(node, "window");
@@ -177,7 +177,7 @@ function checkGlass(node, start) {
         + " the pad alone, as much",
       `glass +${on}, pad +${pad[0]}; held off glass ${off}, pad +${pad[1]}`);
   } finally {
-    send(node, `?server fill ${wallBlocks(centre)} minecraft:air`);
+    send(node, `?server fill ${wallBlocks(center)} minecraft:air`);
   }
 }
 
@@ -188,8 +188,8 @@ function checkGlass(node, start) {
  * is not; from 1.21.11, which copies the depth at the first pass, the piston's block entity in reach keeps the pass.
  */
 function checkPushedGlass(node, start) {
-  const centre = layPad(node, start);
-  const [x, y, z] = centre.map(Math.floor);
+  const center = layPad(node, start);
+  const [x, y, z] = center.map(Math.floor);
   const piston = [x - PUSHED_PISTON_WEST, y, z];
   const glass = [piston[0] + 1, y, z];
   const middle = [glass[0] + 0.5, y + 0.5, z + 0.5];
@@ -217,12 +217,12 @@ function checkPushedGlass(node, start) {
   }
 }
 
-/** A point so far east, south and up of the pad's centre, in blocks. */
-const skipAt = (centre, [east, south, up]) => over(onPad(centre, east, south), up);
+/** A point so far east, south and up of the pad's center, in blocks. */
+const skipAt = (center, [east, south, up]) => over(onPad(center, east, south), up);
 
-/** The skip check's blocks round the pad's centre, as fills take them: corners and block, those within reach first. */
-function skipBlocks(centre) {
-  const [x, y, z] = centre.map(Math.floor);
+/** The skip check's blocks round the pad's center, as fills take them: corners and block, those within reach first. */
+function skipBlocks(center) {
+  const [x, y, z] = center.map(Math.floor);
   const [glass, pane, pool] = [SKIP_GLASS, SKIP_PANE, SKIP_POOL].map(([east, south]) => [x + east, z + south]);
   const rim = SKIP_POOL_HALF + 1;
   const far = z - SKIP_FAR_NORTH;
@@ -292,17 +292,17 @@ function pushGlass(node, [x, y, z]) {
  * where moving blocks take the pass's light, shows lit in every frame that shows it at all.
  */
 function checkTranslucentSkip(node, start) {
-  const centre = layPad(node, start);
-  const blocks = skipBlocks(centre);
-  const [x, y, z] = centre.map(Math.floor);
+  const center = layPad(node, start);
+  const blocks = skipBlocks(center);
+  const [x, y, z] = center.map(Math.floor);
   const piston = [x + SKIP_PISTON[0], y, z + SKIP_PISTON[1]];
-  const strip = `luminel:light add skipstrip ${pos(skipAt(centre, SKIP_STRIP[0]))} `
-    + `${pos(skipAt(centre, SKIP_STRIP[1]))} colour=${SKIP_STRIP[2]} reach=${LIGHT_REACH} facing=0,1,0`;
-  const lights = [...SKIP_POINTS.map(([at, colour], index) => addLight(`skip${index}`, skipAt(centre, at), colour)),
+  const strip = `luminel:light add skipstrip ${pos(skipAt(center, SKIP_STRIP[0]))} `
+    + `${pos(skipAt(center, SKIP_STRIP[1]))} color=${SKIP_STRIP[2]} reach=${LIGHT_REACH} facing=0,1,0`;
+  const lights = [...SKIP_POINTS.map(([at, color], index) => addLight(`skip${index}`, skipAt(center, at), color)),
     strip].join("; ");
   try {
-    must(node, `server tp @p ${start.join(" ")}; luminel:light clear; camera at ${pos(skipAt(centre, SKIP_CAMERA))} `
-      + `look ${pos(skipAt(centre, SKIP_LOOK))}; server tick freeze; wait ${SETTLE}`);
+    must(node, `server tp @p ${start.join(" ")}; luminel:light clear; camera at ${pos(skipAt(center, SKIP_CAMERA))} `
+      + `look ${pos(skipAt(center, SKIP_LOOK))}; server tick freeze; wait ${SETTLE}`);
     const unlit = skipPicture(node, "off").picture;
     const leftOut = skipDecided(node) ? "left out" : "drawn";
     must(node, lights);
@@ -317,11 +317,11 @@ function checkTranslucentSkip(node, start) {
     skipJudged(node, "glass a piston pushes beside the red light, held mid-push", unlit, null);
     must(node, `server tick unfreeze; server fill ${piston[0] - 1} ${y} ${z + SKIP_PISTON[1]} ${piston[0] + 2} ${y} `
       + `${z + SKIP_PISTON[1]} minecraft:air; wait ${SETTLE}; server tick freeze`);
-    must(node, `server summon minecraft:item ${skipAt(centre, SKIP_ITEM).join(" ")} {Item:{id:`
+    must(node, `server summon minecraft:item ${skipAt(center, SKIP_ITEM).join(" ")} {Item:{id:`
       + "\"minecraft:white_stained_glass\",count:1},NoGravity:1b,PickupDelay:32767,Tags:[\"luminel_skip\"]}");
     skipJudged(node, "glass dropped as an item beside the lights", unlit, null);
     must(node, "?server kill @e[type=minecraft:item,tag=luminel_skip]; luminel:light clear");
-    beaconJudged(node, centre);
+    beaconJudged(node, center);
   } finally {
     send(node, "?server tick unfreeze; ?luminel:translucentskip on; ?luminel:light clear; "
       + "?server kill @e[type=minecraft:item,tag=luminel_skip]; ?camera reset");
@@ -329,15 +329,15 @@ function checkTranslucentSkip(node, start) {
       + `?server fill ${blocks.far[0]} minecraft:air`);
     [...blocks.near].reverse().forEach(([corners]) => send(node, `?server fill ${corners} minecraft:air`));
   }
-  checkSkipFrames(node, centre);
+  checkSkipFrames(node, center);
 }
 
 /**
  * A beacon's beam passing within a red light's reach, the beacon and its base out of it, seen against the sky: from
  * 1.21.11 the beacon, which the game draws whatever section is in view, keeps the pass, and the frame reads alike.
  */
-function beaconJudged(node, centre) {
-  const [x, y, z] = centre.map(Math.floor);
+function beaconJudged(node, center) {
+  const [x, y, z] = center.map(Math.floor);
   const [bx, bz] = [x + BEACON[0], z + BEACON[1]];
   const beam = [bx + 0.5, y + BEACON_LIGHT_HIGH, bz + 0.5];
   try {
@@ -380,8 +380,8 @@ function unlitFrames(node, steps, spot, shades) {
  * where nothing it lights lies within reach: no frame shows the glass unlit, the frame its section first draws it in
  * among them.
  */
-function checkSkipFrames(node, centre) {
-  const [x, y, z] = centre.map(Math.floor);
+function checkSkipFrames(node, center) {
+  const [x, y, z] = center.map(Math.floor);
   const [gx, gy, gz] = [x + FRAMES_EAST, y + 1, z - FRAMES_WALL_NORTH + 1];
   const wall = `${gx - FRAMES_WALL_HALF - 2} ${y} ${gz - 1} ${gx + FRAMES_WALL_HALF} ${y + FRAMES_WALL_HIGH - 1} `
     + `${gz - 1}`;
@@ -440,7 +440,7 @@ function checkSunkLight(node, start) {
   const top = y + DEEP - 1;
   const spots = { floor: onPad(pool, 0, SUNK_BESIDE) };
   const strip = `luminel:light add sunk ${pos(over(onPad(pool, -SUNK_HALF), SUNK_OVER))} `
-    + `${pos(over(onPad(pool, SUNK_HALF), SUNK_OVER))} colour=red reach=${SUNK_REACH} facing=0,1,0`;
+    + `${pos(over(onPad(pool, SUNK_HALF), SUNK_OVER))} color=red reach=${SUNK_REACH} facing=0,1,0`;
   try {
     fillBlocks(node, `${x - rim} ${y} ${z - rim} ${x + rim} ${top} ${z + rim}`, "white_concrete");
     fillBlocks(node, `${x - POOL_HALF} ${y} ${z - POOL_HALF} ${x + POOL_HALF} ${top} ${z + POOL_HALF}`, "water");
@@ -461,8 +461,8 @@ function checkSunkLight(node, start) {
 }
 
 function checkWater(node, start) {
-  const centre = layPad(node, start);
-  const pool = onPad(centre, -POOL_WEST);
+  const center = layPad(node, start);
+  const pool = onPad(center, -POOL_WEST);
   const blocks = poolBlocks(pool);
   const spots = { water: over(pool, WATER_SURFACE) };
   const light = addLight("lamp", over(pool, POOL_LIGHT_HEIGHT), "red", POOL_REACH);
@@ -503,13 +503,13 @@ function square(at, blend, facing) {
  * An upright square behind a wall of stained glass and before it, seen through the wall from the west: as overlay
  * quads the glass hides the one behind it, as any block would, where the frame's other quads show through it.
  */
-function overlayAtGlass(node, centre) {
-  const face = onFace(centre, FACE_CAMERA_HIGH);
-  const behind = [Math.floor(centre[0]) + WALL_EAST + 1 + OVERLAY_OFF, face[1], face[2]];
-  const before = [Math.floor(centre[0]) + WALL_EAST - OVERLAY_OFF, face[1], face[2]];
+function overlayAtGlass(node, center) {
+  const face = onFace(center, FACE_CAMERA_HIGH);
+  const behind = [Math.floor(center[0]) + WALL_EAST + 1 + OVERLAY_OFF, face[1], face[2]];
+  const before = [Math.floor(center[0]) + WALL_EAST - OVERLAY_OFF, face[1], face[2]];
   const points = { glass: face };
   try {
-    faceTheWall(node, centre, "white_stained_glass");
+    faceTheWall(node, center, "white_stained_glass");
     const bare = readPoints(node, "luminel:glow off", points, SPOT);
     const reads = (steps) => change(bare, readPoints(node, steps, points, SPOT), "glass", "r");
     const hidden = reads(square(behind, "overlay", "west"));
@@ -520,25 +520,25 @@ function overlayAtGlass(node, centre) {
     photograph(node, "overlay-before-glass");
     return { hidden, through, shown };
   } finally {
-    send(node, `?luminel:glow off; ?server fill ${wallBlocks(centre)} minecraft:air`);
+    send(node, `?luminel:glow off; ?server fill ${wallBlocks(center)} minecraft:air`);
   }
 }
 
 /** A flat square just over a pool's surface, seen from above: as overlay quads over the water, else under it. */
-function overlayAtWater(node, centre) {
-  const pool = onPad(centre, -POOL_WEST);
+function overlayAtWater(node, center) {
+  const pool = onPad(center, -POOL_WEST);
   const blocks = poolBlocks(pool);
   const at = over(pool, WATER_SURFACE + OVERLAY_OVER_WATER);
   const points = { water: over(at, SURFACE) };
   try {
     fillBlocks(node, blocks.rim, "white_concrete");
     fillBlocks(node, blocks.water, "water");
-    must(node, `camera at ${pos(over(centre, CAMERA_HEIGHT))} look ${pos(centre)}; wait ${WATER_SETTLE}`);
+    must(node, `camera at ${pos(over(center, CAMERA_HEIGHT))} look ${pos(center)}; wait ${WATER_SETTLE}`);
     const bare = readPoints(node, "luminel:glow off", points, SPOT);
     const reads = (steps) => change(bare, readPoints(node, steps, points, SPOT), "water", "r");
     const under = reads(square(at, "alpha", "up"));
     photographPool(node, pool, "quads-under-water");
-    const overWater = reads(`camera at ${pos(over(centre, CAMERA_HEIGHT))} look ${pos(centre)}; `
+    const overWater = reads(`camera at ${pos(over(center, CAMERA_HEIGHT))} look ${pos(center)}; `
       + square(at, "overlay", "up"));
     photographPool(node, pool, "overlay-over-water");
     return { under, over: overWater };
@@ -548,9 +548,9 @@ function overlayAtWater(node, centre) {
 }
 
 function checkOverlay(node, start) {
-  const centre = layPad(node, start);
-  const glass = overlayAtGlass(node, centre);
-  const water = overlayAtWater(node, centre);
+  const center = layPad(node, start);
+  const glass = overlayAtGlass(node, center);
+  const water = overlayAtWater(node, center);
   expect(Math.abs(glass.hidden) < STILL && glass.through >= LIT && glass.shown >= OVERLAY_SHOWN
     && water.over >= OVERLAY_SHOWN && water.under <= UNDER_WATER_KEEPS * water.over,
     "a mod's overlay square is hidden behind stained glass, where its other quads show through, and shows before"
@@ -565,14 +565,14 @@ function checkOverlay(node, start) {
  * graphics too, where overlay quads are tested against the copy of the translucents' depth. Then glass hangs over the
  * pad's spot while the square is drawn there,
  * and that copy is made again, freed once no frame has been lit for a while, before the glass is taken away; and the
- * window is resized, which makes the copy and the target's colour again: each time the square shows as before, not
- * tested against the copy that held the glass, nor drawn into the colour before the resize.
+ * window is resized, which makes the copy and the target's color again: each time the square shows as before, not
+ * tested against the copy that held the glass, nor drawn into the color before the resize.
  */
 function checkOverlayFlush(node, start) {
-  const centre = layPad(node, start);
-  const pool = onPad(centre, -POOL_WEST);
+  const center = layPad(node, start);
+  const pool = onPad(center, -POOL_WEST);
   const blocks = poolBlocks(pool);
-  const face = onPad(centre, POOL_WEST);
+  const face = onPad(center, POOL_WEST);
   const lifted = over(face, FACE_LIFT);
   const water = over(pool, WATER_SURFACE);
   const points = { pad: over(face, SURFACE), water: over(water, SURFACE) };
@@ -582,13 +582,13 @@ function checkOverlayFlush(node, start) {
   try {
     fillBlocks(node, blocks.rim, "white_concrete");
     fillBlocks(node, blocks.water, "water");
-    must(node, `camera at ${pos(over(centre, CAMERA_HEIGHT))} look ${pos(centre)}; wait ${WATER_SETTLE}`);
+    must(node, `camera at ${pos(over(center, CAMERA_HEIGHT))} look ${pos(center)}; wait ${WATER_SETTLE}`);
     const bare = readPoints(node, "luminel:glow off", points, SPOT);
     const onFace = change(bare, readPoints(node, square(face, "overlay", "up"), points, SPOT), "pad", "r");
     const raised = change(bare, readPoints(node, square(lifted, "overlay", "up"), points, SPOT), "pad", "r");
     const onWater = change(bare, readPoints(node, square(water, "overlay", "up"), points, SPOT), "water", "r");
     fillBlocks(node, shade, "white_stained_glass");
-    readPoints(node, `${addLight("dim", over(onPad(centre, 0, DIM_LIGHT_OFF), 1), "white", 1)}; `
+    readPoints(node, `${addLight("dim", over(onPad(center, 0, DIM_LIGHT_OFF), 1), "white", 1)}; `
       + square(face, "overlay", "up"), points, SPOT);
     must(node, `luminel:light remove dim; wait ${UNLIT_FOR}`);
     fillBlocks(node, shade, "air");
@@ -621,9 +621,9 @@ function writeStillWaterPack(folder) {
   }
 }
 
-/** The half-resolution check's blocks round the pad's centre, as fills take them: corners and block, in order. */
-function halfBlocks(centre) {
-  const [x, y, z] = centre.map(Math.floor);
+/** The half-resolution check's blocks round the pad's center, as fills take them: corners and block, in order. */
+function halfBlocks(center) {
+  const [x, y, z] = center.map(Math.floor);
   const wall = z - HALF_WALL_NORTH;
   const column = z - HALF_COLUMN_NORTH;
   const top = y + HALF_WINDOW_LOW + 1;
@@ -654,17 +654,17 @@ function halfPicture(node, steps) {
  * its plane and the world behind it too.
  */
 function checkTranslucentHalf(node, start) {
-  const centre = layPad(node, start);
-  const blocks = halfBlocks(centre);
+  const center = layPad(node, start);
+  const blocks = halfBlocks(center);
   const pack = testPackFolder(node, STILL_WATER_PACK, STILL_WATER_DESCRIPTION);
   writeStillWaterPack(pack);
   try {
     loadingResources(node, `luminel:packs on ${STILL_WATER_PACK}`);
     blocks.forEach(([corners, block]) => fillBlocks(node, corners, block));
-    const lights = HALF_LIGHTS.map(([[east, south, up], colour], at) =>
-      addLight(`half${at}`, over(onPad(centre, east, south), up), colour));
-    must(node, `${lights.join("; ")}; camera at ${pos(over(onPad(centre, 0, HALF_CAMERA[1]), HALF_CAMERA[2]))} `
-      + `look ${pos(over(onPad(centre, 0, HALF_LOOK[1]), HALF_LOOK[2]))}; luminel:halfres on; `
+    const lights = HALF_LIGHTS.map(([[east, south, up], color], at) =>
+      addLight(`half${at}`, over(onPad(center, east, south), up), color));
+    must(node, `${lights.join("; ")}; camera at ${pos(over(onPad(center, 0, HALF_CAMERA[1]), HALF_CAMERA[2]))} `
+      + `look ${pos(over(onPad(center, 0, HALF_LOOK[1]), HALF_LOOK[2]))}; luminel:halfres on; `
       + "luminel:translucenthalf off; server tick freeze; wait 40t");
     const unlit = halfPicture(node, "luminel:translucents off");
     const reads = (setting) => Array.from({ length: HALF_READS },

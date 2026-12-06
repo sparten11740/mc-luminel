@@ -7,11 +7,11 @@ import java.util.List;
 import java.util.Map;
 
 /**
- * The colours the surface grid's bytes name ({@link LevelSurfaces}): up to 255 sets of six, a colour a face of a block,
+ * The colors the surface grid's bytes name ({@link LevelSurfaces}): up to 255 sets of six, a color a face of a block,
  * each set a column of an RGBA8 texture and each face a row, in the order of the game's directions (down, up, north,
- * south, west, east). A texel's alpha is how much the face's texture varies round its colour, 1 to 241 for a contrast
+ * south, west, east). A texel's alpha is how much the face's texture varies round its color, 1 to 241 for a contrast
  * of 0 to {@link #MOST_CONTRAST}, by which the shader knows how far the picture's detail is the block's own. Entry 0
- * is no colour, its alpha 0, which the shader takes for a surface it must read off the picture. Colours are kept to
+ * is no color, its alpha 0, which the shader takes for a surface it must read off the picture. Colors are kept to
  * six bits a channel and contrasts to four, so nearly equal faces share an entry.
  */
 public final class SurfacePalette {
@@ -20,7 +20,7 @@ public final class SurfacePalette {
     public static final int TEXTURE_HEIGHT = 6;
     /** The faces of a block, and of an entry. */
     public static final int FACES = TEXTURE_HEIGHT;
-    /** The entry of a block without a colour. */
+    /** The entry of a block without a color. */
     public static final int NONE = 0;
     private static final int TEXEL_BYTES = 4;
     /** The contrast a texel's full alpha stands for: the deviation of a texture's pixels over their mean. */
@@ -41,7 +41,7 @@ public final class SurfacePalette {
     private int count = 1;
     /** Whether the texels have changed since last uploaded. */
     private boolean changed = true;
-    /** Whether a set of colours has had to take the nearest entry, the palette being full. */
+    /** Whether a set of colors has had to take the nearest entry, the palette being full. */
     private boolean overflowed;
     /** How often the palette has been cleared, by which those holding its entries know them stale. */
     private int generation;
@@ -53,7 +53,7 @@ public final class SurfacePalette {
     }
 
     /**
-     * The entry of a set of six faces, each its colour under its contrast's byte, 0xCCRRGGBB: its own, made if the
+     * The entry of a set of six faces, each its color under its contrast's byte, 0xCCRRGGBB: its own, made if the
      * palette has room, or else the entry nearest it.
      */
     public int entry(int[] faces) {
@@ -79,8 +79,8 @@ public final class SurfacePalette {
         return entry;
     }
 
-    /** A face's colour of an entry as the texture holds it, 0xRRGGBB. */
-    public int colour(int entry, int face) {
+    /** A face's color of an entry as the texture holds it, 0xRRGGBB. */
+    public int color(int entry, int face) {
         return texels.getInt(texel(entry, face)) >>> 8;
     }
 
@@ -89,17 +89,17 @@ public final class SurfacePalette {
         return texels.getInt(texel(entry, face)) & CHANNEL;
     }
 
-    /** Whether a set of colours has had to take another's entry since the palette was last cleared. */
+    /** Whether a set of colors has had to take another's entry since the palette was last cleared. */
     public boolean overflowed() {
         return overflowed;
     }
 
-    /** How often the palette has been cleared: entries from before a clearing name other colours now. */
+    /** How often the palette has been cleared: entries from before a clearing name other colors now. */
     public int generation() {
         return generation;
     }
 
-    /** Forgets every entry, as the game's textures are loaded again or the palette has filled with colours gone. */
+    /** Forgets every entry, as the game's textures are loaded again or the palette has filled with colors gone. */
     public void clear() {
         entries.clear();
         for (int at = 0; at < texels.capacity(); at += Integer.BYTES) {
@@ -128,16 +128,16 @@ public final class SurfacePalette {
         return (face * TEXTURE_WIDTH + entry) * TEXEL_BYTES;
     }
 
-    /** A face with each channel of its colour rounded to the bits kept, its contrast's byte as it is. */
-    private static int kept(int colour) {
-        int result = colour & CHANNEL << 24;
+    /** A face with each channel of its color rounded to the bits kept, its contrast's byte as it is. */
+    private static int kept(int color) {
+        int result = color & CHANNEL << 24;
         for (int shift = 0; shift <= 16; shift += 8) {
-            result |= (Math.min((colour >> shift & CHANNEL) + HALF_STEP, CHANNEL) & KEPT) << shift;
+            result |= (Math.min((color >> shift & CHANNEL) + HALF_STEP, CHANNEL) & KEPT) << shift;
         }
         return result;
     }
 
-    /** The entry whose colours lie nearest a set's, by the squares of their channels' differences. */
+    /** The entry whose colors lie nearest a set's, by the squares of their channels' differences. */
     private int nearest(List<Integer> key) {
         int best = 1;
         long least = Long.MAX_VALUE;
@@ -154,7 +154,7 @@ public final class SurfacePalette {
     private long distance(int entry, List<Integer> key) {
         long sum = 0;
         for (int face = 0; face < FACES; face++) {
-            int own = colour(entry, face);
+            int own = color(entry, face);
             int other = key.get(face) & RGB;
             for (int shift = 0; shift <= 16; shift += 8) {
                 int difference = (own >> shift & CHANNEL) - (other >> shift & CHANNEL);

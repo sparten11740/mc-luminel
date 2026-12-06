@@ -23,7 +23,7 @@ public enum LightReason {
     PAST_CAP(Look.CAPPED, LightState.PAST_CAP, "ranked below the backend's cap"),
     OUT_OF_SIGHT_PAST_CAP(Look.CAPPED, LightState.PAST_CAP, "out of sight, ranked below the backend's cap");
 
-    /** How the overlay and the debugging commands colour a light: drawn, held back by a cap, waiting, or not drawn. */
+    /** How the overlay and the debugging commands color a light: drawn, held back by a cap, waiting, or not drawn. */
     public enum Look {
         DRAWN(0x55FF55, "green drawn"),
         CAPPED(0xFFDD33, "yellow past the cap"),
@@ -31,7 +31,7 @@ public enum LightReason {
         NOT_DRAWN(0xFF5555, "red not drawn");
 
         private final int rgb;
-        /** The colour's name and what it says, for the legend. */
+        /** The color's name and what it says, for the legend. */
         private final String meaning;
 
         Look(int rgb, String meaning) {
@@ -39,12 +39,12 @@ public enum LightReason {
             this.meaning = meaning;
         }
 
-        /** The colour, as 0xRRGGBB. */
+        /** The color, as 0xRRGGBB. */
         public int rgb() {
             return rgb;
         }
 
-        /** Each colour and what it says, for the line turning the overlay on. */
+        /** Each color and what it says, for the line turning the overlay on. */
         public static String legend() {
             return Arrays.stream(values()).map(look -> look.meaning).collect(Collectors.joining(", "));
         }

@@ -40,7 +40,7 @@ public final class LightShaders {
     private static final int KEEP_FORM = 1;
     private static final int FILL_FORM = 2;
     /**
-     * The first pass's shaders, by shader: the lights' screened into the main colour, the sky path's and the stand-in
+     * The first pass's shaders, by shader: the lights' screened into the main color, the sky path's and the stand-in
      * shader's with their variants, drawn unblended ({@code _sky}, {@code _stand_in}, {@code _stand_in_per_light},
      * {@code _stand_in_fading}, {@code _stand_in_fading_per_light}); each reading the volumes plainly, partially, for a
      * frame drawing a partial volume ({@link ShaderContract}), and wrapping, for one drawing a volume whose cells keep

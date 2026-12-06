@@ -51,7 +51,7 @@ class VisibilityVolumeTest {
     /** Red and blue stained glass's tints, from their sprites' means as vanilla draws them. */
     private static final int RED_GLASS = GlassTints.tint(new float[] {0.6F, 0.2F, 0.2F, 0.46F, 0F});
     private static final int BLUE_GLASS = GlassTints.tint(new float[] {0.2F, 0.3F, 0.7F, 0.46F, 0F});
-    /** A colour letting every channel through whole. */
+    /** A color letting every channel through whole. */
     private static final int WHITE = 0xFFFFFF;
     /** A texel's byte standing for all of it. */
     private static final int TEXEL_FULL = 255;
@@ -59,10 +59,10 @@ class VisibilityVolumeTest {
     private static final int SIXTEENTHS = 16;
     /** The shaders' include reading the volumes, as the shader is built from it. */
     private static final String OCCLUSION = shaderSource("/assets/luminel/shaders/include/occlusion.glsl");
-    /** The shaders' stand-in maths and lighting maths, whose text the stand-in base's pin holds to. */
+    /** The shaders' stand-in math and lighting math, whose text the stand-in base's pin holds to. */
     private static final String STAND_IN = shaderSource("/assets/luminel/shaders/include/stand_in.glsl");
     private static final String LIGHTING = shaderSource("/assets/luminel/shaders/include/lighting.glsl");
-    /** The light shader's body, whose stand-in pass reads the volumes for what its lights recolour. */
+    /** The light shader's body, whose stand-in pass reads the volumes for what its lights recolor. */
     private static final String DEPTH_LIGHTS = shaderSource("/assets/luminel/shaders/include/depth_lights.glsl");
     /** The least light a surface counts as lit by, LUMINEL_SURFACE_LEAST_LIGHT, as pinned. */
     private static final double LEAST_LIGHT = 1 / 255.0;
@@ -94,7 +94,7 @@ class VisibilityVolumeTest {
         "const float LUMINEL_SIDES_FADE = ([0-9.]+);")[0]);
     private static final int ONE_SHARE = -1;
     /**
-     * The include's cube of eight cells as bits among a cell's neighbours, the steps along y and z of the shift that
+     * The include's cube of eight cells as bits among a cell's neighbors, the steps along y and z of the shift that
      * moves it to a place's least cell, and how it takes out the place's own bit: the bits kept below it, then the
      * shift down and up of those above.
      */
@@ -351,7 +351,7 @@ class VisibilityVolumeTest {
     void glassTintsTheLightBeyondItAndNotBeforeIt() {
         glaze(3, Y - 8, -8, 3, Y + 8, 8, RED_GLASS);
         VisibilityVolume volume = worked(point(0.5, Y + 0.5, 0.5, 8));
-        assertTrue(volume.coloured);
+        assertTrue(volume.colored);
         assertEquals(1F, volume.shareAt(2, Y, 0), CLOSE, "before the glass");
         assertEquals(WHITE, volume.tintSeenAt(2, Y, 0), "before the glass");
         assertEquals(1F, volume.shareAt(5, Y, 0), CLOSE, "glass stops nothing");
@@ -379,11 +379,11 @@ class VisibilityVolumeTest {
     }
 
     @Test
-    void aBoxWithoutGlassIsNotColoured() {
+    void aBoxWithoutGlassIsNotColored() {
         glaze(30, Y, 0, 30, Y, 0, RED_GLASS);
         fill(3, Y - 8, -8, 3, Y + 8, 8);
         VisibilityVolume volume = worked(point(0.5, Y + 0.5, 0.5, 8));
-        assertEquals(false, volume.coloured, "glass beyond the box");
+        assertEquals(false, volume.colored, "glass beyond the box");
         assertEquals(0F, volume.shareAt(4, Y, 0), CLOSE, "behind the wall");
     }
 
@@ -479,7 +479,7 @@ class VisibilityVolumeTest {
     }
 
     @Test
-    void aColouredTexelHoldsEachChannelAndGlassLetsNoneIn() {
+    void aColoredTexelHoldsEachChannelAndGlassLetsNoneIn() {
         glaze(3, Y - 8, -8, 3, Y + 8, 8, RED_GLASS);
         VisibilityVolume volume = worked(point(0.5, Y + 0.5, 0.5, 8));
         assertEquals(RED_GLASS & WHITE, Integer.reverseBytes(texel(volume, 5, Y, 0)) >>> 8,
@@ -711,19 +711,19 @@ class VisibilityVolumeTest {
     }
 
     @Test
-    void aPartialVolumesSecondLayerHoldsTheNeighboursEachCellReaches() {
+    void aPartialVolumesSecondLayerHoldsTheNeighborsEachCellReaches() {
         shape(-8, Y, -8, 8, Y, 8, bottomSlab);
         VisibilityVolume volume = worked(point(0.5, Y - 1.5, 0.5, 8));
         assertTrue(volume.partial());
         int under = texel(volume, 2, Y - 1, 2, 1);
-        for (int neighbour = 0; neighbour < 27; neighbour++) {
-            int[] step = {neighbour % 3 - 1, neighbour / 3 % 3 - 1, neighbour / 9 - 1};
-            if (neighbour != 13) {
-                assertEquals(step[1] == 1 ? 0 : 1, under >> neighbour - (neighbour > 13 ? 1 : 0) & 1,
+        for (int neighbor = 0; neighbor < 27; neighbor++) {
+            int[] step = {neighbor % 3 - 1, neighbor / 3 % 3 - 1, neighbor / 9 - 1};
+            if (neighbor != 13) {
+                assertEquals(step[1] == 1 ? 0 : 1, under >> neighbor - (neighbor > 13 ? 1 : 0) & 1,
                     "from under the floor, " + Arrays.toString(step));
             }
         }
-        assertEquals((1 << 26) - 1, texel(volume, 2, Y - 3, 2, 1), "in the open room, every neighbour");
+        assertEquals((1 << 26) - 1, texel(volume, 2, Y - 3, 2, 1), "in the open room, every neighbor");
         fill(2, Y - 1, 2, 2, Y - 1, 2);
         assertEquals((1 << 26) - 1, texel(worked(point(0.5, Y - 1.5, 0.5, 8)), 2, Y - 1, 2, 1),
             "a cell letting no light in reaches all, as a place within it reads every open cell round it");
@@ -940,7 +940,7 @@ class VisibilityVolumeTest {
             String at = behind + " behind, " + seen + " of the light seen";
             assertEquals(rest[0] + block * (1 - replaced), base[0], 1e-9,
                 "at " + at + ", the block's light left as far as the shadowed light does not replace it");
-            assertEquals(rest[1], base[1], 1e-9, "at " + at + ", what is left of it in the light's colour");
+            assertEquals(rest[1], base[1], 1e-9, "at " + at + ", what is left of it in the light's color");
             if (seen * strongerThanItsBlock >= 1) {
                 assertArrayEquals(rest, base, 1e-9, "at " + at + ", the block's light gone, as with the block away");
             }
@@ -964,12 +964,12 @@ class VisibilityVolumeTest {
             "    vec3 blocksPart = scene * clamp(share / max(gameLight.whole, vec3(LUMINEL_SURFACE_LEAST_LIGHT)), 0.0, "
                 + "1.0);",
             "    vec3 warm = max(share / brightest, vec3(LUMINEL_STAND_IN_LEAST_HUE));",
-            "    vec3 recolour = mix(vec3(1.0), tint.rgb / warm, tint.a);",
-            "    vec3 relit = clamp(scene - blocksPart + blocksPart * (1.0 - replaced) * recolour, 0.0, 1.0);",
+            "    vec3 recolor = mix(vec3(1.0), tint.rgb / warm, tint.a);",
+            "    vec3 relit = clamp(scene - blocksPart + blocksPart * (1.0 - replaced) * recolor, 0.0, 1.0);",
             "    return mix(relit, scene, luminelGlows(scene, gameLight.steady * faceShade));",
             "}"), STAND_IN.substring(from, STAND_IN.indexOf("\n}", from) + 2),
             "the shader's stand-in base as standInBase here has it: change both together");
-        for (String held : new String[] {"    return max(max(colour.r, colour.g), colour.b);",
+        for (String held : new String[] {"    return max(max(color.r, color.g), color.b);",
             "const float LUMINEL_STAND_IN_LEAST_HUE = " + STAND_IN_LEAST_HUE + ";"}) {
             assertTrue(STAND_IN.contains(held), "the stand-in include as standInBase reads it: " + held);
         }
@@ -995,7 +995,7 @@ class VisibilityVolumeTest {
             String body = DEPTH_LIGHTS.substring(from, DEPTH_LIGHTS.indexOf("\n}", from));
             assertTrue(body.contains(white), head + " reads the volume for white");
             assertEquals(body.indexOf("seenPastBlocks("), body.lastIndexOf("seenPastBlocks("),
-                head + " reads it once, so never for the light's colour, which a faint light would read as seen");
+                head + " reads it once, so never for the light's color, which a faint light would read as seen");
         }
     }
 
@@ -1043,16 +1043,16 @@ class VisibilityVolumeTest {
             "    return clamp(first.w - sqrt(distanceSquared), 0.0, 1.0) * share",
             "        * luminelConeShare(position, first, second, facing);",
             "}"), function(STAND_IN, reached), "the shader's reach as standInReached here has it: change both");
-        String summed = "void luminelReachStandIn(inout LuminelStandInReach sum, vec4 colour, vec3 hue, float reached, "
+        String summed = "void luminelReachStandIn(inout LuminelStandInReach sum, vec4 color, vec3 hue, float reached, "
             + "float provenance) {";
         assertEquals(String.join("\n", summed,
             "    float weight = reached * provenance;",
-            "    float hueWeight = luminelStandInStrength(colour) * weight;",
+            "    float hueWeight = luminelStandInStrength(color) * weight;",
             "    sum.tint += hue * hueWeight;",
             "    sum.hueWeight += hueWeight;",
             "    sum.like += luminelLikeGameLight(hue) * hueWeight;",
             "    sum.weight += weight;",
-            "    sum.unrecoloured *= 1.0 - reached;",
+            "    sum.unrecolored *= 1.0 - reached;",
             "}"), function(STAND_IN, summed), "the shader's reach sums as tintStrength here has them");
         for (String held : new String[] {
             "    float levels = clamp(reach - sqrt(distanceSquared), 0.0, LUMINEL_STAND_IN_MOST_LEVELS);",
@@ -1066,11 +1066,11 @@ class VisibilityVolumeTest {
     }
 
     @Test
-    void aLightStandingInRecoloursAllOfItsBlocksLightAtTheStrengthOfWhoseLightItIs() {
+    void aLightStandingInRecolorsAllOfItsBlocksLightAtTheStrengthOfWhoseLightItIs() {
         double reach = 12;
         for (double distance = 0; distance <= reach - 1; distance += 0.5) {
             assertEquals(1, standInReached(distance, reach), 1e-9,
-                distance + " blocks off, where its blocks' light is left, it is recoloured wholly");
+                distance + " blocks off, where its blocks' light is left, it is recolored wholly");
         }
         assertEquals(0.5, standInReached(reach - 0.5, reach), 1e-9, "fading over the last level");
         assertEquals(0, standInReached(reach, reach), 1e-9, "and none past its reach, where its blocks give none");
@@ -1104,7 +1104,7 @@ class VisibilityVolumeTest {
 
     /**
      * Holds a light standing in, of its blocks' warm hue, to giving back screened in what it takes out of a surface of
-     * that colour, in every channel, within a byte; and, short of its blocks' light, to replacing part of it.
+     * that color, in every channel, within a byte; and, short of its blocks' light, to replacing part of it.
      */
     private static void givesBackWhatItTakes(double[] surface, double[] rest, double block, double[] warm,
         double delivered, String at) {
@@ -1150,9 +1150,9 @@ class VisibilityVolumeTest {
         }
         for (String held : new String[] {"    return mix(without, written, fade);",
             "    return sum.weighed > 0.0 && !sum.onLightsBlock ? sum.faded / sum.weighed : 1.0;",
-            "    reached *= luminelStandInTakenOver(colour);",
-            "    sum.faded += luminelStandInFade(colour) * reached * provenance;",
-            "    return luminelStandInColourAt(luminelStandInWhole(colour), luminelStandInTakenOver(colour), "
+            "    reached *= luminelStandInTakenOver(color);",
+            "    sum.faded += luminelStandInFade(color) * reached * provenance;",
+            "    return luminelStandInColorAt(luminelStandInWhole(color), luminelStandInTakenOver(color), "
                 + "gameHue);", "    shaded.written = standInWritten(lit, sum, shaded.written, shown, clear, lights, "
                 + "first);"}) {
             assertTrue(DEPTH_LIGHTS.contains(held), "the light shader crosses a light standing in faded in whole with"
@@ -1171,82 +1171,82 @@ class VisibilityVolumeTest {
     }
 
     /**
-     * A pixel of a surface beside a light standing in, wholly taken over, faded in whole from its colour as written
-     * at a fade: the light as LightBlocks writes it, delivering {@code share} of its blocks' light at full, its colour
-     * taken to that whole (luminelStandInWhole), what it replaces from its undimmed colour (undimmed) and what it gives
+     * A pixel of a surface beside a light standing in, wholly taken over, faded in whole from its color as written
+     * at a fade: the light as LightBlocks writes it, delivering {@code share} of its blocks' light at full, its color
+     * taken to that whole (luminelStandInWhole), what it replaces from its undimmed color (undimmed) and what it gives
      * back screened over what is left, as on a surface; the same at every fade, as the shader crosses it with the
      * pixel without it by that fade.
      */
     private static double[] wholeStandingIn(double fade, double[] scene, double[] whole, double[] rest,
         double[] surface, double[] hue, double share) {
         int fadeSteps = (int) Math.round(fade * LightBlocks.STAND_IN_FADE_STEPS);
-        double[] colour = new double[3];
-        Arrays.setAll(colour, c -> hue[c] * fade * LightBlocks.BRIGHTNESS);
+        double[] color = new double[3];
+        Arrays.setAll(color, c -> hue[c] * fade * LightBlocks.BRIGHTNESS);
         double delivers = share / LightBlocks.BRIGHTNESS;
-        double[] full = undimmed(colour, fadeSteps);
+        double[] full = undimmed(color, fadeSteps);
         double[] direct = new double[3];
         Arrays.setAll(direct, c -> full[c] * delivers);
-        double strength = standInStrength(colour, fadeSteps);
+        double strength = standInStrength(color, fadeSteps);
         double[] tint = {hue[0] * strength, hue[1] * strength, hue[2] * strength, 1};
         double[] left = standInBase(scene, whole, rest, 1, screenedReplaced(scene, whole, rest, 1, direct), tint);
         double fadeRead = Math.max(fadeSteps, 1) / (double) LightBlocks.STAND_IN_FADE_STEPS;
         double[] shown = new double[3];
         for (int c = 0; c < 3; c++) {
-            double given = colour[c] / fadeRead * delivers * surface[c];
+            double given = color[c] / fadeRead * delivers * surface[c];
             shown[c] = left[c] + given * (1 + HEADROOM_BOOST * left[c]) * (1 - left[c]);
         }
         return shown;
     }
 
     @Test
-    void theUndimmedColourThisTestReadsByIsTheShadersLineForLine() {
-        String undimmed = "vec3 luminelStandInUndimmed(vec4 colour) {";
+    void theUndimmedColorThisTestReadsByIsTheShadersLineForLine() {
+        String undimmed = "vec3 luminelStandInUndimmed(vec4 color) {";
         assertEquals(String.join("\n", undimmed,
-            "    return colour.rgb / (max(luminelStandInStrength(colour), LUMINEL_STAND_IN_LEAST_STRENGTH)",
-            "        * luminelStandInFade(colour));",
-            "}"), function(STAND_IN, undimmed), "the shader's undimmed colour as undimmed here has it: change both");
-        String fade = "float luminelStandInFade(vec4 colour) {";
+            "    return color.rgb / (max(luminelStandInStrength(color), LUMINEL_STAND_IN_LEAST_STRENGTH)",
+            "        * luminelStandInFade(color));",
+            "}"), function(STAND_IN, undimmed), "the shader's undimmed color as undimmed here has it: change both");
+        String fade = "float luminelStandInFade(vec4 color) {";
         assertEquals(String.join("\n", fade,
-            "    return max(float(luminelStandInMarks(colour) / (LUMINEL_STAND_IN_STEPS + 1)), 1.0)",
+            "    return max(float(luminelStandInMarks(color) / (LUMINEL_STAND_IN_STEPS + 1)), 1.0)",
             "        / float(LUMINEL_STAND_IN_FADE_STEPS);",
             "}"), function(LIGHTING, fade), "the shader's fade as undimmed here reads it");
-        String strength = "float luminelStandInStrength(vec4 colour) {";
+        String strength = "float luminelStandInStrength(vec4 color) {";
         assertEquals(String.join("\n", strength,
-            "    return min(max(max(colour.r, colour.g), colour.b) / (luminelStandInFade(colour) * "
+            "    return min(max(max(color.r, color.g), color.b) / (luminelStandInFade(color) * "
                 + "LUMINEL_BRIGHTNESS), 1.0);",
             "}"), function(LIGHTING, strength), "the shader's strength as standInStrength here has it");
         assertTrue(STAND_IN.contains("const float LUMINEL_STAND_IN_LEAST_STRENGTH = 1.0 / 255.0;"),
             "the least strength undimmed divides by, as LEAST_LIGHT here");
         assertTrue(LIGHTING.contains("const float LUMINEL_BRIGHTNESS = " + LightBlocks.BRIGHTNESS + ";"));
         String particles = shaderSource("/assets/luminel/shaders/include/particle_light.glsl");
-        assertEquals(String.join("\n", "vec3 luminelStandInWhole(vec4 colour) {",
-            "    return colour.rgb / luminelStandInFade(colour);",
-            "}"), function(STAND_IN, "vec3 luminelStandInWhole(vec4 colour) {"), "the colour faded in whole as here");
-        for (String held : new String[] {"sum.direct += luminelStandInUndimmed(colour) * delivers * "
-            + "luminelStandInTakenOver(colour);", "point.direct += luminelStandInUndimmed(colour) * delivered * "
-            + "luminelStandInShare(colour);",
-            "    return luminelStandInTakenOver(colour) * luminelStandInFade(colour);"}) {
+        assertEquals(String.join("\n", "vec3 luminelStandInWhole(vec4 color) {",
+            "    return color.rgb / luminelStandInFade(color);",
+            "}"), function(STAND_IN, "vec3 luminelStandInWhole(vec4 color) {"), "the color faded in whole as here");
+        for (String held : new String[] {"sum.direct += luminelStandInUndimmed(color) * delivers * "
+            + "luminelStandInTakenOver(color);", "point.direct += luminelStandInUndimmed(color) * delivered * "
+            + "luminelStandInShare(color);",
+            "    return luminelStandInTakenOver(color) * luminelStandInFade(color);"}) {
             assertTrue(DEPTH_LIGHTS.contains(held) || particles.contains(held) || LIGHTING.contains(held), "what a"
-                + " light standing in replaces, its undimmed colour times how far it stands in: " + held);
+                + " light standing in replaces, its undimmed color times how far it stands in: " + held);
         }
     }
 
     /**
-     * A pin of stand_in.glsl's luminelStandInUndimmed, held to the shader's text: a light's colour as written, carrying
+     * A pin of stand_in.glsl's luminelStandInUndimmed, held to the shader's text: a light's color as written, carrying
      * its fade, taken to full strength and faded in whole, its fade read from its marks in {@code fadeSteps}.
      */
-    private static double[] undimmed(double[] colour, int fadeSteps) {
+    private static double[] undimmed(double[] color, int fadeSteps) {
         double fade = Math.max(fadeSteps, 1) / (double) LightBlocks.STAND_IN_FADE_STEPS;
-        double strength = Math.max(standInStrength(colour, fadeSteps), LEAST_LIGHT);
+        double strength = Math.max(standInStrength(color, fadeSteps), LEAST_LIGHT);
         double[] full = new double[3];
-        Arrays.setAll(full, c -> colour[c] / (strength * fade));
+        Arrays.setAll(full, c -> color[c] / (strength * fade));
         return full;
     }
 
-    /** A pin of lighting.glsl's luminelStandInStrength: a light's colour as written over its fade, held to 1. */
-    private static double standInStrength(double[] colour, int fadeSteps) {
+    /** A pin of lighting.glsl's luminelStandInStrength: a light's color as written over its fade, held to 1. */
+    private static double standInStrength(double[] color, int fadeSteps) {
         double fade = Math.max(fadeSteps, 1) / (double) LightBlocks.STAND_IN_FADE_STEPS;
-        return Math.min(Arrays.stream(colour).max().orElseThrow() / (fade * LightBlocks.BRIGHTNESS), 1);
+        return Math.min(Arrays.stream(color).max().orElseThrow() / (fade * LightBlocks.BRIGHTNESS), 1);
     }
 
     @Test
@@ -1466,7 +1466,7 @@ class VisibilityVolumeTest {
         for (int scene = 0; scene < 8; scene++) {
             scatterShapes(random, scene % 2 == 1);
             VisibilityVolume volume = worked(point(0.5, Y + 0.5, 0.5, 8));
-            assertEquals(scene % 2 == 1, volume.coloured, "scene " + scene + " coloured");
+            assertEquals(scene % 2 == 1, volume.colored, "scene " + scene + " colored");
             int fast = 0;
             for (int place = 0; place < 4000; place++) {
                 double[] p = anywhere(random, volume);
@@ -1629,7 +1629,7 @@ class VisibilityVolumeTest {
         }
     }
 
-    /** A block's texel in a coloured volume's texture, a cell a texel, as the shader reads it: red the lowest byte. */
+    /** A block's texel in a colored volume's texture, a cell a texel, as the shader reads it: red the lowest byte. */
     private static int texel(VisibilityVolume volume, int x, int y, int z) {
         return texel(volume, x, y, z, 0);
     }
@@ -1679,7 +1679,7 @@ class VisibilityVolumeTest {
     /**
      * What the shader reads at a place from the volume's texels, red, green and blue, as luminelVolumePartial does:
      * where its own cell reaches every other of the eight round it, if {@code fast}, the first layer's filtered read;
-     * elsewhere the eight cells from four texels of two slices (eight in a coloured volume), those its own cell reaches
+     * elsewhere the eight cells from four texels of two slices (eight in a colored volume), those its own cell reaches
      * alone.
      */
     private static double[] shaderRead(VisibilityVolume volume, double[] place, boolean fast) {
@@ -1698,22 +1698,22 @@ class VisibilityVolumeTest {
             int[] near = {least[0] + (corner & 1), least[1] + (corner >> 1 & 1), least[2] + (corner >> 2)};
             boolean reached = reaches(mask, near[0] - own[0], near[1] - own[1], near[2] - own[2]);
             int lower = cellTexel(volume, new int[] {near[0], near[1], least[2]}, 0);
-            int texel = volume.coloured ? cellTexel(volume, near, 0) : lower >>> 16 * (corner >> 2);
-            double open = (texel >> (volume.coloured ? 24 : 8) & TEXEL_FULL) / 255.0;
+            int texel = volume.colored ? cellTexel(volume, near, 0) : lower >>> 16 * (corner >> 2);
+            double open = (texel >> (volume.colored ? 24 : 8) & TEXEL_FULL) / 255.0;
             double[] channels = new double[3];
-            Arrays.setAll(channels, c -> (texel >> (volume.coloured ? 8 * c : 0) & TEXEL_FULL) / 255.0);
+            Arrays.setAll(channels, c -> (texel >> (volume.colored ? 8 * c : 0) & TEXEL_FULL) / 255.0);
             int named = mask >>> WRAPPING_SHIFT & WRAPPING_MANY;
             int[] wrapped = {own[0] + named % 3 - 1, own[1] + named / 3 % 3 - 1, own[2] + named / 9 - 1};
             boolean read = (mask & WRAPPING_NEAR) != 0 && (named == WRAPPING_MANY || Arrays.equals(near, wrapped));
             int sides = read ? cellTexel(volume, near, 2) : ONE_SHARE;
             if (sides != ONE_SHARE) {
                 double side = sideShare(sideBytes(sides), at, near, volume);
-                Arrays.setAll(channels, c -> side * (volume.coloured ? channels[c] : open));
+                Arrays.setAll(channels, c -> side * (volume.colored ? channels[c] : open));
             }
             double weight = reached ? tent(at, near) : 0;
             Arrays.setAll(sums, c -> sums[c] + weight * (c < 3 ? channels[c] : open));
         }
-        return normalised(Arrays.copyOf(sums, 3), sums[3]);
+        return normalized(Arrays.copyOf(sums, 3), sums[3]);
     }
 
     /** A third-layer texel's four side shares, 0 to 1, less x, more x, less z, more z. */
@@ -1747,8 +1747,8 @@ class VisibilityVolumeTest {
     }
 
     /**
-     * The bits of a place's eight cells but its own among its own cell's neighbours, as the shader finds them: the
-     * shader's cube of eight shifted by the number of the least, {@code from} its own cell's least neighbour.
+     * The bits of a place's eight cells but its own among its own cell's neighbors, as the shader finds them: the
+     * shader's cube of eight shifted by the number of the least, {@code from} its own cell's least neighbor.
      */
     private static int othersOf(int[] from) {
         int eight = EIGHT_CELLS << from[0] + EIGHT_SHIFT[0] * from[1] + EIGHT_SHIFT[1] * from[2];
@@ -1770,7 +1770,7 @@ class VisibilityVolumeTest {
      * A pin of the stand-in base: stand_in.glsl's luminelStandInBase written out line for line, held to the shader's
      * text, so a change to the shader's algebra fails here until this follows. The scene with its blocks' share of the
      * game's light (whole less rest) cut by what the lights deliver, shadows counted, against that share, what is left
-     * turned to tint's colour (rgb) as far as its fourth says, and a pixel glowing by its own light kept: judged by the
+     * turned to tint's color (rgb) as far as its fourth says, and a pixel glowing by its own light kept: judged by the
      * game's light without the lightmap's flicker, which here, where nothing flickers, is whole.
      */
     private static double[] standInBase(double[] scene, double[] whole, double[] rest, double faceShade,
@@ -1789,8 +1789,8 @@ class VisibilityVolumeTest {
         double[] relit = new double[3];
         for (int c = 0; c < 3; c++) {
             double blocksPart = scene[c] * Math.clamp(share[c] / Math.max(whole[c], LEAST_LIGHT), 0, 1);
-            double recolour = 1 + (tint[c] / Math.max(share[c] / brightest, STAND_IN_LEAST_HUE) - 1) * tint[3];
-            double left = scene[c] - blocksPart + blocksPart * (1 - replaced[c]) * recolour;
+            double recolor = 1 + (tint[c] / Math.max(share[c] / brightest, STAND_IN_LEAST_HUE) - 1) * tint[3];
+            double left = scene[c] - blocksPart + blocksPart * (1 - replaced[c]) * recolor;
             relit[c] = mix(Math.clamp(left, 0, 1), scene[c], glows);
         }
         return relit;
@@ -1821,7 +1821,7 @@ class VisibilityVolumeTest {
         return replaced;
     }
 
-    /** A pin of luminelStandInReachedAt for a light standing in whole, in no cone: how far it recolours there. */
+    /** A pin of luminelStandInReachedAt for a light standing in whole, in no cone: how far it recolors there. */
     private static double standInReached(double distance, double reach) {
         return Math.clamp(reach - distance, 0, 1);
     }
@@ -1879,14 +1879,14 @@ class VisibilityVolumeTest {
         return groups;
     }
 
-    /** Whether a cell's mask holds the neighbour so many steps away along x, y and z; the cell itself, always. */
+    /** Whether a cell's mask holds the neighbor so many steps away along x, y and z; the cell itself, always. */
     private static boolean reaches(int mask, int dx, int dy, int dz) {
         int number = dx + 1 + 3 * (dy + 1) + 9 * (dz + 1);
         return number == 13 || (mask >> number - (number > 13 ? 1 : 0) & 1) != 0;
     }
 
     /**
-     * The first layer's filtered read at a place in cells, as the shader's luminelVolumeShare or luminelVolumeColour:
+     * The first layer's filtered read at a place in cells, as the shader's luminelVolumeShare or luminelVolumeColor:
      * across x and y within a slice by the filter's weights, then between that slice's and the next.
      */
     private static double[] filteredRead(VisibilityVolume volume, double[] at) {
@@ -1894,14 +1894,14 @@ class VisibilityVolumeTest {
         int slice = (int) inside[2];
         double up = inside[2] - slice;
         double[] below = sliceRead(volume, inside, slice);
-        double[] above = volume.coloured ? sliceRead(volume, inside, Math.min(slice + 1, volume.sizeZ - 1)) : below;
+        double[] above = volume.colored ? sliceRead(volume, inside, Math.min(slice + 1, volume.sizeZ - 1)) : below;
         double[] seen = new double[3];
-        if (volume.coloured) {
+        if (volume.colored) {
             Arrays.setAll(seen, channel -> below[channel] * (1 - up) + above[channel] * up);
-            return normalised(seen, below[3] * (1 - up) + above[3] * up);
+            return normalized(seen, below[3] * (1 - up) + above[3] * up);
         }
         Arrays.fill(seen, below[0] * (1 - up) + below[2] * up);
-        return normalised(seen, below[1] * (1 - up) + below[3] * up);
+        return normalized(seen, below[1] * (1 - up) + below[3] * up);
     }
 
     /** A slice's four bytes at a place, between the four texels round it by the filter's weights. */
@@ -1919,7 +1919,7 @@ class VisibilityVolumeTest {
     }
 
     /** Each channel of what the cells round a place let through over how open they are, none among closed cells. */
-    private static double[] normalised(double[] seen, double open) {
+    private static double[] normalized(double[] seen, double open) {
         double[] share = new double[3];
         Arrays.setAll(share, channel -> open > 1.0 / 64 ? seen[channel] / open : 0);
         return share;
@@ -1958,7 +1958,7 @@ class VisibilityVolumeTest {
             }
             open += weight * openness / 255.0;
         }
-        return normalised(seen, open);
+        return normalized(seen, open);
     }
 
     /** Whether a block within a block of another, within the volume's box, keeps its share by side. */
@@ -1977,7 +1977,7 @@ class VisibilityVolumeTest {
 
     /**
      * A block's channels at a place, 0 to 1, from its shares on each side where it keeps them and they are not all
-     * whole: the side share times how open it is, and in a coloured volume times its tint; null for any other.
+     * whole: the side share times how open it is, and in a colored volume times its tint; null for any other.
      */
     private static double[] byOwnSides(VisibilityVolume volume, int[] block, double[] at, int[] near, int openness) {
         if (!volume.wrapsAt(block[0], block[1], block[2])) {
@@ -1991,7 +1991,7 @@ class VisibilityVolumeTest {
         double side = sideShare(sides, at, near, volume);
         int tint = volume.tintSeenAt(block[0], block[1], block[2]);
         double[] channels = new double[3];
-        Arrays.setAll(channels, c -> side * (volume.coloured
+        Arrays.setAll(channels, c -> side * (volume.colored
             ? (openness * (tint >> 16 - 8 * c & TEXEL_FULL) + 127) / 255 / 255.0 : openness / 255.0));
         return channels;
     }
@@ -2027,7 +2027,7 @@ class VisibilityVolumeTest {
         return false;
     }
 
-    /** Whether two neighbouring blocks' open parts touch the same quarter of the face between them. */
+    /** Whether two neighboring blocks' open parts touch the same quarter of the face between them. */
     private boolean meet(int[] from, int[] to, int axis, int step) {
         int lower = step > 0 ? quartersOf(from) : quartersOf(to);
         int upper = step > 0 ? quartersOf(to) : quartersOf(from);
@@ -2134,14 +2134,14 @@ class VisibilityVolumeTest {
 
     /**
      * What a block lets through of each channel as its texel holds it, a byte each: its share times how open it is,
-     * times the tint seen there in a coloured volume.
+     * times the tint seen there in a colored volume.
      */
     private static int[] channelBytes(VisibilityVolume volume, int[] block, int openness) {
         int share = Math.round(volume.shareAt(block[0], block[1], block[2]) * 255);
         int open = (share * openness + 127) / 255;
         int tint = volume.tintSeenAt(block[0], block[1], block[2]);
         int[] channels = new int[3];
-        Arrays.setAll(channels, c -> volume.coloured ? (open * (tint >> 16 - 8 * c & TEXEL_FULL) + 127) / 255 : open);
+        Arrays.setAll(channels, c -> volume.colored ? (open * (tint >> 16 - 8 * c & TEXEL_FULL) + 127) / 255 : open);
         return channels;
     }
 
@@ -2164,7 +2164,7 @@ class VisibilityVolumeTest {
             }
             open += weight;
         }
-        return normalised(seen, open);
+        return normalized(seen, open);
     }
 
     /** The filter's weight of a cell at a place, both in cells. */
@@ -2346,7 +2346,7 @@ class VisibilityVolumeTest {
     private record TestLight(double x1, double y1, double z1, double x2, double y2, double z2, float reach,
         double facingX, double facingY, double facingZ) implements DrawnLight {
         @Override
-        public int colour() {
+        public int color() {
             return 0xFFFFFF;
         }
 

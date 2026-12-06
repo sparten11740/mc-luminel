@@ -1,5 +1,5 @@
 #version 330 compatibility
-// Textured geometry the game leaves unlit (the sun, moon and stars, clouds, weather): texture and colour.
+// Textured geometry the game leaves unlit (the sun, moon and stars, clouds, weather): texture and color.
 
 out vec2 texcoord;
 out vec4 tint;

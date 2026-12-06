@@ -29,7 +29,7 @@ class EntityLightFileTest {
         EntityLightRule torch = item("{\"light_color\": \"#FFB866\"}");
         PointLight light = (PointLight) torch.light(14);
         assertEquals(14F, light.reach());
-        assertEquals(0xFFB866, light.colour());
+        assertEquals(0xFFB866, light.color());
         assertNull(torch.light(0));
         assertEquals(8F, item("{\"light_color\": \"#FFB866\", \"reach\": 8, \"intensity\": 0.5}").light(0).reach());
     }
@@ -90,7 +90,7 @@ class EntityLightFileTest {
         LightFile reads = TestBlockLights.read("{\"format_version\": 1, \"luminel:dynamiclights\":"
             + " {\"light_color\": \"#FFC88A\"}}");
         assertTrue(TestBlockLights.PROBLEMS.isEmpty(), TestBlockLights.PROBLEMS.toString());
-        assertEquals(0xFFC88A, reads.dynamicLights.colour());
+        assertEquals(0xFFC88A, reads.dynamicLights.color());
     }
 
     @Test
@@ -103,7 +103,7 @@ class EntityLightFileTest {
         assertEquals(List.of("minecraft:blaze_rod", "#mymod:glowing", "mymod:torch"), List.copyOf(items.keySet()));
         EntityLightRule rod = items.get("minecraft:blaze_rod").get(0);
         assertEquals(10F, rod.light(0).reach());
-        assertEquals(0xFFC88A, rod.light(0).colour());
+        assertEquals(0xFFC88A, rod.light(0).color());
         EntityLightRule torch = items.get("mymod:torch").get(0);
         assertEquals(14F, torch.light(14).reach());
         assertFalse(torch.holds(IN_WATER));
@@ -149,9 +149,9 @@ class EntityLightFileTest {
         dynamic("{\"match\": {\"type\": \"minecraft:blaze\"}, \"luminance\": 10}", Kind.ENTITY, entities);
         EntityLightRules rules = new EntityLightRules(List.of(file), Map.of(Kind.ITEM, items, Kind.ENTITY, entities));
         assertEquals(0xFF0000, rules.rules(Kind.ITEM, "minecraft:torch", () -> Set.of("#minecraft:torches")).get(0)
-            .colour());
-        assertEquals(0xFFC88A, rules.rules(Kind.ITEM, "mymod:lamp", Set::of).get(0).colour());
-        assertEquals(0x00FF00, rules.rules(Kind.ENTITY, "minecraft:blaze", Set::of).get(0).colour());
+            .color());
+        assertEquals(0xFFC88A, rules.rules(Kind.ITEM, "mymod:lamp", Set::of).get(0).color());
+        assertEquals(0x00FF00, rules.rules(Kind.ENTITY, "minecraft:blaze", Set::of).get(0).color());
         assertEquals(3, rules.itemsListed());
     }
 
@@ -182,7 +182,7 @@ class EntityLightFileTest {
         Map<String, List<EntityLightRule>> items = new LinkedHashMap<>();
         items.put("minecraft:torch", List.of(item("{\"light_color\": \"#FF0000\"}")));
         dynamic("{\"match\": {\"items\": \"minecraft:torch\"}, \"luminance\": 14}", Kind.ITEM, items);
-        assertEquals(0xFF0000, items.get("minecraft:torch").get(0).colour());
+        assertEquals(0xFF0000, items.get("minecraft:torch").get(0).color());
     }
 
     private static boolean dynamic(String json, Kind kind, Map<String, List<EntityLightRule>> into) {

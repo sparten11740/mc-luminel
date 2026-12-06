@@ -7,7 +7,7 @@ import dev.luminel.lights.LightRegistry;
 /**
  * The debug overlay {@code /luminel debug on} shows until turned off or the game restarts: each placed light near the
  * camera drawn in the world as lines, its point or stretch, its reach (a circle round a point, a box round a stretch),
- * its facing and a spot light's cone, coloured by how it stood in the last frame. Each version draws the lines with
+ * its facing and a spot light's cone, colored by how it stood in the last frame. Each version draws the lines with
  * what the game offers ({@code DebugLines}); nothing is asked of the registry while it is off.
  */
 public final class DebugOverlay {
@@ -31,7 +31,7 @@ public final class DebugOverlay {
 
     private boolean on;
 
-    /** Where a version draws a line of the overlay: from one place in the world to another, in an ARGB colour. */
+    /** Where a version draws a line of the overlay: from one place in the world to another, in an ARGB color. */
     @FunctionalInterface
     public interface Lines {
         void line(double x1, double y1, double z1, double x2, double y2, double z2, int argb);

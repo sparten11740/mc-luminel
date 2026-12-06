@@ -19,8 +19,8 @@ import org.junit.jupiter.api.Test;
  * more; past the most lit the nearest keep theirs, and only the nearest cast shadows.
  */
 class MovingLightsTest {
-    private static final Light TORCH = PointLight.at(0, 0, 0).colour(0xFFB866).reach(14);
-    private static final Light SOUL = PointLight.at(0, 0, 0).colour(0x57D9F2).reach(10);
+    private static final Light TORCH = PointLight.at(0, 0, 0).color(0xFFB866).reach(14);
+    private static final Light SOUL = PointLight.at(0, 0, 0).color(0x57D9F2).reach(10);
     private static final int MAX = 256;
 
     private LightRegistry registry;
@@ -47,7 +47,7 @@ class MovingLightsTest {
         DrawnLight drawn = frame().get(0);
         assertEquals(3.0, drawn.x1());
         assertEquals(65.0, drawn.y1());
-        assertEquals(0xFFB866, drawn.colour());
+        assertEquals(0xFFB866, drawn.color());
         places.put("player", new double[] {3.25, 64, 5});
         assertEquals(3.25, frame().get(0).x1());
         assertEquals(1, lights.placed());
@@ -64,7 +64,7 @@ class MovingLightsTest {
         assertEquals(1, registry.count());
         registry.tick();
         registry.tick();
-        assertTrue(frame().stream().anyMatch(light -> light.colour() == 0x57D9F2 && light.reach() == 10F));
+        assertTrue(frame().stream().anyMatch(light -> light.color() == 0x57D9F2 && light.reach() == 10F));
         lights.clear();
         assertEquals(0, registry.count());
     }
@@ -81,7 +81,7 @@ class MovingLightsTest {
         lights.place();
         assertEquals(MovingLights.MOST_LIT + 41, lights.found());
         assertEquals(MovingLights.MOST_LIT, lights.placed());
-        assertTrue(frame().stream().anyMatch(light -> light.colour() == 0x57D9F2));
+        assertTrue(frame().stream().anyMatch(light -> light.color() == 0x57D9F2));
     }
 
     @Test
@@ -115,7 +115,7 @@ class MovingLightsTest {
         scan(Map.of("far", SOUL));
         assertEquals(1, lights.placed());
         List<? extends DrawnLight> crossing = TestEngine.tickAndFrame(registry, MAX).stream()
-            .filter(light -> light.colour() == 0x57D9F2).toList();
+            .filter(light -> light.color() == 0x57D9F2).toList();
         assertEquals(2, crossing.size());
         assertEquals(1, crossing.stream().filter(DrawnLight::shadows).count());
     }

@@ -191,9 +191,9 @@ class LightWithoutTest {
         int z = BlockCells.z(block);
         long[] beside = {BlockCells.of(x, y + 1, z), BlockCells.of(x, y - 1, z), BlockCells.of(x, y, z - 1),
             BlockCells.of(x, y, z + 1), BlockCells.of(x - 1, y, z), BlockCells.of(x + 1, y, z)};
-        for (long neighbour : beside) {
-            if (!walls.contains(neighbour)) {
-                light.merge(neighbour, level, Math::max);
+        for (long neighbor : beside) {
+            if (!walls.contains(neighbor)) {
+                light.merge(neighbor, level, Math::max);
             }
         }
     }

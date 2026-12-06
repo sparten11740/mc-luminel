@@ -66,7 +66,7 @@ class ClearOfBlocksTest {
     private record Strip(double x1, double y1, double z1, double x2, double y2, double z2, double facingX,
         double facingY, double facingZ) implements DrawnLight {
         @Override
-        public int colour() {
+        public int color() {
             return 0xFFFFFF;
         }
 

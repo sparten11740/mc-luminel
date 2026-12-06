@@ -74,10 +74,10 @@ public final class VisibilityVolumes implements LightBlocks.ShadowEntries {
     /** What a box's place from the camera's block is shifted by to fit ten bits an axis. */
     static final int ORIGIN_BIAS = 512;
     private static final int ORIGIN_BITS = 10;
-    /** The bit of an entry's place that says its volume holds a colour a cell ({@link VisibilityVolume#coloured}). */
-    static final int COLOURED = 1 << 3 * ORIGIN_BITS;
+    /** The bit of an entry's place that says its volume holds a color a cell ({@link VisibilityVolume#colored}). */
+    static final int COLORED = 1 << 3 * ORIGIN_BITS;
     /** The bit of an entry's place that says its volume is partial ({@link VisibilityVolume#partial}). */
-    static final int PARTIAL = COLOURED << 1;
+    static final int PARTIAL = COLORED << 1;
     /** How far each byte of an entry's packed sizes and cells is shifted, and a byte's bits. */
     private static final int BYTE_BITS = 8;
     private static final int BYTE_MASK = 0xFF;
@@ -170,8 +170,8 @@ public final class VisibilityVolumes implements LightBlocks.ShadowEntries {
     private boolean partialWritten;
     /** Whether an entry written this frame names a volume whose cells keep side shares. */
     private boolean wrappingWritten;
-    /** Whether an entry written this frame names a coloured volume, or a ship entry. */
-    private boolean colouredWritten;
+    /** Whether an entry written this frame names a colored volume, or a ship entry. */
+    private boolean coloredWritten;
     private boolean shipEntryWritten;
     /**
      * Whether a clear box reaches into the whole layers of solid blocks beside it, as players have it, or stops at its
@@ -236,16 +236,16 @@ public final class VisibilityVolumes implements LightBlocks.ShadowEntries {
 
     /**
      * A volume as the shader sees it: its rectangle's place ({@code x | y << 16}) and size, its box's least block, size
-     * in cells and slices a row, its clear box's corners packed a byte an axis, and whether it holds a colour a cell
+     * in cells and slices a row, its clear box's corners packed a byte an axis, and whether it holds a color a cell
      * and whether it is partial.
      */
     private record Shown(int place, int width, int height, int leastX, int leastY, int leastZ, int sizeX, int sizeY,
-        int sizeZ, int columns, int clearLeast, int clearMost, int solidSides, boolean coloured, boolean partial,
+        int sizeZ, int columns, int clearLeast, int clearMost, int solidSides, boolean colored, boolean partial,
         boolean wrapping) {
         /** The same volume at another place in the texture. */
         Shown at(int moved) {
             return new Shown(moved, width, height, leastX, leastY, leastZ, sizeX, sizeY, sizeZ, columns, clearLeast,
-                clearMost, solidSides, coloured, partial, wrapping);
+                clearMost, solidSides, colored, partial, wrapping);
         }
 
         /** Its size in cells, a byte an axis, with its slices a row in the top byte, as an entry packs them. */
@@ -533,7 +533,7 @@ public final class VisibilityVolumes implements LightBlocks.ShadowEntries {
         frame++;
         partialWritten = false;
         wrappingWritten = false;
-        colouredWritten = false;
+        coloredWritten = false;
         shipEntryWritten = false;
         long start = clock.getAsLong();
         frameStart = start;
@@ -796,7 +796,7 @@ public final class VisibilityVolumes implements LightBlocks.ShadowEntries {
         }
         VisibilityVolume v = k.done;
         Shown worked = new Shown(-1, v.width(), v.height(), v.leastX, v.leastY, v.leastZ, v.sizeX, v.sizeY, v.sizeZ,
-            v.columns, packed(v.clearLeast), packed(v.clearMost), v.solidSides, v.coloured, v.partial(), v.wrapping());
+            v.columns, packed(v.clearLeast), packed(v.clearMost), v.solidSides, v.colored, v.partial(), v.wrapping());
         if (k.shown != null && k.shown.width() == v.width() && k.shown.height() == v.height()) {
             show(k, worked.at(k.shown.place()));
             return;
@@ -1074,7 +1074,7 @@ public final class VisibilityVolumes implements LightBlocks.ShadowEntries {
      * the least and most corner of its clear box in blocks from the camera's block, the least's w 1 while the light
      * waits for its first volume; a light drawn without shadows has a box holding every place, one waiting a box
      * holding none. Then an ivec4: the volume's place from the camera's block, ten bits an axis less
-     * {@link #ORIGIN_BIAS}, {@link #COLOURED} for a volume holding a colour a cell and {@link #PARTIAL} for one holding
+     * {@link #ORIGIN_BIAS}, {@link #COLORED} for a volume holding a color a cell and {@link #PARTIAL} for one holding
      * blocks filled in part; its size in cells, a byte an
      * axis, slices a row in the top byte; its rectangle's place, {@code x | y << 16}; and its ship entry's number from
      * 1, 0 for none.
@@ -1107,10 +1107,10 @@ public final class VisibilityVolumes implements LightBlocks.ShadowEntries {
         putCorner(into, offX, offY, offZ, v.clearMost(), solid, true);
         into.putFloat(0F);
         into.putInt(offX + ORIGIN_BIAS | offY + ORIGIN_BIAS << ORIGIN_BITS | offZ + ORIGIN_BIAS << 2 * ORIGIN_BITS
-            | (v.coloured() ? COLOURED : 0) | (v.partial() ? PARTIAL : 0));
+            | (v.colored() ? COLORED : 0) | (v.partial() ? PARTIAL : 0));
         partialWritten |= v.partial();
         wrappingWritten |= v.wrapping();
-        colouredWritten |= v.coloured();
+        coloredWritten |= v.colored();
         into.putInt(v.packedSize());
         into.putInt(v.place()).putInt(shipEntry);
     }
@@ -1202,11 +1202,11 @@ public final class VisibilityVolumes implements LightBlocks.ShadowEntries {
 
     /**
      * The frame block's bits for the entries written since the frame was brought up to date: whether any names a
-     * coloured volume ({@link LightBlocks#VOLUMES_COLOURED}) and whether any a ship entry
+     * colored volume ({@link LightBlocks#VOLUMES_COLORED}) and whether any a ship entry
      * ({@link LightBlocks#SHIP_ENTRIES}), so the shader looks either up only then.
      */
     public int entryBits() {
-        return (colouredWritten ? LightBlocks.VOLUMES_COLOURED : 0) | (shipEntryWritten ? LightBlocks.SHIP_ENTRIES : 0);
+        return (coloredWritten ? LightBlocks.VOLUMES_COLORED : 0) | (shipEntryWritten ? LightBlocks.SHIP_ENTRIES : 0);
     }
 
     /**
@@ -1562,24 +1562,24 @@ public final class VisibilityVolumes implements LightBlocks.ShadowEntries {
     }
 
     /**
-     * What the volumes cost the render thread a frame, and how many are made, held, shown coloured for the frame's
+     * What the volumes cost the render thread a frame, and how many are made, held, shown colored for the frame's
      * lights, shown with clear boxes reaching into solid blocks, in ships, left to work on, and taken on from another
      * light's, and the workers, for the renderer's report.
      */
     public String report() {
         int inShips = 0;
-        int coloured = 0;
+        int colored = 0;
         int intoWalls = 0;
         for (Held h : held.values()) {
             inShips += h.ship.shown == null ? 0 : 1;
             boolean shown = h.lastSeen == frame && h.world.shown != null;
-            coloured += shown && h.world.shown.coloured() ? 1 : 0;
+            colored += shown && h.world.shown.colored() ? 1 : 0;
             intoWalls += shown && intoSolid && h.world.shown.solidSides() != 0 ? 1 : 0;
         }
-        return String.format(Locale.ROOT, "volumes %.3f ms avg, %.3f ms worst a frame, %d made, %d held, %d coloured,"
+        return String.format(Locale.ROOT, "volumes %.3f ms avg, %.3f ms worst a frame, %d made, %d held, %d colored,"
             + " %d clear into solid blocks, %d in ships, %d of %d round the camera masked in %.3f ms avg, %.3f ms"
             + " worst a frame, %d at work, %d reused, on %d workers", cost.averageMillis(), cost.mostMillis(), made,
-            held.size(), coloured, intoWalls, inShips, Integer.bitCount(planesValid), planeCount,
+            held.size(), colored, intoWalls, inShips, Integer.bitCount(planesValid), planeCount,
             maskCost.averageMillis(), maskCost.mostMillis(), atWork, reused, workers.threads());
     }
 }

@@ -112,11 +112,11 @@ class StandInsTest {
     void theCountOfChangesIsStillWhileTheBlocksAreTheSame() {
         group.set(List.of(LAMP, LAMP.movedTo(5.5, 2.5, 3.5)));
         int version = registry.standInVersion();
-        group.set(List.of(LAMP.colour(0xFF0000).intensity(0.3F).reach(3), LAMP.movedTo(5.25, 2.75, 3.5)));
+        group.set(List.of(LAMP.color(0xFF0000).intensity(0.3F).reach(3), LAMP.movedTo(5.25, 2.75, 3.5)));
         registry.tick();
         TestEngine.frame(registry, 1, 0.5F);
         group.add(LAMP);
-        assertEquals(version, registry.standInVersion(), "another colour, a move within the block, a frame that draws"
+        assertEquals(version, registry.standInVersion(), "another color, a move within the block, a frame that draws"
             + " one of them, and another light in a block stood in for already");
         group.set(List.of(LAMP, LAMP.movedTo(5.5, 2.5, 3.5)));
         assertEquals(version, registry.standInVersion(), "a light taken away, another still in its block");

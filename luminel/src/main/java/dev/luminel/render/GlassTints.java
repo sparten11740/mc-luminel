@@ -27,7 +27,7 @@ final class GlassTints {
     /** The place of the coverage, the share of a sprite's pixels that show, in a sprite's mean. */
     private static final int COVERAGE = 3;
     /** A state of no glass, or of glass whose sprites cannot be read. */
-    private static final Glass CLEAR_GLASS = new Glass(null, SurfaceColours.UNTINTED, NONE);
+    private static final Glass CLEAR_GLASS = new Glass(null, SurfaceColors.UNTINTED, NONE);
 
     private final SpriteMeans sprites;
     private final Map<BlockState, Glass> states = new IdentityHashMap<>();
@@ -39,9 +39,9 @@ final class GlassTints {
     }
 
     /** The most opaque of a model's sprites, by its mean, and the tint index of the quad showing it. */
-    private final class MostOpaque implements SurfaceColours.Quads {
+    private final class MostOpaque implements SurfaceColors.Quads {
         private float[] mean;
-        private int tintIndex = SurfaceColours.UNTINTED;
+        private int tintIndex = SurfaceColors.UNTINTED;
 
         @Override
         public void quad(Direction facing, TextureAtlasSprite sprite, int index) {
@@ -74,7 +74,7 @@ final class GlassTints {
             return NONE;
         }
         Glass glass = states.computeIfAbsent(state, this::workedOut);
-        if (glass.tintIndex() == SurfaceColours.UNTINTED) {
+        if (glass.tintIndex() == SurfaceColors.UNTINTED) {
             return glass.untinted();
         }
         int tint = BlockSurfaces.tint(state, level, pos, glass.tintIndex());
@@ -92,7 +92,7 @@ final class GlassTints {
         }
     }
 
-    /** The tint of glass of a sprite's mean under the game's tint, 0xRRGGBB, which multiplies its colour. */
+    /** The tint of glass of a sprite's mean under the game's tint, 0xRRGGBB, which multiplies its color. */
     private static int tint(float[] mean, int tint) {
         float[] tinted = mean.clone();
         for (int channel = 0; channel < 3; channel++) {
@@ -102,7 +102,7 @@ final class GlassTints {
     }
 
     /**
-     * The tint of glass of a sprite's mean colour and coverage ({@link FaceColours#mean}): its hue, full in its
+     * The tint of glass of a sprite's mean color and coverage ({@link FaceColors#mean}): its hue, full in its
      * brightest channel, mixed in by twice its alpha, times its brightness mixed in by its alpha, as the picture lays
      * it over what lies behind; {@link #NONE} where every channel comes to {@link #CLEAR} or more.
      */

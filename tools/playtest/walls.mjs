@@ -8,13 +8,13 @@ import {
 } from "./pad.mjs";
 import { expect, RUN, skip } from "./run.mjs";
 
-// The room's red light west of its centre and blue east, beyond each other's reach, their reach, short of the pad's
+// The room's red light west of its center and blue east, beyond each other's reach, their reach, short of the pad's
 // lights' so the room holds a spot past both, and its control spot south, past both reaches yet on the floor, in
 // blocks.
 const ROOM_LIGHT_OFF = 3;
 const ROOM_REACH = 5;
 const ROOM_CONTROL_OFF = 4;
-// The light beside the wall, over the pad's centre half a block from its face: its reach, and how far west and east of
+// The light beside the wall, over the pad's center half a block from its face: its reach, and how far west and east of
 // it the spots either side of the wall lie, in blocks.
 const WALL_REACH = 16;
 const WALL_SPOT_OFF = 2.5;
@@ -26,14 +26,14 @@ const EAST_LIT = 15;
 const STRIP_HEIGHT = 2;
 const STRIP_HALF = 2;
 const MOUNTED_REACH = 8;
-// A lamp block of white concrete with a light inside: how far west of the centre it stands, and the spot beside it
-// east of its centre, in blocks.
+// A lamp block of white concrete with a light inside: how far west of the center it stands, and the spot beside it
+// east of its center, in blocks.
 const LAMP_WEST = 3;
 const LAMP_SPOT_EAST = 1;
 // Glass: the wall's blocks, the white light hung where `walls` hangs its own; how much redder than the open pad the
 // spot past red glass reads (10 before the falloff of 19 November, times the light's share there as EAST_LIT) and the
 // share of the open pad's rise in red it keeps; the share of every channel's rise clear glass keeps; the windows
-// photographed and the camera east of the wall, its place from the pad's centre.
+// photographed and the camera east of the wall, its place from the pad's center.
 const RED_GLASS = "red_stained_glass";
 const RED_PANE = "red_stained_glass_pane";
 const GLASS_REDDER = 8;
@@ -56,12 +56,12 @@ const STAND_IN_GLASS_LEVEL = 12;
 const WARM_LEFT = 8;
 // A cool white light, blue its brightest channel, standing in for such a block west of a wall of red glass, with a
 // doorway through the wall, a block wide and as high, in line with it, and the spots read past it along its
-// line, from its centre and how far round, in blocks: each must keep the hue it has through the same doorway in clear
+// line, from its center and how far round, in blocks: each must keep the hue it has through the same doorway in clear
 // glass, its redness and blueness within STILL, and its blue raised over the block's light alone by DOORWAY_BLUER,
 // 0-255, as the light turns that light to its hue (20 before the falloff of 19 November, times the share of its
 // strength a light keeps at the nearest spot, 0.68 at reach 16 of reach 6); with the doorway shut the red glass reddens
 // those from DOORWAY_PAST_WALL on by GLASS_REDDER, where the camera sees the pad past the wall's top and not the glass.
-const DOORWAY_COLOUR = "e8f0ff";
+const DOORWAY_COLOR = "e8f0ff";
 const DOORWAY_BLUER = 14;
 const DOORWAY_SPOTS = [1.75, 2, 2.25, 2.5, 2.75, 3, 3.25, 3.5, 3.75, 4, 4.25];
 const DOORWAY_SPOT = 0.06;
@@ -75,7 +75,7 @@ const BLINK_STRIP_LEVEL = 12;
 // Partial blocks: a closed room of white concrete on the pad under an open room, the ceiling between them of bottom
 // slabs, stairs, full blocks, or slabs round a closed trapdoor: the rooms' inner half width, the ceiling's layer over
 // the pad, the red light under it and its reach; the spot on the upper room's west wall, how high over the pad, and
-// those on the lower room's, so far under the ceiling, read from cameras so far east of the pad's centre and so high;
+// those on the lower room's, so far under the ceiling, read from cameras so far east of the pad's center and so high;
 // a block against the lower room's west wall under its spots, so high, which keeps the light's clear box off that
 // wall, and one a block east of the wall and north of them, so high, whose shadow beside them marks their blocks as
 // shadowed, so they read the light's volume; a light lying on a slab, on a closed trapdoor, and on a full block, and
@@ -101,10 +101,10 @@ const PART_UNDER_HATCH = PART_CEILING - 1 / 32;
 const CEILINGS = { slabs: "smooth_quartz_slab[type=bottom]", stairs: "smooth_quartz_stairs[facing=east,half=bottom]",
   full: "white_concrete" };
 const HATCH = "oak_trapdoor[facing=north,half=bottom,open=false]";
-// A door in the wall east of the pad's centre, its plate along the wall's west face, the light so far west of that face
+// A door in the wall east of the pad's center, its plate along the wall's west face, the light so far west of that face
 // and so high, the spot so far east of the wall's other face, one on the pad within the door's block so far east of
 // the west face, past the plate, and the camera so far east of the east face and so high, as the wall hides the pad by
-// it from over the pad's centre; the light block a light standing in there stands in for, how long its light without
+// it from over the pad's center; the light block a light standing in there stands in for, how long its light without
 // that block may take to be worked out, and the least it must redden what the game's light leaves past the closed door
 // over that light alone, 0-255; in blocks.
 const DOOR_LIGHT_WEST = 0.5;
@@ -122,7 +122,7 @@ const DOOR_CAMERA = [4, 3];
 const DOOR_LEVEL = 12;
 const DOOR_STAND_IN_SETTLE = "80t";
 const DOOR_REDDER = 10;
-// A strip lying a 32nd over a row of rails, facing up and standing in, so far west of the pad's centre, its half length
+// A strip lying a 32nd over a row of rails, facing up and standing in, so far west of the pad's center, its half length
 // and reach, and the spots beside it, so far east of it; and leaves, which stop a player but not light, so far west of
 // it, a light hung so high over the strip's middle, and the spot past the leaves, so far west, in blocks.
 const RAILS_WEST = 4;
@@ -133,8 +133,8 @@ const LEAVES = "oak_leaves[persistent=true]";
 const LEAVES_WEST = 1;
 const OVER_LEAVES = 1.5;
 const PAST_LEAVES = 2.4;
-// Tops beside a light: a row of bottom slabs east from the pad's centre, and stairs climbing east, each block a block
-// higher; how many blocks, the light's place north of the row's middle, east of the pad's centre and over the pad,
+// Tops beside a light: a row of bottom slabs east from the pad's center, and stairs climbing east, each block a block
+// higher; how many blocks, the light's place north of the row's middle, east of the pad's center and over the pad,
 // and the spot's radius on a stair's half-block tread, in blocks.
 const TREAD_SLABS = 5;
 const TREAD_SLAB_LIGHT = [2, 2, -1.5];
@@ -151,7 +151,7 @@ const FLOOR_WEST = 3;
 const FLOOR_LIGHT = [2, 1.5];
 const OVER_FLOOR = [0.1, 0.25, 0.4];
 const FLOOR_SPOT = 0.05;
-// Low steps: a row of each block, so long either side of the pad's centre, a red strip facing every way so far west of
+// Low steps: a row of each block, so long either side of the pad's center, a red strip facing every way so far west of
 // the row's west face and so high, under a slab's top, its reach and intensity; the pad read so far east of the row's
 // east face, and once so far west of its west face, each spot so wide; the camera so far east of the row's east face
 // and so high; the most a slab row may raise each spot past it, as a share of what it raises with shadows off, a
@@ -181,8 +181,8 @@ const SHELF_CAMERA = [3, 1.2];
 const SHELF_SAME = 3;
 // The shelf's end against a side wall of a block of one model, its texture alike on every block where stone's turns by
 // the block's place, so the spots read the same wherever the pad lies; the shelf running so far north of the pad's
-// centre to it, a red light so far west of the shelf's face, so high, under its top, and so far north of the pad's
-// centre; the side wall read so far under the shelf at these places off the shelf's face, west of it negative, each
+// center to it, a red light so far west of the shelf's face, so high, under its top, and so far north of the pad's
+// center; the side wall read so far under the shelf at these places off the shelf's face, west of it negative, each
 // spot so wide, from a camera so far north of the side wall and so high; the most the read may step across the face
 // beyond its slope either side, as a share of what it reads under the shelf, and a byte: the known limit, a cell
 // reached only round a corner (docs/plan.md 5), a little over the level the reach holds; in blocks.
@@ -235,13 +235,13 @@ const BEHIND_NEAR_PREDICTED = 0.773;
 const BEHIND_NEAR_MOST = 0.85;
 const BEHIND_LIT_PREDICTED = 1;
 const LECTERN_LIT_PREDICTED = 1;
-// Mirrors: outer corners of stairs either side of the pad's centre, so far east of it and so far north and south, a
+// Mirrors: outer corners of stairs either side of the pad's center, so far east of it and so far north and south, a
 // block so far east, so high and so far north and south whose shadow edge falls beside each, a light on the plane
-// between them so far east and so high, the pad read beside each at these places east of the pad's centre, so far
+// between them so far east and so high, the pad read beside each at these places east of the pad's center, so far
 // into its block's span; a lectern so far east, facing east so that its model is its own mirror image, a light so far
-// east of the centre, so high and so far north for the pad north of it and its mirror image south for the pad south,
+// east of the center, so high and so far north for the pad north of it and its mirror image south for the pad south,
 // and one as high over the plane between, the pad read so far past its block's north and south faces at these places
-// east of the centre, and a block of red glass so far west, on that plane; each spot so wide; each camera so high over
+// east of the center, and a block of red glass so far west, on that plane; each spot so wide; each camera so high over
 // the spots' middle, on the plane; the least the brightest of the stairs' spots, in and by the shadow, must rise (10
 // before the falloff of 19 November, times the 0.59 of its strength the light keeps there at reach 16 of 8), and the
 // most a pair of theirs may differ, 0-255; in blocks.
@@ -262,7 +262,7 @@ const PASSING_BLOCKS = { brewing_stand: "passes whole: it occludes nothing", bel
 const MIRROR_STAIRS = ["smooth_quartz_stairs[facing=east,half=bottom,shape=outer_left]",
   "smooth_quartz_stairs[facing=east,half=bottom,shape=outer_right]"];
 const MIRROR_STAIRS_AT = [2, 2];
-// The version whose setblock shapes stairs by their neighbours, setting both of the mirrored stairs straight.
+// The version whose setblock shapes stairs by their neighbors, setting both of the mirrored stairs straight.
 const RESHAPING_STAIRS = "1.21.1-";
 const MIRROR_EDGE = [3, 1, 1];
 const MIRROR_STAIRS_LIGHT = [3.5, 3.5];
@@ -277,39 +277,39 @@ const MIRROR_SPOT = 0.04;
 const MIRROR_CAMERA = 10;
 const MIRROR_STAIRS_LIT = 6;
 const MIRROR_STAIRS_SAME = 3;
-// What each part leaves cleared as it ends: the blocks so far round the pad's centre, from the pad up so high.
+// What each part leaves cleared as it ends: the blocks so far round the pad's center, from the pad up so high.
 const PAD_CLEAR = 6;
 const PAD_CLEAR_HIGH = 7;
 
 function checkRoom(node, start) {
-  const centre = buildRoom(node, start);
-  const spots = { red: onPad(centre, -ROOM_LIGHT_OFF), blue: onPad(centre, ROOM_LIGHT_OFF),
-    control: onPad(centre, 0, ROOM_CONTROL_OFF) };
-  must(node, `camera at ${pos(over(centre, ROOM_CAMERA_HEIGHT))} look ${pos(centre)}; wait ${SETTLE}`);
+  const center = buildRoom(node, start);
+  const spots = { red: onPad(center, -ROOM_LIGHT_OFF), blue: onPad(center, ROOM_LIGHT_OFF),
+    control: onPad(center, 0, ROOM_CONTROL_OFF) };
+  must(node, `camera at ${pos(over(center, ROOM_CAMERA_HEIGHT))} look ${pos(center)}; wait ${SETTLE}`);
   const before = read(node, "", spots);
   const lit = read(node, `${addLight("red", over(spots.red, LIGHT_HEIGHT), "red", ROOM_REACH)}; `
     + addLight("blue", over(spots.blue, LIGHT_HEIGHT), "blue", ROOM_REACH), spots);
   const [red, blue] = [change(before, lit, "red", "r"), change(before, lit, "blue", "b")];
   const control = [change(before, lit, "control", "r"), change(before, lit, "control", "b")];
   if (RUN.shots) {
-    const corner = onPad(centre, -ROOM_HALF + 0.5, -ROOM_HALF + 0.5);
-    must(node, `camera at ${pos(over(corner, ROOM_CAMERA_HEIGHT))} look ${pos(onPad(centre, ROOM_HALF, ROOM_HALF))}; `
+    const corner = onPad(center, -ROOM_HALF + 0.5, -ROOM_HALF + 0.5);
+    must(node, `camera at ${pos(over(corner, ROOM_CAMERA_HEIGHT))} look ${pos(onPad(center, ROOM_HALF, ROOM_HALF))}; `
       + `wait ${SETTLE}`);
     photograph(node, "room");
   }
   expect(red >= LIT && blue >= LIT && control.every((moved) => Math.abs(moved) < STILL),
-    "a red and a blue light side by side in a closed room each tint the floor under them in their own colour",
+    "a red and a blue light side by side in a closed room each tint the floor under them in their own color",
     `red +${red} under the red, blue +${blue} under the blue; between them past both reaches ${control.join(", ")}`);
 }
 
 function checkWalls(node, start) {
-  const centre = layPad(node, start);
-  const spots = { west: onPad(centre, -WALL_SPOT_OFF), east: onPad(centre, WALL_SPOT_OFF) };
-  const light = addLight("lamp", over(centre, LIGHT_HEIGHT), "red", WALL_REACH);
+  const center = layPad(node, start);
+  const spots = { west: onPad(center, -WALL_SPOT_OFF), east: onPad(center, WALL_SPOT_OFF) };
+  const light = addLight("lamp", over(center, LIGHT_HEIGHT), "red", WALL_REACH);
   try {
     const open = [read(node, "", spots), read(node, light, spots)];
     must(node, "luminel:light remove lamp");
-    fillBlocks(node, wallBlocks(centre), "gray_concrete");
+    fillBlocks(node, wallBlocks(center), "gray_concrete");
     const walled = [read(node, "", spots), read(node, light, spots)];
     photograph(node, "walls");
     const passed = read(node, "luminel:shadows off", spots);
@@ -323,34 +323,34 @@ function checkWalls(node, start) {
     `without the wall west +${west}, east +${east}; with it west +${shadowedWest}, east ${shadowedEast}; `
       + `shadows off, east +${through}`);
   } finally {
-    send(node, `?server fill ${wallBlocks(centre)} minecraft:air`);
+    send(node, `?server fill ${wallBlocks(center)} minecraft:air`);
   }
 }
 
 // The clear box: lights over the pad, east and west of the wall, none reaching round the camera over the pad's
-// centre, a strip lying on the pad standing in among them; their places from the centre, east and south, in blocks, and
-// colours; the frames read at each setting, the part of the frame read, the least share of it holding still in every
+// center, a strip lying on the pad standing in among them; their places from the center, east and south, in blocks, and
+// colors; the frames read at each setting, the part of the frame read, the least share of it holding still in every
 // frame and the least the lights move from the frame without them.
 const CLEAR_PLACES = [[-4, -4], [-4, 0], [-4, 4], [-1, -3], [-1, 3], [3, -3], [3, 3]];
-const CLEAR_COLOURS = ["ff3030", "30ff60", "3050ff", "ffd030", "30ffff", "ff40ff"];
+const CLEAR_COLORS = ["ff3030", "30ff60", "3050ff", "ffd030", "30ffff", "ff40ff"];
 const CLEAR_READS = 2;
 const CLEAR_CROP = "0.15,0.05,0.85,0.95";
 const CLEAR_STILL = 0.5;
 const CLEAR_LIT_SHARE = 0.05;
 
-// Lights with shadows over the pad and the wall, seen from over the pad's centre: with each light's clear box reaching
+// Lights with shadows over the pad and the wall, seen from over the pad's center: with each light's clear box reaching
 // into the pad and the wall beside it, the frame reads as with the boxes held to their clear cells, pixel by pixel, at
 // full and half the resolution, and the status says every light's box reaches into them.
 function checkClearBox(node, start) {
-  const centre = layPad(node, start);
+  const center = layPad(node, start);
   try {
-    fillBlocks(node, wallBlocks(centre), "gray_concrete");
-    must(node, `camera at ${pos(over(centre, CAMERA_HEIGHT))} look ${pos(onPad(centre, 0, 0.001))}; wait ${SETTLE}`);
+    fillBlocks(node, wallBlocks(center), "gray_concrete");
+    must(node, `camera at ${pos(over(center, CAMERA_HEIGHT))} look ${pos(onPad(center, 0, 0.001))}; wait ${SETTLE}`);
     const unlit = clearBoxPicture(node, "on").picture;
     const lights = CLEAR_PLACES.map(([east, south], at) =>
-      addLight(`clear${at}`, over(onPad(centre, east, south), LIGHT_HEIGHT), CLEAR_COLOURS[at % CLEAR_COLOURS.length]));
-    lights.push(`luminel:light add clearstrip ${pos(over(onPad(centre, -2, 1), 1 / 32))} `
-      + `${pos(over(onPad(centre, 0, 1), 1 / 32))} colour=60c8ff reach=${LIGHT_REACH} facing=0,1,0 standin=on`);
+      addLight(`clear${at}`, over(onPad(center, east, south), LIGHT_HEIGHT), CLEAR_COLORS[at % CLEAR_COLORS.length]));
+    lights.push(`luminel:light add clearstrip ${pos(over(onPad(center, -2, 1), 1 / 32))} `
+      + `${pos(over(onPad(center, 0, 1), 1 / 32))} color=60c8ff reach=${LIGHT_REACH} facing=0,1,0 standin=on`);
     must(node, lights.join("; "));
     for (const half of ["off", "on"]) {
       send(node, `luminel:halfres ${half}`);
@@ -374,7 +374,7 @@ function checkClearBox(node, start) {
     }
   } finally {
     send(node, "?luminel:light clear; ?luminel:clearbox on; ?luminel:halfres auto; ?camera reset");
-    send(node, `?server fill ${wallBlocks(centre)} minecraft:air`);
+    send(node, `?server fill ${wallBlocks(center)} minecraft:air`);
   }
 }
 
@@ -390,16 +390,16 @@ function clearBoxPicture(node, setting) {
 }
 
 function checkMounted(node, start) {
-  const centre = layPad(node, start);
-  const [x, y, z] = centre.map(Math.floor);
+  const center = layPad(node, start);
+  const [x, y, z] = center.map(Math.floor);
   const lamp = `${x - LAMP_WEST} ${y} ${z} ${x - LAMP_WEST} ${y} ${z}`;
-  const spots = { strip: centre, lamp: onPad(centre, -LAMP_WEST + LAMP_SPOT_EAST) };
+  const spots = { strip: center, lamp: onPad(center, -LAMP_WEST + LAMP_SPOT_EAST) };
   const face = x + WALL_EAST;
   const strip = `luminel:light add strip ${pos([face, y + STRIP_HEIGHT, z + 0.5 - STRIP_HALF])} `
-    + `${pos([face, y + STRIP_HEIGHT, z + 0.5 + STRIP_HALF])} colour=red reach=${MOUNTED_REACH} facing=-1,0,0`;
+    + `${pos([face, y + STRIP_HEIGHT, z + 0.5 + STRIP_HALF])} color=red reach=${MOUNTED_REACH} facing=-1,0,0`;
   const inLamp = addLight("lamp", [x - LAMP_WEST + 0.5, y + 0.5, z + 0.5], "red", MOUNTED_REACH);
   try {
-    fillBlocks(node, wallBlocks(centre), "gray_concrete");
+    fillBlocks(node, wallBlocks(center), "gray_concrete");
     fillBlocks(node, lamp, "white_concrete");
     const before = read(node, "", spots);
     const lit = read(node, `${strip}; ${inLamp}`, spots);
@@ -409,7 +409,7 @@ function checkMounted(node, start) {
       "a strip on a wall's face and a light inside a lamp block light round them, their own blocks hiding nothing",
       `pad under the strip +${onWall}, beside the lamp +${inside}`);
   } finally {
-    send(node, `?server fill ${wallBlocks(centre)} minecraft:air`);
+    send(node, `?server fill ${wallBlocks(center)} minecraft:air`);
     send(node, `?server fill ${lamp} minecraft:air`);
   }
 }
@@ -420,12 +420,12 @@ function warmer(before, after, name) {
 }
 
 function checkGlassTint(node, start) {
-  const centre = layPad(node, start);
-  const spots = { west: onPad(centre, -WALL_SPOT_OFF), east: onPad(centre, WALL_SPOT_OFF) };
-  const wall = wallBlocks(centre);
+  const center = layPad(node, start);
+  const spots = { west: onPad(center, -WALL_SPOT_OFF), east: onPad(center, WALL_SPOT_OFF) };
+  const wall = wallBlocks(center);
   try {
     const dark = read(node, "", spots);
-    const open = read(node, addLight("lamp", over(centre, LIGHT_HEIGHT), "white", WALL_REACH), spots);
+    const open = read(node, addLight("lamp", over(center, LIGHT_HEIGHT), "white", WALL_REACH), spots);
     const through = {};
     for (const block of [RED_GLASS, RED_PANE, "glass", "tinted_glass"]) {
       fillBlocks(node, wall, block);
@@ -434,7 +434,7 @@ function checkGlassTint(node, start) {
     fillBlocks(node, wall, RED_GLASS);
     const unshadowed = read(node, "luminel:shadows off", spots);
     must(node, "luminel:shadows on");
-    photographWindows(node, centre);
+    photographWindows(node, center);
     const rise = (after, channel) => after.east[channel] - dark.east[channel];
     const red = (block) => [change(open, through[block], "east", "r"), rise(through[block], "r") / rise(open, "r")];
     const [[glassRedder, glassKept], [paneRedder, paneKept]] = [red(RED_GLASS), red(RED_PANE)];
@@ -459,41 +459,41 @@ function checkGlassTint(node, start) {
   }
 }
 
-/** Keeps screenshots of the light behind a window of each colour, from above and from beyond it, if the run does. */
-function photographWindows(node, centre) {
+/** Keeps screenshots of the light behind a window of each color, from above and from beyond it, if the run does. */
+function photographWindows(node, center) {
   if (!RUN.shots) {
     return;
   }
   const [east, up, south] = WINDOW_CAMERA;
-  const above = `camera at ${pos(over(centre, CAMERA_HEIGHT))} look ${pos(centre)}; wait ${SETTLE}`;
-  for (const colour of WINDOWS) {
-    fillBlocks(node, wallBlocks(centre), `${colour}_stained_glass`);
+  const above = `camera at ${pos(over(center, CAMERA_HEIGHT))} look ${pos(center)}; wait ${SETTLE}`;
+  for (const color of WINDOWS) {
+    fillBlocks(node, wallBlocks(center), `${color}_stained_glass`);
     must(node, above);
-    photograph(node, `glass-${colour}`);
-    must(node, `camera at ${pos(onPad(over(centre, up), east, south))} look ${pos(onPad(centre, WALL_SPOT_OFF))}; `
+    photograph(node, `glass-${color}`);
+    must(node, `camera at ${pos(onPad(over(center, up), east, south))} look ${pos(onPad(center, WALL_SPOT_OFF))}; `
       + `wait ${SETTLE}`);
-    photograph(node, `glass-${colour}-beyond`);
+    photograph(node, `glass-${color}-beyond`);
   }
   must(node, above);
 }
 
 function checkGlassStrip(node, start) {
-  const centre = layPad(node, start);
-  const face = Math.floor(centre[0]) + WALL_EAST;
+  const center = layPad(node, start);
+  const face = Math.floor(center[0]) + WALL_EAST;
   const lit = {};
   const dark = {};
   try {
     for (const [red, clear, into] of ON_GLASS_WALLS) {
       const lies = face + into;
-      const ends = [-ON_GLASS_HALF, ON_GLASS_HALF].map((off) => [lies, centre[1] + ON_GLASS_HIGH, centre[2] + off]);
-      const spots = Object.fromEntries(ON_GLASS_SPOTS.map((off, at) => [`w${at}`, [lies - off, centre[1], centre[2]]]));
-      const strip = `luminel:light add strip ${ends.map(pos).join(" ")} colour=white reach=${ON_GLASS_REACH} `
+      const ends = [-ON_GLASS_HALF, ON_GLASS_HALF].map((off) => [lies, center[1] + ON_GLASS_HIGH, center[2] + off]);
+      const spots = Object.fromEntries(ON_GLASS_SPOTS.map((off, at) => [`w${at}`, [lies - off, center[1], center[2]]]));
+      const strip = `luminel:light add strip ${ends.map(pos).join(" ")} color=white reach=${ON_GLASS_REACH} `
         + "facing=-1,0,0";
-      fillBlocks(node, wallBlocks(centre), clear);
+      fillBlocks(node, wallBlocks(center), clear);
       send(node, "?luminel:light remove strip");
       dark[clear] = read(node, "", spots);
       for (const block of [clear, red]) {
-        fillBlocks(node, wallBlocks(centre), block);
+        fillBlocks(node, wallBlocks(center), block);
         lit[block] = read(node, strip, spots);
       }
       photograph(node, `glass-strip-${red}`);
@@ -510,19 +510,19 @@ function checkGlassStrip(node, start) {
       `the most a channel moves from clear glass: on the red glass ${moved[0]}, on the red pane ${moved[1]}; `
         + `on clear glass the strip raises red by at least ${lights[0]}, on clear panes ${lights[1]}`);
   } finally {
-    send(node, `?server fill ${wallBlocks(centre)} minecraft:air`);
+    send(node, `?server fill ${wallBlocks(center)} minecraft:air`);
     send(node, "luminel:light remove strip");
   }
 }
 
 function checkGlassStandIn(node, start) {
-  const centre = layPad(node, start);
-  const spots = { west: onPad(centre, -WALL_SPOT_OFF), east: onPad(centre, WALL_SPOT_OFF) };
-  const [x, y, z] = over(centre, LIGHT_HEIGHT).map(Math.floor);
+  const center = layPad(node, start);
+  const spots = { west: onPad(center, -WALL_SPOT_OFF), east: onPad(center, WALL_SPOT_OFF) };
+  const [x, y, z] = over(center, LIGHT_HEIGHT).map(Math.floor);
   const cell = `${x} ${y} ${z} ${x} ${y} ${z}`;
   try {
-    fillBlocks(node, wallBlocks(centre), RED_PANE);
-    const light = addLight("lamp", over(centre, LIGHT_HEIGHT), "white", WALL_REACH);
+    fillBlocks(node, wallBlocks(center), RED_PANE);
+    const light = addLight("lamp", over(center, LIGHT_HEIGHT), "white", WALL_REACH);
     const dark = read(node, "", spots);
     const white = read(node, light, spots);
     must(node, "luminel:light remove lamp");
@@ -539,32 +539,32 @@ function checkGlassStandIn(node, start) {
     `the game's light alone ${gameWarm} warmer past the pane; standing in, past it ${eastRed} redder than dark and `
       + `${eastWarm} warmer than the light alone, before it ${westWarm} warmer and ${westRed} redder`);
   } finally {
-    send(node, `?server fill ${wallBlocks(centre)} minecraft:air`);
+    send(node, `?server fill ${wallBlocks(center)} minecraft:air`);
     send(node, `?server fill ${cell} minecraft:air`);
     send(node, "luminel:light remove lamp");
   }
 }
 
-/** The corners of a box round the pad's centre block, x y z x y z: so far either way, from one height to another. */
-function aroundCentre(centre, half, low, high) {
-  const [x, y, z] = centre.map(Math.floor);
+/** The corners of a box round the pad's center block, x y z x y z: so far either way, from one height to another. */
+function aroundCenter(center, half, low, high) {
+  const [x, y, z] = center.map(Math.floor);
   return `${x - half} ${y + low} ${z - half} ${x + half} ${y + high} ${z + half}`;
 }
 
-/** Builds the two rooms over the pad's centre, the ceiling between them of a block; the walls' spots and cameras. */
-function buildPartRooms(node, centre) {
+/** Builds the two rooms over the pad's center, the ceiling between them of a block; the walls' spots and cameras. */
+function buildPartRooms(node, center) {
   const wall = PART_HALF + 1;
-  send(node, `?server fill ${aroundCentre(centre, wall, -1, PART_CEILING)} minecraft:white_concrete hollow`);
-  fillBlocks(node, aroundCentre(centre, wall, PART_CEILING + 1, PART_CEILING + 2), "white_concrete");
-  fillBlocks(node, aroundCentre(centre, PART_HALF, PART_CEILING + 1, PART_CEILING + 2), "air");
-  const [x, y, z] = centre.map(Math.floor);
+  send(node, `?server fill ${aroundCenter(center, wall, -1, PART_CEILING)} minecraft:white_concrete hollow`);
+  fillBlocks(node, aroundCenter(center, wall, PART_CEILING + 1, PART_CEILING + 2), "white_concrete");
+  fillBlocks(node, aroundCenter(center, PART_HALF, PART_CEILING + 1, PART_CEILING + 2), "air");
+  const [x, y, z] = center.map(Math.floor);
   fillBlocks(node, `${x - PART_HALF} ${y + PART_POST_HIGH} ${z} ${x - PART_HALF} ${y + PART_POST_HIGH} ${z}`,
     "white_concrete");
   fillBlocks(node, `${x - PART_HALF + 1} ${y + PART_BEAM_HIGH} ${z - 1} ${x - PART_HALF + 1} ${y + PART_BEAM_HIGH} `
     + `${z - 1}`, "white_concrete");
-  const face = Math.floor(centre[0]) - PART_HALF + SURFACE;
-  const spot = (high) => [face, centre[1] + high, centre[2]];
-  const camera = (high) => `camera at ${pos([centre[0] + PART_CAMERA_EAST, centre[1] + high, centre[2]])} `
+  const face = Math.floor(center[0]) - PART_HALF + SURFACE;
+  const spot = (high) => [face, center[1] + high, center[2]];
+  const camera = (high) => `camera at ${pos([center[0] + PART_CAMERA_EAST, center[1] + high, center[2]])} `
     + `look ${pos(spot(high))}`;
   const lower = Object.fromEntries(PART_UNDER_CEILING.map((under, at) => [`u${at}`, spot(PART_CEILING - under)]));
   return { above: { at: spot(PART_ABOVE), camera: camera(PART_CAMERAS.above) },
@@ -581,11 +581,11 @@ function readLower(node, rooms, steps, before, radius = SPOT) {
   return before ? Object.keys(rooms.lower.spots).map((name) => change(before, seen, name, "r")) : seen;
 }
 
-/** Sets the ceiling's inner blocks to a block, and its centre to another if given. */
-function setCeiling(node, centre, block, middle) {
-  fillBlocks(node, aroundCentre(centre, PART_HALF, PART_CEILING, PART_CEILING), block);
+/** Sets the ceiling's inner blocks to a block, and its center to another if given. */
+function setCeiling(node, center, block, middle) {
+  fillBlocks(node, aroundCenter(center, PART_HALF, PART_CEILING, PART_CEILING), block);
   if (middle) {
-    fillBlocks(node, aroundCentre(centre, 0, PART_CEILING, PART_CEILING), middle);
+    fillBlocks(node, aroundCenter(center, 0, PART_CEILING, PART_CEILING), middle);
   }
 }
 
@@ -599,37 +599,37 @@ function redder(before, after) {
   return change(before, after, "wall", "r");
 }
 
-function checkPartialRooms(node, centre) {
-  const rooms = buildPartRooms(node, centre);
-  const under = addLight("lamp", over(centre, PART_LIGHT_HIGH), "red", PART_REACH);
-  setCeiling(node, centre, CEILINGS.slabs);
+function checkPartialRooms(node, center) {
+  const rooms = buildPartRooms(node, center);
+  const under = addLight("lamp", over(center, PART_LIGHT_HIGH), "red", PART_REACH);
+  setCeiling(node, center, CEILINGS.slabs);
   const unlit = { above: readWall(node, rooms.above), below: readWall(node, rooms.below),
     lower: readLower(node, rooms, "") };
   const slabs = readWall(node, rooms.above, under);
   photograph(node, "partial-slab-floor");
   const leaking = readWall(node, rooms.above, "luminel:shadows off");
   must(node, "luminel:shadows on");
-  setCeiling(node, centre, CEILINGS.stairs);
+  setCeiling(node, center, CEILINGS.stairs);
   const stairs = readWall(node, rooms.above);
   const stairsLeaking = readWall(node, rooms.above, "luminel:shadows off");
   must(node, "luminel:shadows on");
-  setCeiling(node, centre, CEILINGS.full);
+  setCeiling(node, center, CEILINGS.full);
   // Unlit under its own ceiling: under slabs the lower wall's top is moonlit, under full blocks it is dark.
   const unlitFull = readLower(node, rooms, "luminel:light remove lamp");
   const underFull = readLower(node, rooms, under, unlitFull);
-  const onFull = readLower(node, rooms, `luminel:light move lamp ${pos(over(centre, PART_ON_FULL))}`, unlitFull);
-  setCeiling(node, centre, CEILINGS.slabs);
-  const underSlabs = readLower(node, rooms, `luminel:light move lamp ${pos(over(centre, PART_LIGHT_HIGH))}`,
+  const onFull = readLower(node, rooms, `luminel:light move lamp ${pos(over(center, PART_ON_FULL))}`, unlitFull);
+  setCeiling(node, center, CEILINGS.slabs);
+  const underSlabs = readLower(node, rooms, `luminel:light move lamp ${pos(over(center, PART_LIGHT_HIGH))}`,
     unlit.lower);
-  const onSlab = { above: readWall(node, rooms.above, `luminel:light move lamp ${pos(over(centre, PART_ON_SLAB))}`),
+  const onSlab = { above: readWall(node, rooms.above, `luminel:light move lamp ${pos(over(center, PART_ON_SLAB))}`),
     lower: readLower(node, rooms, "", unlit.lower) };
-  setCeiling(node, centre, HATCH);
+  setCeiling(node, center, HATCH);
   const unlitTrapdoors = readLower(node, rooms, "luminel:light remove lamp", null, PART_UNDER_HOLES);
-  const onTrapdoor = readLower(node, rooms, `${under}; luminel:light move lamp ${pos(over(centre, PART_ON_TRAPDOOR))}`,
+  const onTrapdoor = readLower(node, rooms, `${under}; luminel:light move lamp ${pos(over(center, PART_ON_TRAPDOOR))}`,
     unlitTrapdoors, PART_UNDER_HOLES);
   photograph(node, "partial-trapdoor-ceiling");
-  setCeiling(node, centre, CEILINGS.slabs, HATCH);
-  must(node, `luminel:light move lamp ${pos(over(centre, PART_UNDER_HATCH))}`);
+  setCeiling(node, center, CEILINGS.slabs, HATCH);
+  must(node, `luminel:light move lamp ${pos(over(center, PART_UNDER_HATCH))}`);
   const hatch = { above: readWall(node, rooms.above), below: readWall(node, rooms.below) };
   const hatchLeak = readWall(node, rooms.above, "luminel:shadows off");
   must(node, "luminel:shadows on");
@@ -662,11 +662,11 @@ function checkPartialRooms(node, centre) {
 }
 
 /**
- * Sets the door in the wall east of the pad's centre, open or closed: cleared first, as 1.21.1 places a half as its
+ * Sets the door in the wall east of the pad's center, open or closed: cleared first, as 1.21.1 places a half as its
  * other half has it.
  */
-function setDoor(node, centre, open) {
-  const [x, y, z] = centre.map(Math.floor);
+function setDoor(node, center, open) {
+  const [x, y, z] = center.map(Math.floor);
   const door = (half) => `minecraft:oak_door[facing=east,hinge=left,open=${open},half=${half}]`;
   send(node, `?server fill ${x + WALL_EAST} ${y} ${z} ${x + WALL_EAST} ${y + 1} ${z} minecraft:air; `
     + `?server setblock ${x + WALL_EAST} ${y} ${z} ${door("lower")}; `
@@ -677,16 +677,16 @@ function setDoor(node, centre, open) {
   }
 }
 
-function checkPartialDoor(node, centre) {
-  const face = Math.floor(centre[0]) + WALL_EAST;
-  const at = [face - DOOR_LIGHT_WEST, centre[1] + DOOR_LIGHT_HIGH, centre[2]];
+function checkPartialDoor(node, center) {
+  const face = Math.floor(center[0]) + WALL_EAST;
+  const at = [face - DOOR_LIGHT_WEST, center[1] + DOOR_LIGHT_HIGH, center[2]];
   const cell = at.map(Math.floor).join(" ");
-  const spots = { past: [face + 1 + DOOR_SPOT_EAST, centre[1], centre[2]],
-    within: [face + DOOR_SPOT_WITHIN, centre[1], centre[2]] };
+  const spots = { past: [face + 1 + DOOR_SPOT_EAST, center[1], center[2]],
+    within: [face + DOOR_SPOT_WITHIN, center[1], center[2]] };
   const light = addLight("lamp", at, "red", PART_REACH);
-  fillBlocks(node, wallBlocks(centre), "gray_concrete");
-  setDoor(node, centre, false);
-  must(node, `camera at ${pos([face + 1 + DOOR_CAMERA[0], centre[1] + DOOR_CAMERA[1], centre[2]])} `
+  fillBlocks(node, wallBlocks(center), "gray_concrete");
+  setDoor(node, center, false);
+  must(node, `camera at ${pos([face + 1 + DOOR_CAMERA[0], center[1] + DOOR_CAMERA[1], center[2]])} `
     + `look ${pos(spots.past)}`);
   const dark = read(node, "", spots);
   const closed = read(node, light, spots);
@@ -699,16 +699,16 @@ function checkPartialDoor(node, centre) {
     readPoints(node, light, withinSpot, DOOR_WITHIN_SPOT),
     readPoints(node, "luminel:shadows off", withinSpot, DOOR_WITHIN_SPOT)];
   must(node, "luminel:shadows on");
-  setDoor(node, centre, true);
+  setDoor(node, center, true);
   const open = read(node, "", spots);
-  const seamZ = Math.floor(centre[2]) + DOOR_SEAM_ALONG;
+  const seamZ = Math.floor(center[2]) + DOOR_SEAM_ALONG;
   const seamSpots = Object.fromEntries(DOOR_SEAM_OFF.map((off, at) => [`s${at}`,
-    [face + 1 + off, centre[1] + SURFACE, seamZ]]));
+    [face + 1 + off, center[1] + SURFACE, seamZ]]));
   const seamLit = readPoints(node, "", seamSpots, DOOR_SEAM_SPOT);
   photograph(node, "partial-door-open");
   const seamDark = readPoints(node, "luminel:light remove lamp", seamSpots, DOOR_SEAM_SPOT);
   must(node, light);
-  setDoor(node, centre, false);
+  setDoor(node, center, false);
   must(node, "luminel:light remove lamp");
   fillBlocks(node, `${cell} ${cell}`, `light[level=${DOOR_LEVEL}]`);
   const game = read(node, "", spots);
@@ -734,23 +734,23 @@ function checkPartialDoor(node, centre) {
       + `${standingWarm} warmer than dark`);
 }
 
-function checkPartialRails(node, centre) {
-  const [x, y, z] = centre.map(Math.floor);
+function checkPartialRails(node, center) {
+  const [x, y, z] = center.map(Math.floor);
   const [north, south] = [z - Math.floor(RAILS_HALF), z + Math.floor(RAILS_HALF)];
   const rails = `${x - RAILS_WEST} ${y} ${north} ${x - RAILS_WEST} ${y} ${south}`;
-  const line = centre[0] - RAILS_WEST;
-  const ends = [-RAILS_HALF, RAILS_HALF].map((off) => [line, centre[1] + 1 / 32, centre[2] + off]);
-  const strip = `luminel:light add strip ${ends.map(pos).join(" ")} colour=red reach=${RAILS_REACH} facing=0,1,0 `
+  const line = center[0] - RAILS_WEST;
+  const ends = [-RAILS_HALF, RAILS_HALF].map((off) => [line, center[1] + 1 / 32, center[2] + off]);
+  const strip = `luminel:light add strip ${ends.map(pos).join(" ")} color=red reach=${RAILS_REACH} facing=0,1,0 `
     + "standin=on";
-  const spots = Object.fromEntries(RAILS_SPOTS.map((off, at) => [`s${at}`, onPad(centre, off - RAILS_WEST)]));
-  const dark = read(node, "", { ...spots, past: onPad(centre, -RAILS_WEST - PAST_LEAVES) });
+  const spots = Object.fromEntries(RAILS_SPOTS.map((off, at) => [`s${at}`, onPad(center, off - RAILS_WEST)]));
+  const dark = read(node, "", { ...spots, past: onPad(center, -RAILS_WEST - PAST_LEAVES) });
   const overAir = read(node, strip, spots);
   const leaves = `${x - RAILS_WEST - LEAVES_WEST} ${y} ${north} ${x - RAILS_WEST - LEAVES_WEST} ${y} ${south}`;
-  const pastLeaves = { past: onPad(centre, -RAILS_WEST - PAST_LEAVES) };
+  const pastLeaves = { past: onPad(center, -RAILS_WEST - PAST_LEAVES) };
   fillBlocks(node, rails, "rail");
   const overRails = read(node, "", spots);
   photograph(node, "partial-rails");
-  const lamp = addLight("lamp", [line, centre[1] + OVER_LEAVES, centre[2]], "red", RAILS_REACH);
+  const lamp = addLight("lamp", [line, center[1] + OVER_LEAVES, center[2]], "red", RAILS_REACH);
   const beforeLeaves = read(node, `luminel:light remove strip; ${lamp}`, pastLeaves);
   fillBlocks(node, leaves, LEAVES);
   const throughLeaves = read(node, "", pastLeaves);
@@ -780,19 +780,19 @@ function readTops(node, light, spots, scene) {
     gaps: names.map((name) => change(unshadowed, shadowed, name, "r")) };
 }
 
-function checkPartialTreads(node, centre) {
-  const [x, y, z] = centre.map(Math.floor);
+function checkPartialTreads(node, center) {
+  const [x, y, z] = center.map(Math.floor);
   fillBlocks(node, `${x} ${y} ${z} ${x + TREAD_SLABS - 1} ${y} ${z}`, CEILINGS.slabs);
   const slabSpots = Object.fromEntries([...Array(TREAD_SLABS).keys()].map((k) => [`slab${k}`,
-    [centre[0] + k, centre[1] + 0.5 + SURFACE, centre[2]]]));
-  const lamp = ([east, high, south]) => addLight("lamp", onPad(over(centre, high), east, south), "red", PART_REACH);
+    [center[0] + k, center[1] + 0.5 + SURFACE, center[2]]]));
+  const lamp = ([east, high, south]) => addLight("lamp", onPad(over(center, high), east, south), "red", PART_REACH);
   const slabs = readTops(node, lamp(TREAD_SLAB_LIGHT), slabSpots, "partial-slab-tops");
   send(node, `?server fill ${x} ${y} ${z} ${x + TREAD_SLABS - 1} ${y} ${z} minecraft:air`);
   const stairSpots = {};
   for (let k = 0; k < TREAD_STAIRS; k++) {
     fillBlocks(node, `${x + k} ${y + k} ${z} ${x + k} ${y + k} ${z}`, CEILINGS.stairs);
-    stairSpots[`low${k}`] = [x + k + 0.25, y + k + 0.5 + SURFACE, centre[2]];
-    stairSpots[`high${k}`] = [x + k + 0.75, y + k + 1 + SURFACE, centre[2]];
+    stairSpots[`low${k}`] = [x + k + 0.25, y + k + 0.5 + SURFACE, center[2]];
+    stairSpots[`high${k}`] = [x + k + 0.75, y + k + 1 + SURFACE, center[2]];
   }
   const stairs = readTops(node, lamp(TREAD_STAIR_LIGHT), stairSpots, "partial-stair-treads");
   const lit = [...slabs.lit, ...stairs.lit];
@@ -803,17 +803,17 @@ function checkPartialTreads(node, centre) {
       + `+${stairs.lit.join(", +")}, with shadows ${stairs.gaps.join(", ")}`);
 }
 
-function checkPartialFloors(node, centre) {
-  faceTheWall(node, centre, "white_concrete");
-  const face = Math.floor(centre[0]) + WALL_EAST;
-  const [x, y, z] = centre.map(Math.floor);
+function checkPartialFloors(node, center) {
+  faceTheWall(node, center, "white_concrete");
+  const face = Math.floor(center[0]) + WALL_EAST;
+  const [x, y, z] = center.map(Math.floor);
   const floor = `${x - FLOOR_WEST} ${y} ${z - WALL_HALF} ${x} ${y} ${z + WALL_HALF}`;
   const spotsOver = (top) => Object.fromEntries(OVER_FLOOR.map((over, at) => [`t${Math.round(top * 16)}o${at}`,
-    [face - SURFACE, centre[1] + top + over, centre[2]]]));
+    [face - SURFACE, center[1] + top + over, center[2]]]));
   const everySpot = Object.assign({}, ...FLOORS.map(([, top]) => spotsOver(top)));
   const dark = readPoints(node, "", everySpot, FLOOR_SPOT);
   const [west, high] = FLOOR_LIGHT;
-  const bare = readPoints(node, addLight("lamp", [face - west, centre[1] + high, centre[2]], "red", PART_REACH),
+  const bare = readPoints(node, addLight("lamp", [face - west, center[1] + high, center[2]], "red", PART_REACH),
     everySpot, FLOOR_SPOT);
   const lit = Object.keys(everySpot).map((name) => change(dark, bare, name, "r"));
   const gaps = [];
@@ -829,16 +829,16 @@ function checkPartialFloors(node, centre) {
       + FLOORS.map(([block], at) => `over ${block} ${gaps[at].join(", ")}`).join("; "));
 }
 
-function checkPartialSteps(node, centre) {
-  const [x, y, z] = centre.map(Math.floor);
+function checkPartialSteps(node, center) {
+  const [x, y, z] = center.map(Math.floor);
   const row = `${x} ${y} ${z - STEP_HALF} ${x} ${y} ${z + STEP_HALF}`;
-  const spots = Object.fromEntries(STEP_PAST.map((past, at) => [`p${at}`, [x + 1 + past, y + SURFACE, centre[2]]]));
-  spots.before = [x - STEP_BEFORE, y + SURFACE, centre[2]];
-  const ends = [-1, 1].map((side) => [x - STEP_LIGHT[0], y + STEP_LIGHT[1], centre[2] + side * (STEP_HALF + 0.5)]);
-  const strip = `luminel:light add steps ${ends.map(pos).join(" ")} colour=red reach=${STEP_REACH} `
+  const spots = Object.fromEntries(STEP_PAST.map((past, at) => [`p${at}`, [x + 1 + past, y + SURFACE, center[2]]]));
+  spots.before = [x - STEP_BEFORE, y + SURFACE, center[2]];
+  const ends = [-1, 1].map((side) => [x - STEP_LIGHT[0], y + STEP_LIGHT[1], center[2] + side * (STEP_HALF + 0.5)]);
+  const strip = `luminel:light add steps ${ends.map(pos).join(" ")} color=red reach=${STEP_REACH} `
     + `intensity=${STEP_INTENSITY}`;
-  must(node, `camera at ${pos([x + 1 + STEP_CAMERA[0], y + STEP_CAMERA[1], centre[2] + 0.01])} `
-    + `look ${pos([x + 1 + STEP_PAST[2], y, centre[2]])}`);
+  must(node, `camera at ${pos([x + 1 + STEP_CAMERA[0], y + STEP_CAMERA[1], center[2] + 0.01])} `
+    + `look ${pos([x + 1 + STEP_PAST[2], y, center[2]])}`);
   const rises = {};
   let open = null;
   for (const block of STEPS) {
@@ -866,18 +866,18 @@ function checkPartialSteps(node, centre) {
       + `+${rises[STEPS[0]].at(-1)}, with shadows off +${open.slice(0, -1).join(", +")}`);
 }
 
-function checkPartialShelf(node, centre) {
-  const face = Math.floor(centre[0]) + WALL_EAST;
-  const [y, z] = [Math.floor(centre[1]), Math.floor(centre[2])];
-  fillBlocks(node, wallBlocks(centre), "stone");
+function checkPartialShelf(node, center) {
+  const face = Math.floor(center[0]) + WALL_EAST;
+  const [y, z] = [Math.floor(center[1]), Math.floor(center[2])];
+  fillBlocks(node, wallBlocks(center), "stone");
   const shelf = `${face - 1} ${y + SHELF_HIGH} ${z - WALL_HALF} ${face - 1} ${y + SHELF_HIGH} ${z + WALL_HALF}`;
   const spots = Object.fromEntries(SHELF_HEIGHTS.flatMap((high, row) => SHELF_ALONG.map((along, at) =>
-    [`h${row}a${at}`, [face - SURFACE, centre[1] + high, centre[2] + along]])));
-  const ends = [-1, 1].map((side) => [face - SHELF_LIGHT_WEST, centre[1] + 1 / 32,
-    centre[2] + side * SHELF_LIGHT_HALF]);
-  const strip = `luminel:light add shelf ${ends.map(pos).join(" ")} colour=red reach=${PART_REACH} facing=0,1,0`;
-  must(node, `camera at ${pos([face - SHELF_CAMERA[0], centre[1] + SHELF_CAMERA[1], centre[2]])} `
-    + `look ${pos([face, centre[1] + (SHELF_HEIGHTS[0] + SHELF_HEIGHTS.at(-1)) / 2, centre[2]])}`);
+    [`h${row}a${at}`, [face - SURFACE, center[1] + high, center[2] + along]])));
+  const ends = [-1, 1].map((side) => [face - SHELF_LIGHT_WEST, center[1] + 1 / 32,
+    center[2] + side * SHELF_LIGHT_HALF]);
+  const strip = `luminel:light add shelf ${ends.map(pos).join(" ")} color=red reach=${PART_REACH} facing=0,1,0`;
+  must(node, `camera at ${pos([face - SHELF_CAMERA[0], center[1] + SHELF_CAMERA[1], center[2]])} `
+    + `look ${pos([face, center[1] + (SHELF_HEIGHTS[0] + SHELF_HEIGHTS.at(-1)) / 2, center[2]])}`);
   const meanRise = () => {
     const dark = readPoints(node, "luminel:light clear", spots, SHELF_SPOT);
     const lit = readPoints(node, strip, spots, SHELF_SPOT);
@@ -895,19 +895,19 @@ function checkPartialShelf(node, centre) {
       + `+${under}, without it +${bare}`);
 }
 
-function checkPartialShelfEnd(node, centre) {
-  const face = Math.floor(centre[0]) + WALL_EAST;
+function checkPartialShelfEnd(node, center) {
+  const face = Math.floor(center[0]) + WALL_EAST;
   const edge = face - 1;
-  const [y, z] = [Math.floor(centre[1]), Math.floor(centre[2])];
-  fillBlocks(node, wallBlocks(centre), SHELF_END_WALL);
+  const [y, z] = [Math.floor(center[1]), Math.floor(center[2])];
+  fillBlocks(node, wallBlocks(center), SHELF_END_WALL);
   fillBlocks(node, `${edge - SHELF_END_NORTH} ${y} ${z + 1} ${edge} ${y + WALL_HIGH - 1} ${z + 1}`, SHELF_END_WALL);
   fillBlocks(node, `${edge} ${y + SHELF_HIGH} ${z - SHELF_END_NORTH} ${edge} ${y + SHELF_HIGH} ${z}`, CEILINGS.slabs);
   const spots = Object.fromEntries(SHELF_END_OFF.map((off, at) => [`s${at}`,
-    [edge + off, centre[1] + SHELF_HIGH - SHELF_END_UNDER, z + 1 - SURFACE]]));
-  const light = addLight("end", [edge - SHELF_END_LIGHT[0], centre[1] + SHELF_END_LIGHT[1],
-    centre[2] - SHELF_END_LIGHT[2]], "red", PART_REACH);
-  must(node, `camera at ${pos([edge, centre[1] + SHELF_END_CAMERA[1], z + 1 - SHELF_END_CAMERA[0]])} `
-    + `look ${pos([edge, centre[1] + SHELF_HIGH - SHELF_END_UNDER, z + 1])}`);
+    [edge + off, center[1] + SHELF_HIGH - SHELF_END_UNDER, z + 1 - SURFACE]]));
+  const light = addLight("end", [edge - SHELF_END_LIGHT[0], center[1] + SHELF_END_LIGHT[1],
+    center[2] - SHELF_END_LIGHT[2]], "red", PART_REACH);
+  must(node, `camera at ${pos([edge, center[1] + SHELF_END_CAMERA[1], z + 1 - SHELF_END_CAMERA[0]])} `
+    + `look ${pos([edge, center[1] + SHELF_HIGH - SHELF_END_UNDER, z + 1])}`);
   const dark = readPoints(node, "luminel:light clear", spots, SHELF_END_SPOT);
   const lit = readPoints(node, light, spots, SHELF_END_SPOT);
   photograph(node, "partial-shelf-end");
@@ -924,14 +924,14 @@ function checkPartialShelfEnd(node, centre) {
  * Lights a lectern's post from a strip on the floor in the block on one side of it and reads the post's face towards
  * it: what each spot rises by, and what it rises by with shadows off.
  */
-function lecternSide(node, centre, middle, side) {
+function lecternSide(node, center, middle, side) {
   const [dx, dz] = LECTERN_LIT_SIDES[side];
-  const at = (out, along, high) => [middle[0] + dx * out + Math.abs(dz) * along, centre[1] + high,
+  const at = (out, along, high) => [middle[0] + dx * out + Math.abs(dz) * along, center[1] + high,
     middle[1] + dz * out + Math.abs(dx) * along];
   const spots = Object.fromEntries(LECTERN_LIT_SPOTS.map(([high, along], index) => [`p${index}`,
     at(LECTERN_POST_HALF + SURFACE, along - 0.5, high)]));
   const ends = [-0.45, 0.45].map((along) => at(1, along, 1 / 32));
-  const strip = `luminel:light add lit ${ends.map(pos).join(" ")} colour=red reach=${PART_REACH} facing=0,1,0`;
+  const strip = `luminel:light add lit ${ends.map(pos).join(" ")} color=red reach=${PART_REACH} facing=0,1,0`;
   const [out, high] = LECTERN_LIT_CAMERA;
   must(node, `camera at ${pos(at(out, 0, high))} look ${pos(at(LECTERN_POST_HALF, 0, high))}`);
   const dark = readPoints(node, "luminel:light clear", spots, LECTERN_LIT_SPOT);
@@ -942,11 +942,11 @@ function lecternSide(node, centre, middle, side) {
   return [lit, open].map((seen) => Object.keys(spots).map((name) => change(dark, seen, name, "r")));
 }
 
-function checkPartialLecternLit(node, centre) {
-  const [x, y, z] = centre.map(Math.floor);
+function checkPartialLecternLit(node, center) {
+  const [x, y, z] = center.map(Math.floor);
   const at = x + MIRROR_LECTERN;
   fillBlocks(node, `${at} ${y} ${z} ${at} ${y} ${z}`, "lectern[facing=east]");
-  const sides = Object.keys(LECTERN_LIT_SIDES).map((side) => [side, lecternSide(node, centre, [at + 0.5, z + 0.5],
+  const sides = Object.keys(LECTERN_LIT_SIDES).map((side) => [side, lecternSide(node, center, [at + 0.5, z + 0.5],
     side)]);
   const shares = sides.map(([, [rises, opens]]) => Math.min(...rises.map((rise, index) => rise
     / Math.max(opens[index], 1))));
@@ -963,12 +963,12 @@ function checkPartialLecternLit(node, centre) {
  * reads the pad past it on the other side, near and far, from over it, and the top of its base by its edge on the lit
  * side, from that side: what each takes of the light it takes with shadows off, and what each rises by.
  */
-function behindLectern(node, centre, at, axis, side) {
-  const middle = [at + 0.5, Math.floor(centre[2]) + 0.5];
-  const place = (along, across, high) => [middle[0] + axis[0] * along + axis[1] * across, centre[1] + high,
+function behindLectern(node, center, at, axis, side) {
+  const middle = [at + 0.5, Math.floor(center[2]) + 0.5];
+  const place = (along, across, high) => [middle[0] + axis[0] * along + axis[1] * across, center[1] + high,
     middle[1] + axis[1] * along + axis[0] * across];
   const ends = [-0.45, 0.45].map((across) => place(side, across, BEHIND_HIGH));
-  const strip = `luminel:light add behind ${ends.map(pos).join(" ")} colour=red reach=${PART_REACH} facing=0,-1,0`;
+  const strip = `luminel:light add behind ${ends.map(pos).join(" ")} color=red reach=${PART_REACH} facing=0,-1,0`;
   const floor = {
     near: place(-side * (0.5 + BEHIND_NEAR), 0, SURFACE),
     far: place(-side * (0.5 + BEHIND_FAR), 0, SURFACE),
@@ -998,14 +998,14 @@ function shadowedAndOpen(node, light, spots) {
 /** The compass side a strip lies on, by the axis it lies along and the side along it. */
 const sideName = (axis, side) => (axis[0] ? (side > 0 ? "east" : "west") : (side > 0 ? "south" : "north"));
 
-function checkPartialLecternBehind(node, centre) {
-  const [x, y, z] = centre.map(Math.floor);
+function checkPartialLecternBehind(node, center) {
+  const [x, y, z] = center.map(Math.floor);
   const at = x + MIRROR_LECTERN;
   const ways = {};
   for (const [facing, axis] of Object.entries(BEHIND_FACINGS)) {
     fillBlocks(node, `${at} ${y} ${z} ${at} ${y} ${z}`, `lectern[facing=${facing}]`);
     for (const side of [1, -1]) {
-      ways[`facing ${facing}, from the ${sideName(axis, side)}`] = behindLectern(node, centre, at, axis, side);
+      ways[`facing ${facing}, from the ${sideName(axis, side)}`] = behindLectern(node, center, at, axis, side);
       photograph(node, `partial-lectern-behind-${facing}-${sideName(axis, side)}`);
     }
   }
@@ -1023,36 +1023,36 @@ function checkPartialLecternBehind(node, centre) {
       + `${told(near)}, ${BEHIND_FAR} past it ${told(far)}; the base's lit edge ${told(edge)}`).join("; "));
 }
 
-/** The mirror image of a place across the plane through the middle of the pad's centre block along z. */
-function mirrored(centre, at) {
-  return [at[0], at[1], 2 * (Math.floor(centre[2]) + 0.5) - at[2]];
+/** The mirror image of a place across the plane through the middle of the pad's center block along z. */
+function mirrored(center, at) {
+  return [at[0], at[1], 2 * (Math.floor(center[2]) + 0.5) - at[2]];
 }
 
 /**
  * Reads spots lit by a light at a place, and their mirror images across that plane lit by one at its mirror image,
  * each against them dark: the most a pair's rises differ by, the most any rises, and each pair's rises.
  */
-function mirrorPairs(node, centre, lightAt, spots) {
-  const images = Object.fromEntries(Object.entries(spots).map(([name, at]) => [name, mirrored(centre, at)]));
+function mirrorPairs(node, center, lightAt, spots) {
+  const images = Object.fromEntries(Object.entries(spots).map(([name, at]) => [name, mirrored(center, at)]));
   const light = (at) => addLight("mirror", at, "red", PART_REACH);
   const darkSpots = readPoints(node, "luminel:light clear", spots, MIRROR_SPOT);
   const darkImages = readPoints(node, "", images, MIRROR_SPOT);
   const litSpots = readPoints(node, light(lightAt), spots, MIRROR_SPOT);
-  const litImages = readPoints(node, `luminel:light clear; ${light(mirrored(centre, lightAt))}`, images, MIRROR_SPOT);
+  const litImages = readPoints(node, `luminel:light clear; ${light(mirrored(center, lightAt))}`, images, MIRROR_SPOT);
   const rises = Object.keys(spots).map((name) => [change(darkSpots, litSpots, name, "r"),
     change(darkImages, litImages, name, "r")]);
   return { most: Math.max(...rises.map(([a, b]) => Math.abs(a - b))), lit: Math.max(...rises.flat()), rises };
 }
 
-/** Puts the camera over the middle of spots east of the pad's centre, on the plane between their mirror images. */
-function overSpots(node, centre, spots) {
-  const middle = [centre[0] - 0.5 + (spots[0] + spots.at(-1)) / 2, centre[1], centre[2]];
+/** Puts the camera over the middle of spots east of the pad's center, on the plane between their mirror images. */
+function overSpots(node, center, spots) {
+  const middle = [center[0] - 0.5 + (spots[0] + spots.at(-1)) / 2, center[1], center[2]];
   must(node, `camera at ${pos(over(middle, MIRROR_CAMERA))} look ${pos([middle[0] + 0.01, middle[1], middle[2]])}`);
 }
 
-function checkPartialMirrors(node, centre) {
-  const [x, y, z] = centre.map(Math.floor);
-  overSpots(node, centre, MIRROR_STAIRS_SPOTS);
+function checkPartialMirrors(node, center) {
+  const [x, y, z] = center.map(Math.floor);
+  overSpots(node, center, MIRROR_STAIRS_SPOTS);
   const [east, off] = MIRROR_STAIRS_AT;
   send(node, `?server setblock ${x + east} ${y} ${z - off} minecraft:${MIRROR_STAIRS[0]}; `
     + `?server setblock ${x + east} ${y} ${z + off} minecraft:${MIRROR_STAIRS[1]}`);
@@ -1065,29 +1065,29 @@ function checkPartialMirrors(node, centre) {
     const block = `${x + edgeEast} ${y + edgeHigh} ${z + side}`;
     fillBlocks(node, `${block} ${block}`, "stone");
   }
-  const stairLight = [x + MIRROR_STAIRS_LIGHT[0], y + MIRROR_STAIRS_LIGHT[1], centre[2]];
+  const stairLight = [x + MIRROR_STAIRS_LIGHT[0], y + MIRROR_STAIRS_LIGHT[1], center[2]];
   const stairSpots = Object.fromEntries(MIRROR_STAIRS_SPOTS.map((east, at) => [`s${at}`,
     [x + east, y + SURFACE, z - off + MIRROR_STAIRS_INTO]]));
-  const stairs = mirrorPairs(node, centre, stairLight, stairSpots);
+  const stairs = mirrorPairs(node, center, stairLight, stairSpots);
   photograph(node, "partial-mirrored-stairs");
   send(node, `?server fill ${x + east} ${y} ${z - off} ${x + east} ${y} ${z + off} minecraft:air; `
     + `?server fill ${x + edgeEast} ${y + edgeHigh} ${z - edgeOff} ${x + edgeEast} ${y + edgeHigh} ${z + edgeOff} `
     + "minecraft:air");
   fillBlocks(node, `${x + MIRROR_LECTERN} ${y} ${z} ${x + MIRROR_LECTERN} ${y} ${z}`, "lectern[facing=east]");
-  overSpots(node, centre, MIRROR_LECTERN_SPOTS);
+  overSpots(node, center, MIRROR_LECTERN_SPOTS);
   const [lecternEast, lecternHigh, lecternNorth] = MIRROR_LECTERN_LIGHT;
-  const lecternLight = [x + lecternEast, y + lecternHigh, centre[2] - lecternNorth];
-  const overLectern = [lecternLight[0], lecternLight[1], centre[2]];
+  const lecternLight = [x + lecternEast, y + lecternHigh, center[2] - lecternNorth];
+  const overLectern = [lecternLight[0], lecternLight[1], center[2]];
   const lecternSpots = Object.fromEntries(MIRROR_LECTERN_SPOTS.map((east, at) => [`l${at}`,
     [x + east, y + SURFACE, z - MIRROR_PAST]]));
-  const lectern = mirrorPairs(node, centre, lecternLight, lecternSpots);
-  const overhead = mirrorPairs(node, centre, overLectern, lecternSpots);
+  const lectern = mirrorPairs(node, center, lecternLight, lecternSpots);
+  const overhead = mirrorPairs(node, center, overLectern, lecternSpots);
   photograph(node, "partial-lectern");
   fillBlocks(node, `${x - MIRROR_GLASS_WEST} ${y} ${z} ${x - MIRROR_GLASS_WEST} ${y} ${z}`, RED_GLASS);
-  const coloured = mirrorPairs(node, centre, overLectern, lecternSpots);
-  const tinted = volumesOf(must(node, "luminel:status")).coloured;
+  const colored = mirrorPairs(node, center, overLectern, lecternSpots);
+  const tinted = volumesOf(must(node, "luminel:status")).colored;
   if (reshaped) {
-    skip("partial-blocks mirrored stairs", "this version's setblock shapes stairs by their neighbours",
+    skip("partial-blocks mirrored stairs", "this version's setblock shapes stairs by their neighbors",
       `set as ${shapes.join(" and ")}`);
   } else {
     expect(outer && stairs.lit >= MIRROR_STAIRS_LIT && stairs.most <= MIRROR_STAIRS_SAME,
@@ -1100,39 +1100,39 @@ function checkPartialMirrors(node, centre) {
   expect(overhead.lit >= LIT && overhead.most < STILL,
     "the pad north of a lectern reads as south of it, lit from over it",
     `the pairs ${overhead.rises.map(([a, b]) => `+${a} and +${b}`).join(", ")}`);
-  expect(tinted >= 1 && coloured.lit >= LIT && coloured.most < STILL,
-    "with red glass in its volume, both coloured and partial, the pad north of the lectern still reads as south",
-    `${tinted} volumes coloured; the pairs ${coloured.rises.map(([a, b]) => `+${a} and +${b}`).join(", ")}`);
+  expect(tinted >= 1 && colored.lit >= LIT && colored.most < STILL,
+    "with red glass in its volume, both colored and partial, the pad north of the lectern still reads as south",
+    `${tinted} volumes colored; the pairs ${colored.rises.map(([a, b]) => `+${a} and +${b}`).join(", ")}`);
 }
 
 function checkPartialBlocks(node, start) {
-  const centre = layPad(node, start);
+  const center = layPad(node, start);
   const parts = [checkPartialRooms, checkPartialDoor, checkPartialRails, checkPartialTreads, checkPartialFloors,
     checkPartialSteps, checkPartialShelf, checkPartialShelfEnd, checkPartialLecternLit, checkPartialLecternBehind,
     checkPartialMirrors];
   for (const part of parts) {
     try {
-      part(node, centre);
+      part(node, center);
     } finally {
-      send(node, `?server fill ${aroundCentre(centre, PAD_CLEAR, 0, PAD_CLEAR_HIGH)} minecraft:air; `
+      send(node, `?server fill ${aroundCenter(center, PAD_CLEAR, 0, PAD_CLEAR_HIGH)} minecraft:air; `
         + "luminel:shadows on; ?luminel:light clear");
-      must(node, `camera at ${pos(over(centre, CAMERA_HEIGHT))} look ${pos(centre)}; wait ${SETTLE}`);
+      must(node, `camera at ${pos(over(center, CAMERA_HEIGHT))} look ${pos(center)}; wait ${SETTLE}`);
     }
   }
 }
 
-/** The volumes worked out so far and those shown coloured, as the status reports them. */
+/** The volumes worked out so far and those shown colored, as the status reports them. */
 function volumesOf(status) {
-  const [, made, coloured] = /(\d+) made, \d+ held, (\d+) coloured/.exec(status.pass);
-  return { made: Number(made), coloured: Number(coloured) };
+  const [, made, colored] = /(\d+) made, \d+ held, (\d+) colored/.exec(status.pass);
+  return { made: Number(made), colored: Number(colored) };
 }
 
 /**
  * Places and breaks glass by a lit light, watched from its first end, `at`: every frame must show it whole, standing
- * in for its blocks if it `standsIn`, and each change must work its volume out again, coloured while glass stands.
+ * in for its blocks if it `standsIn`, and each change must work its volume out again, colored while glass stands.
  */
-function blink(node, centre, at, what, standsIn = false) {
-  const steps = BLINK_BLOCKS.map((block) => `server fill ${wallBlocks(centre)} minecraft:${block}; `
+function blink(node, center, at, what, standsIn = false) {
+  const steps = BLINK_BLOCKS.map((block) => `server fill ${wallBlocks(center)} minecraft:${block}; `
     + `wait ${BLINK_TICKS}t; luminel:status`);
   const replies = mustAll(node, `luminel:status; luminel:watch start ${pos(at)}; ${steps.join("; ")}`);
   const { rows } = must(node, "luminel:watch stop");
@@ -1140,33 +1140,33 @@ function blink(node, centre, at, what, standsIn = false) {
   const held = rows.filter((row) => !row.showed || row.fading);
   const plain = standsIn ? rows.filter((row) => row.stands_in === 0).length : 0;
   const remade = volumes.slice(1).every((now, step) => now.made > volumes[step].made);
-  const coloured = volumes.slice(1).map((now) => now.coloured);
+  const colored = volumes.slice(1).map((now) => now.colored);
   const glassAt = BLINK_BLOCKS.map((block) => block !== "air");
   expect(rows.length >= BLINK_TICKS && held.length === 0 && plain === 0 && remade
-    && coloured.every((count, step) => (count > 0) === glassAt[step]),
-  `glass placed and broken by ${what} leaves it shown throughout, its volume worked out again, coloured by glass`,
+    && colored.every((count, step) => (count > 0) === glassAt[step]),
+  `glass placed and broken by ${what} leaves it shown throughout, its volume worked out again, colored by glass`,
   `${rows.length} frames, ${held.length} held back or faded${standsIn ? `, ${plain} standing in for none` : ""}; `
-    + `volumes made ${volumes.map((v) => v.made).join(", ")}, coloured after each change ${coloured.join(", ")}`);
+    + `volumes made ${volumes.map((v) => v.made).join(", ")}, colored after each change ${colored.join(", ")}`);
 }
 
 function checkGlassDoorway(node, start) {
-  const centre = layPad(node, start);
-  const spots = Object.fromEntries(DOORWAY_SPOTS.map((off, at) => [`p${at}`, over(onPad(centre, off), SURFACE)]));
-  const [x, y, z] = over(centre, LIGHT_HEIGHT).map(Math.floor);
+  const center = layPad(node, start);
+  const spots = Object.fromEntries(DOORWAY_SPOTS.map((off, at) => [`p${at}`, over(onPad(center, off), SURFACE)]));
+  const [x, y, z] = over(center, LIGHT_HEIGHT).map(Math.floor);
   const cell = `${x} ${y} ${z} ${x} ${y} ${z}`;
-  const floor = Math.floor(centre[1]);
+  const floor = Math.floor(center[1]);
   const doorway = `${x + WALL_EAST} ${floor} ${z} ${x + WALL_EAST} ${floor + WALL_HIGH - 1} ${z}`;
   try {
     fillBlocks(node, cell, `light[level=${STAND_IN_GLASS_LEVEL}]`);
-    fillBlocks(node, wallBlocks(centre), "glass");
+    fillBlocks(node, wallBlocks(center), "glass");
     fillBlocks(node, doorway, "air");
     const dark = readPoints(node, "", spots, DOORWAY_SPOT);
-    must(node, `${addLight("lamp", over(centre, LIGHT_HEIGHT), DOORWAY_COLOUR, WALL_REACH)} standin=on; `
+    must(node, `${addLight("lamp", over(center, LIGHT_HEIGHT), DOORWAY_COLOR, WALL_REACH)} standin=on; `
       + `wait ${SETTLE}`);
     const through = {};
     const walls = [["clear", "glass", true], ["red", RED_GLASS, true], ["shut", RED_GLASS, false]];
     for (const [name, block, door] of walls) {
-      fillBlocks(node, wallBlocks(centre), block);
+      fillBlocks(node, wallBlocks(center), block);
       if (door) {
         fillBlocks(node, doorway, "air");
       }
@@ -1188,38 +1188,38 @@ function checkGlassDoorway(node, start) {
         + `past clear glass the light raises blue by ${bluer.join(", ")}; with the doorway shut, red glass reddens it `
         + `past the wall's top by ${reddened}`);
   } finally {
-    send(node, `?server fill ${wallBlocks(centre)} minecraft:air`);
+    send(node, `?server fill ${wallBlocks(center)} minecraft:air`);
     send(node, `?server fill ${cell} minecraft:air`);
     send(node, "luminel:light remove lamp");
   }
 }
 
 function checkGlassBlink(node, start) {
-  const centre = layPad(node, start);
-  const at = over(centre, LIGHT_HEIGHT);
+  const center = layPad(node, start);
+  const at = over(center, LIGHT_HEIGHT);
   try {
     must(node, `${addLight("lamp", at, "white", WALL_REACH)}; wait ${SETTLE}`);
-    blink(node, centre, at, "a lit light");
+    blink(node, center, at, "a lit light");
   } finally {
-    send(node, `?server fill ${wallBlocks(centre)} minecraft:air`);
+    send(node, `?server fill ${wallBlocks(center)} minecraft:air`);
     send(node, "luminel:light remove lamp");
   }
 }
 
 function checkGlassBlinkStrip(node, start) {
-  const centre = layPad(node, start);
-  const [x, y, z] = centre.map(Math.floor);
+  const center = layPad(node, start);
+  const [x, y, z] = center.map(Math.floor);
   const lies = x + WALL_EAST - BLINK_STRIP_OFF;
-  const ends = [-ON_GLASS_HALF, ON_GLASS_HALF].map((off) => [lies, centre[1] + ON_GLASS_HIGH, centre[2] + off]);
-  const high = Math.floor(centre[1] + ON_GLASS_HIGH);
+  const ends = [-ON_GLASS_HALF, ON_GLASS_HALF].map((off) => [lies, center[1] + ON_GLASS_HIGH, center[2] + off]);
+  const high = Math.floor(center[1] + ON_GLASS_HIGH);
   const cells = `${x} ${high} ${z - ON_GLASS_HALF} ${x} ${high} ${z + ON_GLASS_HALF}`;
   try {
     fillBlocks(node, cells, `light[level=${BLINK_STRIP_LEVEL}]`);
-    must(node, `luminel:light add strip ${ends.map(pos).join(" ")} colour=white reach=${ON_GLASS_REACH} `
+    must(node, `luminel:light add strip ${ends.map(pos).join(" ")} color=white reach=${ON_GLASS_REACH} `
       + `facing=-1,0,0 standin=on; wait ${SETTLE}`);
-    blink(node, centre, ends[0], "a strip standing in on its face", true);
+    blink(node, center, ends[0], "a strip standing in on its face", true);
   } finally {
-    send(node, `?server fill ${wallBlocks(centre)} minecraft:air`);
+    send(node, `?server fill ${wallBlocks(center)} minecraft:air`);
     send(node, `?server fill ${cells} minecraft:air`);
     send(node, "luminel:light remove strip");
   }

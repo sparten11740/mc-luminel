@@ -108,7 +108,7 @@ final class BlockShapes {
     /**
      * The quarters of the block's faces a shape's open part touches, {@link #QUARTERS} bits a face: the lesser face
      * along x, then the greater, then y's and z's likewise; within a face the quarter by the halves of the two other
-     * axes, the lesser axis the low bit, its upper half 1. Two neighbours' open parts meet across a face where the
+     * axes, the lesser axis the low bit, its upper half 1. Two neighbors' open parts meet across a face where the
      * quarters they touch on it share one.
      */
     int openQuarters(int name) {

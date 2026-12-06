@@ -14,18 +14,18 @@ import net.minecraft.world.entity.Entity;
 import net.minecraft.world.level.block.Blocks;
 
 /**
- * Smooth quartz as a lamp on Create's contraptions, lit as the guide tells mods to: a movement behaviour whose client
+ * Smooth quartz as a lamp on Create's contraptions, lit as the guide tells mods to: a movement behavior whose client
  * tick sets a leased group following the contraption's pose, kept in the tick's context. Create is reached by
- * reflection, its behaviour a proxy.
+ * reflection, its behavior a proxy.
  */
 final class ContraptionLamps implements InvocationHandler {
-    private static final String BEHAVIOUR = "com.simibubi.create.api.behaviour.movement.MovementBehaviour";
+    private static final String BEHAVIOR = "com.simibubi.create.api.behaviour.movement.MovementBehaviour";
     private static final String REGISTRY = "com.simibubi.create.api.registry.SimpleRegistry";
     private static final String CONTEXT = "com.simibubi.create.content.contraptions.behaviour.MovementContext";
     private static final String CONTRAPTION = "com.simibubi.create.content.contraptions.Contraption";
     /** How far over the middle of its block a lamp's light hangs, in blocks: 1.5 over the block's top. */
     private static final double LIGHT_OVER = 2;
-    private static final int LIGHT_COLOUR = 0xFF0000;
+    private static final int LIGHT_COLOR = 0xFF0000;
     /** How far a lamp's light reaches, in blocks: as far as the pad's light, which hangs as high over the pad. */
     private static final float LIGHT_REACH = 6;
     /** How many ticks a lamp's light outlasts the last tick of its contraption. */
@@ -51,11 +51,11 @@ final class ContraptionLamps implements InvocationHandler {
 
     /** Registers smooth quartz with Create as a lamp, unlit; once in a game, before a contraption is assembled. */
     static ContraptionLamps register() throws ReflectiveOperationException {
-        Class<?> behaviour = Class.forName(BEHAVIOUR);
+        Class<?> behavior = Class.forName(BEHAVIOR);
         ContraptionLamps lamps = new ContraptionLamps();
-        Object registry = behaviour.getField("REGISTRY").get(null);
+        Object registry = behavior.getField("REGISTRY").get(null);
         Class.forName(REGISTRY).getMethod("register", Object.class, Object.class).invoke(registry, Blocks.SMOOTH_QUARTZ,
-            Proxy.newProxyInstance(behaviour.getClassLoader(), new Class<?>[] {behaviour}, lamps));
+            Proxy.newProxyInstance(behavior.getClassLoader(), new Class<?>[] {behavior}, lamps));
         return lamps;
     }
 
@@ -95,7 +95,7 @@ final class ContraptionLamps implements InvocationHandler {
         kept.set(context, light);
         BlockPos pos = (BlockPos) localPos.get(context);
         light.set(List.of(PointLight.at(pos.getX() + 0.5, pos.getY() + 0.5 + LIGHT_OVER, pos.getZ() + 0.5)
-            .colour(LIGHT_COLOUR).reach(LIGHT_REACH)));
+            .color(LIGHT_COLOR).reach(LIGHT_REACH)));
     }
 
     private static void clear(Object kept) {

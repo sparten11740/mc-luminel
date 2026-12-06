@@ -53,7 +53,7 @@ tasks.test {
     useJUnitPlatform()
 }
 
-// Both licences in every jar published.
+// Both licenses in every jar published.
 tasks.withType<Jar>().configureEach {
     from(rootProject.files("LICENSE-APACHE", "LICENSE-MIT")) { rename { "${it}_$kitId" } }
 }
@@ -74,5 +74,5 @@ mavenPublishing {
 }
 extra["pomName"] = "Luminel API test kit"
 extra["pomDescription"] =
-    "Coloured light for Minecraft mods: TestLuminel starts Luminel's API in a mod's unit tests, without the game."
+    "Colored light for Minecraft mods: TestLuminel starts Luminel's API in a mod's unit tests, without the game."
 apply(from = rootProject.file("luminel-api/publishing.gradle.kts"))

@@ -64,13 +64,13 @@ class FadesTest {
         DrawnLight before = TestEngine.tickAndFrame(registry, 8).get(0);
         int blocks = registry.standInVersion();
         lamp.remove();
-        LightHandle again = owner.group().add(PointLight.at(1, 0, 0).reach(8).standingIn(true).colour(0xFF0000));
+        LightHandle again = owner.group().add(PointLight.at(1, 0, 0).reach(8).standingIn(true).color(0xFF0000));
         List<? extends DrawnLight> drawn = TestEngine.frame(registry, 8, 0.5F);
         assertEquals(1, drawn.size(), "drawn as one");
         assertTrue(before.fade() < 1F, "the first fading in still");
         assertEquals(before.fade() + 1F / 6, drawn.get(0).fade(), CLOSE, "fading in on from where the first was");
         assertSame(before, drawn.get(0).tookOver());
-        assertEquals(0xFFFFFF, drawn.get(0).colour(), "in the first's colour until the tick eases it to its own");
+        assertEquals(0xFFFFFF, drawn.get(0).color(), "in the first's color until the tick eases it to its own");
         assertEquals(drawn.get(0).fade(), again.shown(), CLOSE, "shown as far as the first was");
         assertNull(TestEngine.tickAndFrame(registry, 8).get(0).tookOver(), "for that frame alone");
         assertEquals(blocks, registry.standInVersion(), "the same block stood in for throughout");

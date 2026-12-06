@@ -44,7 +44,7 @@ class InspectionTest {
         LightGroup group = owner.group();
         group.add(PointLight.at(1, 0, 0));
         group.add(PointLight.at(2, 0, 0));
-        group.add(PointLight.at(30, 0, 0).colour(0x010101));
+        group.add(PointLight.at(30, 0, 0).color(0x010101));
         settle(2);
         assertEquals(List.of(LightReason.DRAWN, LightReason.DRAWN, LightReason.PAST_CAP), states());
         TestEngine.frame(registry, 2, 0F, (minX, minY, minZ, maxX, maxY, maxZ) -> maxX < 20);

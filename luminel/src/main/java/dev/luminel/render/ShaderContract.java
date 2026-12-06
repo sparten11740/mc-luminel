@@ -12,9 +12,9 @@ public final class ShaderContract {
     public static final String DEPTH_SAMPLER = "DepthSampler";
     /** A copy of the main target's depth as the first pass found it, which the pass over translucents reads. */
     public static final String DEPTH_BEFORE_SAMPLER = "DepthBeforeSampler";
-    /** The main target's colour as the level left it, before any light: itself, read in place, or a copy. */
+    /** The main target's color as the level left it, before any light: itself, read in place, or a copy. */
     public static final String SCENE_SAMPLER = "SceneSampler";
-    /** The game's lightmap, the colour of its own light at each block and sky light level ({@link GameLight}). */
+    /** The game's lightmap, the color of its own light at each block and sky light level ({@link GameLight}). */
     public static final String LIGHTMAP_SAMPLER = "LightmapSampler";
     /** The game's lightmap without its block light's flicker, which the light shader judges by. */
     public static final String STEADY_LIGHTMAP_SAMPLER = "SteadyLightmapSampler";
@@ -24,7 +24,7 @@ public final class ShaderContract {
     public static final String GAME_LIGHT_WITHOUT_SAMPLER = "GameLightWithoutSampler";
     /** Each block's entry in the surface palette, laid out as the grid's texture ({@link LevelSurfaces}). */
     public static final String SURFACE_SAMPLER = "SurfaceSampler";
-    /** The blocks' own colours, an entry a column and a face a row ({@link SurfacePalette}). */
+    /** The blocks' own colors, an entry a column and a face a row ({@link SurfacePalette}). */
     public static final String SURFACE_PALETTE_SAMPLER = "SurfacePaletteSampler";
     /** The lights' visibility volumes, read with linear filtering ({@link VisibilityVolumes}). */
     public static final String VOLUME_SAMPLER = "VolumeSampler";

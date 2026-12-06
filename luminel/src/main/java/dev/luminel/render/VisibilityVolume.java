@@ -22,12 +22,12 @@ import java.util.function.LongSupplier;
  * a lamp shines all round. The work can stop at any cell and go on later ({@link #advance}), and reads only the
  * volume's own arrays and the grid's copy it began from, so a worker may do it.
  *
- * <p>Each RGBA8 texel holds two neighbouring slices along z, so one filtered read gives the shader the eight cells
+ * <p>Each RGBA8 texel holds two neighboring slices along z, so one filtered read gives the shader the eight cells
  * round a place: green how much of a cell lets light through, 1 for open air and 0 for a block that stops it, red its
  * share times that, and blue and alpha the same for the cell above (the last slice's own again). Red over green is
  * then the share among the cells round a place, each weighed by how open it is; a lamp's own block counts as open.
  *
- * <p>A box holding a block that tints light ({@link GlassTints}) is {@link #coloured}: each ray keeps what each channel
+ * <p>A box holding a block that tints light ({@link GlassTints}) is {@link #colored}: each ray keeps what each channel
  * of the light keeps through the glass it crosses, and each texel holds one cell, its share of each channel and then
  * how open it is, each channel times that. No light gets into a block of glass there, so a place beside a pane reads
  * the cells on its own side of it.
@@ -35,7 +35,7 @@ import java.util.function.LongSupplier;
  * <p>A block stopping light only in part ({@link BlockShapes}), a snow layer, a slab, stairs or a closed door, stops a
  * ray only where the ray crosses its shape, its cell's share is seen from the middle of its open part and weighed by
  * how much of the block is open. A box holding one is {@link #partial}: a second layer of texels, a cell a texel,
- * holds which of its 26 neighbours it reaches ({@link #pairMask}), stepping from cell to cell along each axis no more
+ * holds which of its 26 neighbors it reaches ({@link #pairMask}), stepping from cell to cell along each axis no more
  * than once, through faces where both open parts touch the same quarter; the shader counts only the cells round a
  * place that its own cell reaches, so no place under a slab, a trapdoor or past a door's plate reads the open part
  * beyond it. A cell whose open part wraps its shape, as round a lectern's post, keeps its share for each side too, in a
@@ -77,31 +77,31 @@ final class VisibilityVolume {
     private static final byte GLASS = 8;
     /** Cell flag: the cell's block stops light only in part, by its shape ({@link BlockShapes}). */
     private static final byte SHAPED = 16;
-    /** The layers of a partial box's rectangle: its texels, then each cell's neighbours it reaches. */
+    /** The layers of a partial box's rectangle: its texels, then each cell's neighbors it reaches. */
     private static final int PARTIAL_LAYERS = 2;
     /** The layers of a wrapping box's rectangle: a partial box's, then each wrapping cell's share on each side. */
     private static final int WRAPPING_LAYERS = 3;
     /** A third layer's texel for a cell keeping no share for each side, read as its one share: every byte whole. */
     private static final int ONE_SHARE = -1;
     /**
-     * A cell's 26 neighbours, by their step along x, y and z, numbered x fastest with the cell itself left out, and
-     * the orders of the axes a path to each may step along; every neighbour reached, as for a cell letting no light in.
+     * A cell's 26 neighbors, by their step along x, y and z, numbered x fastest with the cell itself left out, and
+     * the orders of the axes a path to each may step along; every neighbor reached, as for a cell letting no light in.
      */
-    private static final int[][] NEIGHBOURS = neighbours();
+    private static final int[][] NEIGHBORS = neighbors();
     private static final int[][][] PATHS = paths();
-    private static final int ALL_NEIGHBOURS = (1 << NEIGHBOURS.length) - 1;
-    /** A mask's bit past its neighbours': a cell round this one or this one wraps its shape, read by its sides. */
-    private static final int WRAPPING_NEAR = 1 << NEIGHBOURS.length;
+    private static final int ALL_NEIGHBORS = (1 << NEIGHBORS.length) - 1;
+    /** A mask's bit past its neighbors': a cell round this one or this one wraps its shape, read by its sides. */
+    private static final int WRAPPING_NEAR = 1 << NEIGHBORS.length;
     /**
      * Where a mask's last bits begin, past {@link #WRAPPING_NEAR}: which cell round this one, or this one, wraps its
      * shape, by its step from this one numbered x fastest (13 for this one), or {@link #WRAPPING_MANY} where two or
      * more do, so the shader reads only that cell by its sides.
      */
-    private static final int WRAPPING_SHIFT = NEIGHBOURS.length + 1;
+    private static final int WRAPPING_SHIFT = NEIGHBORS.length + 1;
     private static final int WRAPPING_MANY = 31;
     /** The cells round one and the cell itself, a block a side. */
     private static final int AROUND_CELLS = 27;
-    /** The steps from a cell's least neighbour to its greatest, along each axis. */
+    /** The steps from a cell's least neighbor to its greatest, along each axis. */
     private static final int[] AROUND = {2, 2, 2};
     /** The one point a cell's share is seen from, unless its block is filled in part: its middle. */
     private static final double[][] MIDDLE = {{0.5, 0.5, 0.5}};
@@ -109,7 +109,7 @@ final class VisibilityVolume {
     private static final double GRAZE = 1e-6;
     /** A block's edge in sixteenths, as shapes' boxes are held. */
     private static final double SIXTEENTHS = 16;
-    /** A colour letting every channel through whole, 0xRRGGBB. */
+    /** A color letting every channel through whole, 0xRRGGBB. */
     private static final int WHITE = 0xFFFFFF;
     /** The tints of a box holding no glass. */
     private static final int[] NO_TINTS = new int[0];
@@ -157,8 +157,8 @@ final class VisibilityVolume {
      * renderer shows one volume while the next is worked out in another.
      */
     ByteBuffer texels;
-    /** Whether the box holds a block that tints light, so the texels hold a colour a cell. */
-    boolean coloured;
+    /** Whether the box holds a block that tints light, so the texels hold a color a cell. */
+    boolean colored;
     /**
      * How many of a renderer's jobs read this volume now, as a copy's source or for the mask, so that none works into
      * it meanwhile; kept by the render thread alone.
@@ -169,7 +169,7 @@ final class VisibilityVolume {
     private byte[] flags = new byte[0];
     private byte[] shares = new byte[0];
     /**
-     * In a coloured box, each cell's block's tint ({@link GlassTints}), and what each channel of the light keeps
+     * In a colored box, each cell's block's tint ({@link GlassTints}), and what each channel of the light keeps
      * through glass on the way to each cell, 0xRRGGBB, the mean over its clear rays.
      */
     private int[] blockTints = NO_TINTS;
@@ -177,7 +177,7 @@ final class VisibilityVolume {
     /** In a box holding blocks that stop light only in part, each cell's block's shape's name ({@link BlockShapes}). */
     private byte[] cellShapes = NO_SHAPES;
     /**
-     * While a partial box's texels are written, whether each cell's open part meets its neighbour's a step up along x,
+     * While a partial box's texels are written, whether each cell's open part meets its neighbor's a step up along x,
      * y and z, a bit each; kept for the next box as large.
      */
     private byte[] meetsUp = NO_SHAPES;
@@ -466,11 +466,11 @@ final class VisibilityVolume {
         double beyond = reach + LIFT_MARGIN + lift;
         beyondSquared = beyond * beyond;
         anyInWay = false;
-        coloured = false;
+        colored = false;
         shaped = false;
         wrapping = false;
         readBlocks(grid);
-        if (!coloured) {
+        if (!colored) {
             blockTints = NO_TINTS;
             seenTints = NO_TINTS;
         }
@@ -522,11 +522,11 @@ final class VisibilityVolume {
     /**
      * Works out one cell's share: all of it where the light shines from, none where the block stops or tints light, and
      * otherwise by its rays, from the middle of the open part of a block stopping light only in part, a cell beyond the
-     * reach marked so and left dark; in a coloured box, with what each channel keeps through glass on the way.
+     * reach marked so and left dark; in a colored box, with what each channel keeps through glass on the way.
      */
     private void workOut(int cell) {
         byte flag = flags[cell];
-        if (coloured) {
+        if (colored) {
             seenTints[cell] = WHITE;
         }
         if ((flag & SOURCE) != 0) {
@@ -561,7 +561,7 @@ final class VisibilityVolume {
         }
         shares[cell] = (byte) Math.round(within == 0 ? 0 : total / within * FULL);
         flags[cell] |= within == 0 ? BEYOND : 0;
-        if (coloured && rays > 0) {
+        if (colored && rays > 0) {
             seenTints[cell] = packed(red / rays, green / rays, blue / rays);
         }
         if (wraps(cell)) {
@@ -707,7 +707,7 @@ final class VisibilityVolume {
 
     /** Whether the light reaches a cell tinted by glass on the way. */
     private boolean tinted(int cell) {
-        return coloured && seenTints[cell] != WHITE;
+        return colored && seenTints[cell] != WHITE;
     }
 
     /** Marks the cells whose blocks stop or tint light, reading the grid a row of up to 16 blocks at a time. */
@@ -754,7 +754,7 @@ final class VisibilityVolume {
         }
     }
 
-    /** Marks a cell's block as one that tints light by {@code tint}, which makes the box coloured. */
+    /** Marks a cell's block as one that tints light by {@code tint}, which makes the box colored. */
     private void markGlass(int cell, int tint) {
         if (blockTints.length != cells()) {
             blockTints = new int[cells()];
@@ -762,7 +762,7 @@ final class VisibilityVolume {
         }
         flags[cell] = GLASS;
         blockTints[cell] = tint;
-        coloured = true;
+        colored = true;
     }
 
     /** Marks a cell's block as one stopping light only in part, by that shape, which makes the box shaped. */
@@ -1180,7 +1180,7 @@ final class VisibilityVolume {
         rayBlue *= (tint & FULL) / (float) FULL;
     }
 
-    /** A colour as 0xRRGGBB, each channel from 0 to 1. */
+    /** A color as 0xRRGGBB, each channel from 0 to 1. */
     private static int packed(float red, float green, float blue) {
         return Math.round(red * FULL) << 16 | Math.round(green * FULL) << 8 | Math.round(blue * FULL);
     }
@@ -1273,10 +1273,10 @@ final class VisibilityVolume {
     }
 
     /**
-     * A cell's texel in a coloured box: the share of each channel that reaches it, then how open it is, each channel
+     * A cell's texel in a colored box: the share of each channel that reaches it, then how open it is, each channel
      * times that.
      */
-    private int colouredTexel(int cell) {
+    private int coloredTexel(int cell) {
         int open = openness(cell);
         int share = times(sidesTexel(cell) == ONE_SHARE ? shares[cell] & FULL : FULL, open);
         int seen = seenTints[cell];
@@ -1297,7 +1297,7 @@ final class VisibilityVolume {
     }
 
     /**
-     * Writes a row of a slice's texels from {@code start}, and in a partial box its cells' neighbours they reach
+     * Writes a row of a slice's texels from {@code start}, and in a partial box its cells' neighbors they reach
      * {@code layer} bytes on.
      */
     private void writeRow(int z, int y, int start, int layer) {
@@ -1305,7 +1305,7 @@ final class VisibilityVolume {
         int above = z + 1 < sizeZ ? sizeX * sizeY : 0;
         for (int x = 0; x < sizeX; x++, cell++) {
             int at = start + x * TEXEL_BYTES;
-            texels.putInt(at, coloured ? colouredTexel(cell) : layer(cell) | layer(cell + above) << 16);
+            texels.putInt(at, colored ? coloredTexel(cell) : layer(cell) | layer(cell + above) << 16);
             if (layer > 0) {
                 texels.putInt(at + layer, pairMask(x, y, z));
             }
@@ -1315,7 +1315,7 @@ final class VisibilityVolume {
         }
     }
 
-    /** Whether a cell's open part meets its neighbour's a step up along each axis, a bit each ({@link #meetsUp}). */
+    /** Whether a cell's open part meets its neighbor's a step up along each axis, a bit each ({@link #meetsUp}). */
     private int meetings(int cell) {
         int quarters = openQuarters(cell);
         int meets = 0;
@@ -1330,7 +1330,7 @@ final class VisibilityVolume {
     }
 
     /**
-     * Which of a cell's 26 neighbours it reaches, a bit each in {@link #NEIGHBOURS}' order: those it joins by a path
+     * Which of a cell's 26 neighbors it reaches, a bit each in {@link #NEIGHBORS}' order: those it joins by a path
      * stepping from cell to cell along each axis at most once, each step through a face where both open parts meet;
      * those letting no light in or past the box's edge too, as the shader weighs them nothing; and, as the old blend
      * reads them, every one whose box with the cell holds no block filled in part, and every one from a cell letting no
@@ -1340,18 +1340,18 @@ final class VisibilityVolume {
         int own = index(x, y, z);
         int near = wrapping && wrappingNear[own] != 0 ? WRAPPING_NEAR | wrappingNear[own] - 1 << WRAPPING_SHIFT : 0;
         if (closed(flags[own]) || !shapeBetween(x - 1, y - 1, z - 1, AROUND)) {
-            return ALL_NEIGHBOURS | near;
+            return ALL_NEIGHBORS | near;
         }
         int mask = near;
-        for (int neighbour = 0; neighbour < NEIGHBOURS.length; neighbour++) {
-            mask |= reaches(x, y, z, neighbour) ? 1 << neighbour : 0;
+        for (int neighbor = 0; neighbor < NEIGHBORS.length; neighbor++) {
+            mask |= reaches(x, y, z, neighbor) ? 1 << neighbor : 0;
         }
         return mask;
     }
 
-    /** Whether a cell reaches a neighbour, numbered as in {@link #NEIGHBOURS}, as {@link #pairMask} says. */
-    private boolean reaches(int x, int y, int z, int neighbour) {
-        int[] step = NEIGHBOURS[neighbour];
+    /** Whether a cell reaches a neighbor, numbered as in {@link #NEIGHBORS}, as {@link #pairMask} says. */
+    private boolean reaches(int x, int y, int z, int neighbor) {
+        int[] step = NEIGHBORS[neighbor];
         int nx = x + step[0];
         int ny = y + step[1];
         int nz = z + step[2];
@@ -1359,7 +1359,7 @@ final class VisibilityVolume {
         if (outside || closed(flags[index(nx, ny, nz)]) || !shapeBetween(x, y, z, step)) {
             return true;
         }
-        for (int[] path : PATHS[neighbour]) {
+        for (int[] path : PATHS[neighbor]) {
             if (follows(index(x, y, z), step, path)) {
                 return true;
             }
@@ -1429,8 +1429,8 @@ final class VisibilityVolume {
         return (flags[cell] & SHAPED) != 0 ? named.openQuarters(cellShapes[cell] & 0xFF) : BlockShapes.ALL_QUARTERS;
     }
 
-    /** A cell's 26 neighbours by their steps along x, y and z, x fastest, the cell itself left out. */
-    private static int[][] neighbours() {
+    /** A cell's 26 neighbors by their steps along x, y and z, x fastest, the cell itself left out. */
+    private static int[][] neighbors() {
         int[][] steps = new int[26][];
         int at = 0;
         for (int number = 0; number < 27; number++) {
@@ -1441,17 +1441,17 @@ final class VisibilityVolume {
         return steps;
     }
 
-    /** For each neighbour, every order of the axes it lies a step along, each once. */
+    /** For each neighbor, every order of the axes it lies a step along, each once. */
     private static int[][][] paths() {
         int[][] orders = {{0, 1, 2}, {0, 2, 1}, {1, 0, 2}, {1, 2, 0}, {2, 0, 1}, {2, 1, 0}};
-        int[][][] paths = new int[NEIGHBOURS.length][][];
-        for (int neighbour = 0; neighbour < NEIGHBOURS.length; neighbour++) {
-            int[] step = NEIGHBOURS[neighbour];
+        int[][][] paths = new int[NEIGHBORS.length][][];
+        for (int neighbor = 0; neighbor < NEIGHBORS.length; neighbor++) {
+            int[] step = NEIGHBORS[neighbor];
             Set<List<Integer>> kept = new LinkedHashSet<>();
             for (int[] order : orders) {
                 kept.add(Arrays.stream(order).filter(axis -> step[axis] != 0).boxed().toList());
             }
-            paths[neighbour] = kept.stream().map(path -> path.stream().mapToInt(Integer::intValue).toArray())
+            paths[neighbor] = kept.stream().map(path -> path.stream().mapToInt(Integer::intValue).toArray())
                 .toArray(int[][]::new);
         }
         return paths;
@@ -1528,15 +1528,15 @@ final class VisibilityVolume {
         System.arraycopy(from.clearLeast, 0, clearLeast, 0, clearLeast.length);
         System.arraycopy(from.clearMost, 0, clearMost, 0, clearMost.length);
         solidSides = from.solidSides;
-        coloured = from.coloured;
+        colored = from.colored;
         shaped = from.shaped;
         wrapping = from.wrapping;
         named = from.named;
         int cells = cells();
         flags = copied(from.flags, flags, cells);
         shares = copied(from.shares, shares, cells);
-        blockTints = from.coloured ? copied(from.blockTints, blockTints, cells) : NO_TINTS;
-        seenTints = from.coloured ? copied(from.seenTints, seenTints, cells) : NO_TINTS;
+        blockTints = from.colored ? copied(from.blockTints, blockTints, cells) : NO_TINTS;
+        seenTints = from.colored ? copied(from.seenTints, seenTints, cells) : NO_TINTS;
         cellShapes = from.shaped ? copied(from.cellShapes, cellShapes, cells) : NO_SHAPES;
         if (from.wrapping) {
             sideShares = copied(from.sideShares, sideShares, cells * BlockShapes.SIDES);
@@ -1625,7 +1625,7 @@ final class VisibilityVolume {
 
     /** What each channel of the light keeps through glass on the way to a block, 0xRRGGBB, once the work is done. */
     int tintSeenAt(int x, int y, int z) {
-        return coloured ? seenTints[index(x - leastX, y - leastY, z - leastZ)] : WHITE;
+        return colored ? seenTints[index(x - leastX, y - leastY, z - leastZ)] : WHITE;
     }
 
     /** The cell at those coordinates in the box, or -1 outside it. */

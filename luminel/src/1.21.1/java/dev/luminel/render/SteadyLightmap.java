@@ -4,7 +4,7 @@ import net.minecraft.client.renderer.texture.DynamicTexture;
 
 /**
  * The game's lightmap without its block light's flicker, which the light shader judges the game's light by, so a
- * judgement holds still while that light flickers ({@code luminel:game_light.glsl}): the game works it out by its own
+ * judgment holds still while that light flickers ({@code luminel:game_light.glsl}): the game works it out by its own
  * code as it works out its lightmap, the flicker held at 0. The loaders' mixins have it worked out; until it is, or
  * should they not apply, the game's own lightmap serves.
  */

@@ -50,9 +50,9 @@ public final class TestLuminel {
         .afterLights(true);
     /** The ticks a light taken away by key waits under its key: Luminel's fade out, with a frame each tick. */
     private static final int WAIT_TICKS = 3;
-    /** The bytes of a corner in {@link LitQuads#corners()}, and where its colour starts, after x, y and z. */
+    /** The bytes of a corner in {@link LitQuads#corners()}, and where its color starts, after x, y and z. */
     private static final int CORNER_BYTES = 16;
-    private static final int COLOUR_AT = 3 * Float.BYTES;
+    private static final int COLOR_AT = 3 * Float.BYTES;
     /** A channel's bits, and its brightest value. */
     private static final int CHANNEL = 0xFF;
     /** The kit the API was started with, or null before the first start. */
@@ -286,7 +286,7 @@ public final class TestLuminel {
     /**
      * The corners of the frame's {@code beforeTranslucents()} and {@code additiveBeforeTranslucents()}, which hold the
      * same quads, as Luminel draws them: in the order added, four to a quad, whole quads only. A test tells which of
-     * the two a quad went to by its colour, {@link Corner#added} against {@link Corner#blended}: an additive quad's
+     * the two a quad went to by its color, {@link Corner#added} against {@link Corner#blended}: an additive quad's
      * alpha is 0. From 0.1.0-alpha.24.
      */
     public static List<Corner> cornersBeforeTranslucents(LitFrame frame) {
@@ -301,33 +301,13 @@ public final class TestLuminel {
         return corners(frame, frame.afterTranslucents());
     }
 
-    /**
-     * The corners {@link #cornersBeforeTranslucents} gives.
-     *
-     * @deprecated Named for the batch's moment now: use {@link #cornersBeforeTranslucents}.
-     */
-    @Deprecated(since = "0.1.0-alpha.24")
-    public static List<Corner> corners(LitFrame frame) {
-        return cornersBeforeTranslucents(frame);
-    }
-
-    /**
-     * The corners {@link #cornersAfterTranslucents} gives.
-     *
-     * @deprecated Named for the batch's moment now: use {@link #cornersAfterTranslucents}.
-     */
-    @Deprecated(since = "0.1.0-alpha.24")
-    public static List<Corner> overlayCorners(LitFrame frame) {
-        return cornersAfterTranslucents(frame);
-    }
-
     private static List<Corner> corners(LitFrame frame, LitQuads quads) {
         ByteBuffer bytes = quads.corners();
         List<Corner> corners = new ArrayList<>(bytes.remaining() / CORNER_BYTES);
         for (int at = 0; at < bytes.limit(); at += CORNER_BYTES) {
-            int colour = at + COLOUR_AT;
-            int argb = (bytes.get(colour + 3) & CHANNEL) << 24 | (bytes.get(colour) & CHANNEL) << 16
-                | (bytes.get(colour + 1) & CHANNEL) << 8 | bytes.get(colour + 2) & CHANNEL;
+            int color = at + COLOR_AT;
+            int argb = (bytes.get(color + 3) & CHANNEL) << 24 | (bytes.get(color) & CHANNEL) << 16
+                | (bytes.get(color + 1) & CHANNEL) << 8 | bytes.get(color + 2) & CHANNEL;
             corners.add(new Corner(frame.cameraX() + bytes.getFloat(at), frame.cameraY() + bytes.getFloat(at + 4),
                 frame.cameraZ() + bytes.getFloat(at + 8), argb));
         }
@@ -414,7 +394,7 @@ public final class TestLuminel {
 
     /**
      * A corner as Luminel draws it: its place in the world, in blocks, to a float's precision from the camera, and its
-     * colour times its alpha, 0xAARRGGBB, laid on the picture as {@code picture * (1 - alpha / 255) + colour}. A corner
+     * color times its alpha, 0xAARRGGBB, laid on the picture as {@code picture * (1 - alpha / 255) + color}. A corner
      * given {@code 0x60FFAA33} reads {@link #blended blended(0x60FFAA33)}, {@code 0x60604013}, or as an additive
      * quad's, whose alpha is 0, {@link #added added(0x60FFAA33)}, {@code 0x00604013}.
      */
@@ -425,7 +405,7 @@ public final class TestLuminel {
             return alpha << 24 | times(argb >> 16, alpha) << 16 | times(argb >> 8, alpha) << 8 | times(argb, alpha);
         }
 
-        /** What an additive corner given {@code argb} reads: the colour it adds, alpha 0. */
+        /** What an additive corner given {@code argb} reads: the color it adds, alpha 0. */
         public static int added(int argb) {
             return blended(argb) & 0xFFFFFF;
         }

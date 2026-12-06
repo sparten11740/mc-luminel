@@ -20,7 +20,7 @@ import dev.luminel.api.PointLight;
 import dev.luminel.api.SegmentLight;
 import dev.luminel.api.SpotLight;
 import dev.luminel.backend.BackendSelector;
-import dev.luminel.client.Colours;
+import dev.luminel.client.Colors;
 import dev.luminel.client.LightGrid;
 import dev.luminel.compat.Sable;
 import dev.luminel.render.DepthLights;
@@ -234,9 +234,9 @@ public final class PlayTestCommands {
             .form(form -> form.keyword("op", "remove").arg("name", ArgType.WORD))
             .form(form -> form.keyword("op", "clear")
                 .optional(blocks -> blocks.arg("at", ArgType.POSITION).arg("to", ArgType.POSITION)))
-            .option("colour", "a name (" + String.join(", ", Colours.names()) + ") or rrggbb; white unless given")
-            .option("endcolour", "a segment's colour at <to>, a name or rrggbb, its colour running from <at>'s; the"
-                + " same as colour unless given")
+            .option("color", "a name (" + String.join(", ", Colors.names()) + ") or rrggbb; white unless given")
+            .option("endcolor", "a segment's color at <to>, a name or rrggbb, its color running from <at>'s; the"
+                + " same as color unless given")
             .option("reach", "how far the light reaches, in blocks; " + Light.DEFAULT_REACH + " unless given",
                 ArgType.NUMBER)
             .option("intensity", "how bright, from 0 to 1; 1 unless given", ArgType.NUMBER)
@@ -278,13 +278,13 @@ public final class PlayTestCommands {
             .field("kind", "point, segment or spot")
             .field("at", "the point, the segment's first end or the spot")
             .field("to", "the segment's other end")
-            .field("end_colour", "the segment's colour at its other end, where its colour runs from the first's")
+            .field("end_color", "the segment's color at its other end, where its color runs from the first's")
             .field("cone", "the spot's inner and outer cones, in degrees from its aim")
             .field("stands_in_for", "for a light told to stand in, how many blocks' game light it stands in for now")
             .field("in_range", "for a light told to stand in, whether it lies near enough the camera to stand in: in"
                 + " the grid of the game's light round it, in a loaded chunk, among the nearest blocks stood in for")
             .field("count", "the script's lights placed now")
-            .example("luminel:light add lamp 10.5,-58.5,3.5 colour=red reach=3"));
+            .example("luminel:light add lamp 10.5,-58.5,3.5 color=red reach=3"));
         BlockpilotApi.register(Luminel.MOD_ID, CommandSpec.query("groups", commands::groups)
             .group(HELP_GROUP)
             .keyword("way", KEY, ORDER, PLACE)
@@ -296,7 +296,7 @@ public final class PlayTestCommands {
             .example("luminel:groups order"));
         BlockpilotApi.register(Luminel.MOD_ID, CommandSpec.query("lights", (context, args) -> commands.lights())
             .group(HELP_GROUP)
-            .help("the script's lights placed, a row each by name: kind, ends, colour, reach, intensity, facing, and"
+            .help("the script's lights placed, a row each by name: kind, ends, color, reach, intensity, facing, and"
                 + " for a light told to stand in how many blocks' game light it stands in for")
             .field("count", "the script's lights placed now"));
         BlockpilotApi.register(Luminel.MOD_ID, CommandSpec.query("shapes", (context, args) -> commands.shapes())
@@ -420,8 +420,8 @@ public final class PlayTestCommands {
         BlockpilotApi.register(Luminel.MOD_ID, CommandSpec.query("surfacegrid", commands::surfaceGrid)
             .group(HELP_GROUP)
             .keyword("setting", ON, OFF)
-            .help("from the next frame has Luminel's own renderer take surfaces' colours from the grid of the blocks'"
-                + " own colours where the picture is too dim to tell them, or read them off the picture alone, so"
+            .help("from the next frame has Luminel's own renderer take surfaces' colors from the grid of the blocks'"
+                + " own colors where the picture is too dim to tell them, or read them off the picture alone, so"
                 + " that the check of a dim wall can be seen to fail")
             .field("setting", "on or off, as asked")
             .example("luminel:surfacegrid off"));
@@ -528,11 +528,11 @@ public final class PlayTestCommands {
             .form(form -> form.keyword("op", ON, OFF).arg("pack", ArgType.WORD))
             .form(form -> form.keyword("op", RELOAD))
             .help("turns the resource packs whose id holds <pack> on or off, as the player does on the resource pack"
-                + " screen (coloured_vanilla_lights is Luminel's built-in one), or has the game load its resources"
+                + " screen (colored_vanilla_lights is Luminel's built-in one), or has the game load its resources"
                 + " again, as F3+T does; the game takes some ticks to load them")
             .field("in_use", "the ids of the resource packs in use once turned on or off")
             .field("reloading", "true once the game was told to load its resources again")
-            .example("luminel:packs on coloured_vanilla_lights"));
+            .example("luminel:packs on colored_vanilla_lights"));
         BlockpilotApi.register(Luminel.MOD_ID, CommandSpec.query("workers", commands::workers)
             .group(HELP_GROUP)
             .keyword("setting", ON, OFF)
@@ -544,7 +544,7 @@ public final class PlayTestCommands {
         BlockpilotApi.register(Luminel.MOD_ID, CommandSpec.query("smooth", commands::smooth)
             .group(HELP_GROUP)
             .keyword("setting", ON, OFF)
-            .help("eases the colour and intensity of the script's lights between ticks, as every group does unless"
+            .help("eases the color and intensity of the script's lights between ticks, as every group does unless"
                 + " told not to, or draws each as set from the next frame")
             .field("setting", "on or off, as asked")
             .example("luminel:smooth off"));
@@ -575,9 +575,9 @@ public final class PlayTestCommands {
             .group(HELP_GROUP)
             .form(form -> form.keyword("op", "start").arg("at", ArgType.POSITION))
             .form(form -> form.keyword("op", "stop"))
-            .help("from the next frame records, frame by frame, the colours, intensity and fade the light whose first"
-                + " end lies at <at>, or else whose second end does, is handed to the backend with, the colour at <at>"
-                + " (at_colour), how many blocks it is handed standing in for,"
+            .help("from the next frame records, frame by frame, the colors, intensity and fade the light whose first"
+                + " end lies at <at>, or else whose second end does, is handed to the backend with, the color at <at>"
+                + " (at_color), how many blocks it is handed standing in for,"
                 + " whether the backend showed it in the frame before rather than holding it back, the client tick"
                 + " and partial tick the frame falls at, and how many sections of the window round the camera the game"
                 + " light's textures held as read as the frame before was drawn, the first's and the second's, and"
@@ -606,15 +606,15 @@ public final class PlayTestCommands {
             .form(form -> form.keyword("where", OFF))
             .option("light", "the script's light the glow gives way to, drawn as strongly as that is not shown; at"
                 + " full strength unless given")
-            .option("quads", "how many such squares, side by side in a square centred at <at>; 1 unless given",
+            .option("quads", "how many such squares, side by side in a square centered at <at>; 1 unless given",
                 ArgType.NUMBER)
             .option("blend", "alpha to blend the glow over the picture, add to add it, overlay to draw it once"
                 + " translucent blocks are (LitFrame.afterTranslucents); alpha unless given")
             .option("strength", "how much of the glow shows, from 0 to 1; 0.35 unless given", ArgType.NUMBER)
             .option("facing", "up for squares lying flat, west for one standing upright with its middle at <at>,"
                 + " facing west and east; up unless given")
-            .option("colour", "the glow's colour, a name or rrggbb; red unless given")
-            .option("above", "the colour, a name or rrggbb, of a square a block above each, nearer a camera looking"
+            .option("color", "the glow's color, a name or rrggbb; red unless given")
+            .option("above", "the color, a name or rrggbb, of a square a block above each, nearer a camera looking"
                 + " down and added first, as a mod adds its nearest first; none unless given")
             .help("from the next frame draws a red translucent square two blocks wide flat at <at>, as a mod draws"
                 + " its own glow: over Luminel's light, as quads of the frame the API announces (LitFrame.quads); off"
@@ -798,7 +798,7 @@ public final class PlayTestCommands {
         Position at = context.resolve(args.position("at"));
         Position to = args.has("to") ? context.resolve(args.position("to")) : null;
         try {
-            Light light = coloured(shapeOf(at, to, args, before), args, before)
+            Light light = colored(shapeOf(at, to, args, before), args, before)
                 .reach((float) args.numberOption("reach", before == null ? Light.DEFAULT_REACH : before.reach()))
                 .intensity((float) args.numberOption("intensity",
                     before == null ? Light.DEFAULT_INTENSITY : before.intensity()));
@@ -837,38 +837,38 @@ public final class PlayTestCommands {
     }
 
     /**
-     * The light in the colour a call asks for, or the one {@code before} had, or white; a segment's colour running to
-     * the end colour asked for, or to its colour, or as {@code before}'s ran while neither is asked for.
+     * The light in the color a call asks for, or the one {@code before} had, or white; a segment's color running to
+     * the end color asked for, or to its color, or as {@code before}'s ran while neither is asked for.
      */
-    private static Light coloured(Light light, Args args, Light before) throws CommandException {
-        int colour = colour(args, before);
+    private static Light colored(Light light, Args args, Light before) throws CommandException {
+        int color = color(args, before);
         if (!(light instanceof SegmentLight segment)) {
-            return light.colour(colour);
+            return light.color(color);
         }
-        String end = args.option("endcolour");
-        int endColour = colour;
+        String end = args.option("endcolor");
+        int endColor = color;
         if (end != null) {
-            endColour = parsedColour(end);
-        } else if (args.option("colour") == null && before instanceof SegmentLight earlier) {
-            endColour = earlier.endColour();
+            endColor = parsedColor(end);
+        } else if (args.option("color") == null && before instanceof SegmentLight earlier) {
+            endColor = earlier.endColor();
         }
-        return segment.colours(colour, endColour);
+        return segment.colors(color, endColor);
     }
 
-    /** The colour a call asks for, or the one {@code before} had, or white. */
-    private static int colour(Args args, Light before) throws CommandException {
-        String word = args.option("colour");
+    /** The color a call asks for, or the one {@code before} had, or white. */
+    private static int color(Args args, Light before) throws CommandException {
+        String word = args.option("color");
         if (word == null) {
-            return before == null ? Light.DEFAULT_COLOUR : before.colour();
+            return before == null ? Light.DEFAULT_COLOR : before.color();
         }
-        return parsedColour(word);
+        return parsedColor(word);
     }
 
-    /** A colour named or given as rrggbb. */
-    private static int parsedColour(String word) throws CommandException {
-        int rgb = Colours.parse(word);
+    /** A color named or given as rrggbb. */
+    private static int parsedColor(String word) throws CommandException {
+        int rgb = Colors.parse(word);
         if (rgb < 0) {
-            throw new CommandException("bad_colour", word);
+            throw new CommandException("bad_color", word);
         }
         return rgb;
     }
@@ -1045,7 +1045,7 @@ public final class PlayTestCommands {
         return Result.ok(new Fields().put("setting", on ? ON : OFF).put("hand", handName()));
     }
 
-    /** What luminel:surfacegrid answers: surfaces' colours come from the surface grid, or off the picture alone. */
+    /** What luminel:surfacegrid answers: surfaces' colors come from the surface grid, or off the picture alone. */
     private Result surfaceGrid(CommandContext context, Args args) {
         boolean on = args.word("setting").equals(ON);
         client.depthLights().surfaceGrid(on);
@@ -1305,7 +1305,7 @@ public final class PlayTestCommands {
             Position at = context.resolve(args.position("at"));
             int quads = Math.max(1, (int) args.numberOption("quads", 1));
             glow.show(at.x(), at.y(), at.z(), args.option("light"), quads, glowLook(args),
-                glowColour(args, "colour", Glow.RED), glowColour(args, "above", null));
+                glowColor(args, "color", Glow.RED), glowColor(args, "above", null));
         }
         return Result.ok(new Fields().put("where", where).put("announced", glowDrawing.called()));
     }
@@ -1319,10 +1319,10 @@ public final class PlayTestCommands {
         return new Glow.Look(drawnAs, strength, WEST.equals(args.option("facing")));
     }
 
-    /** The colour, rrggbb, a glow's option asks for, or {@code otherwise}. */
-    private static Integer glowColour(Args args, String option, Integer otherwise) throws CommandException {
+    /** The color, rrggbb, a glow's option asks for, or {@code otherwise}. */
+    private static Integer glowColor(Args args, String option, Integer otherwise) throws CommandException {
         String word = args.option(option);
-        return word == null ? otherwise : Integer.valueOf(parsedColour(word));
+        return word == null ? otherwise : Integer.valueOf(parsedColor(word));
     }
 
     /** Whether particles take the lights and how many batches Luminel's particle shader drew last frame. */
@@ -1365,9 +1365,9 @@ public final class PlayTestCommands {
             case SpotLight spot -> fields.put("kind", "spot").put("at", List.of(spot.x(), spot.y(), spot.z()))
                 .put("cone", List.of((double) spot.innerAngle(), (double) spot.outerAngle()));
         }
-        fields.put("colour", String.format("%06x", light.colour()));
-        if (light instanceof SegmentLight segment && segment.endColour() != segment.startColour()) {
-            fields.put("end_colour", String.format("%06x", segment.endColour()));
+        fields.put("color", String.format("%06x", light.color()));
+        if (light instanceof SegmentLight segment && segment.endColor() != segment.startColor()) {
+            fields.put("end_color", String.format("%06x", segment.endColor()));
         }
         fields.put("reach", (double) light.reach())
             .put("intensity", (double) light.intensity());

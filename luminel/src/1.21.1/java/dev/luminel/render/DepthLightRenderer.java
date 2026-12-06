@@ -28,7 +28,7 @@ import org.lwjgl.opengl.GL31;
 /**
  * The GPU calls of our renderer ({@link DepthLights}) on 1.21.1, in plain OpenGL as it predates the render pipeline
  * API: a core shader ({@link LightShaders}), the uniform blocks in GL buffers bound by hand, and a framebuffer holding
- * only the main colour, so the main depth can be read while drawing: reading the depth of the framebuffer drawn into
+ * only the main color, so the main depth can be read while drawing: reading the depth of the framebuffer drawn into
  * is undefined, and macOS's driver holds to that. It alone draws the shadows of Sable's ships, which exist on this
  * version alone.
  */
@@ -37,9 +37,9 @@ public final class DepthLightRenderer implements DepthGpu {
     private static final int QUAD_VERTICES = 6;
     /** The vertices of the triangle the hand's lightmap is drawn with, over its whole target. */
     private static final int TRIANGLE_VERTICES = 3;
-    /** The bytes of a quad's corner, and where its colour's four bytes start in it. */
+    /** The bytes of a quad's corner, and where its color's four bytes start in it. */
     private static final int CORNER_BYTES = 16;
-    private static final int CORNER_COLOUR = 12;
+    private static final int CORNER_COLOR = 12;
     private static final int QUAD_CORNERS = 4;
     private static final int BYTE = 0xFF;
     /** What the half target is cleared to before each frame: no light, and a code of 0 for no pixel kept. */
@@ -60,20 +60,20 @@ public final class DepthLightRenderer implements DepthGpu {
     private GpuFacts facts;
     /** The vertex array the quad is drawn with, holding no vertices; 0 until first drawn. */
     private int noVertices;
-    /** The framebuffer drawn into, holding only the main colour texture; 0 until first drawn. */
+    /** The framebuffer drawn into, holding only the main color texture; 0 until first drawn. */
     private int lightTarget;
     /**
      * The framebuffer the game had bound as the moment being drawn began, asked of the driver once, in {@link #ready},
      * as each question makes the CPU wait for the driver's thread on NVIDIA's threaded driver.
      */
     private int momentBound;
-    /** The id of the colour texture the framebuffer last held, and whether it is complete with it. */
-    private int attachedColour = -1;
+    /** The id of the color texture the framebuffer last held, and whether it is complete with it. */
+    private int attachedColor = -1;
     private boolean attachedComplete;
-    /** The framebuffer overlay quads go into with Fabulous graphics: the main colour over the translucents' depth. */
+    /** The framebuffer overlay quads go into with Fabulous graphics: the main color over the translucents' depth. */
     private int overlayTarget;
     /** The ids of the textures it last held, and whether it is complete with them, checked as they change. */
-    private int overlayColour = -1;
+    private int overlayColor = -1;
     private int overlayDepth = -1;
     private boolean overlayComplete;
     /** Where the level's fog started as its translucent terrain was drawn, for the overlay quads drawn after it. */
@@ -81,14 +81,14 @@ public final class DepthLightRenderer implements DepthGpu {
     /** The lightmap the first-person hand is drawn by and the framebuffer holding it; 0 until first drawn. */
     private int handLightmap;
     private int handTarget;
-    /** The copy of the main colour the shader reads where the driver has no texture barrier. */
+    /** The copy of the main color the shader reads where the driver has no texture barrier. */
     private final SceneCopy sceneCopy = new SceneCopy();
     /** The driver's texture barrier ({@link TextureBarrier}), looked up as the scene is first readied, or null. */
     private Runnable textureBarrier;
     private boolean barrierLookedUp;
-    /** The texture the pass reads the scene from this frame: the main colour itself or its copy. */
+    /** The texture the pass reads the scene from this frame: the main color itself or its copy. */
     private int sceneTexture;
-    /** Whether that is the main colour itself, read behind the barrier. */
+    /** Whether that is the main color itself, read behind the barrier. */
     private boolean sceneInPlace;
     /**
      * The half target the first pass is kept in at half the resolution, RGBA16F, the depth a frame split by distance
@@ -103,14 +103,14 @@ public final class DepthLightRenderer implements DepthGpu {
     private boolean halfComplete;
     /**
      * The depth in which the shader putting the kept pixels together marks those it leaves to be shaded whole, of the
-     * target's size, its framebuffer, which holds the main colour beside it, and its size; 0 until first drawn at half.
+     * target's size, its framebuffer, which holds the main color beside it, and its size; 0 until first drawn at half.
      */
     private int markDepth;
     private int markFramebuffer;
     private int markWidth;
     private int markHeight;
-    /** The id of the colour texture that framebuffer last held, and whether it is complete with it. */
-    private int markedColour = -1;
+    /** The id of the color texture that framebuffer last held, and whether it is complete with it. */
+    private int markedColor = -1;
     private boolean marksComplete;
     /** The copy of the main depth the second pass reads; 0 until first taken. */
     private int depthCopy;
@@ -239,7 +239,7 @@ public final class DepthLightRenderer implements DepthGpu {
         return textureBarrier;
     }
 
-    /** A copy of the main colour for the shader to read, remade at the target's size; 0 until first taken. */
+    /** A copy of the main color for the shader to read, remade at the target's size; 0 until first taken. */
     private static final class SceneCopy {
         private int id;
         private int width;
@@ -393,7 +393,7 @@ public final class DepthLightRenderer implements DepthGpu {
         return new Drawn(false, marked);
     }
 
-    /** Gives a first-pass shader what it reads a surface's colour by, and the stand-in shader the second grid. */
+    /** Gives a first-pass shader what it reads a surface's color by, and the stand-in shader the second grid. */
     private void readSurfaces(ShaderInstance shader, Pass pass, boolean standIn) {
         shader.setSampler(ShaderContract.SCENE_SAMPLER, sceneTexture);
         int lightmap = lightmapTexture();
@@ -422,7 +422,7 @@ public final class DepthLightRenderer implements DepthGpu {
     /**
      * The first pass at half the resolution: every other pixel of every other row shaded into the half target, which
      * is cleared first, in a frame split by distance those near the camera first, marked, and the rest past the marks;
-     * every pixel given its finished colour from it, unblended, by the shader putting it together, which marks those it
+     * every pixel given its finished color from it, unblended, by the shader putting it together, which marks those it
      * leaves in the marks, cleared first; and those shaded whole, behind a barrier of their own where the scene is read
      * in place, as that shader has written it.
      */
@@ -507,7 +507,7 @@ public final class DepthLightRenderer implements DepthGpu {
     }
 
     /**
-     * Makes the marks, a depth texture of the target's size, and their framebuffer as that changes, the main colour
+     * Makes the marks, a depth texture of the target's size, and their framebuffer as that changes, the main color
      * attached beside them every frame as the light framebuffer's is; answers whether it is complete, checked as
      * either changes.
      */
@@ -521,14 +521,14 @@ public final class DepthLightRenderer implements DepthGpu {
             GlStateManager._glBindFramebuffer(GL30.GL_FRAMEBUFFER, markFramebuffer);
             GlStateManager._glFramebufferTexture2D(GL30.GL_FRAMEBUFFER, GL30.GL_DEPTH_ATTACHMENT, GL11.GL_TEXTURE_2D,
                 markDepth, 0);
-            markedColour = -1;
+            markedColor = -1;
         }
-        int colour = target.getColorTextureId();
+        int color = target.getColorTextureId();
         GlStateManager._glBindFramebuffer(GL30.GL_FRAMEBUFFER, markFramebuffer);
         GlStateManager._glFramebufferTexture2D(GL30.GL_FRAMEBUFFER, GL30.GL_COLOR_ATTACHMENT0, GL11.GL_TEXTURE_2D,
-            colour, 0);
-        if (colour != markedColour) {
-            markedColour = colour;
+            color, 0);
+        if (color != markedColor) {
+            markedColor = color;
             marksComplete = complete();
         }
         GlStateManager._glBindFramebuffer(GL30.GL_FRAMEBUFFER, momentBound);
@@ -559,7 +559,7 @@ public final class DepthLightRenderer implements DepthGpu {
 
     /**
      * With Fabulous graphics into the translucents' own target, told from the main target's depth behind them: the
-     * light framebuffer holds that target's colour meanwhile.
+     * light framebuffer holds that target's color meanwhile.
      */
     @Override
     public boolean drawTranslucents(Frame frame, Pass pass) {
@@ -574,14 +574,14 @@ public final class DepthLightRenderer implements DepthGpu {
         if (own == null || !own.useDepth) {
             return false;
         }
-        attachColour(own.getColorTextureId());
+        attachColor(own.getColorTextureId());
         boolean half = drawTranslucents(own, frame.target().getDepthTextureId(), pass, shader);
-        attachColour(frame.target().getColorTextureId());
+        attachColor(frame.target().getColorTextureId());
         return half;
     }
 
     /**
-     * The second pass into the colour the light framebuffer holds, of {@code into}, whose depth it reads against the
+     * The second pass into the color the light framebuffer holds, of {@code into}, whose depth it reads against the
      * one before the translucents: at half the resolution where the pass asks and its shaders have loaded, every other
      * pixel of every other row kept, then put together and screened in by a shader filling in its own; else whole.
      * Answers whether it was drawn at half.
@@ -603,7 +603,7 @@ public final class DepthLightRenderer implements DepthGpu {
     }
 
     /**
-     * Draws the quad into the colour the light framebuffer holds by a shader given what else it reads, the depth read
+     * Draws the quad into the color the light framebuffer holds by a shader given what else it reads, the depth read
      * being that of {@code target}; the blocks are bound each time, as the program may have been linked again since
      * it loaded.
      */
@@ -660,32 +660,32 @@ public final class DepthLightRenderer implements DepthGpu {
     }
 
     /**
-     * Attaches the main colour texture to the light framebuffer every frame, as a resize may give a new texture the old
+     * Attaches the main color texture to the light framebuffer every frame, as a resize may give a new texture the old
      * id while the framebuffer still holds the deleted one; answers whether it is complete, checked as the id changes.
      */
     private boolean attach(RenderTarget target) {
         if (lightTarget == 0) {
             lightTarget = GlStateManager.glGenFramebuffers();
         }
-        int colour = target.getColorTextureId();
+        int color = target.getColorTextureId();
         int bound = momentBound;
         GlStateManager._glBindFramebuffer(GL30.GL_FRAMEBUFFER, lightTarget);
         GlStateManager._glFramebufferTexture2D(GL30.GL_FRAMEBUFFER, GL30.GL_COLOR_ATTACHMENT0, GL11.GL_TEXTURE_2D,
-            colour, 0);
-        if (colour != attachedColour) {
-            attachedColour = colour;
+            color, 0);
+        if (color != attachedColor) {
+            attachedColor = color;
             attachedComplete = complete();
         }
         GlStateManager._glBindFramebuffer(GL30.GL_FRAMEBUFFER, bound);
         return attachedComplete;
     }
 
-    /** Has the light framebuffer hold a colour texture of the main one's size and format. */
-    private void attachColour(int colour) {
+    /** Has the light framebuffer hold a color texture of the main one's size and format. */
+    private void attachColor(int color) {
         int bound = momentBound;
         GlStateManager._glBindFramebuffer(GL30.GL_FRAMEBUFFER, lightTarget);
         GlStateManager._glFramebufferTexture2D(GL30.GL_FRAMEBUFFER, GL30.GL_COLOR_ATTACHMENT0, GL11.GL_TEXTURE_2D,
-            colour, 0);
+            color, 0);
         GlStateManager._glBindFramebuffer(GL30.GL_FRAMEBUFFER, bound);
     }
 
@@ -693,29 +693,29 @@ public final class DepthLightRenderer implements DepthGpu {
     private static boolean complete() {
         boolean complete = GlStateManager.glCheckFramebufferStatus(GL30.GL_FRAMEBUFFER) == GL30.GL_FRAMEBUFFER_COMPLETE;
         if (!complete) {
-            Luminel.LOGGER.error("The light framebuffer is incomplete with the main colour texture; the lights are not"
+            Luminel.LOGGER.error("The light framebuffer is incomplete with the main color texture; the lights are not"
                 + " drawn");
         }
         return complete;
     }
 
     /**
-     * How the quad's colour goes into what it is drawn into, and how it meets the marks' depth: written, cleared first
+     * How the quad's color goes into what it is drawn into, and how it meets the marks' depth: written, cleared first
      * and every pixel passing (GL_ALWAYS); where the quad lies past a mark (GL_GREATER); or short of every mark
      * (GL_LESS), the marks left as they are; else not at all.
      */
     private enum Written {
-        /** Screened into the scene's colour, alpha left alone. */
+        /** Screened into the scene's color, alpha left alone. */
         SCREENED(false, 0),
-        /** The finished colour written as it is, alpha left alone. */
+        /** The finished color written as it is, alpha left alone. */
         WHOLE(false, 0),
         /** All four channels written as they are, into the half target, cleared first. */
         KEPT(true, 0),
-        /** The finished colour written as it is, and the marks' depth beside it. */
+        /** The finished color written as it is, and the marks' depth beside it. */
         MARKING(false, GL11.GL_ALWAYS),
-        /** The finished colour written as it is where the quad lies past a mark. */
+        /** The finished color written as it is where the quad lies past a mark. */
         FILLING(false, GL11.GL_GREATER),
-        /** A frame split by distance: the finished colour of the pixels near the camera, marked by the quad's depth. */
+        /** A frame split by distance: the finished color of the pixels near the camera, marked by the quad's depth. */
         NEAR(false, GL11.GL_ALWAYS),
         /** That frame's other pixels, short of every mark. */
         FAR(false, GL11.GL_LESS),
@@ -844,9 +844,9 @@ public final class DepthLightRenderer implements DepthGpu {
     }
 
     /**
-     * Drawn into whatever the game draws the level into now, by the game's lightning shader, which fades a colour by
-     * the fog, or its plain position-colour shader; the state is set back to the game's defaults. Overlay quads with
-     * Fabulous graphics go into the main colour against the depth of the translucents' own target, which holds the
+     * Drawn into whatever the game draws the level into now, by the game's lightning shader, which fades a color by
+     * the fog, or its plain position-color shader; the state is set back to the game's defaults. Overlay quads with
+     * Fabulous graphics go into the main color against the depth of the translucents' own target, which holds the
      * main target's and theirs.
      */
     @Override
@@ -854,11 +854,11 @@ public final class DepthLightRenderer implements DepthGpu {
         BufferBuilder builder = Tesselator.getInstance().begin(VertexFormat.Mode.QUADS,
             DefaultVertexFormat.POSITION_COLOR);
         for (int at = 0; at < quads * QUAD_CORNERS * CORNER_BYTES; at += CORNER_BYTES) {
-            int colour = at + CORNER_COLOUR;
+            int color = at + CORNER_COLOR;
             builder.addVertex(corners.getFloat(at), corners.getFloat(at + Float.BYTES),
                 corners.getFloat(at + 2 * Float.BYTES))
-                .setColor(corners.get(colour) & BYTE, corners.get(colour + 1) & BYTE, corners.get(colour + 2) & BYTE,
-                    corners.get(colour + 3) & BYTE);
+                .setColor(corners.get(color) & BYTE, corners.get(color + 1) & BYTE, corners.get(color + 2) & BYTE,
+                    corners.get(color + 3) & BYTE);
         }
         RenderSystem.setShader(fogged ? GameRenderer::getRendertypeLightningShader
             : GameRenderer::getPositionColorShader);
@@ -886,7 +886,7 @@ public final class DepthLightRenderer implements DepthGpu {
     }
 
     /**
-     * Binds a framebuffer of the main colour over the depth of the translucents' own target, attached every frame as
+     * Binds a framebuffer of the main color over the depth of the translucents' own target, attached every frame as
      * a resize makes both anew; the framebuffer bound before stays where that target is missing or does not fit.
      */
     private void bindOverTranslucents(RenderTarget target, int bound) {
@@ -897,15 +897,15 @@ public final class DepthLightRenderer implements DepthGpu {
         if (overlayTarget == 0) {
             overlayTarget = GlStateManager.glGenFramebuffers();
         }
-        int colour = target.getColorTextureId();
+        int color = target.getColorTextureId();
         int depth = own.getDepthTextureId();
         GlStateManager._glBindFramebuffer(GL30.GL_FRAMEBUFFER, overlayTarget);
         GlStateManager._glFramebufferTexture2D(GL30.GL_FRAMEBUFFER, GL30.GL_COLOR_ATTACHMENT0, GL11.GL_TEXTURE_2D,
-            colour, 0);
+            color, 0);
         GlStateManager._glFramebufferTexture2D(GL30.GL_FRAMEBUFFER, GL30.GL_DEPTH_ATTACHMENT, GL11.GL_TEXTURE_2D,
             depth, 0);
-        if (colour != overlayColour || depth != overlayDepth) {
-            overlayColour = colour;
+        if (color != overlayColor || depth != overlayDepth) {
+            overlayColor = color;
             overlayDepth = depth;
             overlayComplete = GlStateManager.glCheckFramebufferStatus(GL30.GL_FRAMEBUFFER)
                 == GL30.GL_FRAMEBUFFER_COMPLETE;
@@ -969,7 +969,7 @@ public final class DepthLightRenderer implements DepthGpu {
         return translucentTimer;
     }
 
-    /** Frees the framebuffer too, which would otherwise keep the main colour texture alive past a resize. */
+    /** Frees the framebuffer too, which would otherwise keep the main color texture alive past a resize. */
     @Override
     public void release() {
         releaseCopies();
@@ -990,7 +990,7 @@ public final class DepthLightRenderer implements DepthGpu {
         if (overlayTarget != 0) {
             GlStateManager._glDeleteFramebuffers(overlayTarget);
             overlayTarget = 0;
-            overlayColour = -1;
+            overlayColor = -1;
             overlayDepth = -1;
         }
         HandLight.light(0);
@@ -1000,7 +1000,7 @@ public final class DepthLightRenderer implements DepthGpu {
             handTarget = 0;
             handLightmap = 0;
         }
-        attachedColour = -1;
+        attachedColor = -1;
         attachedComplete = false;
     }
 

@@ -12,7 +12,7 @@ import java.util.function.LongSupplier;
  * The game's block light as it would be without some of the blocks that give it off, worked out as the light engine
  * would on their removal. A block's light is the brightest any source gives it, so a share cannot be subtracted: the
  * left-out blocks' light is flooded out, blocks the engine holds brighter keep their level, and the rest are cleared
- * and lit again from their neighbours. It works one cluster at a time, in steps ({@link #work}), over arrays kept for
+ * and lit again from their neighbors. It works one cluster at a time, in steps ({@link #work}), over arrays kept for
  * the next.
  */
 public final class LightWithout {
@@ -20,7 +20,7 @@ public final class LightWithout {
     public static final int BRIGHTEST = 15;
     /** How far past the left-out blocks the box reaches each way: as far as their light, and the blocks round it. */
     static final int REACH = BRIGHTEST;
-    /** The six ways to a block's neighbours, each beside its opposite: down, up, north, south, west, east. */
+    /** The six ways to a block's neighbors, each beside its opposite: down, up, north, south, west, east. */
     private static final int[][] WAYS = {{0, -1, 0}, {0, 1, 0}, {0, 0, -1}, {0, 0, 1}, {-1, 0, 0}, {1, 0, 0}};
     /** How many steps are worked between looks at the clock. */
     private static final int STEPS_A_LOOK = 64;
@@ -42,7 +42,7 @@ public final class LightWithout {
         int traits(int x, int y, int z);
 
         /**
-         * Whether light passes from a block to its neighbour one of the six ways (0 down, 1 up, 2 north, 3 south, 4
+         * Whether light passes from a block to its neighbor one of the six ways (0 down, 1 up, 2 north, 3 south, 4
          * west, 5 east), by the faces the two turn to each other; asked only where one of the two has a shape.
          */
         boolean passes(int x, int y, int z, int way);
@@ -244,7 +244,7 @@ public final class LightWithout {
         }
     }
 
-    /** Spreads the next waiting place's light to its neighbours, brightest first; all spread, goes on to a stage. */
+    /** Spreads the next waiting place's light to its neighbors, brightest first; all spread, goes on to a stage. */
     private void spreadNext(byte[] light, Stage then) {
         while (level > 1 && cursor >= waiting[level].size()) {
             waiting[level].clear();
@@ -290,7 +290,7 @@ public final class LightWithout {
     }
 
     /**
-     * Lights the next cleared place again by what it gives off itself, unless it is left out, and by its neighbours
+     * Lights the next cleared place again by what it gives off itself, unless it is left out, and by its neighbors
      * that kept their light.
      */
     private void relightNext() {
@@ -323,7 +323,7 @@ public final class LightWithout {
         }
     }
 
-    /** Whether light passes from a place to the neighbour that way: always, unless one of the two has a shape. */
+    /** Whether light passes from a place to the neighbor that way: always, unless one of the two has a shape. */
     private boolean passes(int from, int to, int way) {
         return ((traitsAt(from) | traitsAt(to)) & SHAPED) == 0 || blocks.passes(x(from), y(from), z(from), way);
     }

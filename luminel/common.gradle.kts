@@ -16,7 +16,7 @@ tasks.withType<JavaCompile>().configureEach {
     options.encoding = "UTF-8"
 }
 
-// Both licences, named so they can't clash with another jar's.
+// Both licenses, named so they can't clash with another jar's.
 tasks.named<Jar>("jar") {
     from(rootProject.files("LICENSE-APACHE", "LICENSE-MIT")) { rename { "${it}_$modId" } }
 }

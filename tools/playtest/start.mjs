@@ -19,28 +19,28 @@ function checkInWorld(node) {
     status.pos ? status.pos.join(", ") : "");
 }
 
-/** A light of that colour over the pad's centre tints its spot, not one past its reach, and nothing once removed. */
-function lightsAndGoes(node, colour, centre) {
-  const channel = colour === "red" ? "r" : "b";
-  const spots = { lit: centre, control: onPad(centre, 0, CONTROL_OFF) };
+/** A light of that color over the pad's center tints its spot, not one past its reach, and nothing once removed. */
+function lightsAndGoes(node, color, center) {
+  const channel = color === "red" ? "r" : "b";
+  const spots = { lit: center, control: onPad(center, 0, CONTROL_OFF) };
   const before = read(node, "", spots);
-  const lit = read(node, addLight(colour, over(centre, LIGHT_HEIGHT), colour), spots);
+  const lit = read(node, addLight(color, over(center, LIGHT_HEIGHT), color), spots);
   tellStatus(node);
-  photograph(node, `pad-${colour}`);
-  const gone = read(node, `luminel:light remove ${colour}`, spots);
+  photograph(node, `pad-${color}`);
+  const gone = read(node, `luminel:light remove ${color}`, spots);
   const [rise, control, back] = [change(before, lit, "lit", channel), change(before, lit, "control", channel),
     change(before, gone, "lit", channel)];
   expect(rise >= LIT && Math.abs(control) < STILL && Math.abs(back) < STILL,
-    `a ${colour} light over the white pad tints the spot under it ${colour}, not one past its reach, `
+    `a ${color} light over the white pad tints the spot under it ${color}, not one past its reach, `
       + "and leaves no tint once removed",
     `tint under it +${rise}, past its reach ${control}, once removed ${back}`);
 }
 
 /** With no backend, the status must say nothing draws and a red light change nothing; then it is skipped or failed. */
-function nothingDrawn(node, centre, status) {
-  const spots = { lit: centre };
+function nothingDrawn(node, center, status) {
+  const spots = { lit: center };
   const before = read(node, "", spots);
-  const after = read(node, addLight("red", over(centre, LIGHT_HEIGHT), "red"), spots);
+  const after = read(node, addLight("red", over(center, LIGHT_HEIGHT), "red"), spots);
   const rise = change(before, after, "lit", "r");
   if (!status.drawing && Math.abs(rise) < STILL) {
     noBackend("lights", status);
@@ -51,13 +51,13 @@ function nothingDrawn(node, centre, status) {
 }
 
 function checkLights(node, start, status) {
-  const centre = layPad(node, start);
+  const center = layPad(node, start);
   if (status.available === "none") {
-    nothingDrawn(node, centre, status);
+    nothingDrawn(node, center, status);
     return;
   }
-  lightsAndGoes(node, "red", centre);
-  lightsAndGoes(node, "blue", centre);
+  lightsAndGoes(node, "red", center);
+  lightsAndGoes(node, "blue", center);
 }
 
 export const CHECKS = [

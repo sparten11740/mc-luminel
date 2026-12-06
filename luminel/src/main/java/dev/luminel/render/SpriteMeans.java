@@ -11,8 +11,8 @@ import net.minecraft.client.renderer.texture.TextureAtlasSprite;
 import net.minecraft.server.packs.resources.Resource;
 
 /**
- * The mean of each block sprite's pixels ({@link FaceColours#mean}), read once from its texture's file and forgotten
- * as the game loads its models again, for the surfaces' colours ({@link SurfaceColours}) and glass's tints
+ * The mean of each block sprite's pixels ({@link FaceColors#mean}), read once from its texture's file and forgotten
+ * as the game loads its models again, for the surfaces' colors ({@link SurfaceColors}) and glass's tints
  * ({@link GlassTints}) alike.
  */
 final class SpriteMeans {
@@ -54,7 +54,7 @@ final class SpriteMeans {
             return UNREADABLE;
         }
         try (InputStream stream = resource.get().open(); NativeImage image = NativeImage.read(stream)) {
-            float[] mean = FaceColours.mean(BlockSurfaces.pixels(image));
+            float[] mean = FaceColors.mean(BlockSurfaces.pixels(image));
             return mean == null ? UNREADABLE : mean;
         } catch (IOException unreadable) {
             return UNREADABLE;

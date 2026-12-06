@@ -26,7 +26,7 @@ class LightFileTest {
         Light light = TestBlockLights.light("{\"light_color\": \"#EFE39D\", \"light_type\": \"point_light\"}",
             Map.of(), 14).in(10, 64, -3);
         PointLight point = (PointLight) light;
-        assertEquals(0xEFE39D, point.colour());
+        assertEquals(0xEFE39D, point.color());
         assertEquals(14F, point.reach());
         assertEquals(1F, point.intensity());
         assertTrue(point.standsIn());
@@ -35,9 +35,9 @@ class LightFileTest {
     }
 
     @Test
-    void aColourMayBeThreeNumbers() {
+    void aColorMayBeThreeNumbers() {
         assertEquals(0xFF8000, TestBlockLights.light("{\"light_color\": [255, 128, 0]}", Map.of(), 5).in(0, 0, 0)
-            .colour());
+            .color());
     }
 
     @Test
@@ -55,9 +55,9 @@ class LightFileTest {
         String lights = "[{\"when\": {\"lit\": true, \"candles\": [3, 4]}, \"light_color\": \"#FF0000\"},"
             + " {\"when\": {\"lit\": \"true\"}, \"light_color\": \"#00FF00\"}]";
         assertEquals(0xFF0000, TestBlockLights.light(lights, Map.of("lit", "true", "candles", "4"), 12).in(0, 0, 0)
-            .colour());
+            .color());
         assertEquals(0x00FF00, TestBlockLights.light(lights, Map.of("lit", "true", "candles", "1"), 3).in(0, 0, 0)
-            .colour());
+            .color());
         assertNull(TestBlockLights.light(lights, Map.of("lit", "false", "candles", "4"), 12));
         assertNull(TestBlockLights.light(lights, Map.of(), 12));
     }
@@ -149,7 +149,7 @@ class LightFileTest {
             """);
         assertEquals(List.of("5: \"minecraft:torch\" is written twice in one object; the last is read"),
             TestBlockLights.PROBLEMS);
-        assertEquals(0x00FF00, twice.blocks.get("minecraft:torch").get(0).colour());
+        assertEquals(0x00FF00, twice.blocks.get("minecraft:torch").get(0).color());
     }
 
     private static void assertPlace(double x, double y, double z, double facingX, double facingY, double facingZ,

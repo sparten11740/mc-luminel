@@ -24,7 +24,7 @@ import net.minecraft.world.phys.Vec3;
 
 /**
  * Our own backend, the same on every version: lights the world from its depth buffer alone, in one pass over the part
- * of the screen the lights reach ({@link TiledLights}), each light taking on the surface's own colour by the game's
+ * of the screen the lights reach ({@link TiledLights}), each light taking on the surface's own color by the game's
  * light on it ({@link GameLightGrid}) and dimmed where solid blocks hide it ({@link VisibilityVolumes}); where the
  * game draws translucent geometry afterwards, a second pass lights what that brought nearer. The GPU calls are the
  * version's ({@link DepthGpu}); docs/plan.md section 5 says why it draws as it does.
@@ -66,7 +66,7 @@ public final class DepthLights implements Backend {
     private final LightRegistry registry;
     /** Sable's ships: those near the camera this frame, nearest first, and whether any lies within a box. */
     private final Sable sable;
-    /** The means of the blocks' sprites, which the surfaces' colours and glass's tints both take. */
+    /** The means of the blocks' sprites, which the surfaces' colors and glass's tints both take. */
     private final SpriteMeans sprites = new SpriteMeans();
     /** The blocks round the camera that stop light, and aboard ships, kept while lights with shadows are drawn. */
     private final LevelOcclusion occlusion = new LevelOcclusion(sprites);
@@ -74,7 +74,7 @@ public final class DepthLights implements Backend {
     private final ShipShadows shipShadows = new ShipShadows(occlusion.ships());
     /** The game's own light round the camera, and that without the blocks lights stand in for. */
     private final LevelGameLight gameLight = new LevelGameLight();
-    /** The own colours of the blocks round the camera. */
+    /** The own colors of the blocks round the camera. */
     private final LevelSurfaces surfaces = new LevelSurfaces(sprites);
     private final VisibilityVolumes volumes = new VisibilityVolumes();
     /** The frame's lights laid out for the one quad, and what writes the blocks. */
@@ -150,7 +150,7 @@ public final class DepthLights implements Backend {
     private DepthGpu.Pass translucentPass;
     /** Whether the depth has been copied for that pass. */
     private boolean depthCopied;
-    /** Whether surfaces' colours come from the surface grid too; the play tests hold it off. */
+    /** Whether surfaces' colors come from the surface grid too; the play tests hold it off. */
     private boolean surfaceGridOn = true;
     /** Whether a surface within the depth's noise of an axis takes it for its normal; the play tests hold it off. */
     private boolean faceNormalsOn = true;
@@ -167,7 +167,7 @@ public final class DepthLights implements Backend {
     private boolean skyPathOn = true;
     /** Whether a pixel tries only the lights its depth's bin holds of those its tile lists, as players have it. */
     private boolean depthBinsOn = true;
-    /** Whether neighbours in the game light's grids sharing a texel share its read; the play tests read every one. */
+    /** Whether neighbors in the game light's grids sharing a texel share its read; the play tests read every one. */
     private boolean texelsShared = true;
     /** How a stand-in frame works a pixel's surface out: as players have it, or as a play test holds it. */
     private SurfaceWork surfaceWork = SurfaceWork.ONCE;
@@ -625,7 +625,7 @@ public final class DepthLights implements Backend {
 
     /**
      * Uploads the surface grid's sections changed since the last frame and its palette; the texture is blanked first
-     * for a grid made anew, and for none, so it never shows another grid's colours.
+     * for a grid made anew, and for none, so it never shows another grid's colors.
      */
     private void uploadSurfaces(GameLightGrid grid) {
         if (surfaceTexture == null) {
@@ -862,7 +862,7 @@ public final class DepthLights implements Backend {
         };
     }
 
-    /** Takes surfaces' colours from the surface grid too from the next frame, or off the picture alone. */
+    /** Takes surfaces' colors from the surface grid too from the next frame, or off the picture alone. */
     public void surfaceGrid(boolean on) {
         surfaceGridOn = on;
     }

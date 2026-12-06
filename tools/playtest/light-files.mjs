@@ -10,10 +10,10 @@ import {
 import { expect, logMark, loggedSince, RUN, WORLD_SECONDS } from "./run.mjs";
 
 // Luminel's built-in pack, by part of its id, and the checks' own pack, outranking it, known by its description.
-const VANILLA_PACK = "coloured_vanilla_lights";
+const VANILLA_PACK = "colored_vanilla_lights";
 const TEST_PACK = "luminel-test-lights";
 const TEST_PACK_DESCRIPTION = "Luminel's play tests";
-// The block read, a soul lantern on the pad's centre, and how far east of it the pad is read, in blocks.
+// The block read, a soul lantern on the pad's center, and how far east of it the pad is read, in blocks.
 const LISTED_BLOCK = "soul_lantern";
 const LISTED_SPOT_EAST = 1.5;
 // How much bluer than red a pack's blue light must leave a spot (cyan raises green too, so tint says little), and how
@@ -25,7 +25,7 @@ const RELOAD_TRIES = 60;
 // How long what a pack lists may take to be found round the camera and drawn.
 const FOUND_SETTLE = "80t";
 // What the entity-lights pack lists, an item lit blue and an entity red, of a reach leaving the far spot dark; how
-// far east of the thing lit the pad is read; how far east the armour stand is moved, in blocks; and the tag the
+// far east of the thing lit the pad is read; how far east the armor stand is moved, in blocks; and the tag the
 // checks' entities carry. The least each light must tint its spot is LIT's 40 before the falloff of 19 November times
 // the least share of its strength a light keeps there since (0.25, the held item's), as the far spot holds the reach.
 const LISTED_ITEM = "stick";
@@ -39,7 +39,7 @@ const TEST_TAG = "luminel_test";
 const NETHER_ROOF = "8 128 8";
 
 // The glowing blocks the screenshots show, in two rows across the pad, so far apart and so far north and south of its
-// centre, and where the camera stands for them, east, up and south of the centre.
+// center, and where the camera stands for them, east, up and south of the center.
 const GLOWING_ROWS = [
   ["torch", "soul_lantern", "glowstone", "sea_lantern", "end_rod", "verdant_froglight", "redstone_torch"],
   ["pearlescent_froglight", "amethyst_cluster", "soul_campfire", "candle[candles=4,lit=true]", "shroomlight",
@@ -48,7 +48,7 @@ const GLOWING_ROWS = [
 const GLOWING_APART = 2;
 const GLOWING_ROW_OFF = 3;
 const GLOWING_CAMERA = [0, 7, 13];
-// The night scene the screenshots show round the pad's centre: the mobs (hostile ones need a difficulty above
+// The night scene the screenshots show round the pad's center: the mobs (hostile ones need a difficulty above
 // peaceful), the pool the glow squid floats in, one block deep over the pad's concrete, the dropped items, the camera.
 const NIGHT_MOBS = [
   { mob: "blaze", at: [-5, 1, -3], nbt: "NoAI:1b" },
@@ -148,9 +148,9 @@ function holds(hand, item) {
   return `server item replace entity @p weapon.${hand} with minecraft:${item}`;
 }
 
-/** A step summoning something at a place from the pad's centre, tagged so that the check can take it away. */
-function summon(centre, entity, at, nbt) {
-  const [x, y, z] = at.map((off, axis) => Number((centre[axis] + off).toFixed(2)));
+/** A step summoning something at a place from the pad's center, tagged so that the check can take it away. */
+function summon(center, entity, at, nbt) {
+  const [x, y, z] = at.map((off, axis) => Number((center[axis] + off).toFixed(2)));
   return `server summon minecraft:${entity} ${x} ${y} ${z} {${nbt ? `${nbt},` : ""}Tags:["${TEST_TAG}"]}`;
 }
 
@@ -160,17 +160,17 @@ function droppedItem(item) {
 }
 
 /** Keeps screenshots, when the run keeps them, of vanilla's glowing blocks on the pad, the built-in pack off and on. */
-function photographGlowingBlocks(node, centre) {
+function photographGlowingBlocks(node, center) {
   if (!RUN.shots) {
     return;
   }
-  const [x, y, z] = centre.map(Math.floor);
+  const [x, y, z] = center.map(Math.floor);
   const south = (row) => (row === 0 ? -GLOWING_ROW_OFF : GLOWING_ROW_OFF);
   const places = GLOWING_ROWS.flatMap((blocks, row) => blocks.map((block, along) => ({ block,
     at: [x + (along - (blocks.length - 1) / 2) * GLOWING_APART, y, z + south(row)] })));
   try {
     places.forEach(({ block, at }) => send(node, `?server setblock ${at.join(" ")} minecraft:${block}`));
-    must(node, `camera at ${pos(GLOWING_CAMERA.map((off, axis) => centre[axis] + off))} look ${pos(centre)}; `
+    must(node, `camera at ${pos(GLOWING_CAMERA.map((off, axis) => center[axis] + off))} look ${pos(center)}; `
       + `wait ${FOUND_SETTLE}`);
     photograph(node, "block-lights-off");
     must(node, `luminel:packs on ${VANILLA_PACK}`);
@@ -187,20 +187,20 @@ function photographGlowingBlocks(node, centre) {
  * Keeps screenshots, when the run keeps them, of a night scene on the pad (the player with a torch, mobs that glow or
  * burn, a glow squid in a pool, dropped torches): the built-in pack off, on, and seen as the player, torch in hand.
  */
-function photographNightScene(node, centre) {
+function photographNightScene(node, center) {
   if (!RUN.shots) {
     return;
   }
-  const [x, y, z] = centre.map(Math.floor);
+  const [x, y, z] = center.map(Math.floor);
   const pool = NIGHT_POOL.map(([east, up, south]) => `${x + east} ${y + up} ${z + south}`).join(" ");
   const floor = NIGHT_POOL.map(([east, up, south]) => `${x + east} ${y + up - 1} ${z + south}`).join(" ");
   try {
     must(node, `server difficulty easy; server fill ${floor} minecraft:white_concrete; `
       + `server fill ${pool} minecraft:water`);
-    NIGHT_MOBS.forEach(({ mob, at, nbt }) => must(node, summon(centre, mob, at, nbt)));
-    NIGHT_DROPPED.forEach(([item, at]) => must(node, summon(centre, "item", at, droppedItem(item))));
-    must(node, `server tp @p ${pos(centre).replaceAll(",", " ")} 180 0; ${holds("mainhand", "torch")}; `
-      + `camera at ${pos(NIGHT_CAMERA.map((off, axis) => centre[axis] + off))} look ${pos(over(centre, 1))}; `
+    NIGHT_MOBS.forEach(({ mob, at, nbt }) => must(node, summon(center, mob, at, nbt)));
+    NIGHT_DROPPED.forEach(([item, at]) => must(node, summon(center, "item", at, droppedItem(item))));
+    must(node, `server tp @p ${pos(center).replaceAll(",", " ")} 180 0; ${holds("mainhand", "torch")}; `
+      + `camera at ${pos(NIGHT_CAMERA.map((off, axis) => center[axis] + off))} look ${pos(over(center, 1))}; `
       + `wait ${FOUND_SETTLE}`);
     photograph(node, "entity-lights-off");
     must(node, `luminel:packs on ${VANILLA_PACK}`);
@@ -218,9 +218,9 @@ function photographNightScene(node, centre) {
 }
 
 function checkBlockLights(node, start) {
-  const centre = layPad(node, start);
-  const [x, y, z] = centre.map(Math.floor);
-  const spots = { beside: onPad(centre, LISTED_SPOT_EAST, 0) };
+  const center = layPad(node, start);
+  const [x, y, z] = center.map(Math.floor);
+  const spots = { beside: onPad(center, LISTED_SPOT_EAST, 0) };
   const placed = (count) => (report) => lightsPlaced(report) === count;
   const pack = testPackFolder(node);
   try {
@@ -246,7 +246,7 @@ function checkBlockLights(node, start) {
     const blue = read(node, `wait ${FOUND_SETTLE}`, spots);
     expect(blueOverRed(blue.beside) - blueOverRed(off.beside) >= BLUER,
       "its file changed and the resources loaded again, blue", `blue over red ${blueOverRed(blue.beside)}`);
-    writeTestPack(pack, `{\n      "light_color": "no colour"\n    }`);
+    writeTestPack(pack, `{\n      "light_color": "no color"\n    }`);
     const mark = logMark(node);
     loadingResources(node, "luminel:packs reload");
     const told = loggedSince(node, mark)
@@ -259,7 +259,7 @@ function checkBlockLights(node, start) {
     expect(Math.abs(blueOverRed(back.beside) - blueOverRed(off.beside)) <= STILL,
       "with the packs off again, the pad is as the game lights it",
       `blue over red ${blueOverRed(back.beside)}, ${blueOverRed(off.beside)} before`);
-    photographGlowingBlocks(node, centre);
+    photographGlowingBlocks(node, center);
   } finally {
     send(node, `?luminel:packs off ${VANILLA_PACK}; ?luminel:packs off ${TEST_PACK}`);
     send(node, `?server setblock ${x} ${y} ${z} minecraft:air`);
@@ -268,10 +268,10 @@ function checkBlockLights(node, start) {
 }
 
 function checkEntityLights(node, start) {
-  const centre = layPad(node, start);
-  const spots = { beside: onPad(centre, MOVING_SPOT_EAST, 0),
-    moved: onPad(centre, ENTITY_MOVE - MOVING_SPOT_EAST, 0) };
-  const [x, y, z] = pos(centre).split(",");
+  const center = layPad(node, start);
+  const spots = { beside: onPad(center, MOVING_SPOT_EAST, 0),
+    moved: onPad(center, ENTITY_MOVE - MOVING_SPOT_EAST, 0) };
+  const [x, y, z] = pos(center).split(",");
   const home = start.join(" ");
   const pack = testPackFolder(node);
   try {
@@ -294,7 +294,7 @@ function checkEntityLights(node, start) {
       must(node, "luminel:status").entity_lights);
     const held = read(node, "", spots);
     expect(change(off, held, "beside", "b") >= MOVING_LIT && Math.abs(change(off, held, "moved", "b")) <= STILL,
-      "a listed item in the player's hand lights the pad round them in its colour, and not past its reach",
+      "a listed item in the player's hand lights the pad round them in its color, and not past its reach",
       `blueness ${change(off, held, "beside", "b")} beside, ${change(off, held, "moved", "b")} far off`);
     const other = read(node, `${holds("mainhand", "air")}; ${holds("offhand", LISTED_ITEM)}`, spots);
     expect(change(off, other, "beside", "b") >= MOVING_LIT, "held in the other hand, it lights the pad as well",
@@ -302,18 +302,18 @@ function checkEntityLights(node, start) {
     must(node, `${holds("offhand", "air")}; server tp @p ${home} 0 0`);
     expect(movingLightsPlaced(node, 0), "the item put away, its light is taken away",
       must(node, "luminel:status").entity_lights);
-    const stand = read(node, summon(centre, LISTED_ENTITY, [0, 0, 0], "NoGravity:1b,Invisible:1b"), spots);
+    const stand = read(node, summon(center, LISTED_ENTITY, [0, 0, 0], "NoGravity:1b,Invisible:1b"), spots);
     expect(change(off, stand, "beside", "r") >= MOVING_LIT && Math.abs(change(off, stand, "moved", "r")) <= STILL,
-      "a listed entity lights the pad round it in its colour",
+      "a listed entity lights the pad round it in its color",
       `redness ${change(off, stand, "beside", "r")} beside, ${change(off, stand, "moved", "r")} far off`);
     const moved = read(node, `server tp @e[tag=${TEST_TAG}] ${Number(x) + ENTITY_MOVE} ${y} ${z}`, spots);
     expect(change(off, moved, "moved", "r") >= MOVING_LIT && Math.abs(change(off, moved, "beside", "r")) <= STILL,
       "moved, its light goes with it", `redness ${change(off, moved, "moved", "r")} where it is now, `
       + `${change(off, moved, "beside", "r")} where it was`);
     must(node, `server kill @e[tag=${TEST_TAG}]`);
-    const dropped = read(node, summon(centre, "item", [0, 0.2, 0], droppedItem(LISTED_ITEM)), spots);
+    const dropped = read(node, summon(center, "item", [0, 0.2, 0], droppedItem(LISTED_ITEM)), spots);
     expect(change(off, dropped, "beside", "b") >= MOVING_LIT,
-      "a listed item dropped on the pad lights it in its colour",
+      "a listed item dropped on the pad lights it in its color",
       `blueness ${change(off, dropped, "beside", "b")}`);
     must(node, `luminel:packs off ${TEST_PACK}`);
     expect(movingLightsPlaced(node, 0), "with the packs off again, no light is placed",
@@ -322,7 +322,7 @@ function checkEntityLights(node, start) {
     expect(Math.abs(change(off, back, "beside", "b")) <= STILL, "with the packs off again, the pad is as it was",
       `blueness ${change(off, back, "beside", "b")}`);
     must(node, `server kill @e[tag=${TEST_TAG}]`);
-    photographNightScene(node, centre);
+    photographNightScene(node, center);
   } finally {
     send(node, `?luminel:packs off ${VANILLA_PACK}; ?luminel:packs off ${TEST_PACK}`);
     send(node, `?server kill @e[tag=${TEST_TAG}]; ?${holds("mainhand", "air")}; ?${holds("offhand", "air")}`);
@@ -341,11 +341,11 @@ function travel(node, dimension, place) {
  * pad shut in from the moon, whose light would yield to the torch's.
  */
 function checkLevelChange(node, start) {
-  const centre = layPad(node, start);
-  const spots = { beside: onPad(centre, MOVING_SPOT_EAST, 0) };
-  const pad = pos(centre).replaceAll(",", " ");
-  const camera = `camera at ${pos(over(centre, CAMERA_HEIGHT))} look ${pos(centre)}; wait ${SETTLE}`;
-  const [x, y, z] = centre.map(Math.floor);
+  const center = layPad(node, start);
+  const spots = { beside: onPad(center, MOVING_SPOT_EAST, 0) };
+  const pad = pos(center).replaceAll(",", " ");
+  const camera = `camera at ${pos(over(center, CAMERA_HEIGHT))} look ${pos(center)}; wait ${SETTLE}`;
+  const [x, y, z] = center.map(Math.floor);
   const shut = (block, from) => `?server fill ${x - PAD_HALF - 1} ${y + from} ${z - PAD_HALF - 1} ${x + PAD_HALF + 1} `
     + `${y + CAMERA_HEIGHT + 2} ${z + PAD_HALF + 1} minecraft:${block}${from < 0 ? " hollow" : ""}`;
   send(node, shut("white_concrete", -1));
@@ -376,9 +376,9 @@ function checkLevelChange(node, start) {
 
 export const CHECKS = [
   { name: "block-lights", needs: ["drawing"], run: checkBlockLights,
-    about: "a resource pack gives a block a light in its colour, read again as the game loads its resources" },
+    about: "a resource pack gives a block a light in its color, read again as the game loads its resources" },
   { name: "entity-lights", needs: ["drawing"], moonWhole: true, run: checkEntityLights,
-    about: "a resource pack gives a held item, an entity and a dropped item lights in its colours, which follow them" },
+    about: "a resource pack gives a held item, an entity and a dropped item lights in its colors, which follow them" },
   { name: "level-change", needs: ["drawing"], run: checkLevelChange,
     about: "a held item's light from a resource pack comes back after a trip to the nether and back" },
 ];

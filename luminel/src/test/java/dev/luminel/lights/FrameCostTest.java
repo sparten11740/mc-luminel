@@ -130,8 +130,8 @@ class FrameCostTest {
         for (int lamp = 0; lamp < lamps; lamp++) {
             double x = (lamp % side - side / 2) * SPACING + 0.5;
             double z = (lamp / side - side / 2) * SPACING + 0.5;
-            int colour = 0x404040 | (lamp * 0x9E3779B1 & 0xBFBFBF);
-            mods[lamp % owners].group().add(PointLight.at(x, 1.5, z).colour(colour).reach(8));
+            int color = 0x404040 | (lamp * 0x9E3779B1 & 0xBFBFBF);
+            mods[lamp % owners].group().add(PointLight.at(x, 1.5, z).color(color).reach(8));
         }
     }
 }

@@ -34,8 +34,8 @@ class HandOverTest {
         assertEquals(3, drawn.get(0).x1());
         assertFalse(drawn.get(0).shadows(), "the group's shadows handed over");
         assertEquals(1, registry.count());
-        strip.set(SegmentLight.between(3, 0, 0, 4, 0, 0).colour(0x0000FF));
-        assertEquals(0x0000FF, TestEngine.frame(registry, 8, 0F).get(0).colour(), "the group's smoothing handed over");
+        strip.set(SegmentLight.between(3, 0, 0, 4, 0, 0).color(0x0000FF));
+        assertEquals(0x0000FF, TestEngine.frame(registry, 8, 0F).get(0).color(), "the group's smoothing handed over");
         registry.tick();
         registry.tick();
         assertTrue(strip.removed(), "the lease handed over runs out");

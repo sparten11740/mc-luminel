@@ -15,7 +15,7 @@ import net.minecraft.util.ARGB;
 
 /**
  * The game's lightmap without its block light's flicker, which the light shader judges the game's light by, so a
- * judgement holds still while that light flickers ({@code luminel:game_light.glsl}): the game draws it by its own code
+ * judgment holds still while that light flickers ({@code luminel:game_light.glsl}): the game draws it by its own code
  * as it draws its lightmap, the flicker held at 0, into a texture of Luminel's from a uniform ring of its own, so the
  * game's ring turns once a draw as before. The loaders' mixins have it drawn; until it is, or should they not apply,
  * the game's own lightmap serves.

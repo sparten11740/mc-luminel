@@ -1,12 +1,12 @@
 package dev.luminel.render;
 
 /**
- * The mean colour of each face of a block's model as the game draws it, and how much its texture varies round that
+ * The mean color of each face of a block's model as the game draws it, and how much its texture varies round that
  * mean, gathered quad by quad from their sprites: a later quad lies over an earlier one by how much of its sprite is
  * opaque, as the grass block's overlay does, and what tinted quads give is kept apart, to be multiplied by the block's
  * tint where it stands. A face without quads takes the mean of the others.
  */
-public final class FaceColours {
+public final class FaceColors {
     /**
      * A sprite's mean as {@link #mean} gives it: red, green and blue, the share of its pixels that show, and its
      * contrast, the deviation of its pixels' brightest channels over their mean.
@@ -23,12 +23,12 @@ public final class FaceColours {
     private final float[] plain = new float[SurfacePalette.FACES * CHANNELS];
     private final float[] tinted = new float[SurfacePalette.FACES * CHANNELS];
     private final float[] covered = new float[SurfacePalette.FACES];
-    /** Each face's contrast, laid over as its colours are. */
+    /** Each face's contrast, laid over as its colors are. */
     private final float[] contrast = new float[SurfacePalette.FACES];
     private boolean anyTinted;
 
     /**
-     * The mean colour of a sprite's pixels, each 0xAARRGGBB, weighted by their alpha, each channel 0 to 1, the share
+     * The mean color of a sprite's pixels, each 0xAARRGGBB, weighted by their alpha, each channel 0 to 1, the share
      * of the sprite they cover and their contrast; null for a sprite showing nothing.
      */
     public static float[] mean(int[] argb) {
@@ -67,7 +67,7 @@ public final class FaceColours {
         anyTinted |= tint;
     }
 
-    /** Whether no quad was laid, so the block has no colour to give. */
+    /** Whether no quad was laid, so the block has no color to give. */
     public boolean none() {
         for (float share : covered) {
             if (share > 0) {
@@ -77,16 +77,16 @@ public final class FaceColours {
         return true;
     }
 
-    /** Whether a quad the game tints was laid, so the colours depend on where the block stands. */
+    /** Whether a quad the game tints was laid, so the colors depend on where the block stands. */
     public boolean tinted() {
         return anyTinted;
     }
 
     /**
-     * The six faces' colours into {@code into}, each 0xCCRRGGBB: the colour, with tinted quads multiplied by
+     * The six faces' colors into {@code into}, each 0xCCRRGGBB: the color, with tinted quads multiplied by
      * {@code tint}, 0xRRGGBB, under the face's contrast as {@link SurfacePalette#contrastByte} packs it.
      */
-    public void colours(int tint, int[] into) {
+    public void colors(int tint, int[] into) {
         float[] sum = new float[CHANNELS + 1];
         int faces = 0;
         for (int face = 0; face < SurfacePalette.FACES; face++) {
@@ -94,7 +94,7 @@ public final class FaceColours {
                 faces++;
                 float varies = contrast[face] / covered[face];
                 sum[CHANNELS] += varies;
-                into[face] = SurfacePalette.contrastByte(varies) << 24 | colour(face, tint, sum);
+                into[face] = SurfacePalette.contrastByte(varies) << 24 | color(face, tint, sum);
             }
         }
         int mean = SurfacePalette.contrastByte(sum[CHANNELS] / faces) << 24
@@ -106,13 +106,13 @@ public final class FaceColours {
         }
     }
 
-    /** The colours with no tint, as of a block the game tints nowhere. */
-    public void colours(int[] into) {
-        colours(WHITE, into);
+    /** The colors with no tint, as of a block the game tints nowhere. */
+    public void colors(int[] into) {
+        colors(WHITE, into);
     }
 
-    /** A covered face's colour under a tint, its channels added to {@code sum}. */
-    private int colour(int face, int tint, float[] sum) {
+    /** A covered face's color under a tint, its channels added to {@code sum}. */
+    private int color(int face, int tint, float[] sum) {
         float[] channels = new float[CHANNELS];
         for (int channel = 0; channel < CHANNELS; channel++) {
             int at = face * CHANNELS + channel;

@@ -158,21 +158,21 @@ function checkTimerUnread(node, start) {
 // the mask marked half a second after the volumes are worked out and the timer taking a frame every quarter of a
 // second; how many times as long as the same strips not standing in, without shadows, the pass may take with them
 // standing in and shadowed (2.7 to 2.8 played, 3.7 to 4.0 before the mask and with every light's reach summed at every
-// pixel); and the colours the strips are set to, a tick each.
+// pixel); and the colors the strips are set to, a tick each.
 const STRIPS_OFF = 1 / 32;
 const STRIPS_REACH = 12;
 const STRIPS_LOOK = "20t";
 const STRIPS_LOOKS = 30;
 const STRIPS_SETTLE = "160t";
 const STRIPS_TIMES = 3.3;
-const STRIPS_COLOURS = ["ff3030", "30ff30", "ffb030", "ff40ff", "60c8ff"];
+const STRIPS_COLORS = ["ff3030", "30ff30", "ffb030", "ff40ff", "60c8ff"];
 
 /**
- * The strips of the room buildRoom builds round that centre, as luminel:light takes them: one along each wall at the
+ * The strips of the room buildRoom builds round that center, as luminel:light takes them: one along each wall at the
  * ceiling's edge and one at the floor's, each in two halves; and the cells they lie in, as a fill takes them.
  */
-function stripRoom(centre) {
-  const [x, y, z] = centre.map(Math.floor);
+function stripRoom(center) {
+  const [x, y, z] = center.map(Math.floor);
   const [least, most, top] = [-ROOM_HALF, ROOM_HALF + 1, y + ROOM_HEIGHT - 1];
   const strips = [];
   const cells = [];
@@ -190,10 +190,10 @@ function stripRoom(centre) {
   return { strips, cells };
 }
 
-/** Places the strips afresh in that colour, or each in one of its own, standing in or not. */
-function placeStrips(strips, standIn, colour) {
+/** Places the strips afresh in that color, or each in one of its own, standing in or not. */
+function placeStrips(strips, standIn, color) {
   return strips.map((strip, at) => `luminel:light add strip${at} ${strip} reach=${STRIPS_REACH} `
-    + `colour=${colour ?? STRIPS_COLOURS[at % STRIPS_COLOURS.length]} standin=${standIn}`).join("; ");
+    + `color=${color ?? STRIPS_COLORS[at % STRIPS_COLORS.length]} standin=${standIn}`).join("; ");
 }
 
 /**
@@ -220,12 +220,12 @@ const averageOf = (pass) => timesOf(pass)?.average ?? null;
 // strip reaches round the camera, so each must hold a plane of the mask, and the pass with them standing in and
 // shadowed must not cost many times what it costs with neither. Read back to back, as other clients share the GPU.
 function checkStripRoom(node, start) {
-  const centre = buildRoom(node, start);
-  const { strips, cells } = stripRoom(centre);
+  const center = buildRoom(node, start);
+  const { strips, cells } = stripRoom(center);
   try {
     cells.forEach((corners) => fillBlocks(node, corners, `light[level=${STRIP_BLOCK_LIGHT}]`));
-    const corner = onPad(centre, -ROOM_HALF + 0.7, -ROOM_HALF + 0.7);
-    must(node, `camera at ${pos(over(corner, EYE_HEIGHT))} look ${pos(over(onPad(centre, ROOM_HALF, ROOM_HALF), 1))}; `
+    const corner = onPad(center, -ROOM_HALF + 0.7, -ROOM_HALF + 0.7);
+    must(node, `camera at ${pos(over(corner, EYE_HEIGHT))} look ${pos(over(onPad(center, ROOM_HALF, ROOM_HALF), 1))}; `
       + "luminel:shadows off");
     const plain = averageOf(stripsPass(node, strips, "off"));
     const standingIn = averageOf(stripsPass(node, strips, "on"));
@@ -236,10 +236,10 @@ function checkStripRoom(node, start) {
     expect(Number(masked) === strips.length && Number(round) === strips.length,
       "every strip reaching round the camera has the mask say where it may be shadowed", report);
     const made = (pass) => Number(/(\d+) made/.exec(pass)?.[1]);
-    const after = must(node, STRIPS_COLOURS.map((colour) => placeStrips(strips, "on", colour)).join("; wait 1t; ")
+    const after = must(node, STRIPS_COLORS.map((color) => placeStrips(strips, "on", color)).join("; wait 1t; ")
       + "; wait 5t; luminel:status").pass;
-    expect(made(after) === made(report), "changing the strips' colours works no volume out again",
-      `${made(report)} volumes made before ${STRIPS_COLOURS.length} colours, ${made(after)} after`);
+    expect(made(after) === made(report), "changing the strips' colors works no volume out again",
+      `${made(report)} volumes made before ${STRIPS_COLORS.length} colors, ${made(after)} after`);
     if (plain === null) {
       skip("strip-room", "the pass goes untimed here, so its cost is not read", report);
       return;
@@ -258,14 +258,14 @@ function checkStripRoom(node, start) {
 const COPIES_IDLE = "140t";
 
 function checkCopies(node, start) {
-  const centre = layPad(node, start);
-  const spots = { under: centre };
+  const center = layPad(node, start);
+  const spots = { under: center };
   try {
     const before = read(node, "?luminel:light clear", spots);
-    const lit = read(node, addLight("copies", over(centre, LIGHT_HEIGHT), "red"), spots);
+    const lit = read(node, addLight("copies", over(center, LIGHT_HEIGHT), "red"), spots);
     const held = must(node, "luminel:status").copies;
     const freed = must(node, `luminel:light remove copies; wait ${COPIES_IDLE}; luminel:status`).copies;
-    const again = read(node, addLight("copies", over(centre, LIGHT_HEIGHT), "red"), spots);
+    const again = read(node, addLight("copies", over(center, LIGHT_HEIGHT), "red"), spots);
     const remade = must(node, "luminel:status").copies;
     const [first, second] = [change(before, lit, "under", "r"), change(before, again, "under", "r")];
     expect(held === true && freed === false && remade === true && first >= LIT && second >= LIT,

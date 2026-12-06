@@ -24,9 +24,9 @@ const BLOOM_OFF = 2.5;
 const SPILLED = 8;
 
 /** Under a pack declaring the contract the pack draws the lights itself, by default and asked to draw over packs. */
-function packDrawsItself(node, centre, before) {
-  const spots = { lit: centre };
-  const lit = read(node, addLight("red", over(centre, LIGHT_HEIGHT), "red"), spots);
+function packDrawsItself(node, center, before) {
+  const spots = { lit: center };
+  const lit = read(node, addLight("red", over(center, LIGHT_HEIGHT), "red"), spots);
   const byDefault = must(node, "luminel:status");
   const asked = must(node, `luminel:shaderpacks draw; wait ${SETTLE}; luminel:status`);
   const rise = change(before, lit, "lit", "r");
@@ -38,14 +38,14 @@ function packDrawsItself(node, centre, before) {
 }
 
 function checkPacks(node, start) {
-  const centre = layPad(node, start);
-  const spots = { lit: centre };
+  const center = layPad(node, start);
+  const spots = { lit: center };
   const before = read(node, "luminel:shaderpacks skip", spots);
   if (must(node, "luminel:status").available === INSIDE_PACK) {
-    packDrawsItself(node, centre, before);
+    packDrawsItself(node, center, before);
     return;
   }
-  const hidden = read(node, addLight("red", over(centre, LIGHT_HEIGHT), "red"), spots);
+  const hidden = read(node, addLight("red", over(center, LIGHT_HEIGHT), "red"), spots);
   const standing = must(node, "luminel:status");
   const drawn = read(node, "luminel:shaderpacks draw", spots);
   const [unseen, seen] = [change(before, hidden, "lit", "r"), change(before, drawn, "lit", "r")];
@@ -56,10 +56,10 @@ function checkPacks(node, start) {
 }
 
 function checkContract(node, start) {
-  const centre = layPad(node, start);
-  const spots = { lit: centre, control: onPad(centre, 0, CONTROL_OFF) };
+  const center = layPad(node, start);
+  const spots = { lit: center, control: onPad(center, 0, CONTROL_OFF) };
   const before = read(node, "", spots);
-  const lit = read(node, addLight("red", over(centre, LIGHT_HEIGHT), "red"), spots);
+  const lit = read(node, addLight("red", over(center, LIGHT_HEIGHT), "red"), spots);
   const status = must(node, "luminel:status");
   tellStatus(node);
   photograph(node, "contract-pad-red");
@@ -76,12 +76,12 @@ export function renderDistance(node) {
 }
 
 function checkFog(node, start) {
-  const centre = layPad(node, start);
-  const spots = { lit: centre };
+  const center = layPad(node, start);
+  const spots = { lit: center };
   const height = Math.round(FOG_SHARE * renderDistance(node));
   const nearBefore = read(node, "", spots);
-  const nearLit = read(node, addLight("red", over(centre, LIGHT_HEIGHT), "red"), spots);
-  const farLit = read(node, `camera at ${pos(over(centre, height))} look ${pos(centre)}`, spots);
+  const nearLit = read(node, addLight("red", over(center, LIGHT_HEIGHT), "red"), spots);
+  const farLit = read(node, `camera at ${pos(over(center, height))} look ${pos(center)}`, spots);
   photograph(node, "contract-pad-red-far");
   const farBefore = read(node, "luminel:light remove red", spots);
   const [near, far] = [change(nearBefore, nearLit, "lit", "r"), change(farBefore, farLit, "lit", "r")];
@@ -91,11 +91,11 @@ function checkFog(node, start) {
 }
 
 function checkBloom(node, start) {
-  const centre = layPad(node, start);
-  const spots = { lit: centre, beside: onPad(centre, 0, BLOOM_OFF) };
-  const ends = [-BLOOM_HALF, BLOOM_HALF].map((east) => pos(over(onPad(centre, east), BLOOM_HEIGHT)));
+  const center = layPad(node, start);
+  const spots = { lit: center, beside: onPad(center, 0, BLOOM_OFF) };
+  const ends = [-BLOOM_HALF, BLOOM_HALF].map((east) => pos(over(onPad(center, east), BLOOM_HEIGHT)));
   const before = read(node, "", spots);
-  const lit = read(node, `luminel:light add red ${ends.join(" ")} colour=red reach=${BLOOM_REACH} facing=0,1,0`,
+  const lit = read(node, `luminel:light add red ${ends.join(" ")} color=red reach=${BLOOM_REACH} facing=0,1,0`,
     spots);
   const [strip, spill] = [change(before, lit, "lit", "r"), change(before, lit, "beside", "r")];
   expect(strip >= LIT && spill >= SPILLED,

@@ -57,18 +57,18 @@ vec4 luminelGridTexel(ivec2 texel, bool without) {
 // everyTexel, as the play tests hold it.
 vec3 luminelGameLightRow(ivec3 middle, ivec3 step, bool without, bool everyTexel) {
     ivec3 least = luminelGameLightPlace(middle - step);
-    ivec3 centre = luminelGameLightPlace(middle);
+    ivec3 center = luminelGameLightPlace(middle);
     ivec3 most = luminelGameLightPlace(middle + step);
-    vec4 centreBytes = luminelGridTexel(centre.xy, without);
-    vec4 leastBytes = centreBytes;
-    if (everyTexel || any(notEqual(least.xy, centre.xy))) {
+    vec4 centerBytes = luminelGridTexel(center.xy, without);
+    vec4 leastBytes = centerBytes;
+    if (everyTexel || any(notEqual(least.xy, center.xy))) {
         leastBytes = luminelGridTexel(least.xy, without);
     }
-    vec4 mostBytes = centreBytes;
-    if (everyTexel || any(notEqual(most.xy, centre.xy))) {
+    vec4 mostBytes = centerBytes;
+    if (everyTexel || any(notEqual(most.xy, center.xy))) {
         mostBytes = luminelGridTexel(most.xy, without);
     }
-    return vec3(luminelGameLightLane(leastBytes, least.z), luminelGameLightLane(centreBytes, centre.z),
+    return vec3(luminelGameLightLane(leastBytes, least.z), luminelGameLightLane(centerBytes, center.z),
         luminelGameLightLane(mostBytes, most.z));
 }
 

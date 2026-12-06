@@ -32,7 +32,7 @@ public final class TiledLights {
 
     private final LightTiles tiles = new LightTiles(COLUMNS, ROWS, LightBlocks.MAX_LIGHTS, LightBlocks.MAX_LIGHTS);
     private final DepthBins bins = new DepthBins();
-    /** The lights placed standing in, a bit a light, as {@code luminelStandsIn} tells them by their colour. */
+    /** The lights placed standing in, a bit a light, as {@code luminelStandsIn} tells them by their color. */
     private final int[] standingIn = new int[DepthBins.WORDS];
     /** The words of the lights reaching round the camera, which every tile holds, and every tile's, as written. */
     private final int[] roundCameraWords = new int[DepthBins.WORDS];

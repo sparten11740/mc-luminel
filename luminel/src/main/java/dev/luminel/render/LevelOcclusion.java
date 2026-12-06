@@ -18,7 +18,7 @@ import net.minecraft.world.phys.Vec3;
  * level the player is in: made as a frame's lights first need shadows, read within a budget a frame, told of chunks
  * and block changes, and kept while needed ({@link KeptWhileNeeded}), so lights that come and go find them read rather
  * than shine through walls meanwhile. Which blocks stop light, and which tint it, is the version's own question
- * ({@link Occluders}); a tint's colour comes from the block's sprites ({@link GlassTints}), and the shape a block
+ * ({@link Occluders}); a tint's color comes from the block's sprites ({@link GlassTints}), and the shape a block
  * stopping light only in part stops it with from the block's shapes ({@link ShapedBlocks}).
  */
 public final class LevelOcclusion implements OcclusionGrid.Sections {
@@ -40,7 +40,7 @@ public final class LevelOcclusion implements OcclusionGrid.Sections {
     /** The level the grid is read from, as last drawn. */
     private ClientLevel level;
 
-    /** The grids, glass's tints worked out from the sprites' means it shares with the surfaces' colours. */
+    /** The grids, glass's tints worked out from the sprites' means it shares with the surfaces' colors. */
     LevelOcclusion(SpriteMeans sprites) {
         glass = new GlassTints(sprites);
         ships = new ShipGrids(shapes);

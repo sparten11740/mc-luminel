@@ -43,7 +43,7 @@ final class WatchedFrames implements LuminelClient.FrameWatcher {
 
     /**
      * Watches the light whose first end lies at that place, in world blocks, or else one whose second end does, the
-     * colour it is handed there, whether the backend showed it, what the
+     * color it is handed there, whether the backend showed it, what the
      * game light's textures held as the frame before was drawn, the shader it was drawn by, what waited for the
      * terrain then, how far the light has taken its blocks over, how many frames the pass has been drawn in and
      * whether the frame before drew it where it was drawn before.
@@ -77,8 +77,8 @@ final class WatchedFrames implements LuminelClient.FrameWatcher {
                 .orElse(null);
         }
         if (watched != null) {
-            frames.add(describe(partialTick, watched).put("at_colour", String.format("%06x", first ? watched.colour()
-                : watched.endColour())).put("showed", showed.test(watched)).put("grids", grids.get())
+            frames.add(describe(partialTick, watched).put("at_color", String.format("%06x", first ? watched.color()
+                : watched.endColor())).put("showed", showed.test(watched)).put("grids", grids.get())
                 .put("shader", shader.get()).put("waiting", waiting.get())
                 .put("taken", takenOver.applyAsDouble(watched)).put("lit", lit.getAsLong())
                 .put("lights", lights.size()).put("held", held.test(watched)));
@@ -104,8 +104,8 @@ final class WatchedFrames implements LuminelClient.FrameWatcher {
         return new Fields()
             .put("tick", game.level == null ? -1 : game.level.getGameTime())
             .put("partial", (double) partialTick)
-            .put("colour", String.format("%06x", light.colour()))
-            .put("end_colour", String.format("%06x", light.endColour()))
+            .put("color", String.format("%06x", light.color()))
+            .put("end_color", String.format("%06x", light.endColor()))
             .put("intensity", (double) light.intensity())
             .put("fade", (double) light.fade())
             .put("fading", light.fade() < 1F)

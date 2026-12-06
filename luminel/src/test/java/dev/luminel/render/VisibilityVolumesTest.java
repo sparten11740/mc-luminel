@@ -265,13 +265,13 @@ class VisibilityVolumesTest {
     }
 
     @Test
-    void glassInTheBoxColoursTheVolumeAndItsLightStaysShownWhileItIsWorkedOutAgain() {
+    void glassInTheBoxColorsTheVolumeAndItsLightStaysShownWhileItIsWorkedOutAgain() {
         TestLight light = new TestLight(100.5, 70.5, -199.5, 8, true);
         OcclusionGrid grid = grid();
         VisibilityVolumes volumes = new VisibilityVolumes(() -> now, jobs.workers(HANDS));
         volumes.frame(grid, List.of(light), CAMERA);
-        assertEquals(0, entry(volumes, light).getInt(2 * VEC4) & VisibilityVolumes.COLOURED, "no glass, no colour");
-        assertEquals(0, volumes.entryBits() & LightBlocks.VOLUMES_COLOURED, "the frame's bit says none coloured");
+        assertEquals(0, entry(volumes, light).getInt(2 * VEC4) & VisibilityVolumes.COLORED, "no glass, no color");
+        assertEquals(0, volumes.entryBits() & LightBlocks.VOLUMES_COLORED, "the frame's bit says none colored");
         grid.setTint(103, 70, -199, 0xFFD05050);
         jobs.holding = true;
         volumes.frame(grid, List.of(light), CAMERA);
@@ -282,19 +282,19 @@ class VisibilityVolumesTest {
             volumes.frame(grid, List.of(light), CAMERA);
             assertFalse(volumes.waiting(light), "frame " + frame);
         }
-        assertEquals(VisibilityVolumes.COLOURED, entry(volumes, light).getInt(2 * VEC4) & VisibilityVolumes.COLOURED,
-            "the glass's volume, coloured");
-        assertEquals(LightBlocks.VOLUMES_COLOURED, volumes.entryBits() & LightBlocks.VOLUMES_COLOURED,
+        assertEquals(VisibilityVolumes.COLORED, entry(volumes, light).getInt(2 * VEC4) & VisibilityVolumes.COLORED,
+            "the glass's volume, colored");
+        assertEquals(LightBlocks.VOLUMES_COLORED, volumes.entryBits() & LightBlocks.VOLUMES_COLORED,
             "and the frame's bit says so");
-        assertTrue(volumes.report().contains(", 1 coloured,"), volumes.report());
+        assertTrue(volumes.report().contains(", 1 colored,"), volumes.report());
         grid.setTint(103, 70, -199, GlassTints.NONE);
         for (int frame = 0; frame < 20; frame++) {
             volumes.frame(grid, List.of(light), CAMERA);
             assertFalse(volumes.waiting(light), "the glass broken, frame " + frame);
         }
-        assertEquals(0, entry(volumes, light).getInt(2 * VEC4) & VisibilityVolumes.COLOURED, "no glass again");
-        assertEquals(0, volumes.entryBits() & LightBlocks.VOLUMES_COLOURED, "nor the frame's bit");
-        assertTrue(volumes.report().contains(", 0 coloured,"), volumes.report());
+        assertEquals(0, entry(volumes, light).getInt(2 * VEC4) & VisibilityVolumes.COLORED, "no glass again");
+        assertEquals(0, volumes.entryBits() & LightBlocks.VOLUMES_COLORED, "nor the frame's bit");
+        assertTrue(volumes.report().contains(", 0 colored,"), volumes.report());
     }
 
     @Test
@@ -613,7 +613,7 @@ class VisibilityVolumesTest {
         }
 
         @Override
-        public int colour() {
+        public int color() {
             return 0xFFFFFF;
         }
 

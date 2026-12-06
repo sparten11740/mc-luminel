@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// Writes the shader-pack include, luminel.glsl, and its copies, from the renderer's lighting maths: each part of
+// Writes the shader-pack include, luminel.glsl, and its copies, from the renderer's lighting math: each part of
 // lighting.glsl between `// <shared with luminel.glsl>` markers goes into the matching pair in luminel.glsl, in order.
 //
 //   node tools/include.mjs [--check]

@@ -166,10 +166,10 @@ class PackCopiesTest {
 
     @Test
     void writesNothingWhenAnAnchorIsMissing() throws IOException {
-        PackPatch patch = patchFor(zip, "    light *= colour;", "    light += luminelLight();");
+        PackPatch patch = patchFor(zip, "    light *= color;", "    light += luminelLight();");
         assertEquals(List.of(), copies(patch, INCLUDE).update(shaderpacks));
         assertEquals(List.of("TestPack-1.0.zip"), folder());
-        assertTrue(log.stream().anyMatch(line -> line.contains("anchor \"light *= colour;\" nowhere")), log::toString);
+        assertTrue(log.stream().anyMatch(line -> line.contains("anchor \"light *= color;\" nowhere")), log::toString);
     }
 
     @Test

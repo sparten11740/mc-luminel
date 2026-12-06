@@ -1,6 +1,6 @@
 #version 330 compatibility
 #include "/lib/settings.glsl"
-// The distance fog: each surface pixel drawn towards the fog's colour by how far it is from the camera, Luminel's light
+// The distance fog: each surface pixel drawn towards the fog's color by how far it is from the camera, Luminel's light
 // on it too, since the pack lit it before.
 
 /*
@@ -17,7 +17,7 @@ uniform mat4 gbufferProjectionInverse;
 in vec2 texcoord;
 
 /* RENDERTARGETS: 0 */
-layout(location = 0) out vec4 colour0;
+layout(location = 0) out vec4 color0;
 
 void main() {
     vec3 scene = texture(colortex0, texcoord).rgb;
@@ -26,7 +26,7 @@ void main() {
         vec4 view = gbufferProjectionInverse * vec4(vec3(texcoord, depth) * 2.0 - 1.0, 1.0);
         float far = length(view.xyz / view.w);
         float fog = 1.0 - exp(-max(far - FOG_START, 0.0) / FOG_LENGTH);
-        scene = mix(scene, FOG_COLOUR, fog);
+        scene = mix(scene, FOG_COLOR, fog);
     }
-    colour0 = vec4(scene, 1.0);
+    color0 = vec4(scene, 1.0);
 }

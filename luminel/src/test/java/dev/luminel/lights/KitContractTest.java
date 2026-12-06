@@ -133,9 +133,9 @@ class KitContractTest {
         LightGroup anywhere = compared(owner.group());
         LightGroup inOther = compared(owner.group(new Object()));
         SegmentLight run = SegmentLight.between(0, 0, 0, 4, 0, 0);
-        inFirst.set(List.of(run.colours(0xFF0000, 0x0000FF), light(1)));
+        inFirst.set(List.of(run.colors(0xFF0000, 0x0000FF), light(1)));
         handles.add(inFirst.add(light(2)));
-        anywhere.set(List.of(run.colours(0x00FF00, 0xFFFF00)));
+        anywhere.set(List.of(run.colors(0x00FF00, 0xFFFF00)));
         inOther.set(lights(10, 2));
         handles.add(inOther.add(light(12)));
         frameAndCompare("placed in the first level");

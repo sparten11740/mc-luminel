@@ -1,4 +1,4 @@
-// Luminel's lighting maths, the same on every Minecraft version, in view space and blocks, reading no uniform or
+// Luminel's lighting math, the same on every Minecraft version, in view space and blocks, reading no uniform or
 // sampler of its own: each version's light shader imports it and keeps only its uniform blocks and depth reads. The
 // parts between the <shared with luminel.glsl> markers are copied into the shader-pack include by tools/include.mjs,
 // so a pack's lights keep the falloff, nearest point, facing and cone they have here.
@@ -6,9 +6,9 @@
 // A light is four vec4s in every version's uniform block:
 //   [0] xyz one end of its stretch; w its reach in blocks from the stretch's nearest point;
 //   [1] xyz the other end (the first again for a point or spot light); w the cosine of a spot light's inner
-//       half-angle, else LUMINEL_OPEN_CONE, but for a segment whose colour runs from one end to the other its other
-//       end's colour (luminelColourAlong);
-//   [2] rgb colour (such a segment's brighter end's) times intensity and fade; w the game's light where it hangs,
+//       half-angle, else LUMINEL_OPEN_CONE, but for a segment whose color runs from one end to the other its other
+//       end's color (luminelColorAlong);
+//   [2] rgb color (such a segment's brighter end's) times intensity and fade; w the game's light where it hangs,
 //       block light * LUMINEL_LIGHT_LEVELS + sky light, plus LUMINEL_ABOARD_SHIP aboard a Sable ship, plus
 //       LUMINEL_STANDS_IN for each step it stands in;
 //   [3] xyz its unit facing (a spot light's aim), zero facing every way; w the cosine of a spot light's outer
@@ -22,7 +22,7 @@
 // <shared with luminel.glsl>
 // How tightly light gathers about its source within its reach, against the distance squared as a share of the reach
 // squared: 0 leaves only the smooth window; 16 leaves 11% of the strength halfway to the reach, so a wall takes its
-// nearest light's colour rather than every light's in reach alike.
+// nearest light's color rather than every light's in reach alike.
 const float LUMINEL_DISTANCE_FALLOFF = 16.0;
 // How far behind a facing light a surface fades out, in blocks: the wall a strip lies on is lit, the room behind not.
 const float LUMINEL_BEHIND_FADE = 0.5;
@@ -42,7 +42,7 @@ const int LUMINEL_QUAD_VERTICES = 6;
 // Each vertex's corner of the light's rectangle, from (0, 0) to (1, 1).
 const vec2 LUMINEL_QUAD_CORNERS[LUMINEL_QUAD_VERTICES] = vec2[](vec2(0.0, 0.0), vec2(1.0, 0.0), vec2(1.0, 1.0),
     vec2(0.0, 0.0), vec2(1.0, 1.0), vec2(0.0, 1.0));
-// The quad's depth in normalised device coordinates, inside the clip range whether depth starts at -1 or 0; it is
+// The quad's depth in normalized device coordinates, inside the clip range whether depth starts at -1 or 0; it is
 // neither tested nor written.
 const float LUMINEL_QUAD_DEPTH = 0.5;
 // Where the quad of a frame split by distance's near pixels lies from 1.21.11 (SPLIT_NEAR), in the same coordinates:
@@ -57,11 +57,11 @@ vec3 luminelViewPosition(vec2 screenUv, float depth, mat4 inverseProjection, boo
     return view.xyz / view.w;
 }
 
-// The shorter of the steps to a pixel's neighbours either side, so a normal at an edge between near and far surfaces
+// The shorter of the steps to a pixel's neighbors either side, so a normal at an edge between near and far surfaces
 // is the surface's own.
-vec3 luminelShorterStep(vec3 centre, vec3 before, vec3 after) {
-    vec3 forward = after - centre;
-    vec3 backward = centre - before;
+vec3 luminelShorterStep(vec3 center, vec3 before, vec3 after) {
+    vec3 forward = after - center;
+    vec3 backward = center - before;
     return dot(forward, forward) < dot(backward, backward) ? forward : backward;
 }
 
@@ -77,15 +77,15 @@ vec2 luminelPlaneMisses(float depth, vec4 depths) {
     return abs(vec2(depths.y - depths.x - (depth - depths.y), depths.w - depths.z - (depths.z - depth)));
 }
 
-// The step to a pixel's neighbour on the side whose next two depths run straight on to the pixel's own within bound
+// The step to a pixel's neighbor on the side whose next two depths run straight on to the pixel's own within bound
 // (misses, luminelPlaneMisses), as a plane's depth runs across the screen, so a pixel by a crease takes its own face's;
 // where both sides or neither do, the shorter step.
-vec3 luminelPlaneStep(vec3 centre, vec3 before, vec3 after, vec2 misses, float bound) {
+vec3 luminelPlaneStep(vec3 center, vec3 before, vec3 after, vec2 misses, float bound) {
     bvec2 runs = lessThanEqual(misses, vec2(bound));
     if (runs.x == runs.y) {
-        return luminelShorterStep(centre, before, after);
+        return luminelShorterStep(center, before, after);
     }
-    return runs.x ? centre - before : after - centre;
+    return runs.x ? center - before : after - center;
 }
 
 // Whether a pixel lies on a crease along a row: the depths on each side run straight on to its own within bound, but
@@ -95,9 +95,9 @@ bool luminelOnCrease(float depth, vec4 depths, vec2 misses, float bound) {
 }
 
 // A surface's unit view-space normal, turned to the camera, from a pixel's position and its steps across and up.
-vec3 luminelNormal(vec3 centre, vec3 across, vec3 up) {
+vec3 luminelNormal(vec3 center, vec3 across, vec3 up) {
     vec3 normal = normalize(cross(across, up));
-    return dot(normal, centre) > 0.0 ? -normal : normal;
+    return dot(normal, center) > 0.0 ? -normal : normal;
 }
 
 // How far one step of a 24-bit depth tilts a surface's rebuilt normal at most, in radians, for a block of distance and
@@ -196,11 +196,11 @@ float luminelStretchLambert(vec3 normal, vec3 toStart, vec3 along, float lengthS
     return higher > 0.0 ? sqrt(min(squared, 1.0)) : 0.0;
 }
 
-// The colour one light adds to a surface at a position with that normal, from the light's four vec4s, all in one space
+// The color one light adds to a surface at a position with that normal, from the light's four vec4s, all in one space
 // (view space in Luminel's renderer, world axes relative to the camera in a pack): its falloff from its stretch's
 // nearest point, times how squarely the surface faces the stretch and how much its facing lets through.
 // distanceSquared is given the squared distance to that nearest point, so it is found once a light.
-vec3 luminelShadeMeasured(vec3 position, vec3 normal, vec4 first, vec4 second, vec4 colour, vec4 facing,
+vec3 luminelShadeMeasured(vec3 position, vec3 normal, vec4 first, vec4 second, vec4 color, vec4 facing,
     out float distanceSquared) {
     vec3 toStart = first.xyz - position;
     vec3 along = second.xyz - first.xyz;
@@ -210,14 +210,14 @@ vec3 luminelShadeMeasured(vec3 position, vec3 normal, vec4 first, vec4 second, v
     float liftShare = clamp(1.0 + dot(normal, toLight) / LUMINEL_LIFT_BEHIND, 0.0, 1.0);
     vec3 lift = normal * (LUMINEL_FACING_LIFT * max(dot(normal, facing.xyz), 0.0) * liftShare);
     float lambert = luminelStretchLambert(normal, toStart + lift, along, lengthSquared);
-    return colour.rgb
+    return color.rgb
         * (lambert * luminelFalloff(distanceSquared, first.w) * luminelFacingShare(toLight, facing.xyz));
 }
 
 // luminelShadeMeasured for a shader that needs no distance.
-vec3 luminelShade(vec3 position, vec3 normal, vec4 first, vec4 second, vec4 colour, vec4 facing) {
+vec3 luminelShade(vec3 position, vec3 normal, vec4 first, vec4 second, vec4 color, vec4 facing) {
     float distanceSquared;
-    return luminelShadeMeasured(position, normal, first, second, colour, facing, distanceSquared);
+    return luminelShadeMeasured(position, normal, first, second, color, facing, distanceSquared);
 }
 
 // How much of a light its cone lets through to a position: all within the inner cone, fading smoothly to none at the
@@ -233,29 +233,29 @@ float luminelConeShare(vec3 position, vec4 first, vec4 second, vec4 facing) {
 }
 // </shared with luminel.glsl>
 
-// The bits of a segment's second w marking its colour as running from one end to the other, which make that w 2 or
-// more as a float, past any cosine, and the bit marking the colour written as its second end's (render.LightBlocks).
-const int LUMINEL_COLOURS_RUN = 0x40000000;
+// The bits of a segment's second w marking its color as running from one end to the other, which make that w 2 or
+// more as a float, past any cosine, and the bit marking the color written as its second end's (render.LightBlocks).
+const int LUMINEL_COLORS_RUN = 0x40000000;
 const int LUMINEL_SECOND_BRIGHTER = 0x01000000;
-// The least second w of a segment whose colour runs, as a float: none of a cone's cosines reaches it.
-const float LUMINEL_COLOURS_RUN_FROM = 1.5;
+// The least second w of a segment whose color runs, as a float: none of a cone's cosines reaches it.
+const float LUMINEL_COLORS_RUN_FROM = 1.5;
 
-// A light's colour vec4 at a position, from its four vec4s' first three: for a segment whose colour runs, the colour
-// at the stretch's point nearest the position, mixed straight between its ends, the brighter written in colour and the
-// other in second.w's low bytes against that one's brightest channel; for any other, colour as it is.
-vec4 luminelColourAlong(vec3 position, vec4 first, vec4 second, vec4 colour) {
-    if (second.w < LUMINEL_COLOURS_RUN_FROM) {
-        return colour;
+// A light's color vec4 at a position, from its four vec4s' first three: for a segment whose color runs, the color
+// at the stretch's point nearest the position, mixed straight between its ends, the brighter written in color and the
+// other in second.w's low bytes against that one's brightest channel; for any other, color as it is.
+vec4 luminelColorAlong(vec3 position, vec4 first, vec4 second, vec4 color) {
+    if (second.w < LUMINEL_COLORS_RUN_FROM) {
+        return color;
     }
     int bits = floatBitsToInt(second.w);
     vec3 other = vec3(ivec3(bits >> 16, bits >> 8, bits) & 255) / 255.0
-        * max(max(colour.r, colour.g), colour.b);
+        * max(max(color.r, color.g), color.b);
     vec3 along = second.xyz - first.xyz;
     float share = luminelAlongStretch(first.xyz - position, along, dot(along, along));
     bool secondBrighter = (bits & LUMINEL_SECOND_BRIGHTER) != 0;
-    vec3 start = secondBrighter ? other : colour.rgb;
-    vec3 end = secondBrighter ? colour.rgb : other;
-    return vec4(mix(start, end, share), colour.w);
+    vec3 start = secondBrighter ? other : color.rgb;
+    vec3 end = secondBrighter ? color.rgb : other;
+    return vec4(mix(start, end, share), color.w);
 }
 
 // The clip-space position of vertex `vertex` of the lights' quad, from its two vec4s and the scene's projection: the
@@ -323,24 +323,24 @@ bool luminelReachesInCone(vec3 position, vec4 first, vec4 second, vec4 facing) {
 }
 
 // Whether a light standing in for its blocks' game light can change anything at a position: within its reach and
-// cone, whichever way it faces, as it recolours that light behind it too.
+// cone, whichever way it faces, as it recolors that light behind it too.
 bool luminelStandInReaches(vec3 position, vec4 first, vec4 second, vec4 facing) {
     vec3 toLight = luminelNearestOnStretch(position, first.xyz, second.xyz) - position;
     return dot(toLight, toLight) < first.w * first.w && luminelConeShare(position, first, second, facing) > 0.0;
 }
 
 // luminelShadeMeasured times what the light's cone lets through.
-vec3 luminelShadeInConeMeasured(vec3 position, vec3 normal, vec4 first, vec4 second, vec4 colour, vec4 facing,
+vec3 luminelShadeInConeMeasured(vec3 position, vec3 normal, vec4 first, vec4 second, vec4 color, vec4 facing,
     out float distanceSquared) {
-    return luminelShadeMeasured(position, normal, first, second, colour, facing, distanceSquared)
+    return luminelShadeMeasured(position, normal, first, second, color, facing, distanceSquared)
         * luminelConeShare(position, first, second, facing);
 }
 
-// The colour one light gives a place lit from every side, as the game lights a particle: its falloff from its
+// The color one light gives a place lit from every side, as the game lights a particle: its falloff from its
 // stretch's nearest point, times what its facing and its cone let through, with no surface to face it.
-vec3 luminelShadeAround(vec3 position, vec4 first, vec4 second, vec4 colour, vec4 facing) {
+vec3 luminelShadeAround(vec3 position, vec4 first, vec4 second, vec4 color, vec4 facing) {
     vec3 toLight = luminelNearestOnStretch(position, first.xyz, second.xyz) - position;
-    return colour.rgb * (luminelFalloff(dot(toLight, toLight), first.w) * luminelFacingShare(toLight, facing.xyz)
+    return color.rgb * (luminelFalloff(dot(toLight, toLight), first.w) * luminelFacingShare(toLight, facing.xyz)
         * luminelConeShare(position, first, second, facing));
 }
 
@@ -372,20 +372,20 @@ vec3 luminelTogether(vec3 sum, vec3 fourths) {
 
 // The game's light levels, 0 to 15, which are also the texels of its lightmap along each axis.
 const int LUMINEL_LIGHT_LEVELS = 16;
-// What a light aboard one of Sable's ships adds to its colour's w, past every lightmap texel's number.
+// What a light aboard one of Sable's ships adds to its color's w, past every lightmap texel's number.
 const int LUMINEL_ABOARD_SHIP = LUMINEL_LIGHT_LEVELS * LUMINEL_LIGHT_LEVELS;
-// The game's light on a surface, in its brightest channel, from which a light takes on some of the surface's own colour
+// The game's light on a surface, in its brightest channel, from which a light takes on some of the surface's own color
 // (luminelSurface) and from which all of it: dimmer, the 8-bit picture is too coarse to divide by and the surface is
 // unknown. Only light dimmer than any room's, as under the Darkness effect, falls below.
 const float LUMINEL_SURFACE_DIM = 0.015;
 const float LUMINEL_SURFACE_LIT = 0.03;
-// What a light is multiplied by on an unknown surface: a mid grey's share of white, about stone's.
+// What a light is multiplied by on an unknown surface: a mid gray's share of white, about stone's.
 const float LUMINEL_SURFACE_UNKNOWN = 0.4;
 // The game's light on a surface, in its brightest channel, from which the surface's hue starts to count and from which
-// fully: dimmer, the game shows too little colour, so a light takes on only how dark the surface is.
+// fully: dimmer, the game shows too little color, so a light takes on only how dark the surface is.
 const float LUMINEL_HUE_DIM = 0.2;
 const float LUMINEL_HUE_LIT = 0.35;
-// The brightest channel of a surface's own colour that counts as white, taking a light whole: white concrete's.
+// The brightest channel of a surface's own color that counts as white, taking a light whole: white concrete's.
 const float LUMINEL_SURFACE_WHITE = 0.84;
 // How bright a pixel must be on screen, in its brightest channel, before its hue starts to count and before it counts
 // fully: darker, 8-bit rounding is most of its hue.
@@ -393,81 +393,81 @@ const float LUMINEL_SURFACE_UNSEEN = 0.04;
 const float LUMINEL_SURFACE_SEEN = 0.08;
 // The least game light taken in a channel, one 8-bit step, so a channel the lightmap leaves at 0 never divides by 0.
 const float LUMINEL_SURFACE_LEAST_LIGHT = 1.0 / 255.0;
-// How much more of a light a surface shows right by its source than its own colour lets it, times the share of white
+// How much more of a light a surface shows right by its source than its own color lets it, times the share of white
 // the surface reaches (luminelOnSurface): real light climbs steeply near its source where this falloff stays flat.
 const float LUMINEL_NEAR_SOURCE_GAIN = 6.0;
 // How far from a light's stretch that gain reaches, in blocks: it falls as exp(-(distance / reach)^2), so a light
 // hung at a lamp's height gains next to nothing on the floor.
 const float LUMINEL_NEAR_SOURCE_REACH = 1.0;
-// How far a pixel's share of white may lie from its face's colour's, over it, and still grow as one of the face's
+// How far a pixel's share of white may lie from its face's color's, over it, and still grow as one of the face's
 // texels: in deviations of the face's texture, past what the game light's model and the picture's rounding leave
 // uncertain. Beyond, as an entity in the block's cell, it grows by its own.
 const float LUMINEL_FACE_SPREAD = 4.0;
 const float LUMINEL_FACE_ROUNDING = 0.1;
 
-// The game's lightmap texel for where a light hangs, from its colour's w: across the block light, up the sky light. A
+// The game's lightmap texel for where a light hangs, from its color's w: across the block light, up the sky light. A
 // surface beyond the grid of the game's light round the camera is taken to lie in that light.
-ivec2 luminelGameLightTexel(vec4 colour) {
-    int levels = int(colour.w + 0.5) % LUMINEL_ABOARD_SHIP;
+ivec2 luminelGameLightTexel(vec4 color) {
+    int levels = int(color.w + 0.5) % LUMINEL_ABOARD_SHIP;
     return ivec2(levels / LUMINEL_LIGHT_LEVELS, levels - levels / LUMINEL_LIGHT_LEVELS * LUMINEL_LIGHT_LEVELS);
 }
 
 // Whether a light lies aboard one of Sable's ships, whose blocks the game lights by their plot, not the camera's grid.
-bool luminelAboardShip(vec4 colour) {
-    return int(colour.w + 0.5) / LUMINEL_ABOARD_SHIP % 2 == 1;
+bool luminelAboardShip(vec4 color) {
+    return int(color.w + 0.5) / LUMINEL_ABOARD_SHIP % 2 == 1;
 }
 
-// What a light placed standing in for its block's own game light (Light.standingIn) adds to its colour's w, past a
+// What a light placed standing in for its block's own game light (Light.standingIn) adds to its color's w, past a
 // ship's mark: once, once more for each step of how far it has taken over its blocks' game light, and
 // LUMINEL_STAND_IN_STEPS + 1 times for each step of its fade (render.LightBlocks).
 const int LUMINEL_STANDS_IN = 2 * LUMINEL_ABOARD_SHIP;
 const int LUMINEL_STAND_IN_STEPS = 63;
 const int LUMINEL_STAND_IN_FADE_STEPS = 255;
-// How bright a light is drawn against its colour and intensity (render.LightBlocks.BRIGHTNESS), which its strength for
+// How bright a light is drawn against its color and intensity (render.LightBlocks.BRIGHTNESS), which its strength for
 // standing in is not.
 const float LUMINEL_BRIGHTNESS = 0.6;
 
-bool luminelStandsIn(vec4 colour) {
-    return colour.w > float(LUMINEL_STANDS_IN) - 0.5;
+bool luminelStandsIn(vec4 color) {
+    return color.w > float(LUMINEL_STANDS_IN) - 0.5;
 }
 
 // A standing-in light's marks past the first: its share's steps and its fade's.
-int luminelStandInMarks(vec4 colour) {
-    return max(int(colour.w + 0.5) / LUMINEL_STANDS_IN - 1, 0);
+int luminelStandInMarks(vec4 color) {
+    return max(int(color.w + 0.5) / LUMINEL_STANDS_IN - 1, 0);
 }
 
 // How far a standing-in light has taken its blocks' game light over, 0 to 1, from its marks.
-float luminelStandInTakenOver(vec4 colour) {
-    int marks = luminelStandInMarks(colour);
+float luminelStandInTakenOver(vec4 color) {
+    int marks = luminelStandInMarks(color);
     int steps = LUMINEL_STAND_IN_STEPS + 1;
     return float(marks - marks / steps * steps) / float(LUMINEL_STAND_IN_STEPS);
 }
 
-// A standing-in light's fade, 0 to 1 and at least a step, from its marks: its colour carries it, and its share too.
-float luminelStandInFade(vec4 colour) {
-    return max(float(luminelStandInMarks(colour) / (LUMINEL_STAND_IN_STEPS + 1)), 1.0)
+// A standing-in light's fade, 0 to 1 and at least a step, from its marks: its color carries it, and its share too.
+float luminelStandInFade(vec4 color) {
+    return max(float(luminelStandInMarks(color) / (LUMINEL_STAND_IN_STEPS + 1)), 1.0)
         / float(LUMINEL_STAND_IN_FADE_STEPS);
 }
 
 // How far a standing-in light stands in for its blocks' game light now: how far it has taken them over, times its fade.
-float luminelStandInShare(vec4 colour) {
-    return luminelStandInTakenOver(colour) * luminelStandInFade(colour);
+float luminelStandInShare(vec4 color) {
+    return luminelStandInTakenOver(color) * luminelStandInFade(color);
 }
 
-// A standing-in light's strength at a place, 0 to 1, colour its colour vec4 there (luminelColourAlong): its colour
-// times intensity in its brightest channel, without its fade, which its share carries, held to 1. Its colour carries
-// its fade and LUMINEL_BRIGHTNESS too, so these are taken out again. The fade is kept in 255 steps where the colour
+// A standing-in light's strength at a place, 0 to 1, color its color vec4 there (luminelColorAlong): its color
+// times intensity in its brightest channel, without its fade, which its share carries, held to 1. Its color carries
+// its fade and LUMINEL_BRIGHTNESS too, so these are taken out again. The fade is kept in 255 steps where the color
 // carries it exactly, so a light just fading in is off by a step's share of its fade (a fifth at 0.01), unseen there.
-float luminelStandInStrength(vec4 colour) {
-    return min(max(max(colour.r, colour.g), colour.b) / (luminelStandInFade(colour) * LUMINEL_BRIGHTNESS), 1.0);
+float luminelStandInStrength(vec4 color) {
+    return min(max(max(color.r, color.g), color.b) / (luminelStandInFade(color) * LUMINEL_BRIGHTNESS), 1.0);
 }
 
-// The own colour of the block a pixel's surface belongs to (luminelBlockColour): its colour on the face the pixel
-// shows, how much its texture varies round that colour (the deviation of its texels over their mean), how far the
-// colour counts against the picture, and how far it is known, whatever the picture shows; all 0 for a pixel whose block
+// The own color of the block a pixel's surface belongs to (luminelBlockColor): its color on the face the pixel
+// shows, how much its texture varies round that color (the deviation of its texels over their mean), how far the
+// color counts against the picture, and how far it is known, whatever the picture shows; all 0 for a pixel whose block
 // has none.
 struct LuminelBlock {
-    vec3 colour;
+    vec3 color;
     float contrast;
     float counts;
     float known;
@@ -476,16 +476,16 @@ struct LuminelBlock {
 // How far the rounding of the picture's 8-bit steps counts against a block's texture, in steps: at 0.15 blackstone
 // keeps its pattern where the picture holds two levels of it.
 const float LUMINEL_SURFACE_ROUNDING = 0.15;
-// How many of the picture's steps a block's colour spans where half the picture's reading counts whatever the block's
+// How many of the picture's steps a block's color spans where half the picture's reading counts whatever the block's
 // texture: so many steps round to no contour a light would show.
 const float LUMINEL_SURFACE_FINE = 64.0;
 
-// How far the picture's reading of a surface counts against its block's own colour, at the game's light on it
+// How far the picture's reading of a surface counts against its block's own color, at the game's light on it
 // (lightOn): by how much of what the picture shows the block's texture explains against the picture's rounding, and
-// wholly once the picture's steps are fine against the colour. Both are told by the colour's brightest channel as
+// wholly once the picture's steps are fine against the color. Both are told by the color's brightest channel as
 // the picture shows it, in steps.
 float luminelPictureCounts(LuminelBlock block, vec3 lightOn) {
-    vec3 shows = block.colour * lightOn * 255.0;
+    vec3 shows = block.color * lightOn * 255.0;
     float steps = max(max(shows.r, shows.g), shows.b);
     float varies = block.contrast * steps;
     float masked = varies * varies / (varies * varies + LUMINEL_SURFACE_ROUNDING * LUMINEL_SURFACE_ROUNDING);
@@ -505,7 +505,7 @@ float luminelGlows(vec3 scene, vec3 lightOn) {
     return smoothstep(LUMINEL_GLOWS_FROM, LUMINEL_GLOWS, max(max(past.r, past.g), past.b));
 }
 
-// What a surface's colour is judged by (luminelSurface): xyz the game's light on it without the lightmap's flicker
+// What a surface's color is judged by (luminelSurface): xyz the game's light on it without the lightmap's flicker
 // (steadyLight), its shading counted, w that light's brightest channel, both full where the pixel glows by its own
 // light (glows), as it was drawn.
 vec4 luminelJudgedLight(vec3 steadyLight, float shading, float glows) {
@@ -513,14 +513,14 @@ vec4 luminelJudgedLight(vec3 steadyLight, float shading, float glows) {
         max(max(steadyLight.r, steadyLight.g), steadyLight.b)), vec4(1.0), glows);
 }
 
-// What each light is multiplied by on a surface, so it takes on the surface's own colour: scene (what it showed before
+// What each light is multiplied by on a surface, so it takes on the surface's own color: scene (what it showed before
 // any light) over the game's light on it and the game's shading (luminelGameLightAt), against white
-// (LUMINEL_SURFACE_WHITE), weighed against the block's own colour as luminelPictureCounts says. A plain block in dim
-// light is its one colour, free of the contours of the picture's few dark levels; a patterned one keeps its pattern,
-// and every block the picture's detail where the light is bright. A pixel without a block's colour is a mid grey
+// (LUMINEL_SURFACE_WHITE), weighed against the block's own color as luminelPictureCounts says. A plain block in dim
+// light is its one color, free of the contours of the picture's few dark levels; a patterned one keeps its pattern,
+// and every block the picture's detail where the light is bright. A pixel without a block's color is a mid gray
 // until the game's light shows anything. Where the game's light is too dim for a hue (LUMINEL_HUE_DIM) a surface gives
-// only its brightness, the block's colour and the picture alike, so a dark room's walls keep their texture and a lamp
-// its own colour on them. A pixel glowing by its own light was drawn in full light, as the game draws such art
+// only its brightness, the block's color and the picture alike, so a dark room's walls keep their texture and a lamp
+// its own color on them. A pixel glowing by its own light was drawn in full light, as the game draws such art
 // full-bright. What it judges by, those shares and the glow, is the game's light without the lightmap's flicker
 // (steadyLight), so it holds still while that light flickers; the picture is divided by the light as it flickers, as
 // the picture holds it.
@@ -533,28 +533,28 @@ vec3 luminelSurface(vec3 scene, vec3 gameLight, vec3 steadyLight, float shading,
     float seen = hued
         * smoothstep(LUMINEL_SURFACE_UNSEEN, LUMINEL_SURFACE_SEEN, max(max(scene.r, scene.g), scene.b));
     vec3 own = scene / lightOn;
-    // The block's colour, a grey as bright while the game's light is too dim for a hue, as the picture's reading is:
-    // a lamp in a dark room keeps its own colour on a wall of any other.
-    float blockBrightest = max(max(block.colour.r, block.colour.g), block.colour.b);
-    vec3 colour = mix(vec3(LUMINEL_SURFACE_UNKNOWN * LUMINEL_SURFACE_WHITE),
-        mix(vec3(blockBrightest), block.colour, hued), block.counts);
+    // The block's color, a gray as bright while the game's light is too dim for a hue, as the picture's reading is:
+    // a lamp in a dark room keeps its own color on a wall of any other.
+    float blockBrightest = max(max(block.color.r, block.color.g), block.color.b);
+    vec3 color = mix(vec3(LUMINEL_SURFACE_UNKNOWN * LUMINEL_SURFACE_WHITE),
+        mix(vec3(blockBrightest), block.color, hued), block.counts);
     float counts = mix(smoothstep(LUMINEL_SURFACE_DIM, LUMINEL_SURFACE_LIT, light),
         luminelPictureCounts(block, judged.xyz), block.counts);
-    // Too dim for a hue, the picture says only how bright the pixel is against that colour.
+    // Too dim for a hue, the picture says only how bright the pixel is against that color.
     float against = max(max(own.r, own.g), own.b)
-        / max(max(max(colour.r, colour.g), colour.b), LUMINEL_SURFACE_LEAST_LIGHT);
-    vec3 known = colour + (mix(colour * against, own, seen) - colour) * counts;
+        / max(max(max(color.r, color.g), color.b), LUMINEL_SURFACE_LEAST_LIGHT);
+    vec3 known = color + (mix(color * against, own, seen) - color) * counts;
     return known / max(max(max(known.r, known.g), known.b), LUMINEL_SURFACE_WHITE);
 }
 
 // How a surface grows a light near its source, worked out once a surface (luminelOnSurface): x the gain right at the
 // source, LUMINEL_NEAR_SOURCE_GAIN times its share of white, 0 at white; y the most a light grows, till that share
 // shows white, and 1 wherever x is 0, as luminelOnSurface takes y at every distance there. The share is its face's
-// colour's as far as that is known and the pixel reads as one of the face's texels, so they grow alike and keep their
+// color's as far as that is known and the pixel reads as one of the face's texels, so they grow alike and keep their
 // texture; else the pixel's own.
 vec2 luminelNearSource(vec3 surface, LuminelBlock block) {
     float own = max(max(surface.r, surface.g), surface.b);
-    float faceShare = min(max(max(block.colour.r, block.colour.g), block.colour.b) / LUMINEL_SURFACE_WHITE, 1.0);
+    float faceShare = min(max(max(block.color.r, block.color.g), block.color.b) / LUMINEL_SURFACE_WHITE, 1.0);
     float apart = (own / max(faceShare, LUMINEL_SURFACE_LEAST_LIGHT) - 1.0)
         / (LUMINEL_FACE_SPREAD * block.contrast + LUMINEL_FACE_ROUNDING);
     float brightest = mix(own, faceShare, block.known * exp(-apart * apart));
@@ -563,9 +563,9 @@ vec2 luminelNearSource(vec3 surface, LuminelBlock block) {
     return vec2(gain, most);
 }
 
-// The colour one light shows on a surface: light and distanceSquared from luminelShadeMeasured, times luminelSurface's
+// The color one light shows on a surface: light and distanceSquared from luminelShadeMeasured, times luminelSurface's
 // surface, grown within about a block of its source by nearSource but the face never past what white shows, so a strip
-// lights grey concrete by it in its colour while black wool stays dark. The surface's hue is kept.
+// lights gray concrete by it in its color while black wool stays dark. The surface's hue is kept.
 vec3 luminelOnSurface(vec3 light, vec3 surface, vec2 nearSource, float distanceSquared) {
     float gain = nearSource.y;
     if (nearSource.x > 0.0) {

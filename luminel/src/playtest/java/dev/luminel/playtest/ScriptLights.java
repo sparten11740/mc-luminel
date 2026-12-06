@@ -129,7 +129,7 @@ final class ScriptLights {
         return count;
     }
 
-    /** Eases the colour and intensity of the lights between ticks, as groups do unless told not to, or not. */
+    /** Eases the color and intensity of the lights between ticks, as groups do unless told not to, or not. */
     void smooth(boolean on) {
         group().smooth(on);
         setGroups.values().forEach(setGroup -> setGroup.smooth(on));

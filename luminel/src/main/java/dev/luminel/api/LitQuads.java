@@ -3,15 +3,15 @@ package dev.luminel.api;
 import java.nio.ByteBuffer;
 
 /**
- * Coloured quads a mod draws over Luminel's light, from {@link LitFrame#beforeTranslucents},
- * {@link LitFrame#additiveBeforeTranslucents} or {@link LitFrame#afterTranslucents}: untextured, their corners' colours
+ * Colored quads a mod draws over Luminel's light, from {@link LitFrame#beforeTranslucents},
+ * {@link LitFrame#additiveBeforeTranslucents} or {@link LitFrame#afterTranslucents}: untextured, their corners' colors
  * blended across them, never shaded by Luminel's light or the game's, seen from both sides, hidden behind nearer blocks
  * and faded by the game's fog. A quad may lie exactly on a block's face: Luminel draws each corner a hair nearer along
  * its view ray, by two steps of a 24-bit depth at its distance d, 2^-23 / 0.05 d² blocks (0.05 being the game's near
  * plane, which the pull assumes; 0.0001 blocks at 5, 0.009 at 60), at most a 32nd of a block (from about 114 blocks),
  * so a quad less than that behind a surface may show through it far off (one 0.01 behind a wall did from 60 blocks). On
  * a 24-bit depth, as on Minecraft 1.21, past about 114 blocks four steps no longer fit in a 16th, so no pull both wins
- * a tie with a face and stays under a cover that thick; the 32nd favours the glow, and a quad under a carpet seen
+ * a tie with a face and stays under a cover that thick; the 32nd favors the glow, and a quad under a carpet seen
  * square-on showed 3% through it at 115 blocks and 24 to 61% at 180 (none at 15 degrees, nor on 26.3 as played). The
  * pull's two numbers are part of this class's contract, so a mod drawing its own quads where Luminel draws none may
  * pull them alike; they change only in a new version whose guide says so.
@@ -32,7 +32,7 @@ public final class LitQuads {
     }
 
     /**
-     * The next corner of a quad, four to a quad in order round it, at a place in the world, in a colour, aarrggbb,
+     * The next corner of a quad, four to a quad in order round it, at a place in the world, in a color, aarrggbb,
      * blended between corners. False once the frame holds {@link #max()} quads, and the quad is dropped; a quad takes
      * its room with its first corner, so its other three follow that one. A quad left short of four corners when the
      * call returns is not drawn, nor is any quad of a call that throws. Throws IllegalStateException off the client's
@@ -79,7 +79,7 @@ public final class LitQuads {
     /**
      * Luminel's side: the corners of these quads as added ({@code afterTranslucents} its own, the other two the same),
      * whole quads only, read-only, 16 bytes each in the machine's byte order: x, y, z from the camera as floats, then
-     * red, green, blue and alpha as bytes, the colour times its alpha, the alpha 0 for a quad that adds. A mod's test
+     * red, green, blue and alpha as bytes, the color times its alpha, the alpha 0 for a quad that adds. A mod's test
      * reads them through the test kit's {@code TestLuminel.cornersBeforeTranslucents} and
      * {@code cornersAfterTranslucents}.
      */

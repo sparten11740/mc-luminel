@@ -9,7 +9,7 @@ import java.util.Objects;
  * 0.1.0-alpha.25.
  *
  * <p>A point keys by its place and facing, a segment by its two ends either way round and its facing, a spot by its
- * place alone, as a spot turns; colour, intensity, reach, cone and standing in are the light's value, not its key. A
+ * place alone, as a spot turns; color, intensity, reach, cone and standing in are the light's value, not its key. A
  * place is read in the coordinates it is given in, a group's pose's own where it follows one, so a light that moves
  * there has a new key each time and fades out and in: key such a light yourself. Places worked out in floats in world
  * coordinates far from the origin are not exact to a 64th, and two lights within a 128th of a block key alike.

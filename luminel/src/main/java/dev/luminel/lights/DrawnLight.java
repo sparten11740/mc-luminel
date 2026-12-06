@@ -2,7 +2,7 @@ package dev.luminel.lights;
 
 /**
  * One light as a backend draws it this frame: the stretch it shines from in world coordinates, any pose applied, with
- * its colour, intensity, reach, facing, cone, fade and shadows; a backend multiplies the intensity by the fade. It is
+ * its color, intensity, reach, facing, cone, fade and shadows; a backend multiplies the intensity by the fade. It is
  * the same object every frame while placed, so a backend may key what it works out for it, such as shadows, by it, and
  * carry that over to a light that takes its place ({@link #tookOver}).
  */
@@ -24,17 +24,17 @@ public interface DrawnLight {
 
     double z2();
 
-    /** The colour, 0xRRGGBB: at the first end, for a light whose colour runs along its stretch. */
-    int colour();
+    /** The color, 0xRRGGBB: at the first end, for a light whose color runs along its stretch. */
+    int color();
 
-    /** The colour at the second end, 0xRRGGBB: the first end's unless the colour runs along the stretch. */
-    default int endColour() {
-        return colour();
+    /** The color at the second end, 0xRRGGBB: the first end's unless the color runs along the stretch. */
+    default int endColor() {
+        return color();
     }
 
-    /** Whether its colour runs from one end of its stretch to the other. */
-    default boolean coloursRun() {
-        return endColour() != colour();
+    /** Whether its color runs from one end of its stretch to the other. */
+    default boolean colorsRun() {
+        return endColor() != color();
     }
 
     /** How strong the light is, from 0 to 1, before its fade. */
@@ -140,43 +140,43 @@ public interface DrawnLight {
         return dx * dx + dy * dy + dz * dz;
     }
 
-    /** The colour's red, from 0 to 1. */
+    /** The color's red, from 0 to 1. */
     default float red() {
-        return red(colour());
+        return red(color());
     }
 
-    /** The colour's green, from 0 to 1. */
+    /** The color's green, from 0 to 1. */
     default float green() {
-        return green(colour());
+        return green(color());
     }
 
-    /** The colour's blue, from 0 to 1. */
+    /** The color's blue, from 0 to 1. */
     default float blue() {
-        return blue(colour());
+        return blue(color());
     }
 
-    /** A 0xRRGGBB colour's red, from 0 to 1. */
+    /** A 0xRRGGBB color's red, from 0 to 1. */
     static float red(int rgb) {
         return (rgb >> 16 & 0xFF) / 255F;
     }
 
-    /** A 0xRRGGBB colour's green, from 0 to 1. */
+    /** A 0xRRGGBB color's green, from 0 to 1. */
     static float green(int rgb) {
         return (rgb >> 8 & 0xFF) / 255F;
     }
 
-    /** A 0xRRGGBB colour's blue, from 0 to 1. */
+    /** A 0xRRGGBB color's blue, from 0 to 1. */
     static float blue(int rgb) {
         return (rgb & 0xFF) / 255F;
     }
 
     /**
-     * The colour at the point of its stretch {@code along} of the way from the first end to the second, 0 to 1, each
+     * The color at the point of its stretch {@code along} of the way from the first end to the second, 0 to 1, each
      * channel mixed straight between the ends', from 0 to 1: red, green and blue into {@code into}.
      */
-    default void colourAlong(double along, float[] into) {
-        int start = colour();
-        int end = endColour();
+    default void colorAlong(double along, float[] into) {
+        int start = color();
+        int end = endColor();
         float share = (float) Math.min(Math.max(along, 0), 1);
         into[0] = red(start) + (red(end) - red(start)) * share;
         into[1] = green(start) + (green(end) - green(start)) * share;

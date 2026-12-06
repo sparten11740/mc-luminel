@@ -28,7 +28,7 @@ class LuminelLampTest {
     void theLampLightsItsBlockUntilItStopsTicking() {
         LuminelLamp lamp = new LuminelLamp();
         lamp.tick(new BlockPos(4, 64, -2));
-        assertEquals(List.of(PointLight.at(4.5, 64.5, -1.5).colour(0xFFAA33).standingInFor(14)),
+        assertEquals(List.of(PointLight.at(4.5, 64.5, -1.5).color(0xFFAA33).standingInFor(14)),
             luminel.lights(mymod));
         assertEquals(1F, lamp.shown());
         luminel.tick(20);

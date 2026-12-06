@@ -10,7 +10,7 @@ import java.nio.ByteOrder;
  * Within the 32nd's distance d² is convex, so a triangle's pull between its corners is at least k d² of each place in
  * it, and over-pull is at most its farthest corner's; a quad hundreds of blocks long reaching past that distance may be
  * pulled less between. Past it, on a 24-bit depth, four steps no longer fit in a 16th, so no pull both wins a tie with
- * a face and stays under a cover that thick: the 32nd favours the glow over a thin cover seen square-on far off. The
+ * a face and stays under a cover that thick: the 32nd favors the glow over a thin cover seen square-on far off. The
  * sort back to front and the quads mods and tests read keep their places; the game's fog on a quad takes the pulled
  * one, a 32nd nearer at most.
  */
@@ -28,10 +28,10 @@ final class QuadDepthPull {
     static final double PER_DISTANCE_SQUARED = Math.scalb(1.0, -23) / NEAR;
     /** The most a corner is pulled, in blocks: a 32nd, reached at about 115 blocks, so a quad under a 16th stays. */
     static final double MOST = 1.0 / 32;
-    /** A corner's bytes as {@code LitQuads.corners} gives them: x, y and z from the camera as floats, then colour. */
+    /** A corner's bytes as {@code LitQuads.corners} gives them: x, y and z from the camera as floats, then color. */
     private static final int CORNER_BYTES = 16;
-    /** Where a corner's colour starts in its bytes, which are copied as they lie. */
-    private static final int COLOUR = 3 * Float.BYTES;
+    /** Where a corner's color starts in its bytes, which are copied as they lie. */
+    private static final int COLOR = 3 * Float.BYTES;
     private static final int QUAD_CORNERS = 4;
 
     /** The quads pulled; grown as a frame holds more. */
@@ -54,7 +54,7 @@ final class QuadDepthPull {
             float z = source.getFloat(from + at + 2 * Float.BYTES);
             float keep = (float) kept(x, y, z);
             pulled.putFloat(at, x * keep).putFloat(at + Float.BYTES, y * keep).putFloat(at + 2 * Float.BYTES, z * keep)
-                .put(at + COLOUR, source, from + at + COLOUR, CORNER_BYTES - COLOUR);
+                .put(at + COLOR, source, from + at + COLOR, CORNER_BYTES - COLOR);
         }
         return pulled.asReadOnlyBuffer().order(ByteOrder.nativeOrder()).limit(bytes);
     }

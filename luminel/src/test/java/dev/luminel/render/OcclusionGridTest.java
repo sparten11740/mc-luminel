@@ -222,7 +222,7 @@ class OcclusionGridTest {
         grid.readAllAgain();
         assertEquals(0xFFFF6464, grid.tintsOf(1, 0, 0)[1], "kept until read again");
         grid.update(this::readFirstBlocks, UNSPENT, () -> now);
-        assertEquals(0xFF6464FF, grid.tintsOf(1, 0, 0)[1], "as the level's colours give it now");
+        assertEquals(0xFF6464FF, grid.tintsOf(1, 0, 0)[1], "as the level's colors give it now");
     }
 
     @Test

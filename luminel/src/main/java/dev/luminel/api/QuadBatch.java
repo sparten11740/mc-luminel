@@ -11,8 +11,8 @@ import java.nio.ByteOrder;
 final class QuadBatch {
     /** The bytes of a corner: x, y and z as floats, then red, green, blue and alpha. */
     private static final int CORNER_BYTES = 16;
-    /** Where a corner's colour starts, after its three floats. */
-    private static final int COLOUR_AT = 3 * Float.BYTES;
+    /** Where a corner's color starts, after its three floats. */
+    private static final int COLOR_AT = 3 * Float.BYTES;
     private static final int QUAD_CORNERS = 4;
     private static final int QUAD_BYTES = QUAD_CORNERS * CORNER_BYTES;
     /** The quads the buffer has room for at first; it doubles as it fills. */
@@ -41,7 +41,7 @@ final class QuadBatch {
         this.cameraZ = cameraZ;
     }
 
-    /** Adds a corner as {@link LitQuads#corner} says, its colour premultiplied, its alpha 0 if {@code additive}. */
+    /** Adds a corner as {@link LitQuads#corner} says, its color premultiplied, its alpha 0 if {@code additive}. */
     boolean corner(double x, double y, double z, int argb, boolean additive) {
         check("in the world", x, y, z);
         return add((float) (x - cameraX), (float) (y - cameraY), (float) (z - cameraZ), argb, additive);
@@ -84,13 +84,13 @@ final class QuadBatch {
             grow();
         }
         int alpha = argb >>> 24;
-        int colour = at + COLOUR_AT;
+        int color = at + COLOR_AT;
         corners.putFloat(at, dx).putFloat(at + Float.BYTES, dy).putFloat(at + 2 * Float.BYTES, dz)
-            .put(colour, premultiplied(argb >> 16, alpha)).put(colour + 1, premultiplied(argb >> 8, alpha))
-            .put(colour + 2, premultiplied(argb, alpha)).put(colour + 3, (byte) (additive ? 0 : alpha));
+            .put(color, premultiplied(argb >> 16, alpha)).put(color + 1, premultiplied(argb >> 8, alpha))
+            .put(color + 2, premultiplied(argb, alpha)).put(color + 3, (byte) (additive ? 0 : alpha));
     }
 
-    /** A colour's channel, its low eight bits, times its alpha, rounded. */
+    /** A color's channel, its low eight bits, times its alpha, rounded. */
     private static byte premultiplied(int channel, int alpha) {
         return (byte) (((channel & OPAQUE) * alpha + OPAQUE / 2) / OPAQUE);
     }

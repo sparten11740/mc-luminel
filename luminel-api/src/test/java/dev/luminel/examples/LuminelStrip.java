@@ -19,8 +19,8 @@ final class LuminelStrip {
         strip = LuminelApi.owner("mymod").group(level).lease(20);
     }
 
-    /** One straight run: its ends, its colour at each end at full brightness, and its brightness from 0 to 1. */
-    record Run(double x1, double y1, double z1, double x2, double y2, double z2, int startColour, int endColour,
+    /** One straight run: its ends, its color at each end at full brightness, and its brightness from 0 to 1. */
+    record Run(double x1, double y1, double z1, double x2, double y2, double z2, int startColor, int endColor,
         float brightness) {
     }
 
@@ -29,7 +29,7 @@ final class LuminelStrip {
         List<Light> lights = new ArrayList<>(runs.size());
         for (Run run : runs) {
             lights.add(SegmentLight.between(run.x1(), run.y1(), run.z1(), run.x2(), run.y2(), run.z2())
-                .colours(run.startColour(), run.endColour()).intensity(run.brightness()).reach(REACH)
+                .colors(run.startColor(), run.endColor()).intensity(run.brightness()).reach(REACH)
                 .facing(nx, ny, nz));
         }
         strip.set(lights);

@@ -15,16 +15,16 @@
 // The play tests' bits keeping every normal as rebuilt from the depth, and having the pass read the depth as a 24-bit
 // buffer holds it at 3840 by 2054 pixels; the bit having the sky's light yield to the lights (depth_lights.glsl's
 // skyYielded), for the stand-in variant alone, and the play tests' bit keeping it whole there, its sky part zeroed;
-// the play tests' bit having the pass read every block's texel of the game light's grids, as before neighbours sharing
+// the play tests' bit having the pass read every block's texel of the game light's grids, as before neighbors sharing
 // a texel shared its read.
 #define LUMINEL_NORMALS_REBUILT 4
 #define LUMINEL_DEPTH_COARSE 8
 #define LUMINEL_MOON_YIELD 16
 #define LUMINEL_SKY_KEPT 32
 #define LUMINEL_EVERY_TEXEL 64
-// Bits saying a light's visibility volume this frame holds a colour a cell, and a light has a ship entry: a light's
+// Bits saying a light's visibility volume this frame holds a color a cell, and a light has a ship entry: a light's
 // entry is looked up for either only where the frame holds any (render.VisibilityVolumes.entryBits).
-#define LUMINEL_VOLUMES_COLOURED 128
+#define LUMINEL_VOLUMES_COLORED 128
 #define LUMINEL_SHIP_ENTRIES 256
 // The bit saying a stand-in frame is split by distance: its once variant draws only pixels nearer than
 // LUMINEL_SURFACE_ONCE_WITHIN, marking them, and the per-light variant the rest (depth_lights.glsl).
@@ -94,10 +94,10 @@ bool luminelMarkedParticle(vec4 seen) {
     return (Frame[1].z & LUMINEL_SCENE_MARKED) != 0 && abs(seen.a - LUMINEL_PARTICLE_MARK) < 0.5 / 255.0;
 }
 
-// A light's colour vec4 at a view-space position: at the nearest point of a segment whose colour runs, else as written
-// (luminelColourAlong).
-vec4 colourAt(int light, vec3 position) {
-    return luminelColourAlong(position, Lights[light * 4], Lights[light * 4 + 1], Lights[light * 4 + 2]);
+// A light's color vec4 at a view-space position: at the nearest point of a segment whose color runs, else as written
+// (luminelColorAlong).
+vec4 colorAt(int light, vec3 position) {
+    return luminelColorAlong(position, Lights[light * 4], Lights[light * 4 + 1], Lights[light * 4 + 2]);
 }
 
 // The frame's rows for the depth bins (render.DepthBins): their scale, then each bin's set of lights, then the set of
@@ -234,7 +234,7 @@ LuminelLightWords luminelLightsAt(vec3 position) {
 
 // How much of each channel of a light the blocks let reach a place, lit what the light gives it there: all without
 // shadows, or where the mask (mayBeShadowed, luminelMayBeShadowed) says the light is seen whole; a light past the
-// mask's may be shadowed. Glass on the way lets through its own colour.
+// mask's may be shadowed. Glass on the way lets through its own color.
 vec3 seenPastBlocks(int light, LuminelVolumePlace at, int mayBeShadowed, vec3 lit) {
     if (Frame[1].y == 0 || light < LUMINEL_MASK_LIGHTS && ((mayBeShadowed >> light) & 1) == 0) {
         return vec3(1.0);
@@ -249,11 +249,11 @@ vec3 seenPastBlocks(int light, LuminelVolumePlace at, int mayBeShadowed, vec3 li
 }
 
 // A standing-in light's hue at a place, full in its brightest channel: its own, turned by any glass on the way, so
-// the game light its blocks give past that glass, which passes it untinted, is recoloured as the light shows there;
+// the game light its blocks give past that glass, which passes it untinted, is recolored as the light shows there;
 // seen what of white the light's volume lets reach the place (seenPastBlocks).
 vec3 hueAt(int light, vec3 hue, vec3 seen) {
-    if ((Frame[1].z & LUMINEL_VOLUMES_COLOURED) == 0
-        || (Shadows[light * SHADOW_ROWS + 2].x & LUMINEL_VOLUME_COLOURED) == 0) {
+    if ((Frame[1].z & LUMINEL_VOLUMES_COLORED) == 0
+        || (Shadows[light * SHADOW_ROWS + 2].x & LUMINEL_VOLUME_COLORED) == 0) {
         return hue;
     }
     vec3 turned = hue * seen;
@@ -261,10 +261,10 @@ vec3 hueAt(int light, vec3 hue, vec3 seen) {
     return brightest > LUMINEL_FAINTEST ? turned / brightest : hue;
 }
 
-// One light's colour reaching a view-space position with no surface to face it, a particle's or the eye, dimmed by
+// One light's color reaching a view-space position with no surface to face it, a particle's or the eye, dimmed by
 // its shadows.
-vec3 shadeAroundPastBlocks(int light, vec3 view, LuminelVolumePlace at, int mayBeShadowed, vec4 colour) {
-    vec3 lit = luminelShadeAround(view, Lights[light * 4], Lights[light * 4 + 1], colour, Lights[light * 4 + 3]);
+vec3 shadeAroundPastBlocks(int light, vec3 view, LuminelVolumePlace at, int mayBeShadowed, vec4 color) {
+    vec3 lit = luminelShadeAround(view, Lights[light * 4], Lights[light * 4 + 1], color, Lights[light * 4 + 3]);
     if (max(max(lit.r, lit.g), lit.b) > 0.0) {
         lit *= seenPastBlocks(light, at, mayBeShadowed, lit);
     }

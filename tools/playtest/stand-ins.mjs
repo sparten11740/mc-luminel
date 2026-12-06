@@ -1,8 +1,8 @@
-// The checks of lights standing in for their blocks' game light: in their own colour, warm white, fading, facing away
+// The checks of lights standing in for their blocks' game light: in their own color, warm white, fading, facing away
 // from a wall, dim along a wall they graze, in a dim room, right by stone, over a glowing block's own faces, across the
 // joints of a strip's own thin blocks and where they meet the pad seen at a slant, beside text the game draws
 // full-bright, the hue of the nearest light's blocks where their game light is left, a hall's floor out to where that
-// light ends, a strip whose colour runs from one end to the other, on the pad and on a wall, a strip read every tick
+// light ends, a strip whose color runs from one end to the other, on the pad and on a wall, a strip read every tick
 // once the camera is back from a jump, and one passed between groups by key or place and switched dark with its blocks,
 // or taken over by another group as a block is placed beside it, a run lengthened over a block placed in the same tick
 // or shortened off one put out; the sky path drawing a moonlit frame with no light standing in as the stand-in shader
@@ -23,43 +23,43 @@ import { expect, RUN } from "./run.mjs";
 // The strip lying on the pad: its half length and height over the pad, in blocks, and its light blue.
 const STAND_IN_HALF = 2;
 const STAND_IN_OVER = 0.04;
-const STAND_IN_COLOUR = "60c8ff";
+const STAND_IN_COLOR = "60c8ff";
 // Standing in, the least blueness (blue over the mean of red and green) beside it and the least its red falls, 0-255.
 const STAND_IN_BLUE = 50;
 const STAND_IN_RED_LESS = 30;
-// The colours it then takes, which must work nothing out again, and how long the light without its blocks may take.
-const STAND_IN_COLOURS = ["ff3030", "30ff30", "ffb030", "ff40ff", STAND_IN_COLOUR];
+// The colors it then takes, which must work nothing out again, and how long the light without its blocks may take.
+const STAND_IN_COLORS = ["ff3030", "30ff30", "ffb030", "ff40ff", STAND_IN_COLOR];
 const STAND_IN_SETTLE = "80t";
 // Warm white, about the game's own block light on white.
 const WARM_WHITE = "ffe2b0";
 // A pink strip facing away from the white wall, as far before it as a facing light fades out behind itself, in blocks.
-const BEHIND_COLOUR = "ff3aa0";
+const BEHIND_COLOR = "ff3aa0";
 const BEHIND_OFF = 0.5;
 // The rows of spots on the wall behind it: their heights over the pad, half length, spacing and radius, in blocks.
 const BEHIND_ROWS = [0.6, 1.2, 1.8, 2.4];
 const BEHIND_HALF = 1.5;
 const BEHIND_STEP = 0.25;
 const BEHIND_SPOT = 0.05;
-// The most a channel may step between neighbours, 0-255, and the least red and blue over green, of the brightest.
+// The most a channel may step between neighbors, 0-255, and the least red and blue over green, of the brightest.
 const BEHIND_SMOOTH = 8;
 const BEHIND_PINK = 0.3;
 // The askew camera, west and north of the wall's middle, in blocks.
 const BEHIND_ASKEW = [1.5, 3.5];
 // A cyan strip along the edge of the room's south wall, laid white, and a plank ceiling so high over the floor, a
-// sixteenth of a block from both, as a corner strip lies, facing down and out of the edge: its colour, at full
+// sixteenth of a block from both, as a corner strip lies, facing down and out of the edge: its color, at full
 // strength, its cells' light level and reach, and the intensity it is dimmed to, as a strip whose pieces are mostly
 // dark.
-const GRAZE_COLOUR = "37ffed";
+const GRAZE_COLOR = "37ffed";
 const GRAZE_LEVEL = 9;
 const GRAZE_DIM = 0.2;
 const GRAZE_CEILING = 3;
 const GRAZE_OFF = 1 / 16;
 // How far under its line the wall is read, in blocks; how far its red over green, each above its reading in the
-// dark, may lie from the colour's own; and the least share of the game light's brightest channel it keeps at full.
+// dark, may lie from the color's own; and the least share of the game light's brightest channel it keeps at full.
 const GRAZE_UNDER = [0.6, 1.3, 2];
 const GRAZE_HUE = 0.08;
 const GRAZE_KEPT = 0.9;
-// Dimmed to this share of its strength, by colour and then by intensity, the light-blue strip on the pad must lift
+// Dimmed to this share of its strength, by color and then by intensity, the light-blue strip on the pad must lift
 // each spot, read so far south of it in blocks, over the pad without its blocks by that share of what it lifts it at
 // full strength, within this.
 const DIM_SHARE = 0.5;
@@ -70,7 +70,7 @@ const DIM_WITHIN = 0.15;
 const OWN_FACE_OVER = 1 / 32;
 const CARPET_TOP = 1 / 16;
 // The joints: runs of white carpets (C) with light blocks (L) among them giving their game light, laid along z so many
-// blocks east of the pad's centre from so far north of it, each run's pieces from and to its cells' borders, lying
+// blocks east of the pad's center from so far north of it, each run's pieces from and to its cells' borders, lying
 // inside the carpets as above; the camera so high over each scene; the spots at a joint or a run's end so far in from
 // the border, inside the 64th where a light's nearest point lies outside their block, and their radius, a pixel or
 // two; the pad read a block east of each run.
@@ -91,13 +91,13 @@ const JOINT_DIAGONAL = {
   own: { by: [0.8, 1.2], corner: [0.6, 1.9] }, beside: { empty: [1.75, 1.75], passed: [0.3, 2.5] },
 };
 // A strip's edge seen at a slant, as a consumer's camera sees it: runs of thin blocks from north to south so many
-// blocks east of the pad's centre, a light standing in along each a 32nd over the pad: white carpets after a light
+// blocks east of the pad's center, a light standing in along each a 32nd over the pad: white carpets after a light
 // block; lanterns, which give off light, drawn by a pack of the checks' own as a consumer's strip, a red bar a 16th
 // thick and an eighth wide along the middle of each block (its name, description and model); and a full-bright red
 // bar as thin over light blocks, a block display (its block, size and tag). The cameras so far west of a run's middle,
 // up and south of the southern border of its cell numbered EDGE_LOOK, looking at the pad there, in blocks, the run
 // going on south past them, so its end, where a strip's side and end meet the pad, lies behind them; the part of the
-// frame read, in fractions; the light's colour and reach.
+// frame read, in fractions; the light's color and reach.
 const EDGE_RUNS = [
   { name: "carpets", east: -6, cells: "LCCCCCCCCCCCC" },
   { name: "strip", east: 0, cells: "SSSSSSSSSSSSS" },
@@ -113,10 +113,10 @@ const EDGE_BLOCKS = { ...JOINT_BLOCKS, S: EDGE_STRIP.block };
 const EDGE_CAMERAS = [[1.5, 1.8, 3], [1.5, 1.8, 4.5], [1.5, 2.2, 6], [1.2, 1.6, 3.5], [1.8, 1.8, 3.5], [1, 1.4, 2.5],
   [2, 2.4, 5], [1.3, 2, 4]];
 const EDGE_CROP = "0.45,0.2,0.8,0.7";
-const EDGE_COLOUR = "ff3030";
+const EDGE_COLOR = "ff3030";
 const EDGE_REACH = 4;
 const EDGE_BAR = { block: "red_concrete", west: 7 / 16, wide: 1 / 8, thick: 1 / 16, tag: "luminel_edge" };
-// The ways across a pixel its neighbours are read: along the row, the column and both diagonals.
+// The ways across a pixel its neighbors are read: along the row, the column and both diagonals.
 const EDGE_ACROSS = [[1, 0], [0, 1], [1, 1], [1, -1]];
 // The noise of a pixel's reading beyond the two shots' spread: a step of the picture's rounding.
 const EDGE_ROUNDING = 1;
@@ -148,7 +148,7 @@ const STONE_OFF = 0.06;
 const STONE_CAMERA_HIGH = 4;
 const STONE_REDDER = 1.2;
 const STONE_GREEN_KEPT = 0.8;
-// The own-glow check's blocks, east of the centre and up (the sea lantern over the glowstone's top), their lights'
+// The own-glow check's blocks, east of the center and up (the sea lantern over the glowstone's top), their lights'
 // reach, how far past each outer face the pad is read, in blocks, and how much bluer it must turn.
 const OWN_GLOW_BLOCKS = [["glowstone", -1, 0], ["sea_lantern", 1, 2]];
 const OWN_GLOW_REACH = 15;
@@ -198,7 +198,7 @@ const SIGN_GREEN_LESS = 20;
 // north of it whose glowing text faces south, and the pad beside, all mirrored about the pad's middle; a red strip
 // standing in for the first row's blocks alone, at a reach short of the second row, so the second row is what the
 // first shows without the light, in the same frames under the same flicker of the game's block light. The rows'
-// cells west of the middle (their first and last column), the row south of the centre, the squares' rows south of
+// cells west of the middle (their first and last column), the row south of the center, the squares' rows south of
 // the cells, the sign's column and its row from the cells', the pad's spot east of the first row's last column, the
 // squares' share of a block and height, how far round each spot is read, and the camera south of and over the
 // middle. Each spot is read a frame a tick for so many ticks, as the light is placed once and as its group sets it
@@ -229,16 +229,16 @@ const STILL_ROUNDING = 1;
 const STILL_FLICKER_SHOWN = 2;
 const STILL_READS = 5;
 
-// The light-blue strip on the pad standing in with its colour running from end to end: red to blue, then light blue
+// The light-blue strip on the pad standing in with its color running from end to end: red to blue, then light blue
 // to this share of it, a chase's tail; the spots beside it, at its first end, its middle and just past its second end
-// (each a hundredth east, as Blockpilot takes a whole coordinate for a block's centre), so many blocks south of it.
+// (each a hundredth east, as Blockpilot takes a whole coordinate for a block's center), so many blocks south of it.
 const GRADIENT_RED = "ff3030";
 const GRADIENT_BLUE = "3030ff";
 const GRADIENT_TAIL = 0.25;
 const GRADIENT_SOUTH = [1, 3];
 // The least the ends' spots lie apart in their lead (red less blue), 0-255, the moonlight casting all of them blue;
 // and how far the middle's lead may lie from the ends' mean, as a share of that. Each end of the tail must read within
-// this, in every channel, of a strip of that end's one colour standing in.
+// this, in every channel, of a strip of that end's one color standing in.
 const GRADIENT_APART = 60;
 const GRADIENT_MIDDLE = 0.15;
 const GRADIENT_AS_ONE = STILL;
@@ -247,7 +247,7 @@ const GRADIENT_AS_ONE = STILL;
 // of each end's block so high over the pad, low, where the piece's own light is most of what it adds, and high, where
 // most is its blocks' game light given back in its hue, so far round, at full intensity and dimmed, out under the moon
 // and then in a box of white concrete shutting it out, which reaches so far west of the wall, north and south of the
-// pad's centre and up from the pad, in blocks.
+// pad's center and up from the pad, in blocks.
 const WALL_GRADIENT_RED = "ff3040";
 const WALL_GRADIENT_BLUE = "4070ff";
 const WALL_GRADIENT_CELLS = 4;
@@ -257,7 +257,7 @@ const WALL_GRADIENT_SPOT = 0.1;
 const WALL_GRADIENT_INTENSITIES = [1, 0.5];
 const WALL_GRADIENT_BOX = [7, 5, 3];
 // How far the light the piece adds beside each end shut in from the moon, the wall less the wall without it and its
-// blocks, may lie from the nearest point's mix in its other colour over its own (blue over red by the red end, red
+// blocks, may lie from the nearest point's mix in its other color over its own (blue over red by the red end, red
 // over blue by the blue end). Judged on the wall's whole reading, the moonlit wall's own blue fails it (0.77 by the
 // red end). Under the moon, whose light yields to the piece's, the wall reads as shut in plus no more of the moon's
 // light than the wall without the piece shows, to within a reading's flicker, channel by channel.
@@ -271,7 +271,7 @@ const WALL_GRADIENT_MOON_KEPT = 0.4;
 // before it (luminel:skypath standin), read pixel by pixel, the middle of the frame cut to half its width so the
 // screenshot keeps the frame's own pixels, so many times by each in turn, at full and at half the resolution: on the
 // pad from over it, a red and a blue point, a green strip lying on it facing up and a white spot aimed down, round a
-// pillar of white concrete so high that shadows them; then on the wall the wall gradient's run, its colour running red
+// pillar of white concrete so high that shadows them; then on the wall the wall gradient's run, its color running red
 // to blue, without its light blocks, whose game light would flicker. No pixel holding still in each shader's frames
 // may differ from one shader to the other, at least so many of the pixels must hold still, and the lights must move at
 // least so many.
@@ -293,9 +293,9 @@ const GATE_STEP = STILL;
 // How far the camera walks inside while the window takes in the sky outside, its spot inside on screen, in blocks.
 const GATE_FLIP_WALK = 10;
 
-// The provenance check: a stone wall this far north of the pad's centre, its half length and height, in blocks; two
+// The provenance check: a stone wall this far north of the pad's center, its half length and height, in blocks; two
 // runs of strip standing in for light blocks of STRIP_BLOCK_LIGHT, red and cyan, each this long; how far west and east
-// of the centre the wall's back is read, the camera's distance north of the wall, and how high both are; the least
+// of the center the wall's back is read, the camera's distance north of the wall, and how high both are; the least
 // each end of the back leads by its nearer run's hue (its red less the mean of its green and blue, or that the other
 // way), past a reading's flicker; and the least the face in cyan's room leads by cyan, there far the nearer, 0-255.
 const SOURCE_WALL_NORTH = 2;
@@ -318,7 +318,7 @@ const HALL_AWAY = [-32, 24];
 const HALL_WIDE = 16;
 const HALL_DEEP = 16;
 const HALL_HIGH = 5;
-const HALL_COLOUR = "40e0ff";
+const HALL_COLOR = "40e0ff";
 // The floor along its middle line, read every half block from a block off the lit wall to one off the far wall, from a
 // camera this far under the ceiling looking straight down at the line's middle, with a field of view wide enough to
 // see the whole line, in degrees.
@@ -337,12 +337,12 @@ const HALL_BAND = 2;
 const HALL_PAST = 13;
 
 // The jump check: the red strip on the pad standing in for its blocks, the camera taken away and back, as by a
-// teleport. The spots read past the run's east end and beside it; the jumps, so far up and south of the pad's centre
+// teleport. The spots read past the run's east end and beside it; the jumps, so far up and south of the pad's center
 // looking back at it from beyond the grids round the camera, its blocks out of their window, so far east, past the
 // view distance, the chunks round the pad gone from the client meanwhile, and so far straight up, past the view
 // distance too, the chunks kept, so the pad is drawn from the first frame back while the strip fades in; how long the
 // camera is away and how many ticks are read once it is back, in ticks.
-const JUMP_COLOUR = "ff3030";
+const JUMP_COLOR = "ff3030";
 const JUMP_PAST_END = 1.5;
 const JUMP_UP = [87, 50];
 const JUMP_EAST = 300;
@@ -359,12 +359,12 @@ const SECTIONS_IN_WINDOW = 512;
 const JUMP_BAND_TICKS = 20;
 // The hand-over: a white strip standing in for a row of light blocks dimmer than its reach, hung so high over the pad
 // along their middles, so brighter past its east end than their light alone, in a box shut from the sky so far round
-// the pad's centre and so high, the camera in it; a mod's
+// the pad's center and so high, the camera in it; a mod's
 // white glow added there as strong as the strip is not shown (luminel:glow's light=), lying a 50th over the pad and
 // matched by luma to the strip settled from its own strength; the strip placed again so many times, the spot read
 // every frame drawn for so long each (flicker), its last frames the strip settled; how far under the lower of the two
 // ends a frame may read, in luma, a few as the game's block light flickers.
-const HANDOVER_COLOUR = "ffffff";
+const HANDOVER_COLOR = "ffffff";
 const HANDOVER_BLOCK_LIGHT = 6;
 const HANDOVER_HEIGHT = 1;
 const HANDOVER_BOX_HALF = PAD_HALF + 1;
@@ -379,7 +379,7 @@ const DEFAULT_GLOW_STRENGTH = 0.35;
 // A lamp switched back on: the jump check's strip in white and its blocks, both taken away, then the strip placed again
 // so many ticks before its blocks reach the client, each round held dark so long first, the spots read every frame for
 // so long after.
-const RELIT_COLOUR = "ffffff";
+const RELIT_COLOR = "ffffff";
 const RELIT_LEADS = [1, 2, 3];
 const RELIT_DARK = "80t";
 const RELIT_READ = "30t";
@@ -390,12 +390,12 @@ const RELIT_WATCHED_BEFORE = 2;
 // many times, the spots read every frame for so long after.
 const REPLACED_ROUNDS = 4;
 const REPLACED_READ = "20t";
-// Then replaced by one of another colour and back, at most so many times until a frame is seen part-way, over so many
+// Then replaced by one of another color and back, at most so many times until a frame is seen part-way, over so many
 // ticks as a round's start spreads, each watched for so long: the keyframe, the tick eased over and a frame after.
-const REPLACED_OTHER_COLOUR = "3030ff";
-const RECOLOURED_ROUNDS = 6;
-const RECOLOURED_SPREAD = 3;
-const RECOLOURED_WATCH = "5t";
+const REPLACED_OTHER_COLOR = "3030ff";
+const RECOLORED_ROUNDS = 6;
+const RECOLORED_SPREAD = 3;
+const RECOLORED_WATCH = "5t";
 // A light passed on by key: the jump check's strip standing in for its blocks, passed in a tick between the script's
 // two groups given their lights at once (luminel:groups), both sharing keys, the second holding a strip of its own over
 // light blocks so far north of it whose name sorts after, so passed by index it takes that one's place in its list;
@@ -413,7 +413,7 @@ const DARK_READ_TICKS = 20;
 const DARK_SLACK_TICKS = 1;
 // The first frames of each round the report shows.
 const DARK_WATCHED = 8;
-// The switch-dark and take-over steps lay the piece across the section border along x nearest the pad's centre, a
+// The switch-dark and take-over steps lay the piece across the section border along x nearest the pad's center, a
 // section's edge in blocks, its first two cells west of the border; the spots beside it read half a block either side
 // of the border, as a seam would show there.
 const SECTION = 16;
@@ -435,7 +435,7 @@ const TAKE_WAYS = [
 // east end and the strip lengthened over it, as a mod placing a strip beside a run lengthens the run's light: given
 // again by key in the other group, in its own group, or moved by its handle; by key, the strip so lengthened shortened
 // off that block put out in the same call; lengthened over two blocks placed at once; and lengthened over a block
-// placed across the section border along x nearest the pad's centre, the strip's west of it. So many rounds of each,
+// placed across the section border along x nearest the pad's center, the strip's west of it. So many rounds of each,
 // the spot so far past the longer strip's end, in blocks, read every frame for so many ticks: no frame may pass the
 // higher of the strip settled before and after by more than STILL in luma, nor fall under the lower by more.
 const LENGTHENED_PAST = 0.5;
@@ -447,8 +447,8 @@ const LENGTHENED_WAYS = [
   { name: "by two blocks, by key", op: "add", from: "a", to: "b", added: 2 },
   { name: "across a section border, by key", op: "add", from: "a", to: "b", border: true },
 ];
-// The walk in: a run of light blocks along x through the pad's centre, so many pieces of strip so long standing in for
-// them, the floor beside it white for so far each side of the centre and so far north and south; the camera walking
+// The walk in: a run of light blocks along x through the pad's center, so many pieces of strip so long standing in for
+// them, the floor beside it white for so far each side of the center and so far north and south; the camera walking
 // toward the run's east end from so far past it, outside the grids' window, to so far past it, so high, so far a tick,
 // looking at the run's middle; and how near the camera a spot must lie for the grids round it to count wholly
 // (luminelGameLightNear), all in blocks. The run is long enough that its last section comes into the window, 64 to
@@ -465,8 +465,8 @@ const WALK_NEAR = 40;
 const TICKS_A_SECOND = 20;
 
 /** The cells of the strip lying on the pad, as a fill takes them, its first end and both ends as luminel:light does. */
-function standInStrip(centre) {
-  const [x, y, z] = centre.map(Math.floor);
+function standInStrip(center) {
+  const [x, y, z] = center.map(Math.floor);
   return {
     cells: `${x - STAND_IN_HALF} ${y} ${z} ${x + STAND_IN_HALF} ${y} ${z}`,
     first: [x - STAND_IN_HALF, y + STAND_IN_OVER, z + 0.5],
@@ -476,14 +476,14 @@ function standInStrip(centre) {
 }
 
 function checkStandIn(node, start) {
-  const centre = layPad(node, start);
-  const { cells, ends } = standInStrip(centre);
-  const spots = { beside: onPad(centre, 0, 1) };
+  const center = layPad(node, start);
+  const { cells, ends } = standInStrip(center);
+  const spots = { beside: onPad(center, 0, 1) };
   const blueness = (reading) => Math.round(tint(reading.beside, "b"));
   try {
     fillBlocks(node, cells, `light[level=${STRIP_BLOCK_LIGHT}]`);
     const alone = readSteady(node, `wait ${STAND_IN_SETTLE}`, spots);
-    const over = readSteady(node, `luminel:light add strip ${ends} colour=${STAND_IN_COLOUR} `
+    const over = readSteady(node, `luminel:light add strip ${ends} color=${STAND_IN_COLOR} `
       + `reach=${STRIP_BLOCK_LIGHT} facing=0,1,0; wait ${STAND_IN_SETTLE}`, spots);
     const standing = readSteady(node, `luminel:light move strip ${ends} standin=on; wait ${STAND_IN_SETTLE}`, spots);
     photograph(node, "stand-in");
@@ -497,12 +497,12 @@ function checkStandIn(node, start) {
       + `${blueness(standing)} standing in; red ${Math.round(alone.beside.r)}, ${Math.round(over.beside.r)}, `
       + `${Math.round(standing.beside.r)}`);
     const workedOut = must(node, "luminel:status").worked_out;
-    for (const colour of STAND_IN_COLOURS) {
-      must(node, `luminel:light move strip ${ends} colour=${colour}; wait 5t`);
+    for (const color of STAND_IN_COLORS) {
+      must(node, `luminel:light move strip ${ends} color=${color}; wait 5t`);
     }
     const after = must(node, "luminel:status").worked_out;
-    expect(after === workedOut, "changing a stand-in light's colour works the game's light out no further",
-      `worked out ${workedOut} times before ${STAND_IN_COLOURS.length} colours, ${after} after`);
+    expect(after === workedOut, "changing a stand-in light's color works the game's light out no further",
+      `worked out ${workedOut} times before ${STAND_IN_COLORS.length} colors, ${after} after`);
     const back = readSteady(node, `luminel:light move strip ${ends} standin=off; wait ${STAND_IN_SETTLE}`, spots);
     expect(Math.abs(blueness(back) - blueness(over)) <= STILL && Math.abs(back.beside.r - over.beside.r) <= STILL,
       "told to stand in no longer, the strip lies over its blocks' game light as before",
@@ -513,15 +513,15 @@ function checkStandIn(node, start) {
 }
 
 function checkStandInWarm(node, start) {
-  const centre = layPad(node, start);
-  const { cells, ends } = standInStrip(centre);
-  const spots = { beside: onPad(centre, 0, 1) };
+  const center = layPad(node, start);
+  const { cells, ends } = standInStrip(center);
+  const spots = { beside: onPad(center, 0, 1) };
   const warmth = (reading) => Math.round(reading.beside.r - reading.beside.b);
-  const colour = ({ beside }) => [beside.r, beside.g, beside.b].map(Math.round).join(" ");
+  const color = ({ beside }) => [beside.r, beside.g, beside.b].map(Math.round).join(" ");
   try {
     fillBlocks(node, cells, `light[level=${STRIP_BLOCK_LIGHT}]`);
     const alone = readSteady(node, `wait ${STAND_IN_SETTLE}`, spots);
-    const standing = readSteady(node, `luminel:light add strip ${ends} colour=${WARM_WHITE} `
+    const standing = readSteady(node, `luminel:light add strip ${ends} color=${WARM_WHITE} `
       + `reach=${STRIP_BLOCK_LIGHT} facing=0,1,0 standin=on; wait ${STAND_IN_SETTLE}`, spots);
     photograph(node, "stand-in-warm");
     const placed = must(node, "luminel:lights").rows.find((row) => row.name === "strip");
@@ -529,7 +529,7 @@ function checkStandInWarm(node, start) {
       `${placed.stands_in_for} blocks; ${must(node, "luminel:status").standing_in}`);
     expect(warmth(standing) >= warmth(alone) && standing.beside.r >= alone.beside.r - STILL,
       "standing in for its blocks' game light, a warm-white strip leaves the pad beside it as warm as that light did",
-      `${colour(alone)} by the game's light alone, red ${warmth(alone)} over blue; ${colour(standing)} standing in, `
+      `${color(alone)} by the game's light alone, red ${warmth(alone)} over blue; ${color(standing)} standing in, `
       + `red ${warmth(standing)} over blue`);
   } finally {
     send(node, `?server fill ${cells} minecraft:air`);
@@ -537,13 +537,13 @@ function checkStandInWarm(node, start) {
 }
 
 function checkStandInFade(node, start) {
-  const centre = layPad(node, start);
-  const { cells, first, ends } = standInStrip(centre);
-  const spots = { beside: onPad(centre, 0, 1) };
+  const center = layPad(node, start);
+  const { cells, first, ends } = standInStrip(center);
+  const spots = { beside: onPad(center, 0, 1) };
   try {
     fillBlocks(node, cells, `light[level=${STRIP_BLOCK_LIGHT}]`);
     const alone = readSteady(node, `wait ${STAND_IN_SETTLE}`, spots);
-    const standing = readSteady(node, `luminel:light add strip ${ends} colour=${STAND_IN_COLOUR} `
+    const standing = readSteady(node, `luminel:light add strip ${ends} color=${STAND_IN_COLOR} `
       + `reach=${STRIP_BLOCK_LIGHT} facing=0,1,0 standin=on; wait ${STAND_IN_SETTLE}`, spots);
     const replies = send(node, `luminel:watch start ${pos(first)}; luminel:light remove strip; sample pixels `
       + `beside=@${pos(over(spots.beside, SURFACE))} r=${SPOT} every 1t x${FADE_SAMPLES}; luminel:watch stop`);
@@ -572,16 +572,16 @@ function checkStandInFade(node, start) {
 }
 
 /** The spots read on the wall behind the facing strip: row by row, each from north to south. */
-function behindSpots(centre) {
+function behindSpots(center) {
   const count = Math.round(2 * BEHIND_HALF / BEHIND_STEP) + 1;
   return BEHIND_ROWS.map((high) => Array.from({ length: count }, (_, at) => {
-    const [x, y, z] = onFace(centre, high);
+    const [x, y, z] = onFace(center, high);
     return [x, y, z - BEHIND_HALF + at * BEHIND_STEP];
   }));
 }
 
 /**
- * Reads those spots after steps: the most a channel steps between neighbours in a row, and the least pink a spot
+ * Reads those spots after steps: the most a channel steps between neighbors in a row, and the least pink a spot
  * shows, its red and blue over its green as a share of its brightest channel.
  */
 function readBehind(node, steps, rows) {
@@ -597,36 +597,36 @@ function readBehind(node, steps, rows) {
 }
 
 function checkStandInFacing(node, start) {
-  const centre = layPad(node, start);
-  const [x, y, z] = centre.map(Math.floor);
+  const center = layPad(node, start);
+  const [x, y, z] = center.map(Math.floor);
   const face = x + WALL_EAST;
   const cells = `${face - 1} ${y + 1} ${z - STAND_IN_HALF} ${face - 1} ${y + 1} ${z + STAND_IN_HALF}`;
   const strip = `luminel:light add strip ${pos([face - BEHIND_OFF, y + 1.5, z - STAND_IN_HALF])} `
-    + `${pos([face - BEHIND_OFF, y + 1.5, z + STAND_IN_HALF + 1])} colour=${BEHIND_COLOUR} reach=${STRIP_BLOCK_LIGHT} `
+    + `${pos([face - BEHIND_OFF, y + 1.5, z + STAND_IN_HALF + 1])} color=${BEHIND_COLOR} reach=${STRIP_BLOCK_LIGHT} `
     + "facing=-1,0,0 standin=on";
-  const rows = behindSpots(centre);
-  const askew = [face - BEHIND_ASKEW[0], centre[1] + FACE_CAMERA_HIGH, centre[2] - BEHIND_ASKEW[1]];
+  const rows = behindSpots(center);
+  const askew = [face - BEHIND_ASKEW[0], center[1] + FACE_CAMERA_HIGH, center[2] - BEHIND_ASKEW[1]];
   try {
-    faceTheWall(node, centre);
+    faceTheWall(node, center);
     fillBlocks(node, cells, `light[level=${STRIP_BLOCK_LIGHT}]`);
     const front = readBehind(node, `${strip}; wait ${STAND_IN_SETTLE}`, rows);
     photograph(node, "stand-in-facing");
-    const side = readBehind(node, `camera at ${pos(askew)} look ${pos(onFace(centre, FACE_CAMERA_HIGH))}`, rows);
+    const side = readBehind(node, `camera at ${pos(askew)} look ${pos(onFace(center, FACE_CAMERA_HIGH))}`, rows);
     photograph(node, "stand-in-facing-askew");
     expect([front, side].every((seen) => seen.step <= BEHIND_SMOOTH && seen.pink >= BEHIND_PINK),
-      "the wall behind a facing strip standing in for its blocks reads the strip's colour smoothly",
-      `face on, neighbours within ${front.step}, pink at least ${front.pink}; askew, within ${side.step}, at least `
+      "the wall behind a facing strip standing in for its blocks reads the strip's color smoothly",
+      `face on, neighbors within ${front.step}, pink at least ${front.pink}; askew, within ${side.step}, at least `
         + `${side.pink}`);
   } finally {
     send(node, `?server fill ${cells} minecraft:air`);
-    send(node, `?server fill ${wallBlocks(centre)} minecraft:air`);
+    send(node, `?server fill ${wallBlocks(center)} minecraft:air`);
   }
 }
 
-/** Red over green: of the grazing strip's colour, or of a spot of the wall above its reading in the dark. */
+/** Red over green: of the grazing strip's color, or of a spot of the wall above its reading in the dark. */
 function redOverGreen(spot, dark) {
   const [red, green] = spot ? [spot.r - dark.r, spot.g - dark.g]
-    : [parseInt(GRAZE_COLOUR.slice(0, 2), 16), parseInt(GRAZE_COLOUR.slice(2, 4), 16)];
+    : [parseInt(GRAZE_COLOR.slice(0, 2), 16), parseInt(GRAZE_COLOR.slice(2, 4), 16)];
   return red / Math.max(green, 1);
 }
 
@@ -637,30 +637,30 @@ function grazeHeld(dark, alone, under, spots, kept) {
     <= GRAZE_HUE && brightest(under[name]) >= kept * brightest(alone[name]));
 }
 
-/** What the wall under the grazing strip read at each spot: its colour and its red over green. */
+/** What the wall under the grazing strip read at each spot: its color and its red over green. */
 function grazeSeen(dark, under, spots) {
   return Object.keys(spots).map((name) => `${["r", "g", "b"].map((channel) => Math.round(under[name][channel]))
     .join(" ")} (${redOverGreen(under[name], dark[name]).toFixed(2)})`).join(", ");
 }
 
 function checkStandInGraze(node, start) {
-  const centre = buildRoom(node, start);
-  const [x, y, z] = centre.map(Math.floor);
+  const center = buildRoom(node, start);
+  const [x, y, z] = center.map(Math.floor);
   const [face, high] = [z + ROOM_HALF + 1, y + GRAZE_CEILING];
   const wall = `${x - ROOM_HALF} ${y} ${face} ${x + ROOM_HALF} ${high - 1} ${face}`;
   const ceiling = `${x - ROOM_HALF} ${high} ${face - 3} ${x + ROOM_HALF} ${high} ${face - 1}`;
   const cells = `${x - ROOM_HALF} ${high - 1} ${face - 1} ${x + ROOM_HALF} ${high - 1} ${face - 1}`;
   const line = [high - GRAZE_OFF, face - GRAZE_OFF];
   const strip = (step, intensity) => `luminel:light ${step} strip ${pos([x - ROOM_HALF, ...line])} `
-    + `${pos([x + ROOM_HALF + 1, ...line])} colour=${GRAZE_COLOUR} reach=${GRAZE_LEVEL} intensity=${intensity} `
+    + `${pos([x + ROOM_HALF + 1, ...line])} color=${GRAZE_COLOR} reach=${GRAZE_LEVEL} intensity=${intensity} `
     + "facing=0,-1,-1 standin=on";
   const spots = Object.fromEntries(GRAZE_UNDER.map((under, at) =>
-    [`h${at}`, [centre[0], line[0] - under, face - SURFACE]]));
+    [`h${at}`, [center[0], line[0] - under, face - SURFACE]]));
   try {
     fillBlocks(node, wall, "white_concrete");
     fillBlocks(node, ceiling, "oak_planks");
-    must(node, `camera at ${pos([centre[0], y + GRAZE_CEILING / 2, face - ROOM_HALF - 2])} `
-      + `look ${pos([centre[0], y + GRAZE_CEILING / 2, face])}`);
+    must(node, `camera at ${pos([center[0], y + GRAZE_CEILING / 2, face - ROOM_HALF - 2])} `
+      + `look ${pos([center[0], y + GRAZE_CEILING / 2, face])}`);
     const dark = readPoints(node, "", spots, SPOT / 2);
     fillBlocks(node, cells, `light[level=${GRAZE_LEVEL}]`);
     const alone = readPoints(node, `wait ${STAND_IN_SETTLE}`, spots, SPOT / 2);
@@ -671,7 +671,7 @@ function checkStandInGraze(node, start) {
     expect(grazeHeld(dark, alone, dim, spots, 0) && grazeHeld(dark, alone, full, spots, GRAZE_KEPT),
       "the wall a strip standing in for its blocks grazes reads the strip's hue, dim or not, as bright as the game's "
         + "light at full",
-      `red over green ${redOverGreen().toFixed(2)} in its colour; under its line by ${GRAZE_UNDER.join(", ")} blocks, `
+      `red over green ${redOverGreen().toFixed(2)} in its color; under its line by ${GRAZE_UNDER.join(", ")} blocks, `
         + `by the game's light alone ${grazeSeen(dark, alone, spots)}; dimmed to ${GRAZE_DIM}, `
         + `${grazeSeen(dark, dim, spots)}; at full, ${grazeSeen(dark, full, spots)}`);
   } finally {
@@ -682,42 +682,42 @@ function checkStandInGraze(node, start) {
   }
 }
 
-/** A colour as luminel:light takes it, each channel times a share. */
-function scaled(colour, share) {
-  return [0, 2, 4].map((at) => Math.round(parseInt(colour.slice(at, at + 2), 16) * share).toString(16)
+/** A color as luminel:light takes it, each channel times a share. */
+function scaled(color, share) {
+  return [0, 2, 4].map((at) => Math.round(parseInt(color.slice(at, at + 2), 16) * share).toString(16)
     .padStart(2, "0")).join("");
 }
 
 function checkStandInDim(node, start) {
-  const centre = layPad(node, start);
-  const { cells, ends } = standInStrip(centre);
-  const spots = Object.fromEntries(DIM_SOUTH.map((south) => [`south${south}`, onPad(centre, 0, south)]));
-  const strip = (colour, intensity) => `luminel:light move strip ${ends} colour=${colour} intensity=${intensity}; `
+  const center = layPad(node, start);
+  const { cells, ends } = standInStrip(center);
+  const spots = Object.fromEntries(DIM_SOUTH.map((south) => [`south${south}`, onPad(center, 0, south)]));
+  const strip = (color, intensity) => `luminel:light move strip ${ends} color=${color} intensity=${intensity}; `
     + `wait ${STAND_IN_SETTLE}`;
   const shown = (seen) => ["r", "g", "b"].map((channel) => Math.round(seen[channel])).join(" ");
   try {
     const dark = read(node, "", spots);
     fillBlocks(node, cells, `light[level=${STRIP_BLOCK_LIGHT}]`);
-    const full = read(node, `luminel:light add strip ${ends} colour=${STAND_IN_COLOUR} reach=${STRIP_BLOCK_LIGHT} `
+    const full = read(node, `luminel:light add strip ${ends} color=${STAND_IN_COLOR} reach=${STRIP_BLOCK_LIGHT} `
       + `facing=0,1,0 standin=on; wait ${STAND_IN_SETTLE}`, spots);
     const placed = must(node, "luminel:lights").rows.find((row) => row.name === "strip");
-    const byColour = read(node, strip(scaled(STAND_IN_COLOUR, DIM_SHARE), 1), spots);
-    const byIntensity = read(node, strip(STAND_IN_COLOUR, DIM_SHARE), spots);
+    const byColor = read(node, strip(scaled(STAND_IN_COLOR, DIM_SHARE), 1), spots);
+    const byIntensity = read(node, strip(STAND_IN_COLOR, DIM_SHARE), spots);
     photograph(node, "stand-in-dim");
     const lifts = Object.keys(spots).map((name) => {
       const channel = ["r", "g", "b"].reduce((most, one) =>
         full[name][one] - dark[name][one] > full[name][most] - dark[name][most] ? one : most);
       const lift = (seen) => seen[name][channel] - dark[name][channel];
-      return { name, atFull: lift(full), shares: [byColour, byIntensity].map((seen) => lift(seen) / lift(full)) };
+      return { name, atFull: lift(full), shares: [byColor, byIntensity].map((seen) => lift(seen) / lift(full)) };
     });
     expect(placed.stands_in_for === 2 * STAND_IN_HALF + 1 && lifts.every(({ atFull }) => atFull >= LIT),
       "at full strength the strip stands in for its blocks and lifts the pad beside it",
       `${placed.stands_in_for} blocks; ` + lifts.map(({ name, atFull }) => `${name} +${Math.round(atFull)}`)
         .join(", "));
     expect(lifts.every(({ shares }) => shares.every((share) => Math.abs(share - DIM_SHARE) <= DIM_WITHIN)),
-      `dimmed to ${DIM_SHARE} by colour or by intensity, a strip standing in lifts the pad beside it by as much less`,
+      `dimmed to ${DIM_SHARE} by color or by intensity, a strip standing in lifts the pad beside it by as much less`,
       Object.keys(spots).map((name) => `${name}: ${shown(dark[name])} without its blocks, ${shown(full[name])} at `
-        + `full, ${shown(byColour[name])} by colour, ${shown(byIntensity[name])} by intensity`).join("; ")
+        + `full, ${shown(byColor[name])} by color, ${shown(byIntensity[name])} by intensity`).join("; ")
         + "; lifted by " + lifts.map(({ name, shares }) => `${name} ${shares.map((share) => share.toFixed(2))
         .join(" and ")}`).join(", ") + " of full");
   } finally {
@@ -726,12 +726,12 @@ function checkStandInDim(node, start) {
 }
 
 function checkStandInOwnFace(node, start) {
-  const centre = layPad(node, start);
-  const [x, y, z] = centre.map(Math.floor);
-  const { cells } = standInStrip(centre);
+  const center = layPad(node, start);
+  const [x, y, z] = center.map(Math.floor);
+  const { cells } = standInStrip(center);
   const ends = `${pos([x - STAND_IN_HALF, y + OWN_FACE_OVER, z + 0.5])} `
     + `${pos([x + STAND_IN_HALF + 1, y + OWN_FACE_OVER, z + 0.5])}`;
-  const spots = { face: over(centre, CARPET_TOP), beside: onPad(centre, 0, 1) };
+  const spots = { face: over(center, CARPET_TOP), beside: onPad(center, 0, 1) };
   const shown = (seen) => ["r", "g", "b"].map((channel) => Math.round(seen[channel])).join(" ");
   const moved = (from, to) => Math.max(...["r", "g", "b"].map((channel) =>
     Math.abs(Math.round(to.face[channel] - from.face[channel]))));
@@ -740,7 +740,7 @@ function checkStandInOwnFace(node, start) {
     fillBlocks(node, cells, `light[level=${STRIP_BLOCK_LIGHT}]`);
     must(node, `server setblock ${x} ${y} ${z} minecraft:white_carpet`);
     const alone = readSteady(node, `wait ${STAND_IN_SETTLE}`, spots);
-    const full = readSteady(node, `luminel:light add strip ${ends} colour=${STAND_IN_COLOUR} `
+    const full = readSteady(node, `luminel:light add strip ${ends} color=${STAND_IN_COLOR} `
       + `reach=${STRIP_BLOCK_LIGHT} facing=0,1,0 standin=on; wait ${STAND_IN_SETTLE}`, spots);
     const placed = must(node, "luminel:lights").rows.find((row) => row.name === "strip");
     const half = readSteady(node, `luminel:light move strip ${ends} intensity=${DIM_SHARE}; wait ${STAND_IN_SETTLE}`,
@@ -775,7 +775,7 @@ function borderOf(run, border) {
 /**
  * A run of the joints check from a block on: its blocks as setblock takes them, its pieces' ends as luminel:light
  * takes them with the light blocks each lies in, the middle the camera hangs over, its x and z off whole coordinates
- * (Blockpilot takes those for a block's centre), and its spots by name, each a point and what it is: on its carpets'
+ * (Blockpilot takes those for a block's center), and its spots by name, each a point and what it is: on its carpets'
  * tops at their middles and either edge, and the pad beside.
  */
 function jointRun(index, run, [x, y, z]) {
@@ -843,8 +843,8 @@ function jointsKept(scene, alone, standing) {
 }
 
 function checkStandInJoints(node, start) {
-  const centre = layPad(node, start);
-  const [x, y, z] = centre.map(Math.floor);
+  const center = layPad(node, start);
+  const [x, y, z] = center.map(Math.floor);
   const scenes = [...JOINT_RUNS.map((run, index) => jointRun(index, run, [x + run.east, y, z - JOINT_NORTH])),
     jointDiagonal(JOINT_DIAGONAL, [x + JOINT_DIAGONAL.east, y, z - JOINT_NORTH])];
   const lights = scenes.flatMap((scene) => scene.lights);
@@ -859,7 +859,7 @@ function checkStandInJoints(node, start) {
   try {
     must(node, blocks.map((block) => `server setblock ${block}`).join("; "));
     const alone = readAll(false);
-    must(node, lights.map((light, at) => `luminel:light add joint${at} ${light.ends} colour=${STAND_IN_COLOUR} `
+    must(node, lights.map((light, at) => `luminel:light add joint${at} ${light.ends} color=${STAND_IN_COLOR} `
       + `reach=${STRIP_BLOCK_LIGHT} facing=0,1,0 standin=on`).join("; "));
     const standing = readAll(true);
     const rows = must(node, "luminel:lights").rows;
@@ -891,8 +891,8 @@ function lumas({ width, height, channels: step, bytes }) {
 
 /**
  * How far the light made a speck of a pixel, across one way (dx, dy): how much brighter it is than the brighter
- * neighbour, where it is brighter than both and lit more than either, each by more than the two shots' spread there and
- * a step of rounding, and by the game's light alone lies between neighbours that differ, an edge; else 0. shots: the
+ * neighbor, where it is brighter than both and lit more than either, each by more than the two shots' spread there and
+ * a step of rounding, and by the game's light alone lies between neighbors that differ, an edge; else 0. shots: the
  * lumas of two lit shots and two of the game's light alone.
  */
 function speckAcross([lit1, lit2, alone1, alone2], width, pixel, [dx, dy]) {
@@ -911,7 +911,7 @@ function speckAcross([lit1, lit2, alone1, alone2], width, pixel, [dx, dy]) {
 
 /**
  * The pixels of a view the light made specks of (speckAcross, the most any way across), each its place, its luma lit
- * and alone and how far it stands over its brighter neighbour.
+ * and alone and how far it stands over its brighter neighbor.
  */
 function edgeSpecks(lit, alone) {
   const [{ width, height }] = lit;
@@ -975,7 +975,7 @@ function keepSpeckled(node, view, lit, alone, specks) {
 function edgeSeen(runs, specks) {
   const found = runs.flatMap((run, at) => specks[at].flatMap((inView, view) => inView.map((speck) =>
     `${run.name} from camera ${view + 1} at ${speck.x},${speck.y}, luma ${speck.lit} (${speck.alone} alone), `
-      + `${speck.over} over its brighter neighbour`)));
+      + `${speck.over} over its brighter neighbor`)));
   return `${found.length} specks${found.length ? `: ${found.slice(0, EDGE_NAMED).join("; ")}` : ""}`;
 }
 
@@ -992,8 +992,8 @@ function writeStripPack(folder) {
 }
 
 function checkStandInEdge(node, start) {
-  const centre = layPad(node, start);
-  const [x, y, z] = centre.map(Math.floor);
+  const center = layPad(node, start);
+  const [x, y, z] = center.map(Math.floor);
   const runs = EDGE_RUNS.map((run) => edgeRun(run, [x + run.east, y, z]));
   const pack = testPackFolder(node, EDGE_STRIP.pack, EDGE_STRIP.description);
   try {
@@ -1002,7 +1002,7 @@ function checkStandInEdge(node, start) {
     must(node, runs.flatMap((run) => run.blocks).map((block) => `server setblock ${block}`).join("; "));
     runs.filter((run) => run.summon).forEach((run) => must(node, run.summon));
     const alone = runs.map((run) => edgeShots(node, run, "luminel:halfres off"));
-    must(node, runs.map((run, at) => `luminel:light add edge${at} ${run.ends} colour=${EDGE_COLOUR} `
+    must(node, runs.map((run, at) => `luminel:light add edge${at} ${run.ends} color=${EDGE_COLOR} `
       + `reach=${EDGE_REACH} facing=0,1,0 standin=on`).join("; "));
     const rows = must(node, "luminel:lights").rows;
     const standsIn = runs.map((run, at) => rows.find((row) => row.name === `edge${at}`)?.stands_in_for);
@@ -1015,7 +1015,7 @@ function checkStandInEdge(node, start) {
       runs.forEach((run, at) => specks[at].forEach((inView, view) => keepSpeckled(node,
         `stand-in-edge-${run.name}-${resolution}-camera${view + 1}`, lit[at][view], alone[at][view], inView)));
       expect(specks.flat(2).length === 0, "no pixel where a strip's thin blocks meet the pad, seen at a slant, reads"
-        + ` brighter than both neighbours across and lit more than either, at ${resolution} resolution`,
+        + ` brighter than both neighbors across and lit more than either, at ${resolution} resolution`,
       edgeSeen(runs, specks));
     }
   } finally {
@@ -1053,7 +1053,7 @@ function dimRoomAt(node, level, strip, spots) {
   fillBlocks(node, strip.cells, `light[level=${level}]`);
   const alone = readPoints(node, `wait ${STAND_IN_SETTLE}`, spots.texels, TEXEL_SPOT);
   const whiteAlone = readPoints(node, "", spots.white, SPOT).white;
-  must(node, `luminel:light add strip ${strip.ends} colour=ff0000 reach=${DIM_ROOM_REACH} facing=0,-1,0 standin=on`);
+  must(node, `luminel:light add strip ${strip.ends} color=ff0000 reach=${DIM_ROOM_REACH} facing=0,-1,0 standin=on`);
   const under = readPoints(node, `wait ${STAND_IN_SETTLE}`, spots.texels, TEXEL_SPOT);
   const whiteUnder = readPoints(node, "", spots.white, SPOT).white;
   must(node, "luminel:light remove strip");
@@ -1072,19 +1072,19 @@ function dimRoomHeld(rows, best) {
 }
 
 function checkDimRoom(node, start) {
-  const centre = buildRoom(node, start);
-  const [x, y, z] = centre.map(Math.floor);
+  const center = buildRoom(node, start);
+  const [x, y, z] = center.map(Math.floor);
   const high = y + DIM_ROOM_STRIP_HIGH;
   const strip = {
     cells: `${x - DIM_ROOM_STRIP_HALF} ${high} ${z} ${x + DIM_ROOM_STRIP_HALF} ${high} ${z}`,
     ends: `${pos([x - DIM_ROOM_STRIP_HALF, high + 0.5, z + 0.5])} `
       + `${pos([x + DIM_ROOM_STRIP_HALF + 1, high + 0.5, z + 0.5])}`,
   };
-  const spots = { texels: texelSpots(centre),
-    white: { white: over(onPad(centre, 0, DIM_ROOM_WHITE_SOUTH), SURFACE) } };
+  const spots = { texels: texelSpots(center),
+    white: { white: over(onPad(center, 0, DIM_ROOM_WHITE_SOUTH), SURFACE) } };
   try {
-    layPatch(node, centre, 1, "blackstone");
-    must(node, `camera at ${pos(over(centre, ROOM_CAMERA_HEIGHT))} look ${pos(centre)}`);
+    layPatch(node, center, 1, "blackstone");
+    must(node, `camera at ${pos(over(center, ROOM_CAMERA_HEIGHT))} look ${pos(center)}`);
     let best;
     for (const [brightness, gamma] of Object.entries(DIM_ROOM_BRIGHTNESS)) {
       must(node, `option gamma ${gamma}`);
@@ -1104,7 +1104,7 @@ function checkDimRoom(node, start) {
           + `${Math.round(whiteUnder.g)} under the strip`);
       }
     }
-    must(node, `luminel:light add strip ${strip.ends} colour=ff0000 reach=${DIM_ROOM_REACH} facing=0,-1,0 standin=on; `
+    must(node, `luminel:light add strip ${strip.ends} color=ff0000 reach=${DIM_ROOM_REACH} facing=0,-1,0 standin=on; `
       + `wait ${STAND_IN_SETTLE}`);
     photograph(node, "dim-room");
   } finally {
@@ -1117,7 +1117,7 @@ function checkDimRoom(node, start) {
 /**
  * A texture's contrast along a strip lying east and west by it: the contrast of each row of spots at one distance
  * south, which the strip's light reaches alike, averaged over the rows, so the light falling off away from the strip
- * counts for none of it; and the spots' mean colour.
+ * counts for none of it; and the spots' mean color.
  */
 function contrastAlong(reading, spots) {
   const names = Object.keys(spots);
@@ -1128,17 +1128,17 @@ function contrastAlong(reading, spots) {
 }
 
 function checkStoneByStrip(node, start) {
-  const centre = layPad(node, start);
-  const [x, y, z] = centre.map(Math.floor);
+  const center = layPad(node, start);
+  const [x, y, z] = center.map(Math.floor);
   const cells = `${x - 1} ${y} ${z - 1} ${x + 1} ${y} ${z - 1}`;
   const ends = [x - 1, x + 2].map((east) => pos([east, y + STONE_OFF, z - STONE_OFF])).join(" ");
-  const spots = texelSpots(centre);
+  const spots = texelSpots(center);
   try {
-    layPatch(node, centre, 1, "stone");
+    layPatch(node, center, 1, "stone");
     fillBlocks(node, cells, `light[level=${STRIP_BLOCK_LIGHT}]`);
-    must(node, `camera at ${pos(over(centre, STONE_CAMERA_HIGH))} look ${pos(centre)}`);
+    must(node, `camera at ${pos(over(center, STONE_CAMERA_HIGH))} look ${pos(center)}`);
     const alone = contrastAlong(readPoints(node, `wait ${STAND_IN_SETTLE}`, spots, TEXEL_SPOT), spots);
-    must(node, `luminel:light add strip ${ends} colour=ff0000 reach=${STRIP_BLOCK_LIGHT} facing=0,1,0 standin=on`);
+    must(node, `luminel:light add strip ${ends} color=ff0000 reach=${STRIP_BLOCK_LIGHT} facing=0,1,0 standin=on`);
     const under = contrastAlong(readPoints(node, `wait ${STAND_IN_SETTLE}`, spots, TEXEL_SPOT), spots);
     photograph(node, "stone-by-strip");
     const kept = under.contrast / alone.contrast;
@@ -1156,14 +1156,14 @@ function checkStoneByStrip(node, start) {
 }
 
 function checkOwnGlow(node, start) {
-  const centre = layPad(node, start);
-  const [x, y, z] = centre.map(Math.floor);
+  const center = layPad(node, start);
+  const [x, y, z] = center.map(Math.floor);
   const spots = Object.fromEntries(OWN_GLOW_BLOCKS.flatMap(([block, east, up]) => [
-    [`${block}_top`, over(onPad(centre, east), up + 1 + SURFACE)],
-    [`${block}_beside`, over(onPad(centre, east + Math.sign(east) * (0.5 + OWN_GLOW_BESIDE)), SURFACE)],
+    [`${block}_top`, over(onPad(center, east), up + 1 + SURFACE)],
+    [`${block}_beside`, over(onPad(center, east + Math.sign(east) * (0.5 + OWN_GLOW_BESIDE)), SURFACE)],
   ]));
   const lights = OWN_GLOW_BLOCKS.map(([block, east, up]) => `luminel:light add ${block} `
-    + `${pos(onPad(over(centre, up + 0.5), east))} colour=${STAND_IN_COLOUR} reach=${OWN_GLOW_REACH} standin=on`);
+    + `${pos(onPad(over(center, up + 0.5), east))} color=${STAND_IN_COLOR} reach=${OWN_GLOW_REACH} standin=on`);
   const moved = (before, after, name) => Math.max(...["r", "g", "b"].map((channel) =>
     Math.abs(Math.round(after[name][channel] - before[name][channel]))));
   try {
@@ -1201,11 +1201,11 @@ function redsPlacedAfresh(node, light, points) {
 }
 
 function checkStandInFirst(node, start) {
-  const centre = layPad(node, start);
-  const [x, y, z] = centre.map(Math.floor);
+  const center = layPad(node, start);
+  const [x, y, z] = center.map(Math.floor);
   const icing = [x + 0.5 - CAKE_READ_OFF, y + CAKE_HIGH + SURFACE, z + 0.5 - CAKE_READ_OFF];
-  const points = { icing, beside: over(onPad(centre, 1.5), SURFACE) };
-  const light = `luminel:light add cake ${pos([x + 0.5, y + CAKE_HIGH + CAKE_LIGHT_OVER, z + 0.5])} colour=ff0000 `
+  const points = { icing, beside: over(onPad(center, 1.5), SURFACE) };
+  const light = `luminel:light add cake ${pos([x + 0.5, y + CAKE_HIGH + CAKE_LIGHT_OVER, z + 0.5])} color=ff0000 `
     + `reach=${CAKE_REACH} standin=on`;
   try {
     must(node, `server setblock ${x} ${y} ${z} minecraft:${CAKE}`);
@@ -1233,19 +1233,19 @@ function checkStandInFirst(node, start) {
 }
 
 function checkStandInItem(node, start) {
-  const centre = layPad(node, start);
-  const [x, y, z] = centre.map(Math.floor);
+  const center = layPad(node, start);
+  const [x, y, z] = center.map(Math.floor);
   const face = x + WALL_EAST;
   const cells = `${face - 1} ${y} ${z - STAND_IN_HALF} ${face - 1} ${y} ${z + STAND_IN_HALF}`;
-  const run = (step, colour) => `luminel:light ${step} run ${pos([face - 0.5, y + STAND_IN_OVER, z - STAND_IN_HALF])} `
-    + `${pos([face - 0.5, y + STAND_IN_OVER, z + STAND_IN_HALF + 1])} colour=${colour} reach=${STRIP_BLOCK_LIGHT} `
+  const run = (step, color) => `luminel:light ${step} run ${pos([face - 0.5, y + STAND_IN_OVER, z - STAND_IN_HALF])} `
+    + `${pos([face - 0.5, y + STAND_IN_OVER, z + STAND_IN_HALF + 1])} color=${color} reach=${STRIP_BLOCK_LIGHT} `
     + "facing=0,1,0 standin=on";
   const middle = [face, y + 1.5, z + 0.5];
   const from = ([west, up, south]) => [middle[0] - west, middle[1] + up, middle[2] + south];
   const points = { item: from(FRAME_BLADE), wall: from(FRAME_WALL) };
   const shown = (seen) => ["r", "g", "b"].map((channel) => Math.round(seen[channel])).join(" ");
   try {
-    faceTheWall(node, centre);
+    faceTheWall(node, center);
     fillBlocks(node, cells, `light[level=${STRIP_BLOCK_LIGHT}]`);
     must(node, `server summon minecraft:item_frame ${face - 1} ${y + 1} ${z} {Facing:4b,Fixed:1b,`
       + `Item:{id:"minecraft:${FRAME_ITEM}",count:1}}`);
@@ -1270,14 +1270,14 @@ function checkStandInItem(node, start) {
   } finally {
     send(node, "?server kill @e[type=minecraft:item_frame]");
     send(node, `?server fill ${cells} minecraft:air`);
-    send(node, `?server fill ${wallBlocks(centre)} minecraft:air`);
+    send(node, `?server fill ${wallBlocks(center)} minecraft:air`);
   }
 }
 
 function checkStandInGlowText(node, start) {
-  const centre = layPad(node, start);
-  const [x, y, z] = centre.map(Math.floor);
-  const { cells, ends } = standInStrip(centre);
+  const center = layPad(node, start);
+  const [x, y, z] = center.map(Math.floor);
+  const { cells, ends } = standInStrip(center);
   const sign = `${x} ${y} ${z + SIGN_SOUTH}`;
   const text = [x + 0.5, y + SIGN_TEXT_HIGH, z + SIGN_SOUTH + 0.5];
   const points = { text, wood: [text[0] + SIGN_WOOD_EAST, text[1], text[2]] };
@@ -1291,10 +1291,10 @@ function checkStandInGlowText(node, start) {
       + `color:"white",messages:[${lines}]}}`);
     must(node, `camera at ${pos([text[0], text[1], text[2] - SIGN_CAMERA_OFF])} look ${pos(text)}`);
     const alone = readPoints(node, `wait ${STAND_IN_SETTLE}`, points, SIGN_SPOT);
-    const full = readPoints(node, `luminel:light add strip ${ends} colour=${SIGN_RED} reach=${STRIP_BLOCK_LIGHT} `
+    const full = readPoints(node, `luminel:light add strip ${ends} color=${SIGN_RED} reach=${STRIP_BLOCK_LIGHT} `
       + `facing=0,1,0 standin=on; wait ${STAND_IN_SETTLE}`, points, SIGN_SPOT);
     const placed = must(node, "luminel:lights").rows.find((row) => row.name === "strip");
-    const half = readPoints(node, `luminel:light move strip ${ends} colour=${SIGN_RED_HALF}; wait ${STAND_IN_SETTLE}`,
+    const half = readPoints(node, `luminel:light move strip ${ends} color=${SIGN_RED_HALF}; wait ${STAND_IN_SETTLE}`,
       points, SIGN_SPOT);
     photograph(node, "stand-in-glow-text");
     expect(placed.stands_in_for === 2 * STAND_IN_HALF + 1 && alone.wood.g - full.wood.g >= SIGN_GREEN_LESS,
@@ -1311,11 +1311,11 @@ function checkStandInGlowText(node, start) {
 }
 
 /**
- * The still scene round the pad's centre (STILL_LEVEL): summons and fills it, and gives the strip's ends and each spot
+ * The still scene round the pad's center (STILL_LEVEL): summons and fills it, and gives the strip's ends and each spot
  * of the first row by name with its twin of the second, mirrored about the pad's middle.
  */
-function stillScene(node, centre) {
-  const [x, y, z] = centre.map(Math.floor);
+function stillScene(node, center) {
+  const [x, y, z] = center.map(Math.floor);
   const mirror = (east) => -east;
   const row = z + STILL_ROW;
   const inset = (1 - STILL_SQUARE) / 2;
@@ -1379,9 +1379,9 @@ const spreadOf = (rows, name) => Math.max(...["r", "g", "b"].map((channel) =>
   Math.round(Math.max(...rows.map((row) => row[name][channel])) - Math.min(...rows.map((row) => row[name][channel])))));
 
 function checkStandInStill(node, start) {
-  const centre = layPad(node, start);
-  const scene = stillScene(node, centre);
-  const strip = `luminel:light add still ${scene.ends} colour=${SIGN_RED} reach=${STILL_REACH} facing=0,1,0 standin=on`;
+  const center = layPad(node, start);
+  const scene = stillScene(node, center);
+  const strip = `luminel:light add still ${scene.ends} color=${SIGN_RED} reach=${STILL_REACH} facing=0,1,0 standin=on`;
   const regions = Object.entries(scene.spots).map(([name, at]) => `${name}=@${pos(at)}`).join(" ");
   const pixels = `pixels ${regions} r=${STILL_SPOT}`;
   const names = Object.keys(scene.spots).filter((name) => !name.endsWith("Twin"));
@@ -1433,15 +1433,15 @@ function sourceRun([x, y, z]) {
 /** Lays two runs standing in, red and cyan, facing as given, and reads the points once settled. */
 function readRuns(node, red, cyan, facings, points) {
   [red, cyan].forEach((run) => fillBlocks(node, run.cells, `light[level=${STRIP_BLOCK_LIGHT}]`));
-  const lights = [[red, SOURCE_RED, facings[0]], [cyan, SOURCE_CYAN, facings[1]]].map(([run, colour, facing], at) =>
+  const lights = [[red, SOURCE_RED, facings[0]], [cyan, SOURCE_CYAN, facings[1]]].map(([run, color, facing], at) =>
     `luminel:light add source${at} ${run.ends} reach=${STRIP_BLOCK_LIGHT} facing=${facing} standin=on `
-      + `colour=${colour}`);
+      + `color=${color}`);
   return readPoints(node, `${lights.join("; ")}; wait ${STAND_IN_SETTLE}`, points, SPOT);
 }
 
 function checkStandInProvenance(node, start) {
-  const centre = layPad(node, start);
-  const [x, y, z] = centre.map(Math.floor);
+  const center = layPad(node, start);
+  const [x, y, z] = center.map(Math.floor);
   const wallZ = z - SOURCE_WALL_NORTH;
   const wall = `${x - SOURCE_WALL_HALF} ${y} ${wallZ} ${x + SOURCE_WALL_HALF} ${y + SOURCE_WALL_HIGH - 1} ${wallZ}`;
   const back = (east) => [x + 0.5 + east, y + SOURCE_HIGH, wallZ - SURFACE];
@@ -1521,7 +1521,7 @@ function checkHall(node, start) {
     must(node, `option fov ${HALL_FOV}; ${hall.camera}`);
     fillBlocks(node, hall.cells, `light[level=${STRIP_BLOCK_LIGHT}]`);
     const alone = readPointsSteady(node, `wait ${STAND_IN_SETTLE}`, hall.points, SPOT);
-    const standing = readPointsSteady(node, `luminel:light add hall ${hall.ends} colour=${HALL_COLOUR} `
+    const standing = readPointsSteady(node, `luminel:light add hall ${hall.ends} color=${HALL_COLOR} `
       + `reach=${STRIP_BLOCK_LIGHT} standin=on; wait ${STAND_IN_SETTLE}`, hall.points, SPOT);
     photograph(node, "hall");
     const placed = must(node, "luminel:lights").rows.find((row) => row.name === "hall");
@@ -1558,32 +1558,32 @@ function checkHall(node, start) {
 }
 
 /** The spots beside the strip on the pad, at its first end, middle and second end, each distance south of it. */
-function alongStrip(centre) {
+function alongStrip(center) {
   const spots = {};
   for (const south of GRADIENT_SOUTH) {
-    spots[`first${south}`] = onPad(centre, -STAND_IN_HALF - 0.5 + SURFACE, south);
-    spots[`middle${south}`] = onPad(centre, 0, south);
-    spots[`second${south}`] = onPad(centre, STAND_IN_HALF + 0.5 + SURFACE, south);
+    spots[`first${south}`] = onPad(center, -STAND_IN_HALF - 0.5 + SURFACE, south);
+    spots[`middle${south}`] = onPad(center, 0, south);
+    spots[`second${south}`] = onPad(center, STAND_IN_HALF + 0.5 + SURFACE, south);
   }
   return spots;
 }
 
 function checkGradientStandsIn(node, start) {
-  const centre = layPad(node, start);
-  const { cells, ends } = standInStrip(centre);
-  const spots = alongStrip(centre);
+  const center = layPad(node, start);
+  const { cells, ends } = standInStrip(center);
+  const spots = alongStrip(center);
   const lead = (seen) => Math.round(seen.r - seen.b);
   const shown = (seen) => ["r", "g", "b"].map((channel) => Math.round(seen[channel])).join(" ");
-  const strip = (colours) => `luminel:light move strip ${ends} ${colours}; wait ${STAND_IN_SETTLE}`;
-  const tail = scaled(STAND_IN_COLOUR, GRADIENT_TAIL);
+  const strip = (colors) => `luminel:light move strip ${ends} ${colors}; wait ${STAND_IN_SETTLE}`;
+  const tail = scaled(STAND_IN_COLOR, GRADIENT_TAIL);
   try {
     fillBlocks(node, cells, `light[level=${STRIP_BLOCK_LIGHT}]`);
-    must(node, `luminel:light add strip ${ends} colour=${GRADIENT_RED} endcolour=${GRADIENT_BLUE} `
+    must(node, `luminel:light add strip ${ends} color=${GRADIENT_RED} endcolor=${GRADIENT_BLUE} `
       + `reach=${STRIP_BLOCK_LIGHT} facing=0,1,0 standin=on`);
     const running = readSteady(node, `wait ${STAND_IN_SETTLE}`, spots);
     photograph(node, "gradient-stands-in");
     const placed = must(node, "luminel:lights").rows.find((row) => row.name === "strip");
-    expect(placed.stands_in_for === 2 * STAND_IN_HALF + 1, "a strip whose colour runs stands in for its blocks",
+    expect(placed.stands_in_for === 2 * STAND_IN_HALF + 1, "a strip whose color runs stands in for its blocks",
       `${placed.stands_in_for} blocks; ${must(node, "luminel:status").standing_in}`);
     for (const south of GRADIENT_SOUTH) {
       const [first, middle, second] = ["first", "middle", "second"].map((end) => lead(running[`${end}${south}`]));
@@ -1592,16 +1592,16 @@ function checkGradientStandsIn(node, start) {
         `standing in, a strip running red to blue turns its blocks' light ${south} south of it red, mixed and blue`
         + " along it", `red less blue ${first} by the red end, ${middle} by the middle, ${second} by the blue end`);
     }
-    const tailing = readSteady(node, strip(`colour=${STAND_IN_COLOUR} endcolour=${tail}`), spots);
-    const bright = readSteady(node, strip(`colour=${STAND_IN_COLOUR}`), spots);
-    const dark = readSteady(node, strip(`colour=${tail}`), spots);
+    const tailing = readSteady(node, strip(`color=${STAND_IN_COLOR} endcolor=${tail}`), spots);
+    const bright = readSteady(node, strip(`color=${STAND_IN_COLOR}`), spots);
+    const dark = readSteady(node, strip(`color=${tail}`), spots);
     const apart = (one, other) => Math.max(...["r", "g", "b"].map((channel) => Math.abs(one[channel]
       - other[channel])));
     for (const south of GRADIENT_SOUTH) {
       const [head, end] = [`first${south}`, `second${south}`];
       expect(apart(tailing[head], bright[head]) <= GRADIENT_AS_ONE && apart(tailing[end], dark[end]) <= GRADIENT_AS_ONE,
         `standing in, a strip running from light blue to a quarter of it reads ${south} south of each end as a strip`
-        + " of that end's one colour", `by the bright end ${shown(tailing[head])} against ${shown(bright[head])}, by `
+        + " of that end's one color", `by the bright end ${shown(tailing[head])} against ${shown(bright[head])}, by `
         + `the dark end ${shown(tailing[end])} against ${shown(dark[end])}`);
     }
   } finally {
@@ -1614,9 +1614,9 @@ function checkGradientStandsIn(node, start) {
  * wall's spots by name, each with its end, its height and where it lies, how far along the piece each lies from its own
  * end, and the box shutting the moon out.
  */
-function wallGradient(centre) {
-  const face = Math.floor(centre[0]) + WALL_EAST;
-  const [y, z] = [centre[1], Math.floor(centre[2])];
+function wallGradient(center) {
+  const face = Math.floor(center[0]) + WALL_EAST;
+  const [y, z] = [center[1], Math.floor(center[2])];
   const [column, first] = [face - 1, z - WALL_GRADIENT_CELLS / 2];
   const last = first + WALL_GRADIENT_CELLS - 1;
   const [west, across, up] = WALL_GRADIENT_BOX;
@@ -1638,7 +1638,7 @@ function wallGradient(centre) {
 }
 
 /**
- * How far a reading leans to the other end's colour by an end, red or blue: its blue over its red by the red end, its
+ * How far a reading leans to the other end's color by an end, red or blue: its blue over its red by the red end, its
  * red over its blue by the blue end.
  */
 function leanAt(end, seen) {
@@ -1659,8 +1659,8 @@ function wallGradientLit(node, scene, scenery, read) {
   fillBlocks(node, scene.cells, `light[level=${STRIP_BLOCK_LIGHT}]`);
   const lit = {};
   for (const intensity of WALL_GRADIENT_INTENSITIES) {
-    lit[intensity] = read(`luminel:light add gradient ${scene.ends} colour=${WALL_GRADIENT_RED} `
-      + `endcolour=${WALL_GRADIENT_BLUE} reach=${STRIP_BLOCK_LIGHT} intensity=${intensity} facing=0,1,0 `
+    lit[intensity] = read(`luminel:light add gradient ${scene.ends} color=${WALL_GRADIENT_RED} `
+      + `endcolor=${WALL_GRADIENT_BLUE} reach=${STRIP_BLOCK_LIGHT} intensity=${intensity} facing=0,1,0 `
       + `standin=on; wait ${STAND_IN_SETTLE}`);
     photograph(node, `wall-gradient-${scenery}-${intensity}`);
     send(node, "?luminel:light remove gradient");
@@ -1670,8 +1670,8 @@ function wallGradientLit(node, scene, scenery, read) {
 }
 
 function checkWallGradient(node, start) {
-  const centre = layPad(node, start);
-  const scene = wallGradient(centre);
+  const center = layPad(node, start);
+  const scene = wallGradient(center);
   const [red, blue] = [channels(WALL_GRADIENT_RED), channels(WALL_GRADIENT_BLUE)];
   const mixAt = (share) => Object.fromEntries(["r", "g", "b"].map((channel) => [channel,
     (1 - share) * red[channel] + share * blue[channel]]));
@@ -1684,7 +1684,7 @@ function checkWallGradient(node, start) {
   let moonlit;
   let shut;
   try {
-    faceTheWall(node, centre);
+    faceTheWall(node, center);
     moonlit = wallGradientLit(node, scene, "moonlit", read);
     send(node, `?server fill ${scene.box} minecraft:white_concrete hollow`);
     shut = wallGradientLit(node, scene, "shut", read);
@@ -1727,10 +1727,10 @@ function checkWallGradient(node, start) {
  * many ticks came before it, the strip's fade in the first frame watched, and in which frame the game light's textures
  * first held every section, and the second was first handed to the frame.
  */
-function jumpBack(node, centre, first, spots, moon, away) {
+function jumpBack(node, center, first, spots, moon, away) {
   must(node, `${away}; wait ${JUMP_AWAY_TICKS}t`);
   const lifted = (at) => pos(over(at, SURFACE));
-  const replies = mustAll(node, `camera at ${pos(over(centre, CAMERA_HEIGHT))} look ${pos(centre)}; luminel:watch `
+  const replies = mustAll(node, `camera at ${pos(over(center, CAMERA_HEIGHT))} look ${pos(center)}; luminel:watch `
     + `start ${pos(first)}; sample pixels end=@${lifted(spots.end)} beside=@${lifted(spots.beside)} r=${SPOT} `
     + `every 1t x${JUMP_TICKS}; luminel:watch stop`);
   const brightest = (region) => Math.max(region.r, region.g, region.b);
@@ -1794,8 +1794,8 @@ function offSettled(seen, settled) {
  * alone or the run settled, every reference read from where the walk ends; how far a reading lies from settled is
  * told, the view moving it by up to 7 (docs/checks.md).
  */
-function checkWalkIn(node, centre) {
-  const [x, y, z] = centre.map(Math.floor);
+function checkWalkIn(node, center) {
+  const [x, y, z] = center.map(Math.floor);
   const west = x - WALK_PIECES * WALK_PIECE / 2;
   const east = west + WALK_PIECES * WALK_PIECE;
   const cells = `${west} ${y} ${z} ${east - 1} ${y} ${z}`;
@@ -1809,7 +1809,7 @@ function checkWalkIn(node, centre) {
   const ticks = Math.round((WALK_FROM - WALK_TO) / WALK_STEP);
   const pieces = Array.from({ length: WALK_PIECES }, (_, piece) => `luminel:light add walk${piece} `
     + `${pos([west + piece * WALK_PIECE, y + STAND_IN_OVER, z + 0.5])} `
-    + `${pos([west + (piece + 1) * WALK_PIECE, y + STAND_IN_OVER, z + 0.5])} colour=${JUMP_COLOUR} `
+    + `${pos([west + (piece + 1) * WALK_PIECE, y + STAND_IN_OVER, z + 0.5])} color=${JUMP_COLOR} `
     + `reach=${STRIP_BLOCK_LIGHT} facing=0,1,0 standin=on`);
   try {
     beyondPad.forEach((corners) => fillBlocks(node, corners, "white_concrete"));
@@ -1850,24 +1850,24 @@ function checkWalkIn(node, centre) {
 }
 
 function checkStandInJump(node, start) {
-  const centre = layPad(node, start);
-  const { cells, first, ends } = standInStrip(centre);
-  const spots = { end: onPad(centre, STAND_IN_HALF + 0.5 + JUMP_PAST_END, 0), beside: onPad(centre, 0, 1) };
+  const center = layPad(node, start);
+  const { cells, first, ends } = standInStrip(center);
+  const spots = { end: onPad(center, STAND_IN_HALF + 0.5 + JUMP_PAST_END, 0), beside: onPad(center, 0, 1) };
   const shown = (region) => [region.r, region.g, region.b].map(Math.round).join(",");
   try {
     const moon = readSteady(node, "", spots);
     fillBlocks(node, cells, `light[level=${STRIP_BLOCK_LIGHT}]`);
     const alone = readBand(node, `wait ${STAND_IN_SETTLE}`, spots);
-    const settled = readBand(node, `luminel:light add strip ${ends} colour=${JUMP_COLOUR} `
+    const settled = readBand(node, `luminel:light add strip ${ends} color=${JUMP_COLOR} `
       + `reach=${STRIP_BLOCK_LIGHT} facing=0,1,0 standin=on; wait ${STAND_IN_SETTLE}`, spots);
     const jumps = {
-      up: `camera at ${pos([centre[0], centre[1] + JUMP_UP[0], centre[2] + JUMP_UP[1]])} look ${pos(centre)}`,
-      away: `camera at ${pos([centre[0] + JUMP_EAST, centre[1] + CAMERA_HEIGHT, centre[2]])} `
-        + `look ${pos([centre[0] + JUMP_EAST, centre[1], centre[2]])} away`,
-      high: `camera at ${pos([centre[0], centre[1] + JUMP_HIGH, centre[2]])} look ${pos(centre)}`,
+      up: `camera at ${pos([center[0], center[1] + JUMP_UP[0], center[2] + JUMP_UP[1]])} look ${pos(center)}`,
+      away: `camera at ${pos([center[0] + JUMP_EAST, center[1] + CAMERA_HEIGHT, center[2]])} `
+        + `look ${pos([center[0] + JUMP_EAST, center[1], center[2]])} away`,
+      high: `camera at ${pos([center[0], center[1] + JUMP_HIGH, center[2]])} look ${pos(center)}`,
     };
     for (const [jump, away] of Object.entries(jumps)) {
-      const { ticks, unseen, faded, fadeBack, grids } = jumpBack(node, centre, first, spots, moon, away);
+      const { ticks, unseen, faded, fadeBack, grids } = jumpBack(node, center, first, spots, moon, away);
       const fadesIn = jump !== "high" || fadeBack < 1;
       const worst = (spot, channel, pick) => pick(...ticks.map((tick) => tick[spot][channel]));
       const blueOk = Object.keys(spots).every((spot) => worst(spot, "b", Math.min)
@@ -1893,7 +1893,7 @@ function checkStandInJump(node, start) {
     send(node, "?luminel:light remove strip");
     send(node, `?server fill ${cells} minecraft:air`);
   }
-  checkWalkIn(node, centre);
+  checkWalkIn(node, center);
 }
 
 /**
@@ -1904,8 +1904,8 @@ function checkStandInJump(node, start) {
  * shader's fading variant in each frame it fades in, by the stand-in shader once it has (luminel:watch's shader).
  */
 function checkStandInHandover(node, start) {
-  const centre = layPad(node, start);
-  const [x, y, z] = centre.map(Math.floor);
+  const center = layPad(node, start);
+  const [x, y, z] = center.map(Math.floor);
   const high = y + HANDOVER_HEIGHT;
   const cells = `${x - STAND_IN_HALF} ${high} ${z} ${x + STAND_IN_HALF} ${high} ${z}`;
   const ends = `${pos([x - STAND_IN_HALF, high + 0.5, z + 0.5])} ${pos([x + STAND_IN_HALF + 1, high + 0.5, z + 0.5])}`;
@@ -1913,10 +1913,10 @@ function checkStandInHandover(node, start) {
     z + HANDOVER_BOX_HALF];
   const box = `${west} ${y - 1} ${north} ${east} ${y + HANDOVER_BOX_HIGH} ${south}`;
   const ground = must(node, `block ${east},${y - 1},${z}`).id;
-  const spot = onPad(centre, STAND_IN_HALF + 0.5 + JUMP_PAST_END, 0);
+  const spot = onPad(center, STAND_IN_HALF + 0.5 + JUMP_PAST_END, 0);
   const at = pos(over(spot, HANDOVER_GLOW_HEIGHT));
-  const glow = `luminel:glow over ${at} blend=add colour=${HANDOVER_COLOUR}`;
-  const strip = `luminel:light add handover ${ends} colour=${HANDOVER_COLOUR} reach=${STRIP_BLOCK_LIGHT} standin=on`;
+  const glow = `luminel:glow over ${at} blend=add color=${HANDOVER_COLOR}`;
+  const strip = `luminel:light add handover ${ends} color=${HANDOVER_COLOR} reach=${STRIP_BLOCK_LIGHT} standin=on`;
   const flicker = `flicker ${HANDOVER_READ} end=@${pos(over(spot, SURFACE))} r=${SPOT}`;
   const frames = (steps) => mustAll(node, `${steps ? `${steps}; ` : ""}${flicker}`).at(-1).rows.map((row) => row.end);
   const mean = (values) => values.reduce((sum, value) => sum + value, 0) / values.length;
@@ -1955,7 +1955,7 @@ function checkStandInHandover(node, start) {
     send(node, "?luminel:light remove handover; ?luminel:glow off");
     send(node, `?server fill ${west} ${y} ${north} ${east} ${y + HANDOVER_BOX_HIGH} ${south} minecraft:air; `
       + `?server fill ${west} ${y - 1} ${north} ${east} ${y - 1} ${south} minecraft:${ground}`);
-    layPatch(node, centre, PAD_HALF, "white_concrete");
+    layPatch(node, center, PAD_HALF, "white_concrete");
   }
 }
 
@@ -1967,12 +1967,12 @@ function checkStandInHandover(node, start) {
  * round with a brighter frame reports luminel:watch's frames for the strip from the first such frame.
  */
 function checkStandInRelit(node, start) {
-  const centre = layPad(node, start);
-  const { cells, ends, first } = standInStrip(centre);
-  const spots = { end: onPad(centre, STAND_IN_HALF + 0.5 + JUMP_PAST_END, 0), beside: onPad(centre, 0, 1) };
+  const center = layPad(node, start);
+  const { cells, ends, first } = standInStrip(center);
+  const spots = { end: onPad(center, STAND_IN_HALF + 0.5 + JUMP_PAST_END, 0), beside: onPad(center, 0, 1) };
   const parts = Object.entries(spots).map(([name, at]) => `${name}=@${pos(over(at, SURFACE))}`).join(" ");
   const blocks = `server fill ${cells} minecraft:light[level=${STRIP_BLOCK_LIGHT}]`;
-  const strip = `luminel:light add relit ${ends} colour=${RELIT_COLOUR} reach=${STRIP_BLOCK_LIGHT} facing=0,1,0 `
+  const strip = `luminel:light add relit ${ends} color=${RELIT_COLOR} reach=${STRIP_BLOCK_LIGHT} facing=0,1,0 `
     + "standin=on";
   const dark = `server fill ${cells} minecraft:air; luminel:light remove relit; wait ${RELIT_DARK}`;
   const frames = (steps, read) => mustAll(node, `${steps}; flicker ${read} ${parts} r=${SPOT}`).at(-1).rows;
@@ -2020,15 +2020,15 @@ function toldRelit(overs, watched) {
 /**
  * A light standing in replaced by an equal one in the same tick, as a mod placing its lights afresh does: one fades
  * out as the other fades in over the same blocks; the spots past the run's end and beside it read every frame, against
- * the strip settled, within STILL in luma either way. Then replaced by one of another colour and back, the frames
- * handed for it, as luminel:watch records them, ease from the first's colour to its own over the tick, as a set does.
+ * the strip settled, within STILL in luma either way. Then replaced by one of another color and back, the frames
+ * handed for it, as luminel:watch records them, ease from the first's color to its own over the tick, as a set does.
  */
 function checkStandInReplaced(node, start) {
-  const centre = layPad(node, start);
-  const { cells, ends, first } = standInStrip(centre);
-  const spots = { end: onPad(centre, STAND_IN_HALF + 0.5 + JUMP_PAST_END, 0), beside: onPad(centre, 0, 1) };
+  const center = layPad(node, start);
+  const { cells, ends, first } = standInStrip(center);
+  const spots = { end: onPad(center, STAND_IN_HALF + 0.5 + JUMP_PAST_END, 0), beside: onPad(center, 0, 1) };
   const parts = Object.entries(spots).map(([name, at]) => `${name}=@${pos(over(at, SURFACE))}`).join(" ");
-  const strip = (name, colour = JUMP_COLOUR) => `luminel:light add ${name} ${ends} colour=${colour} `
+  const strip = (name, color = JUMP_COLOR) => `luminel:light add ${name} ${ends} color=${color} `
     + `reach=${STRIP_BLOCK_LIGHT} facing=0,1,0 standin=on`;
   const frames = (steps, read) => mustAll(node, `${steps}; flicker ${read} ${parts} r=${SPOT}`).at(-1).rows;
   const mean = (rows, spot) => rows.reduce((sum, row) => sum + row[spot], 0) / rows.length;
@@ -2052,22 +2052,22 @@ function checkStandInReplaced(node, start) {
     `luma settled ${Object.entries(settled).map(([spot, value]) => `${spot} ${shown(value)}`).join(", ")}; `
       + rounds.map((round) => `${round.off} of ${round.frames} frames off by more than ${STILL}, at most `
       + `${shown(round.over)} over and ${shown(round.under)} under`).join("; "));
-    const recoloured = [];
-    for (let round = 0; round < RECOLOURED_ROUNDS && !recoloured.some((watched) => watched.partWay > 0); round++) {
-      const [from, to] = round % 2 === 0 ? [JUMP_COLOUR, REPLACED_OTHER_COLOUR] : [REPLACED_OTHER_COLOUR, JUMP_COLOUR];
+    const recolored = [];
+    for (let round = 0; round < RECOLORED_ROUNDS && !recolored.some((watched) => watched.partWay > 0); round++) {
+      const [from, to] = round % 2 === 0 ? [JUMP_COLOR, REPLACED_OTHER_COLOR] : [REPLACED_OTHER_COLOR, JUMP_COLOR];
       const at = REPLACED_ROUNDS + round;
-      const rows = must(node, `luminel:watch start ${pos(first)}; wait ${round % RECOLOURED_SPREAD + 1}t; `
-        + `luminel:light remove replaced${at}; ${strip(`replaced${at + 1}`, to)}; wait ${RECOLOURED_WATCH}; `
+      const rows = must(node, `luminel:watch start ${pos(first)}; wait ${round % RECOLORED_SPREAD + 1}t; `
+        + `luminel:light remove replaced${at}; ${strip(`replaced${at + 1}`, to)}; wait ${RECOLORED_WATCH}; `
         + "luminel:watch stop").rows ?? [];
-      recoloured.push({ to, ...easedBetween(rows, from, to) });
+      recolored.push({ to, ...easedBetween(rows, from, to) });
       must(node, `wait ${STAND_IN_SETTLE}`);
     }
-    const watched = recoloured.find((round) => round.partWay > 0 || !round.held) ?? recoloured.at(-1);
-    expect(recoloured.some((round) => round.partWay > 0) && recoloured.every((round) => round.held), "a light"
-      + " standing in replaced by one of another colour in the same tick eases from the first's colour to its own over"
+    const watched = recolored.find((round) => round.partWay > 0 || !round.held) ?? recolored.at(-1);
+    expect(recolored.some((round) => round.partWay > 0) && recolored.every((round) => round.held), "a light"
+      + " standing in replaced by one of another color in the same tick eases from the first's color to its own over"
       + " the tick, each frame by its partial tick",
-    `${recoloured.length} replaced, ${recoloured.reduce((count, round) => count + round.frames, 0)} frames, `
-      + `${recoloured.reduce((count, round) => count + round.partWay, 0)} part-way; to ${watched.to}: `
+    `${recolored.length} replaced, ${recolored.reduce((count, round) => count + round.frames, 0)} frames, `
+      + `${recolored.reduce((count, round) => count + round.partWay, 0)} part-way; to ${watched.to}: `
       + watched.shares.map((frame) => `${frame.share.toFixed(2)}@${frame.partial.toFixed(2)}`).join(" "));
   } finally {
     send(node, "?luminel:light clear");
@@ -2085,13 +2085,13 @@ function checkStandInReplaced(node, start) {
  * key and by index alike.
  */
 function checkStandInKeyed(node, start) {
-  const centre = layPad(node, start);
-  const piece = standInStrip(centre);
-  const rest = standInStrip(onPad(centre, 0, -KEYED_REST_NORTH));
-  const spots = { end: onPad(centre, STAND_IN_HALF + 0.5 + JUMP_PAST_END, 0), beside: onPad(centre, 0, 1),
-    rest: onPad(centre, 0, -KEYED_REST_NORTH - 1) };
+  const center = layPad(node, start);
+  const piece = standInStrip(center);
+  const rest = standInStrip(onPad(center, 0, -KEYED_REST_NORTH));
+  const spots = { end: onPad(center, STAND_IN_HALF + 0.5 + JUMP_PAST_END, 0), beside: onPad(center, 0, 1),
+    rest: onPad(center, 0, -KEYED_REST_NORTH - 1) };
   const parts = Object.entries(spots).map(([name, at]) => `${name}=@${pos(over(at, SURFACE))}`).join(" ");
-  const strip = (name, ends, group) => `luminel:light add ${name} ${ends} colour=${JUMP_COLOUR} `
+  const strip = (name, ends, group) => `luminel:light add ${name} ${ends} color=${JUMP_COLOR} `
     + `reach=${STRIP_BLOCK_LIGHT} facing=0,1,0 standin=on group=${group}`;
   const frames = (steps, read) => mustAll(node, `${steps}; flicker ${read} ${parts} r=${SPOT}`).at(-1).rows;
   const mean = (rows, spot) => rows.reduce((sum, row) => sum + row[spot], 0) / rows.length;
@@ -2131,7 +2131,7 @@ function checkStandInKeyed(node, start) {
     send(node, "?luminel:light clear");
     fillBlocks(node, rest.cells, "air");
     fillBlocks(node, piece.cells, "air");
-    const border = borderScene(node, centre);
+    const border = borderScene(node, center);
     try {
       const darkByKey = switchDark(node, border, "key");
       const darkByIndex = switchDark(node, border, "order");
@@ -2162,9 +2162,9 @@ function checkStandInKeyed(node, start) {
  * before and after, within STILL in luma. Each round reports its first frames from before and luminel:watch's frames.
  */
 function checkStandInLengthened(node, start) {
-  const centre = layPad(node, start);
-  const border = Math.round(centre[0] / SECTION) * SECTION;
-  const strip = (op, ends, group) => `luminel:light ${op} piece ${ends} colour=${STAND_IN_COLOUR} `
+  const center = layPad(node, start);
+  const border = Math.round(center[0] / SECTION) * SECTION;
+  const strip = (op, ends, group) => `luminel:light ${op} piece ${ends} color=${STAND_IN_COLOR} `
     + `reach=${STRIP_BLOCK_LIGHT} facing=0,1,0 standin=on${group ? ` group=${group}` : ""}`;
   const mean = (values) => values.reduce((sum, value) => sum + value, 0) / values.length;
   const scenes = [];
@@ -2173,7 +2173,7 @@ function checkStandInLengthened(node, start) {
     must(node, "luminel:groups key");
     for (const way of LENGTHENED_WAYS) {
       scenes.forEach((earlier) => clearScene(node, earlier));
-      const scene = lengthenedScene(node, way.border ? [border - STAND_IN_HALF - 0.5, centre[1], centre[2]] : centre,
+      const scene = lengthenedScene(node, way.border ? [border - STAND_IN_HALF - 0.5, center[1], center[2]] : center,
         way.added ?? 1, way.border);
       scenes.push(scene);
       const spot = `end=@${pos(over(scene.spot, SURFACE))}`;
@@ -2249,14 +2249,14 @@ function fromFarCorner(piece) {
 }
 
 /**
- * The piece of the switch-dark and take-over steps laid across the section border along x nearest the pad's centre,
+ * The piece of the switch-dark and take-over steps laid across the section border along x nearest the pad's center,
  * on a patch of the pad's white laid there, the camera over it: the piece as standInStrip has it, the cell just past
  * its east end a block is placed in, as a place and as a fill takes it, every cell either step fills, the piece
  * lengthened over that cell, and the spots past its end and beside it either side of the border.
  */
-function borderScene(node, centre) {
-  const border = Math.round(centre[0] / SECTION) * SECTION;
-  const at = [border + 0.5, centre[1], centre[2]];
+function borderScene(node, center) {
+  const border = Math.round(center[0] / SECTION) * SECTION;
+  const at = [border + 0.5, center[1], center[2]];
   layPatch(node, at, PAD_HALF, "white_concrete");
   must(node, `camera at ${pos(over(at, CAMERA_HEIGHT))} look ${pos(at)}; wait ${SETTLE}`);
   const piece = standInStrip(at);
@@ -2292,7 +2292,7 @@ function switchDark(node, piece, way) {
   must(node, `luminel:groups ${way}`);
   for (let round = 0; round < DARK_ROUNDS; round++) {
     fillBlocks(node, piece.cells, `light[level=${STRIP_BLOCK_LIGHT}]`);
-    const lit = means(read(`luminel:light add piece ${piece.ends} colour=${JUMP_COLOUR} reach=${STRIP_BLOCK_LIGHT} `
+    const lit = means(read(`luminel:light add piece ${piece.ends} color=${JUMP_COLOR} reach=${STRIP_BLOCK_LIGHT} `
       + `facing=0,1,0 standin=on group=a; wait ${STAND_IN_SETTLE}`).at(-1).rows);
     const replies = read(`wait ${round + 1}t; luminel:watch start ${pos(piece.first)}; luminel:light clear ${span} `
       + `group=a${immediately()}`);
@@ -2333,7 +2333,7 @@ function toldWatched(watched) {
  * then in one call passed by key to the second group, either lengthened over a light block placed past its east end,
  * with the piece's blocks rebuilt as changed, their states kept, where the way says, or as it lies with its blocks
  * rewritten at another light level and its reach following them where the way says; the spots read every frame for
- * TAKE_READ_TICKS; blocks relevelled on the client alone are cleared through the server after their round, so the
+ * TAKE_READ_TICKS; blocks releveled on the client alone are cleared through the server after their round, so the
  * next round's reach the client. Each round: how far a frame passed the higher of the run settled before and after,
  * and fell under the lower, in luma, and luminel:watch's frames for the piece.
  */
@@ -2343,7 +2343,7 @@ function takeOver(node, scene) {
   const read = (steps, ticks) => mustAll(node, `${steps}; flicker ${ticks}t ${parts} r=${SPOT}`);
   const means = (rows) => Object.fromEntries(Object.keys(spots).map((spot) => [spot,
     rows.reduce((sum, row) => sum + row[spot], 0) / rows.length]));
-  const piece = (ends, group, reach = STRIP_BLOCK_LIGHT) => `luminel:light add piece ${ends} colour=${JUMP_COLOUR} `
+  const piece = (ends, group, reach = STRIP_BLOCK_LIGHT) => `luminel:light add piece ${ends} color=${JUMP_COLOR} `
     + `reach=${reach} facing=0,1,0 standin=on group=${group}`;
   const rounds = [];
   must(node, "luminel:light clear; luminel:groups key");
@@ -2390,13 +2390,13 @@ function toldTaken(rounds) {
 }
 
 /**
- * How far each frame luminel:watch recorded was handed its light from one colour to another, by its red, and whether
+ * How far each frame luminel:watch recorded was handed its light from one color to another, by its red, and whether
  * it eased as easing has it: each part-way frame as far on as its partial tick, none further back than the one before,
- * the last at the colour set.
+ * the last at the color set.
  */
 function easedBetween(rows, from, to) {
   const [fromRed, toRed] = [channels(from).r, channels(to).r];
-  const shares = rows.map((row) => ({ share: (fromRed - channels(row.colour).r) / (fromRed - toRed),
+  const shares = rows.map((row) => ({ share: (fromRed - channels(row.color).r) / (fromRed - toRed),
     partial: Number(row.partial) }));
   const partWay = shares.filter(({ share }) => share > PART_WAY[0] && share < PART_WAY[1]);
   const held = shares.length > 0 && shares.at(-1).share === 1
@@ -2431,30 +2431,30 @@ function shadersBy(watched) {
  * than either's move from frame to frame, and each shader is the one the status names.
  */
 function checkSkyPath(node, start) {
-  const centre = layPad(node, start);
-  const [x, y, z] = centre.map(Math.floor);
+  const center = layPad(node, start);
+  const [x, y, z] = center.map(Math.floor);
   const pillar = `${x} ${y} ${z} ${x} ${y + SKY_PATH_PILLAR - 1} ${z}`;
-  const scene = wallGradient(centre);
+  const scene = wallGradient(center);
   try {
     fillBlocks(node, pillar, "white_concrete");
     const unlit = skyPathPicture(node, "auto");
-    must(node, `luminel:light add red ${pos(over(onPad(centre, -2, -1), LIGHT_HEIGHT))} colour=ff3030 reach=6; `
-      + `luminel:light add blue ${pos(over(onPad(centre, 2, 1), LIGHT_HEIGHT))} colour=3050ff reach=6; `
-      + `luminel:light add green ${pos(over(onPad(centre, -1.5, 2.5), SURFACE * 3))} `
-      + `${pos(over(onPad(centre, 1.5, 2.5), SURFACE * 3))} colour=30ff60 reach=6 facing=0,1,0; `
-      + `luminel:light add spot ${pos(over(onPad(centre, 0, -2.5), 3))} colour=ffffff reach=8 aim=0,-1,0 `
+    must(node, `luminel:light add red ${pos(over(onPad(center, -2, -1), LIGHT_HEIGHT))} color=ff3030 reach=6; `
+      + `luminel:light add blue ${pos(over(onPad(center, 2, 1), LIGHT_HEIGHT))} color=3050ff reach=6; `
+      + `luminel:light add green ${pos(over(onPad(center, -1.5, 2.5), SURFACE * 3))} `
+      + `${pos(over(onPad(center, 1.5, 2.5), SURFACE * 3))} color=30ff60 reach=6 facing=0,1,0; `
+      + `luminel:light add spot ${pos(over(onPad(center, 0, -2.5), 3))} color=ffffff reach=8 aim=0,-1,0 `
       + "cone=20,40");
     skyPathJudged(node, "on the pad round a pillar", unlit);
     send(node, "?luminel:light clear");
     send(node, `?server fill ${pillar} minecraft:air`);
-    faceTheWall(node, centre);
+    faceTheWall(node, center);
     const dark = skyPathPicture(node, "auto");
-    must(node, `luminel:light add gradient ${scene.ends} colour=${WALL_GRADIENT_RED} endcolour=${WALL_GRADIENT_BLUE} `
+    must(node, `luminel:light add gradient ${scene.ends} color=${WALL_GRADIENT_RED} endcolor=${WALL_GRADIENT_BLUE} `
       + `reach=${STRIP_BLOCK_LIGHT} facing=0,1,0`);
     skyPathJudged(node, "on the wall the gradient's run lights", dark);
   } finally {
     send(node, "?luminel:light clear; ?luminel:skypath auto; ?luminel:halfres auto");
-    send(node, `?server fill ${pillar} minecraft:air; ?server fill ${wallBlocks(centre)} minecraft:air`);
+    send(node, `?server fill ${pillar} minecraft:air; ?server fill ${wallBlocks(center)} minecraft:air`);
   }
 }
 
@@ -2521,8 +2521,8 @@ function checkMoonGate(node, start) {
   };
   try {
     shutTheSky(node, scene);
-    must(node, `luminel:light add gate-in ${lightAt(inside)} colour=ff3030 reach=${GATE_REACH}; `
-      + `luminel:light add gate-out ${lightAt(outside)} colour=ff3030 reach=${GATE_REACH}; `
+    must(node, `luminel:light add gate-in ${lightAt(inside)} color=ff3030 reach=${GATE_REACH}; `
+      + `luminel:light add gate-out ${lightAt(outside)} color=ff3030 reach=${GATE_REACH}; `
       + `camera at ${pos(scene.camera)} look ${pos(outside)}`);
     const gate = untilDark(node);
     const flipAt = [x + GATE_FLIP_WALK, y, z];
@@ -2551,24 +2551,24 @@ function checkMoonGate(node, start) {
 
 export const CHECKS = [
   { name: "stand-in", needs: ["drawing", "stand-ins"], run: checkStandIn,
-    about: "a light standing in for its blocks' game light shows in its own colour, not pale over their warm white" },
+    about: "a light standing in for its blocks' game light shows in its own color, not pale over their warm white" },
   { name: "stand-in-warm", needs: ["drawing", "stand-ins"], moonWhole: true, run: checkStandInWarm,
     about: "a warm-white light standing in for its blocks' game light reads as warm as that light did" },
   { name: "stand-in-fade", needs: ["drawing", "stand-ins"], run: checkStandInFade,
     about: "a removed stand-in light gives its blocks' warm game light back as it fades, not at once" },
   { name: "stand-in-facing", needs: ["drawing", "stand-ins"], run: checkStandInFacing,
-    about: "the wall behind a facing light standing in for its blocks reads the light's colour smoothly, no streaks" },
+    about: "the wall behind a facing light standing in for its blocks reads the light's color smoothly, no streaks" },
   { name: "stand-in-graze", needs: ["drawing", "stand-ins"], run: checkStandInGraze,
     about: "the wall a dim strip standing in for its blocks only grazes reads the strip's hue, none of it left warm" },
   { name: "stand-in-dim", needs: ["drawing", "stand-ins"], run: checkStandInDim,
-    about: "a light standing in, dimmed by colour or intensity, gives its blocks' light back as much dimmer" },
+    about: "a light standing in, dimmed by color or intensity, gives its blocks' light back as much dimmer" },
   { name: "stand-in-own-face", needs: ["drawing", "stand-ins"], run: checkStandInOwnFace,
     about: "the face of the block a light standing in lies in keeps the game's light, however thin, however dim" },
   { name: "stand-in-joints", needs: ["drawing", "stand-ins"], run: checkStandInJoints,
     about: "a strip's own thin blocks keep the game's light across the joints between them, where two pieces meet, at"
       + " a run's ends and under a piece running diagonally, the pad beside them taking the light" },
   { name: "stand-in-edge", needs: ["drawing", "own-normals", "stand-ins"], run: checkStandInEdge,
-    about: "no pixel where a strip's thin blocks meet the pad, seen at a slant, reads brighter than both neighbours"
+    about: "no pixel where a strip's thin blocks meet the pad, seen at a slant, reads brighter than both neighbors"
       + " across, at full and at half resolution" },
   { name: "stand-in-item", needs: ["drawing", "stand-ins"], run: checkStandInItem,
     about: "an item in a frame under a light standing in takes it as the wall beside it does, no darker under white" },
@@ -2590,7 +2590,7 @@ export const CHECKS = [
     about: "a hall's floor takes a lamp row's hue wherever its blocks' game light is left, no warm band before the"
       + " dark" },
   { name: "gradient-stands-in", needs: ["drawing", "stand-ins"], run: checkGradientStandsIn,
-    about: "a strip whose colour runs, standing in, turns its blocks' light to the colour by each part of it, a"
+    about: "a strip whose color runs, standing in, turns its blocks' light to the color by each part of it, a"
       + " chase's dark tail as a dark strip would" },
   { name: "wall-gradient", needs: ["drawing", "stand-ins"], run: checkWallGradient,
     about: "a strip running red to blue, standing in, adds to a wall by each end the light of its nearest point,"
@@ -2606,7 +2606,7 @@ export const CHECKS = [
       + " than its blocks' own light and the strip settled, frame by frame" },
   { name: "stand-in-replaced", needs: ["drawing", "stand-ins"], run: checkStandInReplaced,
     about: "a light standing in replaced by an equal one in the same tick reads as one settled, frame by frame, and"
-      + " replaced by one of another colour eases from the first's colour to its own over the tick" },
+      + " replaced by one of another color eases from the first's color to its own over the tick" },
   { name: "stand-in-keyed", needs: ["drawing", "stand-ins"], run: checkStandInKeyed,
     about: "a light standing in passed between groups in a tick by key, or by place from the far corner the other way"
       + " round, reads as one settled, frame by frame, where passed by index into a group listing another light after"

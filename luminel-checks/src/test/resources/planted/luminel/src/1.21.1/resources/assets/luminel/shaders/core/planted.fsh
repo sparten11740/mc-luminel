@@ -27,10 +27,10 @@ const float LEAST = 1.0 / 32.0;
 in vec2 texCoord0;
 layout(location = 0) out vec4 fragColor;
 
-vec3 shade(vec3 colour); // planted: veil-prototype
+vec3 shade(vec3 color); // planted: veil-prototype
 
-vec3 shade(vec3 colour) {
-    return colour;
+vec3 shade(vec3 color) {
+    return color;
 }
 
 float pick(bool near, float a, float b) {

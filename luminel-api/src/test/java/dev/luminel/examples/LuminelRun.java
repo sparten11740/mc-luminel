@@ -12,7 +12,7 @@ import java.util.Map;
 final class LuminelRun {
     private final LightGroup run = LuminelApi.owner("mymod").group().lease(20).shareKeys(true);
 
-    /** One piece of the run: the block it lies on and its colour. */
+    /** One piece of the run: the block it lies on and its color. */
     record Piece(BlockPos pos, int rgb) {
     }
 
@@ -22,7 +22,7 @@ final class LuminelRun {
         for (Piece piece : pieces) {
             BlockPos pos = piece.pos();
             lights.put(pos.asLong(), SegmentLight.between(pos.getX(), pos.getY() + 0.05, pos.getZ() + 0.5,
-                pos.getX() + 1, pos.getY() + 0.05, pos.getZ() + 0.5).colour(piece.rgb()).facing(0, 1, 0)
+                pos.getX() + 1, pos.getY() + 0.05, pos.getZ() + 0.5).color(piece.rgb()).facing(0, 1, 0)
                 .standingInFor(10));
         }
         run.set(lights);

@@ -25,7 +25,7 @@ final class ContraptionLamp implements PoseSource {
         }
         BlockPos pos = context.localPos;
         ((ContraptionLamp) context.temporaryData).light.set(List.of(PointLight.at(pos.getX() + 0.5,
-            pos.getY() + 0.5, pos.getZ() + 0.5).colour(0xFFAA33).reach(Light.reachOfLevel(14))));
+            pos.getY() + 0.5, pos.getZ() + 0.5).color(0xFFAA33).reach(Light.reachOfLevel(14))));
     }
 
     /** Where Create draws the contraption this frame: where its entity is, then its renderer's own transform. */

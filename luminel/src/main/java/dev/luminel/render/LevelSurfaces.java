@@ -13,15 +13,15 @@ import net.minecraft.world.level.chunk.LevelChunkSection;
 import net.minecraft.world.phys.Vec3;
 
 /**
- * The surface grid: the own colours of the blocks round the camera, kept for the level the player is in, from which
- * our renderer's shader knows a surface's colour where the picture is too dim to tell it. A grid laid out as the
+ * The surface grid: the own colors of the blocks round the camera, kept for the level the player is in, from which
+ * our renderer's shader knows a surface's color where the picture is too dim to tell it. A grid laid out as the
  * game's light ({@link GameLightGrid}, in the same window of sections) holds a byte a block, its entry in the
  * {@link SurfacePalette}; it is made as lights are first drawn, read within a budget a frame, told of chunks and of
  * each block the level changes, and kept while needed ({@link KeptWhileNeeded}).
  */
 public final class LevelSurfaces implements GameLightGrid.Sections {
     /**
-     * How long a palette that has filled is kept before it is cleared of colours gone and the grid read again, in
+     * How long a palette that has filled is kept before it is cleared of colors gone and the grid read again, in
      * nanoseconds: five minutes, as surfaces are read off the picture alone until it is.
      */
     private static final long FULL_PALETTE_KEPT_NANOS = 300_000_000_000L;
@@ -35,7 +35,7 @@ public final class LevelSurfaces implements GameLightGrid.Sections {
 
     private final KeptWhileNeeded<GameLightGrid> grid = new KeptWhileNeeded<>();
     private final SurfacePalette palette = new SurfacePalette();
-    private final SurfaceColours colours;
+    private final SurfaceColors colors;
     private final BlockPos.MutableBlockPos tintAt = new BlockPos.MutableBlockPos();
     /** What reading the grid cost the last frames. */
     private final RecentCost cost = new RecentCost();
@@ -49,9 +49,9 @@ public final class LevelSurfaces implements GameLightGrid.Sections {
     private long readUntil;
     private boolean cutShort;
 
-    /** The surface grid, its colours worked out from the sprites' means it shares with the glass's tints. */
+    /** The surface grid, its colors worked out from the sprites' means it shares with the glass's tints. */
     LevelSurfaces(SpriteMeans sprites) {
-        colours = new SurfaceColours(palette, sprites);
+        colors = new SurfaceColors(palette, sprites);
     }
 
     /**
@@ -83,11 +83,11 @@ public final class LevelSurfaces implements GameLightGrid.Sections {
     }
 
     /**
-     * Starts the colours' frame, and clears the palette when the grid's bytes no longer name its colours: the game
-     * has loaded its models again, or the palette has filled and may hold colours long gone.
+     * Starts the colors' frame, and clears the palette when the grid's bytes no longer name its colors: the game
+     * has loaded its models again, or the palette has filled and may hold colors long gone.
      */
     private boolean stale(long now, long budgetNanos) {
-        boolean reloaded = colours.frame(now + budgetNanos);
+        boolean reloaded = colors.frame(now + budgetNanos);
         if (!reloaded && !(palette.overflowed() && now - clearedAt > FULL_PALETTE_KEPT_NANOS)) {
             return false;
         }
@@ -101,7 +101,7 @@ public final class LevelSurfaces implements GameLightGrid.Sections {
         return grid.get() == null || grid.get().sectionsRead() == SectionWindow.SLOTS;
     }
 
-    /** The colours the grid's bytes name. */
+    /** The colors the grid's bytes name. */
     public SurfacePalette palette() {
         return palette;
     }
@@ -150,7 +150,7 @@ public final class LevelSurfaces implements GameLightGrid.Sections {
     private void readAndNote(int sectionX, int sectionY, int sectionZ, byte[] into) {
         cutShort = false;
         read(sectionX, sectionY, sectionZ, into);
-        if (colours.takeWaiting() || cutShort) {
+        if (colors.takeWaiting() || cutShort) {
             unfinished.add(SectionPos.asLong(sectionX, sectionY, sectionZ));
         }
     }
@@ -165,7 +165,7 @@ public final class LevelSurfaces implements GameLightGrid.Sections {
     }
 
     /**
-     * Reads each block's palette entry: 0 for air, a block without colours and a section whose chunk is not loaded.
+     * Reads each block's palette entry: 0 for air, a block without colors and a section whose chunk is not loaded.
      * A section taking longer than the frame has is cut short after a layer, to be read again next frame, when what
      * the game worked out for it this time is there already.
      */
@@ -205,7 +205,7 @@ public final class LevelSurfaces implements GameLightGrid.Sections {
             BlockState state = section.getBlockState(x, y, z);
             if (!state.isAir()) {
                 tintAt.set(minX + (x & ~TINT_PATCH) + TINT_MIDDLE, blockY, minZ + (z & ~TINT_PATCH) + TINT_MIDDLE);
-                into[y * LAYER + column] = (byte) colours.entry(state, level, tintAt);
+                into[y * LAYER + column] = (byte) colors.entry(state, level, tintAt);
             }
         }
     }

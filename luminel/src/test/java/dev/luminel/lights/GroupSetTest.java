@@ -12,7 +12,6 @@ import dev.luminel.api.LightHandle;
 import dev.luminel.api.LuminelApi;
 import dev.luminel.api.PointLight;
 import java.util.Arrays;
-import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.TreeMap;
@@ -20,7 +19,7 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
 /**
- * A group's lights given all at once, matched by index: a light recoloured keeps its place and fade, only indices
+ * A group's lights given all at once, matched by index: a light recolored keeps its place and fade, only indices
  * added or dropped fade in or out; a handle at a kept index stays live, one past the end is removed; an empty list
  * clears the group; and the deprecated set matches a collection in its order.
  */
@@ -49,22 +48,22 @@ class GroupSetTest {
     }
 
     @Test
-    void aLightRecolouredKeepsItsPlaceAndItsFade() {
-        strip.set(List.of(PointLight.at(1, 0, 0).colour(0xFF0000), PointLight.at(2, 0, 0)));
+    void aLightRecoloredKeepsItsPlaceAndItsFade() {
+        strip.set(List.of(PointLight.at(1, 0, 0).color(0xFF0000), PointLight.at(2, 0, 0)));
         settle();
-        strip.set(List.of(PointLight.at(1, 0, 0).colour(0x00FF00).intensity(0.5F), PointLight.at(2, 0, 0)));
+        strip.set(List.of(PointLight.at(1, 0, 0).color(0x00FF00).intensity(0.5F), PointLight.at(2, 0, 0)));
         assertEquals(Map.of(1.0, 1F, 2.0, 1F), fadesByX(TestEngine.tickAndFrame(registry, 8)));
-        DrawnLight recoloured = TestEngine.frame(registry, 8, 1F).stream().filter(light -> light.x1() == 1)
+        DrawnLight recolored = TestEngine.frame(registry, 8, 1F).stream().filter(light -> light.x1() == 1)
             .findFirst().orElseThrow();
-        assertEquals(0x00FF00, recoloured.colour(), "eased in over the tick");
-        assertEquals(0.5F, recoloured.intensity());
+        assertEquals(0x00FF00, recolored.color(), "eased in over the tick");
+        assertEquals(0.5F, recolored.intensity());
     }
 
     @Test
     void onlyTheIndicesAddedFadeInAndThoseDroppedFadeOut() {
         strip.set(List.of(PointLight.at(1, 0, 0), PointLight.at(2, 0, 0)));
         settle();
-        strip.set(List.of(PointLight.at(1, 0, 0).colour(0x3366FF), PointLight.at(3, 0, 0), PointLight.at(4, 0, 0)));
+        strip.set(List.of(PointLight.at(1, 0, 0).color(0x3366FF), PointLight.at(3, 0, 0), PointLight.at(4, 0, 0)));
         Map<Double, Float> fades = fadesByX(TestEngine.tickAndFrame(registry, 8));
         assertEquals(1F, fades.get(1.0), CLOSE, "kept");
         assertEquals(1F, fades.get(3.0), CLOSE, "the second index moved, kept");
@@ -79,7 +78,7 @@ class GroupSetTest {
     void aHandleAtAPositionKeptStaysLiveWithTheNewLightAndOnePastTheEndIsRemoved() {
         LightHandle first = strip.add(PointLight.at(1, 0, 0));
         LightHandle second = strip.add(PointLight.at(2, 0, 0));
-        Light moved = PointLight.at(5, 0, 0).colour(0xFFAA33);
+        Light moved = PointLight.at(5, 0, 0).color(0xFFAA33);
         strip.set(List.of(moved));
         assertFalse(first.removed());
         assertEquals(moved, first.light());
@@ -114,17 +113,6 @@ class GroupSetTest {
         assertThrows(NullPointerException.class, () -> strip.set(Arrays.asList(PointLight.at(2, 0, 0), null)));
         assertThrows(NullPointerException.class, () -> strip.set((List<Light>) null));
         assertEquals(Map.of(1.0, 0F), fadesByX(TestEngine.frame(registry, 8, 0F)));
-    }
-
-    @Test
-    @SuppressWarnings("removal")
-    void aCollectionGivenToTheDeprecatedSetIsMatchedInTheOrderItGives() {
-        strip.set(new LinkedHashSet<>(List.of(PointLight.at(3, 0, 0), PointLight.at(1, 0, 0))));
-        settle();
-        strip.set(List.of(PointLight.at(3, 0, 0)));
-        Map<Double, Float> fades = fadesByX(TestEngine.tickAndFrame(registry, 8));
-        assertEquals(1F, fades.get(3.0), "the collection's first light kept its place");
-        assertTrue(fades.get(1.0) < 1F, "its second fades out");
     }
 
     @Test

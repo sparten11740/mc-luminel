@@ -29,7 +29,7 @@ public final class StateLight {
             return in(x, y, z);
         }
         Light run = SegmentLight.between(x + point.x(), y + point.y(), z + point.z(), x + blocks - 1 + point.x(),
-            y + point.y(), z + point.z()).colour(point.colour()).intensity(point.intensity()).reach(point.reach())
+            y + point.y(), z + point.z()).color(point.color()).intensity(point.intensity()).reach(point.reach())
             .standingIn(point.standsIn());
         return point.hasFacing() ? run.facing(point.facingX(), point.facingY(), point.facingZ()) : run;
     }

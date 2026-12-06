@@ -11,7 +11,7 @@ import org.junit.jupiter.api.Test;
 /**
  * Lights as values: built fluently, each step a new light, bad positions, reaches, facings and cones refused, reach
  * cut at 32 blocks, intensity clamped and alpha dropped; a spot light aimed down in its default cone until told; a
- * segment's colour running from one end to the other; standing in for blocks of a light level.
+ * segment's color running from one end to the other; standing in for blocks of a light level.
  */
 class LightValuesTest {
     /** How close two numbers must be to count as the same. */
@@ -20,11 +20,11 @@ class LightValuesTest {
     @Test
     void aPointLightIsBuiltFluentlyAndEachStepGivesANewLight() {
         PointLight white = PointLight.at(1, 2, 3);
-        PointLight amber = white.colour(0xFFAA33).intensity(0.8F).reach(9);
-        assertEquals(Light.DEFAULT_COLOUR, white.colour());
+        PointLight amber = white.color(0xFFAA33).intensity(0.8F).reach(9);
+        assertEquals(Light.DEFAULT_COLOR, white.color());
         assertEquals(Light.DEFAULT_INTENSITY, white.intensity());
         assertEquals(Light.DEFAULT_REACH, white.reach());
-        assertEquals(0xFFAA33, amber.colour());
+        assertEquals(0xFFAA33, amber.color());
         assertEquals(0.8F, amber.intensity());
         assertEquals(9F, amber.reach());
         assertEquals(3, amber.movedTo(4, 5, 6).y() - 2);
@@ -67,8 +67,8 @@ class LightValuesTest {
     }
 
     @Test
-    void aColoursAlphaIsDropped() {
-        assertEquals(0x102030, PointLight.at(0, 0, 0).colour(0xFF102030).colour());
+    void aColorsAlphaIsDropped() {
+        assertEquals(0x102030, PointLight.at(0, 0, 0).color(0xFF102030).color());
     }
 
     @Test
@@ -91,7 +91,7 @@ class LightValuesTest {
 
     @Test
     void lightsAreEqualWhenEverythingAboutThemIs() {
-        assertEquals(PointLight.at(1, 2, 3).colour(0xFF0000), PointLight.at(1, 2, 3).colour(0xFF0000));
+        assertEquals(PointLight.at(1, 2, 3).color(0xFF0000), PointLight.at(1, 2, 3).color(0xFF0000));
         assertEquals(PointLight.at(1, 2, 3).hashCode(), PointLight.at(1, 2, 3).hashCode());
         assertNotEquals(PointLight.at(1, 2, 3), PointLight.at(1, 2, 3).intensity(0.5F));
         assertNotEquals(PointLight.at(1, 2, 3), SegmentLight.between(1, 2, 3, 1, 2, 3));
@@ -106,13 +106,13 @@ class LightValuesTest {
         assertEquals(-1, spot.facingY(), CLOSE);
         assertEquals(SpotLight.DEFAULT_INNER_ANGLE, spot.innerAngle());
         assertEquals(SpotLight.DEFAULT_OUTER_ANGLE, spot.outerAngle());
-        assertEquals(Light.DEFAULT_COLOUR, spot.colour());
+        assertEquals(Light.DEFAULT_COLOR, spot.color());
         assertEquals(Light.DEFAULT_REACH, spot.reach());
     }
 
     @Test
     void aSpotLightIsBuiltFluentlyItsAimMadeUnitLengthAndReadBackAsItsFacing() {
-        SpotLight searchlight = SpotLight.at(1, 2, 3).aim(3, 0, 4).cone(5, 12.5F).colour(0xFFF4E0).reach(24);
+        SpotLight searchlight = SpotLight.at(1, 2, 3).aim(3, 0, 4).cone(5, 12.5F).color(0xFFF4E0).reach(24);
         assertEquals(0.6, searchlight.facingX(), CLOSE);
         assertEquals(0.8, searchlight.facingZ(), CLOSE);
         assertEquals(5F, searchlight.innerAngle());
@@ -170,7 +170,7 @@ class LightValuesTest {
 
     @Test
     void aLightStandsInForItsBlocksGameLightOnlyOnceTold() {
-        PointLight lamp = PointLight.at(1.5, 2.5, 3.5).colour(0x60C8FF);
+        PointLight lamp = PointLight.at(1.5, 2.5, 3.5).color(0x60C8FF);
         assertFalse(lamp.standsIn(), "a new light");
         PointLight standing = lamp.standingIn(true);
         assertTrue(standing.standsIn());
@@ -178,7 +178,7 @@ class LightValuesTest {
         assertNotEquals(lamp, standing, "standing in is part of the light's value");
         assertEquals(standing, lamp.reach(8).standingIn(true), "and of nothing else");
         assertEquals(lamp, standing.standingIn(false));
-        assertTrue(standing.colour(0xFF0000).intensity(0.5F).reach(3).facing(0, 1, 0).movedTo(4, 5, 6).standsIn(),
+        assertTrue(standing.color(0xFF0000).intensity(0.5F).reach(3).facing(0, 1, 0).movedTo(4, 5, 6).standsIn(),
             "kept through every other step");
         assertTrue(standing.toString().contains("standing in"), standing.toString());
         assertTrue(SegmentLight.between(0, 0, 0, 4, 0, 0).standingIn(true).standsIn());
@@ -186,58 +186,58 @@ class LightValuesTest {
     }
 
     @Test
-    void aSegmentsColourRunsFromOneEndToTheOtherOnlyOnceTold() {
+    void aSegmentsColorRunsFromOneEndToTheOtherOnlyOnceTold() {
         SegmentLight run = SegmentLight.between(0, 0, 0, 4, 0, 0);
-        assertEquals(0xFFFFFF, run.startColour());
-        assertEquals(0xFFFFFF, run.endColour(), "white at both ends to start");
-        SegmentLight running = run.colours(0xFF0000, 0x0000FF);
-        assertEquals(0xFF0000, running.startColour());
-        assertEquals(0x0000FF, running.endColour());
-        assertEquals(0xFF0000, running.colour(), "its one colour, for code reading one, is its first end's");
-        assertEquals(0xFFFFFF, run.endColour(), "the light it was made from");
-        SegmentLight one = running.colour(0x00FF00);
-        assertEquals(0x00FF00, one.startColour());
-        assertEquals(0x00FF00, one.endColour(), "one colour sets both ends");
+        assertEquals(0xFFFFFF, run.startColor());
+        assertEquals(0xFFFFFF, run.endColor(), "white at both ends to start");
+        SegmentLight running = run.colors(0xFF0000, 0x0000FF);
+        assertEquals(0xFF0000, running.startColor());
+        assertEquals(0x0000FF, running.endColor());
+        assertEquals(0xFF0000, running.color(), "its one color, for code reading one, is its first end's");
+        assertEquals(0xFFFFFF, run.endColor(), "the light it was made from");
+        SegmentLight one = running.color(0x00FF00);
+        assertEquals(0x00FF00, one.startColor());
+        assertEquals(0x00FF00, one.endColor(), "one color sets both ends");
         assertEquals(0x0000FF, running.intensity(0.5F).reach(3).facing(0, 1, 0).standingIn(true)
-            .movedTo(1, 1, 1, 2, 2, 2).endColour(), "kept through every other step");
+            .movedTo(1, 1, 1, 2, 2, 2).endColor(), "kept through every other step");
     }
 
     @Test
-    void aRunningColoursAlphasAreDropped() {
-        SegmentLight running = SegmentLight.between(0, 0, 0, 4, 0, 0).colours(0x80FF0000, 0xFF0000FF);
-        assertEquals(0xFF0000, running.startColour());
-        assertEquals(0x0000FF, running.endColour());
-        assertEquals(0x00FF00, SegmentLight.between(0, 0, 0, 4, 0, 0).colour(0xFF00FF00).endColour());
+    void aRunningColorsAlphasAreDropped() {
+        SegmentLight running = SegmentLight.between(0, 0, 0, 4, 0, 0).colors(0x80FF0000, 0xFF0000FF);
+        assertEquals(0xFF0000, running.startColor());
+        assertEquals(0x0000FF, running.endColor());
+        assertEquals(0x00FF00, SegmentLight.between(0, 0, 0, 4, 0, 0).color(0xFF00FF00).endColor());
     }
 
     @Test
-    void segmentsAreEqualOnlyWhenBothEndsColoursAre() {
+    void segmentsAreEqualOnlyWhenBothEndsColorsAre() {
         SegmentLight run = SegmentLight.between(0, 0, 0, 4, 0, 0);
-        assertEquals(run.colours(0xFF0000, 0x0000FF), run.colours(0xFF0000, 0x0000FF));
-        assertEquals(run.colours(0xFF0000, 0x0000FF).hashCode(), run.colours(0xFF0000, 0x0000FF).hashCode());
-        assertNotEquals(run.colours(0xFF0000, 0x0000FF), run.colours(0xFF0000, 0x0000FE), "the second end alone");
-        assertNotEquals(run.colours(0xFF0000, 0x0000FF).hashCode(), run.colours(0xFF0000, 0x0000FE).hashCode());
-        assertNotEquals(run.colours(0xFF0000, 0x0000FF), run.colours(0xFE0000, 0x0000FF), "the first end alone");
-        assertEquals(run.colour(0x123456), run.colours(0x123456, 0x123456), "one colour is both ends the same");
+        assertEquals(run.colors(0xFF0000, 0x0000FF), run.colors(0xFF0000, 0x0000FF));
+        assertEquals(run.colors(0xFF0000, 0x0000FF).hashCode(), run.colors(0xFF0000, 0x0000FF).hashCode());
+        assertNotEquals(run.colors(0xFF0000, 0x0000FF), run.colors(0xFF0000, 0x0000FE), "the second end alone");
+        assertNotEquals(run.colors(0xFF0000, 0x0000FF).hashCode(), run.colors(0xFF0000, 0x0000FE).hashCode());
+        assertNotEquals(run.colors(0xFF0000, 0x0000FF), run.colors(0xFE0000, 0x0000FF), "the first end alone");
+        assertEquals(run.color(0x123456), run.colors(0x123456, 0x123456), "one color is both ends the same");
     }
 
     @Test
-    void aSegmentNamesBothColoursOnlyWhereItsColourRuns() {
+    void aSegmentNamesBothColorsOnlyWhereItsColorRuns() {
         SegmentLight run = SegmentLight.between(0, 0, 0, 4, 0, 0);
         assertEquals("SegmentLight[0.0 0.0 0.0 to 4.0 0.0 0.0, #FF0000 to #0000FF, intensity 1.0, reach 8.0]",
-            run.colours(0xFF0000, 0x0000FF).toString());
+            run.colors(0xFF0000, 0x0000FF).toString());
         assertEquals("SegmentLight[0.0 0.0 0.0 to 4.0 0.0 0.0, #FF0000, intensity 1.0, reach 8.0]",
-            run.colour(0xFF0000).toString());
+            run.color(0xFF0000).toString());
     }
 
     @Test
     void aLightStandsInForBlocksOfALightLevelReachingAsFarAsTheirLight() {
-        PointLight lamp = PointLight.at(1.5, 2.5, 3.5).colour(0x60C8FF);
+        PointLight lamp = PointLight.at(1.5, 2.5, 3.5).color(0x60C8FF);
         assertEquals(lamp.reach(Light.reachOfLevel(14)).standingIn(true), lamp.standingInFor(14));
         assertEquals(1F, lamp.standingInFor(1).reach());
         assertEquals(15F, lamp.standingInFor(15).reach());
-        SegmentLight strip = SegmentLight.between(0, 0, 0, 4, 0, 0).colours(0xFF0000, 0x0000FF);
-        assertEquals(strip.reach(12).standingIn(true), strip.standingInFor(12), "keeping its colours");
+        SegmentLight strip = SegmentLight.between(0, 0, 0, 4, 0, 0).colors(0xFF0000, 0x0000FF);
+        assertEquals(strip.reach(12).standingIn(true), strip.standingInFor(12), "keeping its colors");
         SpotLight spot = SpotLight.at(0, 0, 0).cone(10, 20);
         assertEquals(spot.reach(9).standingIn(true), spot.standingInFor(9), "keeping its cone");
     }

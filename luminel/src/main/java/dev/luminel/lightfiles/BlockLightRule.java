@@ -9,11 +9,11 @@ import java.util.function.UnaryOperator;
 
 /**
  * One light of a pack's file, for the states of a block it holds for (docs/light-files.md): the property values it
- * asks for, its colour, intensity and reach (0 for the reach of the state's own light level), where in the block it
+ * asks for, its color, intensity and reach (0 for the reach of the state's own light level), where in the block it
  * lies, written for a block facing north, its other end if it is a segment, the way it faces if any, the property it
  * turns with if any, and whether it stands in for the block's game light.
  */
-record BlockLightRule(Map<String, Set<String>> when, int colour, float intensity, float reach, double[] at,
+record BlockLightRule(Map<String, Set<String>> when, int color, float intensity, float reach, double[] at,
     double[] to, double[] facing, String rotateBy, boolean standIn) {
     /** A block's middle, which a light is turned about. */
     private static final double MIDDLE = 0.5;
@@ -36,7 +36,7 @@ record BlockLightRule(Map<String, Set<String>> when, int colour, float intensity
         String turned = rotateBy == null ? null : property.apply(rotateBy);
         double[] from = about(turn(fromMiddle(at), turned));
         Light light = to == null ? PointLight.at(from[0], from[1], from[2]) : segment(from, turned);
-        light = light.colour(colour).intensity(intensity).reach(reaches).standingIn(standIn);
+        light = light.color(color).intensity(intensity).reach(reaches).standingIn(standIn);
         if (facing != null) {
             double[] way = turn(facing, turned);
             light = light.facing(way[0], way[1], way[2]);

@@ -177,17 +177,6 @@ public final class LightGroup {
         Objects.requireNonNull(light, "the light of a key given");
     }
 
-    /**
-     * Makes the group's lights exactly these, in the collection's order, as {@link #set(List)} does.
-     *
-     * @deprecated Lights are matched by index, which an unordered collection such as a {@code HashSet} need not
-     *     keep between calls: use {@link #set(List)}.
-     */
-    @Deprecated(since = "0.1.0-alpha.4", forRemoval = true)
-    public void set(Collection<? extends Light> lights) {
-        setInOrder(lights);
-    }
-
     private void setInOrder(Collection<? extends Light> lights) {
         Objects.requireNonNull(lights, "lights");
         List<Light> inOrder = new ArrayList<>(lights.size());
@@ -344,7 +333,7 @@ public final class LightGroup {
     }
 
     /**
-     * Sets whether the group's lights' colour and intensity are eased between client ticks, from the last light set at
+     * Sets whether the group's lights' color and intensity are eased between client ticks, from the last light set at
      * each index or key in one tick to the last set in the next, so at most a tick behind. On by default, throughout a
      * major version. Place, facing, cone and reach are never eased, added and removed lights still fade, and lights are
      * ranked at the cap as set. Off, each light is drawn exactly as set from the next frame, for a chase or a strobe,

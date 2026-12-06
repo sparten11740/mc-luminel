@@ -26,7 +26,7 @@ final class LuminelHalos {
         return drawing == null || !drawing.called();
     }
 
-    /** A soft halo on the floor round a lamp: four strips, each at full colour by the lamp and gone at the edge. */
+    /** A soft halo on the floor round a lamp: four strips, each at full color by the lamp and gone at the edge. */
     static void floor(LitQuads quads, double x, double y, double z, int rgb, float strength) {
         if (!quads.room(4)) {
             return;

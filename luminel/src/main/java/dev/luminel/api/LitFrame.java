@@ -94,36 +94,6 @@ public final class LitFrame {
     }
 
     /**
-     * The quads of {@link #beforeTranslucents()}.
-     *
-     * @deprecated Named for when they are drawn now: use {@link #beforeTranslucents()}.
-     */
-    @Deprecated(since = "0.1.0-alpha.24")
-    public LitQuads quads() {
-        return before;
-    }
-
-    /**
-     * The quads of {@link #additiveBeforeTranslucents()}.
-     *
-     * @deprecated Named for when they are drawn now: use {@link #additiveBeforeTranslucents()}.
-     */
-    @Deprecated(since = "0.1.0-alpha.24")
-    public LitQuads additiveQuads() {
-        return additiveBefore;
-    }
-
-    /**
-     * The quads of {@link #afterTranslucents()}.
-     *
-     * @deprecated Named for when they are drawn now: use {@link #afterTranslucents()}.
-     */
-    @Deprecated(since = "0.1.0-alpha.24")
-    public LitQuads overlayQuads() {
-        return after;
-    }
-
-    /**
      * Hands the frame to one mod's drawing, whose quads start afresh; one it leaves short is dropped, and all of them
      * if it throws.
      */

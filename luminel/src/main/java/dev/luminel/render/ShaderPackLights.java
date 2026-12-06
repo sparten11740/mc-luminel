@@ -25,8 +25,8 @@ public final class ShaderPackLights {
     /** Words the header takes, some kept for later versions. */
     public static final int HEADER_WORDS = 32;
     /**
-     * Words a light takes: each end, its reach, intensity, colour, fade and facing, its two cones, and its second end's
-     * colour.
+     * Words a light takes: each end, its reach, intensity, color, fade and facing, its two cones, and its second end's
+     * color.
      */
     public static final int LIGHT_WORDS = 20;
     /** The most lights the texture holds, as many as Luminel's own pass draws; a light's number fits a byte. */
@@ -85,8 +85,8 @@ public final class ShaderPackLights {
     public static final int LIGHT_SECOND = 4;
     /** A light's word holding its intensity. */
     public static final int LIGHT_INTENSITY = 7;
-    /** A light's first word of its colour, linear red, green and blue. */
-    public static final int LIGHT_COLOUR = 8;
+    /** A light's first word of its color, linear red, green and blue. */
+    public static final int LIGHT_COLOR = 8;
     /** A light's word holding its fade. */
     public static final int LIGHT_FADE = 11;
     /** A light's first word of the way it faces, zero when it faces every way. */
@@ -96,10 +96,10 @@ public final class ShaderPackLights {
     /** A light's word holding the cosine of a spot light's inner cone's half-angle, -1 for any other light. */
     public static final int LIGHT_INNER_CONE = 16;
     /**
-     * A light's first word of its colour at its second end, linear red, green and blue: its colour's again but for a
-     * segment whose colour runs from one end to the other.
+     * A light's first word of its color at its second end, linear red, green and blue: its color's again but for a
+     * segment whose color runs from one end to the other.
      */
-    public static final int LIGHT_END_COLOUR = 17;
+    public static final int LIGHT_END_COLOR = 17;
 
     /** Below this an sRGB channel is on the straight part of its curve, which it leaves divided by its slope there. */
     private static final float SRGB_LINEAR_BELOW = 0.04045F;
@@ -178,7 +178,7 @@ public final class ShaderPackLights {
         words.put(AT_FRAME, frame);
     }
 
-    /** One light's words from {@code at}: its ends relative to the camera, reach, intensity, colours and cones. */
+    /** One light's words from {@code at}: its ends relative to the camera, reach, intensity, colors and cones. */
     private static void writeLight(Words words, int at, DrawnLight light, Vec3 camera) {
         words.putFloats(at + LIGHT_FIRST, (float) (light.x1() - camera.x), (float) (light.y1() - camera.y),
             (float) (light.z1() - camera.z));
@@ -186,13 +186,13 @@ public final class ShaderPackLights {
         words.putFloats(at + LIGHT_SECOND, (float) (light.x2() - camera.x), (float) (light.y2() - camera.y),
             (float) (light.z2() - camera.z));
         words.putFloat(at + LIGHT_INTENSITY, light.intensity() * LightBlocks.BRIGHTNESS);
-        words.putFloats(at + LIGHT_COLOUR, linear(light.red()), linear(light.green()), linear(light.blue()));
+        words.putFloats(at + LIGHT_COLOR, linear(light.red()), linear(light.green()), linear(light.blue()));
         words.putFloat(at + LIGHT_FADE, light.fade());
         words.putFloats(at + LIGHT_FACING, (float) light.facingX(), (float) light.facingY(), (float) light.facingZ());
         words.putFloat(at + LIGHT_OUTER_CONE, LightBlocks.coneCosine(light, light.coneOuter()));
         words.putFloat(at + LIGHT_INNER_CONE, LightBlocks.coneCosine(light, light.coneInner()));
-        int end = light.endColour();
-        words.putFloats(at + LIGHT_END_COLOUR, linear(DrawnLight.red(end)), linear(DrawnLight.green(end)),
+        int end = light.endColor();
+        words.putFloats(at + LIGHT_END_COLOR, linear(DrawnLight.red(end)), linear(DrawnLight.green(end)),
             linear(DrawnLight.blue(end)));
     }
 

@@ -51,27 +51,27 @@ class SetCostTest {
     }
 
     @Test
-    void everyLampSettingALightRecolouredEachTickTakesLittleOfATick() {
+    void everyLampSettingALightRecoloredEachTickTakesLittleOfATick() {
         List<LightGroup> lamps = lamps();
-        assertCheap("every lamp setting a light recoloured", tick -> setEvery(lamps, recoloured(tick)));
+        assertCheap("every lamp setting a light recolored", tick -> setEvery(lamps, recolored(tick)));
     }
 
     @Test
     void everyLampSettingItsLightByKeyEachTickTakesLittleOfATick() {
         List<LightGroup> lamps = lamps();
-        assertCheap("every lamp setting its light by key", tick -> setEveryByKey(lamps, recoloured(tick)));
+        assertCheap("every lamp setting its light by key", tick -> setEveryByKey(lamps, recolored(tick)));
     }
 
     @Test
     void oneGroupSettingEveryLampsLightByKeyEachTickTakesLittleOfATick() {
         LightGroup all = owner.group().lease(20);
-        assertCheap("one group setting every lamp's light by key", tick -> all.set(byKey(recoloured(tick))));
+        assertCheap("one group setting every lamp's light by key", tick -> all.set(byKey(recolored(tick))));
     }
 
     @Test
     void oneGroupSettingEveryLampsLightByPlaceEachTickTakesLittleOfATick() {
         LightGroup all = owner.group().lease(20);
-        assertCheap("one group setting every lamp's light by place", tick -> all.setByPlace(lights(recoloured(tick))));
+        assertCheap("one group setting every lamp's light by place", tick -> all.setByPlace(lights(recolored(tick))));
     }
 
     @Test
@@ -118,45 +118,45 @@ class SetCostTest {
         assertEquals(LAMPS, registry.count(), "every lamp lit");
     }
 
-    /** A colour changing with the tick. */
-    private static int recoloured(int tick) {
+    /** A color changing with the tick. */
+    private static int recolored(int tick) {
         return 0xFF0000 | (tick & 0xFF) << 8;
     }
 
     /** One client tick of every lamp setting its light, built as the guide's lamp builds it. */
-    private static void setEvery(List<LightGroup> lamps, int colour) {
+    private static void setEvery(List<LightGroup> lamps, int color) {
         for (int lamp = 0; lamp < lamps.size(); lamp++) {
-            lamps.get(lamp).set(List.of(lampLight(lamp, colour)));
+            lamps.get(lamp).set(List.of(lampLight(lamp, color)));
         }
     }
 
     /** One client tick of every lamp setting its light by its block, as a mod keying its lights does. */
-    private static void setEveryByKey(List<LightGroup> lamps, int colour) {
+    private static void setEveryByKey(List<LightGroup> lamps, int color) {
         for (int lamp = 0; lamp < lamps.size(); lamp++) {
-            lamps.get(lamp).set(Map.of(new Lamp(lamp % 64, 64, lamp / 64), lampLight(lamp, colour)));
+            lamps.get(lamp).set(Map.of(new Lamp(lamp % 64, 64, lamp / 64), lampLight(lamp, color)));
         }
     }
 
     /** Every lamp's light by its block, in a map built afresh, as a mod gathering its lights each tick builds one. */
-    private static Map<Lamp, Light> byKey(int colour) {
+    private static Map<Lamp, Light> byKey(int color) {
         Map<Lamp, Light> lights = new HashMap<>(2 * LAMPS);
         for (int lamp = 0; lamp < LAMPS; lamp++) {
-            lights.put(new Lamp(lamp % 64, 64, lamp / 64), lampLight(lamp, colour));
+            lights.put(new Lamp(lamp % 64, 64, lamp / 64), lampLight(lamp, color));
         }
         return lights;
     }
 
     /** Every lamp's light, in a list built afresh. */
-    private static List<Light> lights(int colour) {
+    private static List<Light> lights(int color) {
         List<Light> lights = new ArrayList<>(LAMPS);
         for (int lamp = 0; lamp < LAMPS; lamp++) {
-            lights.add(lampLight(lamp, colour));
+            lights.add(lampLight(lamp, color));
         }
         return lights;
     }
 
     /** A lamp's light, in the middle of its block in a square of 64 a side, as the guide's lamp builds it. */
-    private static Light lampLight(int lamp, int colour) {
-        return PointLight.at(lamp % 64 + 0.5, 64.5, lamp / 64 + 0.5).colour(colour).reach(14);
+    private static Light lampLight(int lamp, int color) {
+        return PointLight.at(lamp % 64 + 0.5, 64.5, lamp / 64 + 0.5).color(color).reach(14);
     }
 }

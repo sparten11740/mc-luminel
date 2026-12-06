@@ -21,7 +21,7 @@ public final class Inspection {
     /**
      * One light as the last frame left it.
      *
-     * @param light    the light as drawn: its ends, facing and cone in the world, colour, reach and fade
+     * @param light    the light as drawn: its ends, facing and cone in the world, color, reach and fade
      * @param owner    the mod id of its owner
      * @param group    its group's number among its owner's groups, from 1
      * @param kind     point, segment or spot, and whether it is a flash

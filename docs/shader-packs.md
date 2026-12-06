@@ -22,7 +22,7 @@ nothing under a shader pack. This is version 3 of the contract.
    pack and include it in the programs that light surfaces: `#include "/lib/luminel.glsl"`. It declares the sampler
    `luminelLights`, so the name in the properties line is fixed. It needs GLSL 3.30.
 
-3. Add Luminel's light to your block light, before it is multiplied by the surface's colour, in every program that
+3. Add Luminel's light to your block light, before it is multiplied by the surface's color, in every program that
    lights surfaces, translucent ones too:
 
    ```glsl
@@ -35,7 +35,7 @@ nothing under a shader pack. This is version 3 of the contract.
 
 ## The include
 
-`luminelLight` returns the light Luminel's lights give the surface, by the same maths as Luminel's own renderer:
+`luminelLight` returns the light Luminel's lights give the surface, by the same math as Luminel's own renderer:
 linear RGB with Rec. 709 (sRGB) primaries, where 1 is what a white light at full intensity gives a surface facing it,
 right at the light, as the game's brightest block light, level 15, does. Scale it as you scale level-15 block light,
 and convert it if your pack works in another space. Overlapping lights add up; tone mapping is up to the pack.
@@ -45,7 +45,7 @@ pixel tests at most 32 lights; define `LUMINEL_MOST_LIGHTS_A_PIXEL` lower before
 
 When the pack's `luminelLights` names `luminel:lights`, Luminel writes the texture before the level is drawn each
 frame, its own pass stays off, and mods are told light is drawn. Every kind of light reaches the pack, spot lights
-with their cones and segments with their colour running from one end to the other, but no shadows.
+with their cones and segments with their color running from one end to the other, but no shadows.
 
 ## The texture
 
@@ -67,11 +67,11 @@ counts unsigned integers. Only the header sits at fixed places:
 | 26 | frame number |
 
 A light is 20 words, in Luminel's ranking order: one end (0 to 2), reach (3), the other end (4 to 6, the same as the
-first for a point or spot light), intensity (7, as Luminel draws it: the light's own times 0.6), linear colour (8 to
+first for a point or spot light), intensity (7, as Luminel draws it: the light's own times 0.6), linear color (8 to
 10), fade (11), the unit vector it faces, or zero (12 to 14), the cosines of a spot light's outer and inner
-half-angles (15, 16), -1 for any other light, and the linear colour at the other end (17 to 19). A spot light shines
-from its first end along the way it faces. A segment's colour may run from one end to the other: a position takes the
-colour of the segment's point nearest it, mixed straight between the two ends' (the same for every other light).
+half-angles (15, 16), -1 for any other light, and the linear color at the other end (17 to 19). A spot light shines
+from its first end along the way it faces. A segment's color may run from one end to the other: a position takes the
+color of the segment's point nearest it, mixed straight between the two ends' (the same for every other light).
 Positions are relative to the camera, in world axes and blocks.
 
 A tile is a count followed by up to 32 light indices, a byte each, four to a word, low byte first. To find a
@@ -83,17 +83,17 @@ the grid's rectangle, clamped to the edge.
 Luminel for Shader Packs is an optional jar, one per loader, that adds the contract to these releases as Modrinth
 serves them:
 
-| Pack | Release | Where the light is added | Colour space | Scale | Terms |
+| Pack | Release | Where the light is added | Color space | Scale | Terms |
 |---|---|---|---|---|---|
-| Photon | v1.4 | `get_diffuse_lighting`, with the block light | linear, Rec. 2020 | `blocklight_scale` x 2.0 | changes for personal use, by its licence |
+| Photon | v1.4 | `get_diffuse_lighting`, with the block light | linear, Rec. 2020 | `blocklight_scale` x 2.0 | changes for personal use, by its license |
 | MakeUp Ultra Fast | 9.6 | `realLight`, in the solid and water programs | sRGB-encoded | 0.65 | LGPL 3.0 |
 | BSL | v10.1.8, held | `GetLighting`, with the block light | linear, Rec. 709 | `BLOCKLIGHT_I`² x 4.4 | changes for personal use, by its Modrinth page (read 23 Nov 2026); held until its author permits publishing a modified version |
 
 BSL's patch is held: the jar players get leaves it out until its author's permission comes, and only Luminel's own
 development runs apply it.
 
-The scales make a torch-coloured Luminel light look like a torch in that pack. Where BSL greys the dark, Luminel's
-light counts as block light of the same brightness, so its colour stays as vivid as a torch's. On macOS, Iris runs
+The scales make a torch-colored Luminel light look like a torch in that pack. Where BSL grays the dark, Luminel's
+light counts as block light of the same brightness, so its color stays as vivid as a torch's. On macOS, Iris runs
 Photon only with `SHADOW`, `CLOUD_SHADOWS`, `SHADOW_COLOR` and `SH_SKYLIGHT` off.
 
 The player installs Luminel, Iris and the jar, puts the pack's zip in `shaderpacks` and starts the game. A patched
@@ -106,5 +106,5 @@ machine, as each pack's terms in the table allow.
 
 Shadows and a compile-time `#define LUMINEL` are not part of the contract yet. A change that would break existing
 packs will use a new texture name; `luminel:lights` only ever grows. The version 3 include reads version 1 and 2
-textures too, while a version 2 include draws a segment in its first end's colour and a version 1 include draws a spot
+textures too, while a version 2 include draws a segment in its first end's color and a version 1 include draws a spot
 light without its cone.

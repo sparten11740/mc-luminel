@@ -49,9 +49,9 @@ public final class LightPipelines {
     /** The game's own fog over the level, as its shaders name it, which the lights are fogged by. */
     public static final String FOG_UNIFORM = "Fog";
     //? if >=26.2 {
-    /*/^* The colour format of the main target, which the pipelines draw into and the renderer checks before drawing. ^/
+    /*/^* The color format of the main target, which the pipelines draw into and the renderer checks before drawing. ^/
     public static final GpuFormat TARGET_FORMAT = GpuFormat.RGBA8_UNORM;
-    /^* The colour format of the target the first pass keeps pixels in at half resolution ({@link HalfLightTarget}). ^/
+    /^* The color format of the target the first pass keeps pixels in at half resolution ({@link HalfLightTarget}). ^/
     public static final GpuFormat HALF_FORMAT = GpuFormat.RGBA16_FLOAT;
     *///?}
     /**
@@ -64,7 +64,7 @@ public final class LightPipelines {
     /*private static final BlendFunction SCREENED =
         new BlendFunction(BlendFactor.ONE, BlendFactor.ONE_MINUS_SRC_COLOR);
     *///?}
-    /** Colours times their alpha laid over the picture: alpha hides what lies behind, and none of it only adds. */
+    /** Colors times their alpha laid over the picture: alpha hides what lies behind, and none of it only adds. */
     //? if <26.2 {
     private static final BlendFunction PREMULTIPLIED =
         new BlendFunction(SourceFactor.ONE, DestFactor.ONE_MINUS_SRC_ALPHA);
@@ -86,7 +86,7 @@ public final class LightPipelines {
     /**
      * The pipelines of the light shader's first pass, by the frame's shader ({@link DepthGpu.Shading}), each with a
      * variant reading partial volumes for a frame drawing one ({@link ShaderContract#PARTIAL_DEFINE}) and one reading
-     * side shares too ({@link ShaderContract#WRAPPING_DEFINE}): the plain one's screened into the main colour, the
+     * side shares too ({@link ShaderContract#WRAPPING_DEFINE}): the plain one's screened into the main color, the
      * others unblended, as the sky's light yielding and a stand-in's block's light taken out darken the scene, which no
      * blend can.
      */
@@ -108,8 +108,8 @@ public final class LightPipelines {
         translucentSamplers(ShaderContract.translucentCompositeSamplers()), Marks.NONE);
     /**
      * The pipelines of the first pass at half the resolution, by the frame's shader: keeping every other pixel of every
-     * other row in the half target, all four channels written as they are; putting them together into the main colour,
-     * unblended, as that writes each pixel's finished colour, one pipeline for every shader, as it reads no light,
+     * other row in the half target, all four channels written as they are; putting them together into the main color,
+     * unblended, as that writes each pixel's finished color, one pipeline for every shader, as it reads no light,
      * volume nor game light, writing the marks' depth, cleared first, every pixel passing; and shading whole,
      * unblended, the pixels it marked, where the quad lies past their mark.
      */
@@ -143,7 +143,7 @@ public final class LightPipelines {
     //?}
     /**
      * The pipelines drawing mods' quads, faded by the game's fog as its lightning is, by that shader, or unfogged by
-     * its position-colour shader.
+     * its position-color shader.
      */
     private static final RenderPipeline FOGGED_QUADS = makeQuads(true);
     private static final RenderPipeline PLAIN_QUADS = makeQuads(false);
@@ -525,7 +525,7 @@ public final class LightPipelines {
 
     /**
      * A pipeline of the light shader's variant the defines name, or of its plain one, meeting the marks so: screened,
-     * but unblended where its shader writes the finished colour, as the stand-ins', the sky path's, the first pass's
+     * but unblended where its shader writes the finished color, as the stand-ins', the sky path's, the first pass's
      * composite's and the fill's do; a pass keeping pixels at half the resolution writes alpha too, into the half
      * target's format.
      */
@@ -573,7 +573,7 @@ public final class LightPipelines {
         return named(builder.build(), samplers);
     }
 
-    /** Coloured quads through the game's lightning shader, which fades a colour by the fog. */
+    /** Colored quads through the game's lightning shader, which fades a color by the fog. */
     private static RenderPipeline.Builder foggedQuads() {
         Identifier shader = Identifier.withDefaultNamespace("core/rendertype_lightning");
         RenderPipeline.Builder builder = RenderPipeline.builder(RenderPipelines.MATRICES_FOG_SNIPPET)

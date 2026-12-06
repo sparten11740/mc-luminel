@@ -37,7 +37,7 @@ import org.junit.jupiter.api.Test;
  * from frame to frame writes as a fresh one would.
  */
 class LightBlocksTest {
-    /** How closely a float read back must match, in blocks or colour. */
+    /** How closely a float read back must match, in blocks or color. */
     private static final float CLOSE = 1e-5F;
     /** A camera far out, as a Sable plot lies, where a float alone could not place a light to the block. */
     private static final Vec3 CAMERA = new Vec3(2.0E7 + 0.5, 64.0, -3.25);
@@ -53,7 +53,7 @@ class LightBlocksTest {
      */
     private static final double FAR_ROW_AHEAD = 60;
     private static final double FAR_ROW_STEP = 4;
-    /** Writes or judgements timed after as many untimed, and the most the median write may take, in ms: loose. */
+    /** Writes or judgments timed after as many untimed, and the most the median write may take, in ms: loose. */
     private static final int TIMED_WRITES = 200;
     private static final int WARM_UP_WRITES = 200;
     private static final double MOST_WRITE_MILLIS = 2;
@@ -399,38 +399,38 @@ class LightBlocksTest {
         assertTrue(lighting.contains("const int LUMINEL_STAND_IN_FADE_STEPS = "
             + LightBlocks.STAND_IN_FADE_STEPS + ";"));
         assertTrue(lighting.contains("const float LUMINEL_BRIGHTNESS = " + LightBlocks.BRIGHTNESS + ";"),
-            "the shader takes a standing-in light's strength out of its colour by the brightness it was drawn at");
+            "the shader takes a standing-in light's strength out of its color by the brightness it was drawn at");
     }
 
     @Test
-    void theRunningColoursBitsAreTheShaders() throws IOException {
+    void theRunningColorsBitsAreTheShaders() throws IOException {
         String lighting = lightingGlsl();
-        assertTrue(lighting.contains(String.format("const int LUMINEL_COLOURS_RUN = 0x%08X;",
-            LightBlocks.COLOURS_RUN)));
+        assertTrue(lighting.contains(String.format("const int LUMINEL_COLORS_RUN = 0x%08X;",
+            LightBlocks.COLORS_RUN)));
         assertTrue(lighting.contains(String.format("const int LUMINEL_SECOND_BRIGHTER = 0x%08X;",
             LightBlocks.SECOND_BRIGHTER)));
-        assertTrue(lighting.contains("const float LUMINEL_COLOURS_RUN_FROM = 1.5;"),
-            "between the most a cosine reaches, 1, and the least a running colour's w reads, 2");
+        assertTrue(lighting.contains("const float LUMINEL_COLORS_RUN_FROM = 1.5;"),
+            "between the most a cosine reaches, 1, and the least a running color's w reads, 2");
     }
 
     @Test
-    void aRunningColoursBitsArePinned() {
-        assertEquals(0x400000FF, LightBlocks.runningColours(0xFF0000, 0x0000FF),
-            "as bright at both ends: the first's colour written, the second's blue whole");
-        assertEquals(0x41200000, LightBlocks.runningColours(0x200000, 0x40C0FF),
+    void aRunningColorsBitsArePinned() {
+        assertEquals(0x400000FF, LightBlocks.runningColors(0xFF0000, 0x0000FF),
+            "as bright at both ends: the first's color written, the second's blue whole");
+        assertEquals(0x41200000, LightBlocks.runningColors(0x200000, 0x40C0FF),
             "the second the brighter, so marked, the first's dark red against its brightest channel");
-        assertEquals(0x40804020, LightBlocks.runningColours(0x804020, 0x402010),
+        assertEquals(0x40804020, LightBlocks.runningColors(0x804020, 0x402010),
             "the second against the first's brightest, 128: each of its channels doubled, rounded");
-        assertEquals(0x41000000, LightBlocks.runningColours(0x000000, 0xFFFFFF),
+        assertEquals(0x41000000, LightBlocks.runningColors(0x000000, 0xFFFFFF),
             "black to white: the second marked brighter, the first's bytes none");
     }
 
     @Test
-    void aRunningColoursWIsAlwaysANormalFloatPastEveryCosine() {
-        int[] colours = {0x000000, 0x000001, 0x010000, 0x7F7F7F, 0x800000, 0xFF00FF, 0xFFFFFF, 0x123456};
-        for (int start : colours) {
-            for (int end : colours) {
-                float w = Float.intBitsToFloat(LightBlocks.runningColours(start, end));
+    void aRunningColorsWIsAlwaysANormalFloatPastEveryCosine() {
+        int[] colors = {0x000000, 0x000001, 0x010000, 0x7F7F7F, 0x800000, 0xFF00FF, 0xFFFFFF, 0x123456};
+        for (int start : colors) {
+            for (int end : colors) {
+                float w = Float.intBitsToFloat(LightBlocks.runningColors(start, end));
                 assertTrue(w >= 2F && w < 32F, String.format("%06x to %06x reads %s", start, end, w));
                 assertTrue(Math.abs(w) >= Float.MIN_NORMAL, "never a denormal, which a GPU may flush to 0");
             }
@@ -438,19 +438,19 @@ class LightBlocksTest {
     }
 
     @Test
-    void aSegmentWhoseColourRunsCarriesItsBrighterEndAndTheOtherInItsSecondW() {
+    void aSegmentWhoseColorRunsCarriesItsBrighterEndAndTheOtherInItsSecondW() {
         Light running = new Light(CAMERA.x + 1, CAMERA.y, CAMERA.z, CAMERA.x + 1, CAMERA.y, CAMERA.z - 4, 0x200000,
             0.5F, 8F, new Vector3f(), 1F).runningTo(0x40C0FF);
         ByteBuffer block = lightsRoundTheCamera(List.of(running, point(0, 1, 0)));
-        assertEquals(0x41200000, block.getInt(28), "the second w marks the colour running, the second end brighter");
+        assertEquals(0x41200000, block.getInt(28), "the second w marks the color running, the second end brighter");
         float strength = 0.5F * LightBlocks.BRIGHTNESS;
         assertVec(new Vector3f(0x40 / 255F * strength, 0xC0 / 255F * strength, strength), block, 32);
         assertEquals(LightBlocks.OPEN_CONE_COSINE, block.getFloat(LightBlocks.LIGHT_BYTES + 28),
-            "a light of one colour keeps its open cone");
+            "a light of one color keeps its open cone");
     }
 
     @Test
-    void theShaderReadsARunningColourBackAtEachEndAndBetween() {
+    void theShaderReadsARunningColorBackAtEachEndAndBetween() {
         int[][] runs = {{0xFF0000, 0x0000FF}, {0x200000, 0x40C0FF}, {0xFFFFFF, 0x101010}, {0x000000, 0xFF8000},
             {0x804020, 0x402010}};
         for (int[] run : runs) {
@@ -462,7 +462,7 @@ class LightBlocksTest {
             for (float along : new float[] {0F, 0.25F, 0.5F, 1F}) {
                 Vector3f expected = new Vector3f(mixed(run, 16, along), mixed(run, 8, along), mixed(run, 0, along))
                     .mul(strength);
-                Vector3f read = colourAlong(block.getFloat(28), vectorAt(block, 32), along);
+                Vector3f read = colorAlong(block.getFloat(28), vectorAt(block, 32), along);
                 assertEquals(expected.x, read.x, strength / 255F, which + " red at " + along);
                 assertEquals(expected.y, read.y, strength / 255F, which + " green at " + along);
                 assertEquals(expected.z, read.z, strength / 255F, which + " blue at " + along);
@@ -485,7 +485,7 @@ class LightBlocksTest {
     }
 
     @Test
-    void aStandingInLightsStrengthAtAPlaceIsItsColourThereTimesItsIntensity() {
+    void aStandingInLightsStrengthAtAPlaceIsItsColorThereTimesItsIntensity() {
         Light chase = new Light(CAMERA.x + 1, CAMERA.y, CAMERA.z, CAMERA.x + 1, CAMERA.y, CAMERA.z - 4, 0xFFFFFF,
             0.8F, 8F, new Vector3f(), 0.5F).runningTo(0x202020);
         ByteBuffer block = buffer(LightBlocks.LIGHTS_BYTES);
@@ -495,14 +495,14 @@ class LightBlocksTest {
         float fade = (int) block.getFloat(44) / 512 - 1 - LightBlocks.STAND_IN_STEPS;
         fade = fade / (LightBlocks.STAND_IN_STEPS + 1) / LightBlocks.STAND_IN_FADE_STEPS;
         for (float along : new float[] {0F, 0.5F, 1F}) {
-            Vector3f there = colourAlong(block.getFloat(28), vectorAt(block, 32), along);
+            Vector3f there = colorAlong(block.getFloat(28), vectorAt(block, 32), along);
             float strength = Math.max(there.x, Math.max(there.y, there.z)) / (fade * LightBlocks.BRIGHTNESS);
             float brightest = (255F + (0x20 - 255F) * along) / 255F;
             assertEquals(brightest * 0.8F, strength, 1F / 255F, "the strength at " + along + " of the way along");
         }
     }
 
-    /** The shader's lighting maths as the jar holds it. */
+    /** The shader's lighting math as the jar holds it. */
     private String lightingGlsl() throws IOException {
         try (InputStream in = getClass().getResourceAsStream("/assets/luminel/shaders/include/lighting.glsl")) {
             assertNotNull(in, "lighting.glsl is in the jar");
@@ -516,9 +516,9 @@ class LightBlocksTest {
         try (InputStream in = getClass().getResourceAsStream("/assets/luminel/shaders/include/light_blocks.glsl")) {
             blocks = new String(in.readAllBytes(), StandardCharsets.UTF_8);
         }
-        assertTrue(blocks.contains("#define LUMINEL_VOLUMES_COLOURED " + LightBlocks.VOLUMES_COLOURED + "\n")
+        assertTrue(blocks.contains("#define LUMINEL_VOLUMES_COLORED " + LightBlocks.VOLUMES_COLORED + "\n")
             && blocks.contains("#define LUMINEL_SHIP_ENTRIES " + LightBlocks.SHIP_ENTRIES + "\n"),
-            "the bits saying a coloured volume or a ship entry is written are the shader's");
+            "the bits saying a colored volume or a ship entry is written are the shader's");
         assertTrue(blocks.contains("#define LUMINEL_SURFACES_SPLIT " + LightBlocks.SURFACES_SPLIT + "\n"),
             "the bit splitting a frame by distance is the shader's");
     }
@@ -580,7 +580,7 @@ class LightBlocksTest {
     }
 
     @Test
-    void theColourCarriesTheIntensityFadeAndBrightness() {
+    void theColorCarriesTheIntensityFadeAndBrightness() {
         Light dimmed = new Light(CAMERA.x, CAMERA.y, CAMERA.z, CAMERA.x, CAMERA.y, CAMERA.z, 0xFF8000, 0.5F, 8F,
             new Vector3f(), 0.5F);
         ByteBuffer block = lightsRoundTheCamera(List.of(dimmed));
@@ -589,7 +589,7 @@ class LightBlocksTest {
     }
 
     @Test
-    void eachLightCarriesTheGameLightWhereItHangsBesideItsColour() {
+    void eachLightCarriesTheGameLightWhereItHangsBesideItsColor() {
         int torchLit = 12 * GameLight.LEVELS;
         ByteBuffer block = lightsRoundTheCamera(List.of(point(1, 0, 0), point(0, 1, 0)),
             light -> light.x1() > CAMERA.x ? torchLit : OPEN_SKY);
@@ -678,23 +678,23 @@ class LightBlocksTest {
         assertEquals(2, frame.getInt(168), "how many lights reach round the camera");
     }
 
-    /** A channel, by its shift, of a run's colour that far along it, from 0 to 1. */
+    /** A channel, by its shift, of a run's color that far along it, from 0 to 1. */
     private static float mixed(int[] run, int shift, float along) {
         float start = (run[0] >> shift & 0xFF) / 255F;
         float end = (run[1] >> shift & 0xFF) / 255F;
         return start + (end - start) * along;
     }
 
-    /** A vec4's xyz from that byte of the lights' block: a light's end in view space, or its colour. */
+    /** A vec4's xyz from that byte of the lights' block: a light's end in view space, or its color. */
     private static Vector3f vectorAt(ByteBuffer block, int offset) {
         return new Vector3f(block.getFloat(offset), block.getFloat(offset + 4), block.getFloat(offset + 8));
     }
 
     /**
-     * A light's colour that far along its stretch, as the shader's luminelColourAlong reads it from its second w and
-     * its colour written.
+     * A light's color that far along its stretch, as the shader's luminelColorAlong reads it from its second w and
+     * its color written.
      */
-    private static Vector3f colourAlong(float secondW, Vector3f written, float along) {
+    private static Vector3f colorAlong(float secondW, Vector3f written, float along) {
         if (secondW < 1.5F) {
             return new Vector3f(written);
         }
@@ -781,31 +781,31 @@ class LightBlocksTest {
      * A light as a backend is handed it, its facing zero when it faces every way, its cones' angles in radians open all
      * round but for a spot light.
      */
-    private record Light(double x1, double y1, double z1, double x2, double y2, double z2, int colour,
+    private record Light(double x1, double y1, double z1, double x2, double y2, double z2, int color,
         float intensity, float reach, Vector3f facing, float fade, boolean shadows, float coneInner, float coneOuter,
-        Ship ship, int endColour) implements DrawnLight {
+        Ship ship, int endColor) implements DrawnLight {
         /** A light without shadows or a cone, in the world. */
-        Light(double x1, double y1, double z1, double x2, double y2, double z2, int colour, float intensity,
+        Light(double x1, double y1, double z1, double x2, double y2, double z2, int color, float intensity,
             float reach, Vector3f facing, float fade) {
-            this(x1, y1, z1, x2, y2, z2, colour, intensity, reach, facing, fade, false, OPEN_CONE, OPEN_CONE);
+            this(x1, y1, z1, x2, y2, z2, color, intensity, reach, facing, fade, false, OPEN_CONE, OPEN_CONE);
         }
 
         /** A light in the world. */
-        Light(double x1, double y1, double z1, double x2, double y2, double z2, int colour, float intensity,
+        Light(double x1, double y1, double z1, double x2, double y2, double z2, int color, float intensity,
             float reach, Vector3f facing, float fade, boolean shadows, float coneInner, float coneOuter) {
-            this(x1, y1, z1, x2, y2, z2, colour, intensity, reach, facing, fade, shadows, coneInner, coneOuter, null,
-                colour);
+            this(x1, y1, z1, x2, y2, z2, color, intensity, reach, facing, fade, shadows, coneInner, coneOuter, null,
+                color);
         }
 
         /** The same light aboard a ship. */
         Light aboard(Ship aboard) {
-            return new Light(x1, y1, z1, x2, y2, z2, colour, intensity, reach, facing, fade, shadows, coneInner,
-                coneOuter, aboard, endColour);
+            return new Light(x1, y1, z1, x2, y2, z2, color, intensity, reach, facing, fade, shadows, coneInner,
+                coneOuter, aboard, endColor);
         }
 
-        /** The same light, its colour running to that at its second end. */
+        /** The same light, its color running to that at its second end. */
         Light runningTo(int end) {
-            return new Light(x1, y1, z1, x2, y2, z2, colour, intensity, reach, facing, fade, shadows, coneInner,
+            return new Light(x1, y1, z1, x2, y2, z2, color, intensity, reach, facing, fade, shadows, coneInner,
                 coneOuter, ship, end);
         }
 

@@ -34,8 +34,8 @@ import org.junit.jupiter.api.Test;
  * while the status says so, their handles saying which it calls, until it drops them.
  */
 class TestLuminelTest {
-    private static final PointLight RED = PointLight.at(1, 2, 3).colour(0xFF0000);
-    private static final PointLight BLUE = PointLight.at(4, 5, 6).colour(0x0000FF);
+    private static final PointLight RED = PointLight.at(1, 2, 3).color(0xFF0000);
+    private static final PointLight BLUE = PointLight.at(4, 5, 6).color(0x0000FF);
     /** Threads handing drawings over at once, and the drawings each hands over. */
     private static final int HANDING_THREADS = 4;
     private static final int DRAWINGS_A_THREAD = 500;
@@ -272,7 +272,7 @@ class TestLuminelTest {
     }
 
     @Test
-    void aCornerReadsTheColourLuminelDrawsTimesItsAlphaAndNoAlphaWhereItAdds() {
+    void aCornerReadsTheColorLuminelDrawsTimesItsAlphaAndNoAlphaWhereItAdds() {
         LitFrame frame = new LitFrame(new Matrix4f(), 0.25, 64, 0, 0F);
         square(frame.beforeTranslucents(), 0x60FFAA33);
         square(frame.additiveBeforeTranslucents(), 0x60FFAA33);
@@ -280,24 +280,14 @@ class TestLuminelTest {
         List<Corner> corners = TestLuminel.cornersBeforeTranslucents(frame);
         assertEquals(0x60604013, corners.get(0).argb(), "blended: each channel times alpha 96");
         assertEquals(0x60604013, Corner.blended(0x60FFAA33));
-        assertEquals(0x00604013, corners.get(4).argb(), "added: the colour it adds, alpha 0");
+        assertEquals(0x00604013, corners.get(4).argb(), "added: the color it adds, alpha 0");
         assertEquals(0x00604013, Corner.added(0x60FFAA33));
         assertEquals(1.5, corners.get(6).x(), 1e-6, "at its place in the world");
         assertEquals(List.of(Corner.blended(0x8000FF00)), TestLuminel.cornersAfterTranslucents(frame).stream()
             .map(Corner::argb).distinct().toList(), "the overlay quads apart");
     }
 
-    @Test
-    @SuppressWarnings("deprecation")
-    void theOldNamesReadTheSameCorners() {
-        LitFrame frame = new LitFrame(new Matrix4f(), 0.25, 64, 0, 0F);
-        square(frame.beforeTranslucents(), 0x60FFAA33);
-        square(frame.afterTranslucents(), 0x8000FF00);
-        assertEquals(TestLuminel.cornersBeforeTranslucents(frame), TestLuminel.corners(frame));
-        assertEquals(TestLuminel.cornersAfterTranslucents(frame), TestLuminel.overlayCorners(frame));
-    }
-
-    /** A square on the ground from 0.5 to 1.5 east and south, in one colour. */
+    /** A square on the ground from 0.5 to 1.5 east and south, in one color. */
     private static void square(LitQuads quads, int argb) {
         quads.corner(0.5, 64, 0.5, argb);
         quads.corner(0.5, 64, 1.5, argb);

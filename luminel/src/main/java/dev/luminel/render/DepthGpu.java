@@ -37,7 +37,7 @@ public interface DepthGpu {
      * ({@link ShaderContract#SKY_YIELD_DEFINE}); or the stand-in shader, for a frame with a light standing in, and its
      * variant for a frame in which one still fades ({@link ShaderContract#STAND_IN_FADING_DEFINE}), each with a variant
      * working a pixel's surface out for each light, for a frame whose lights may show on one surface apart
-     * ({@link ShaderContract#SURFACE_PER_LIGHT_DEFINE}). All but the plain one write each pixel's finished colour,
+     * ({@link ShaderContract#SURFACE_PER_LIGHT_DEFINE}). All but the plain one write each pixel's finished color,
      * unblended.
      */
     enum Shading {
@@ -82,7 +82,7 @@ public interface DepthGpu {
 
     /**
      * The draws of a first pass at half the resolution, in order: keeping every other pixel of every other row in a
-     * target half the size; putting them together into the target's colour, one draw for every shader, marking in a
+     * target half the size; putting them together into the target's color, one draw for every shader, marking in a
      * depth of its own each pixel none of the kept ones round it lies on the surface of
      * ({@link ShaderContract#HALF_COMPOSITE_DEFINE}); and shading those whole
      * ({@link ShaderContract#HALF_FILL_DEFINE}).
@@ -93,7 +93,7 @@ public interface DepthGpu {
 
     /**
      * The textures a pass reads besides the scene, the depth and the game's lightmap, the game's light without the
-     * blocks lights stand in for read by the stand-in shader alone; surfaces and palette are the blocks' own colours
+     * blocks lights stand in for read by the stand-in shader alone; surfaces and palette are the blocks' own colors
      * ({@link LevelSurfaces}); how it reads the lights' volumes; which shader draws its first pass; whether its first
      * pass is split by distance ({@code split}): the pixels its shader's once variant draws ({@link Shading#once}),
      * those nearer than {@link LightBlocks#ONCE_WITHIN}, marked in a depth of their own, and the rest by the shader
@@ -140,7 +140,7 @@ public interface DepthGpu {
     Matrix4fc levelProjection();
 
     /**
-     * Whether a frame's lights can be drawn into its target now: its colour and depth are there and the shaders are
+     * Whether a frame's lights can be drawn into its target now: its color and depth are there and the shaders are
      * loaded. Asked before anything of the frame is written.
      */
     boolean ready(Frame frame);
@@ -152,7 +152,7 @@ public interface DepthGpu {
     void write(ShaderContract.Block block, ByteBuffer written);
 
     /**
-     * Readies the target's colour for the pass to read, which may read what it draws into only at its own pixel and
+     * Readies the target's color for the pass to read, which may read what it draws into only at its own pixel and
      * behind a texture barrier: read in place where the driver has one, else copied.
      */
     void readyScene(Frame frame);
@@ -166,7 +166,7 @@ public interface DepthGpu {
     }
 
     /**
-     * Draws the lights' quad into the target's colour, from the blocks written and the textures given; at half the
+     * Draws the lights' quad into the target's color, from the blocks written and the textures given; at half the
      * resolution, and split by distance, where the pass asks and the shaders and targets for it are there, saying how
      * it drew.
      */

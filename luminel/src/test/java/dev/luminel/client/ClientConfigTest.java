@@ -34,15 +34,15 @@ class ClientConfigTest {
         assertTrue(written.contains("\"translucents\": true"));
         assertTrue(written.contains("\"maxLights\": \"auto\""));
         assertTrue(written.contains("\"halfResolution\": \"auto\""));
-        assertFalse(written.contains("surfaceColour"), "the surface term is no longer a setting");
+        assertFalse(written.contains("surfaceColor"), "the surface term is no longer a setting");
     }
 
     @Test
     void aFileStillHoldingTheSurfaceTermLoadsAsIfItDidNot() throws IOException {
-        Files.writeString(folder.resolve("luminel.json"), "{\"backend\": \"veil\", \"surfaceColour\": true}");
+        Files.writeString(folder.resolve("luminel.json"), "{\"backend\": \"veil\", \"surfaceColor\": true}");
         assertEquals(new ClientConfig("veil", false, true, true, ClientConfig.BACKENDS_CAP, HalfResolution.AUTO),
             ClientConfig.load(folder));
-        Files.writeString(folder.resolve("luminel.json"), "{\"backend\": \"auto\", \"surfaceColour\": false}");
+        Files.writeString(folder.resolve("luminel.json"), "{\"backend\": \"auto\", \"surfaceColor\": false}");
         assertEquals(ClientConfig.DEFAULTS, ClientConfig.load(folder));
     }
 

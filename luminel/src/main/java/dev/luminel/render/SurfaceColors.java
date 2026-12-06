@@ -11,13 +11,13 @@ import net.minecraft.world.level.EmptyBlockGetter;
 import net.minecraft.world.level.block.state.BlockState;
 
 /**
- * The palette entry of each block's surface colours ({@link SurfacePalette}), by its state: the faces' mean colours
+ * The palette entry of each block's surface colors ({@link SurfacePalette}), by its state: the faces' mean colors
  * are worked out once a state from its model's quads and their sprites, as the version's {@link BlockSurfaces} hands
  * them over, and a state the game tints takes an entry for each tint it is found with. Only blocks one can run into
- * have colours: a plant or a torch shares its place with whatever stands in it. All is forgotten when the game loads
+ * have colors: a plant or a torch shares its place with whatever stands in it. All is forgotten when the game loads
  * its models again.
  */
-final class SurfaceColours {
+final class SurfaceColors {
     /** Takes a model's quads: the face each lies on, its sprite and its tint index, {@link #UNTINTED} for none. */
     interface Quads {
         void quad(Direction facing, TextureAtlasSprite sprite, int tintIndex);
@@ -26,7 +26,7 @@ final class SurfaceColours {
     /** The tint index of a quad the game does not tint. */
     static final int UNTINTED = -1;
     private static final int RGB = 0xFFFFFF;
-    /** A state without colours. */
+    /** A state without colors. */
     private static final State NONE = new State(null, UNTINTED);
 
     private final SurfacePalette palette;
@@ -41,23 +41,23 @@ final class SurfaceColours {
     /** Whether a block was of a state not worked out yet ({@link #takeWaiting}). */
     private boolean waiting;
 
-    /** A state's colours, and the entries they have taken in the palette as it is now. */
+    /** A state's colors, and the entries they have taken in the palette as it is now. */
     private static final class State {
-        private final FaceColours colours;
+        private final FaceColors colors;
         private final int tintIndex;
         private final Int2IntOpenHashMap entries = new Int2IntOpenHashMap();
         private int generation = -1;
 
-        State(FaceColours colours, int tintIndex) {
-            this.colours = colours;
+        State(FaceColors colors, int tintIndex) {
+            this.colors = colors;
             this.tintIndex = tintIndex;
             entries.defaultReturnValue(-1);
         }
     }
 
-    /** A model's quads gathered into its faces' colours. */
+    /** A model's quads gathered into its faces' colors. */
     private final class Gathered implements Quads {
-        private final FaceColours colours = new FaceColours();
+        private final FaceColors colors = new FaceColors();
         private int tintIndex = UNTINTED;
         private boolean unreadable;
 
@@ -68,12 +68,12 @@ final class SurfaceColours {
                 unreadable = true;
                 return;
             }
-            colours.quad(facing.get3DDataValue(), mean, index != UNTINTED);
+            colors.quad(facing.get3DDataValue(), mean, index != UNTINTED);
             tintIndex = index != UNTINTED && tintIndex == UNTINTED ? index : tintIndex;
         }
     }
 
-    SurfaceColours(SurfacePalette palette, SpriteMeans sprites) {
+    SurfaceColors(SurfacePalette palette, SpriteMeans sprites) {
         this.palette = palette;
         this.sprites = sprites;
     }
@@ -114,7 +114,7 @@ final class SurfaceColours {
             known = workedOut(state);
             states.put(state, known);
         }
-        if (known.colours == null) {
+        if (known.colors == null) {
             return SurfacePalette.NONE;
         }
         if (known.generation != palette.generation()) {
@@ -124,14 +124,14 @@ final class SurfaceColours {
         int tint = known.tintIndex == UNTINTED ? RGB : BlockSurfaces.tint(state, level, pos, known.tintIndex) & RGB;
         int entry = known.entries.get(tint);
         if (entry < 0) {
-            known.colours.colours(tint, faces);
+            known.colors.colors(tint, faces);
             entry = palette.entry(faces);
             known.entries.put(tint, entry);
         }
         return entry;
     }
 
-    /** A state's colours from its model, or {@link #NONE}: a model that fails is another mod's, and has none. */
+    /** A state's colors from its model, or {@link #NONE}: a model that fails is another mod's, and has none. */
     private State workedOut(BlockState state) {
         try {
             if (state.getCollisionShape(EmptyBlockGetter.INSTANCE, BlockPos.ZERO).isEmpty()) {
@@ -139,26 +139,26 @@ final class SurfaceColours {
             }
             Gathered gathered = new Gathered();
             BlockSurfaces.quads(state, gathered);
-            if (gathered.colours.none()) {
-                return gathered.unreadable ? ofMapColour(state) : NONE;
+            if (gathered.colors.none()) {
+                return gathered.unreadable ? ofMapColor(state) : NONE;
             }
-            return new State(gathered.colours, gathered.tintIndex);
+            return new State(gathered.colors, gathered.tintIndex);
         } catch (RuntimeException failed) {
             return NONE;
         }
     }
 
-    /** A state whose sprites cannot be read takes the colour the game's maps show it in, on every face. */
-    private static State ofMapColour(BlockState state) {
-        int colour = state.getMapColor(EmptyBlockGetter.INSTANCE, BlockPos.ZERO).col;
-        if (colour == 0) {
+    /** A state whose sprites cannot be read takes the color the game's maps show it in, on every face. */
+    private static State ofMapColor(BlockState state) {
+        int color = state.getMapColor(EmptyBlockGetter.INSTANCE, BlockPos.ZERO).col;
+        if (color == 0) {
             return NONE;
         }
-        float[] mean = FaceColours.mean(new int[] {0xFF000000 | colour});
-        FaceColours colours = new FaceColours();
+        float[] mean = FaceColors.mean(new int[] {0xFF000000 | color});
+        FaceColors colors = new FaceColors();
         for (int face = 0; face < SurfacePalette.FACES; face++) {
-            colours.quad(face, mean, false);
+            colors.quad(face, mean, false);
         }
-        return new State(colours, UNTINTED);
+        return new State(colors, UNTINTED);
     }
 }

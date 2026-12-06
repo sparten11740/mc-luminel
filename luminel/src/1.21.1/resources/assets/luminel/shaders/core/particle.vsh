@@ -22,11 +22,11 @@ uniform sampler2D SteadyLightmapSampler;
 
 // The game's lightmap at block and sky light levels, as the game's own particle shader reads it; both lightmaps are
 // read so.
-vec3 luminelLightmapColour(vec2 levels) {
+vec3 luminelLightmapColor(vec2 levels) {
     return texelFetch(Sampler2, ivec2(levels), 0).rgb;
 }
 
-vec3 luminelSteadyLightmapColour(vec2 levels) {
+vec3 luminelSteadyLightmapColor(vec2 levels) {
     return texelFetch(SteadyLightmapSampler, ivec2(levels), 0).rgb;
 }
 

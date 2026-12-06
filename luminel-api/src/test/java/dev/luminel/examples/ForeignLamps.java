@@ -14,7 +14,7 @@ final class ForeignLamps {
     static void tick(BlockEntity lamp, int rgb) {
         BlockPos pos = lamp.getBlockPos();
         OWNER.groupFor(lamp, lamp.getLevel()).lease(10)
-            .set(List.of(PointLight.at(pos.getX() + 0.5, pos.getY() + 0.5, pos.getZ() + 0.5).colour(rgb).reach(8)));
+            .set(List.of(PointLight.at(pos.getX() + 0.5, pos.getY() + 0.5, pos.getZ() + 0.5).color(rgb).reach(8)));
     }
 
     /** As the block entity is removed: its light goes at once. */

@@ -192,7 +192,7 @@ public final class LightFile {
 
     private static BlockLightRule rule(Node written, Problems problems) throws Unreadable {
         Map<String, Node> said = Written.members(written, RULE_KEYS, problems);
-        int colour = Written.colour(written, said);
+        int color = Written.color(written, said);
         Node type = said.get("light_type");
         if (type != null && !LIGHT_TYPES.contains(type.value())) {
             throw new Unreadable(type, "\"light_type\" is point_light or static_light");
@@ -203,7 +203,7 @@ public final class LightFile {
         if (property != null && !(property.value() instanceof String)) {
             throw new Unreadable(property, "\"rotate_by\" names a block-state property");
         }
-        return new BlockLightRule(when(said.get("when")), colour,
+        return new BlockLightRule(when(said.get("when")), color,
             (float) Written.number(said.get("intensity"), "intensity", 1, 1),
             (float) Written.number(said.get("reach"), "reach", 0, Light.MAX_REACH), at, to, facing(said.get("facing")),
             property == null ? null : (String) property.value(), Written.flag(said.get("stand_in"), "stand_in", true));

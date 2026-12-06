@@ -14,7 +14,7 @@ import org.junit.jupiter.api.Test;
 
 /**
  * A frame's quads as a mod adds them and Luminel reads them: corners from the camera, given in the world or from it,
- * colours times their alpha, one count for both views, the batch after translucents apart under the same cap, a quad
+ * colors times their alpha, one count for both views, the batch after translucents apart under the same cap, a quad
  * left short dropped as its mod's call ends, every quad of a call that throws dropped, the cap and the room left under
  * it, and who may add when.
  */
@@ -39,7 +39,7 @@ class LitQuadsTest {
         quads.cornerFromCamera(dx + 1, 0, 0, argb);
     }
 
-    private static int[] colour(ByteBuffer corners, int corner) {
+    private static int[] color(ByteBuffer corners, int corner) {
         int at = corner * CORNER_BYTES + 12;
         return new int[] {corners.get(at) & 0xFF, corners.get(at + 1) & 0xFF, corners.get(at + 2) & 0xFF,
             corners.get(at + 3) & 0xFF};
@@ -76,7 +76,7 @@ class LitQuadsTest {
         assertEquals(inWorld.beforeTranslucents().corners(), frame.beforeTranslucents().corners());
         assertEquals(inWorld.afterTranslucents().corners(), frame.afterTranslucents().corners());
         assertEquals(1.5F, frame.beforeTranslucents().corners().getFloat(0));
-        assertEquals(0, colour(frame.beforeTranslucents().corners(), 4)[3],
+        assertEquals(0, color(frame.beforeTranslucents().corners(), 4)[3],
             "an added quad's alpha 0, as given in the world");
     }
 
@@ -97,10 +97,10 @@ class LitQuadsTest {
     }
 
     @Test
-    void aColourIsStoredTimesItsAlpha() {
+    void aColorIsStoredTimesItsAlpha() {
         quad(frame.beforeTranslucents(), 100, 0x80FF4000);
         assertEquals(1, frame.beforeTranslucents().size());
-        int[] stored = colour(frame.beforeTranslucents().corners(), 0);
+        int[] stored = color(frame.beforeTranslucents().corners(), 0);
         assertEquals(128, stored[0]);
         assertEquals(32, stored[1]);
         assertEquals(0, stored[2]);
@@ -110,7 +110,7 @@ class LitQuadsTest {
     @Test
     void anAddedQuadKeepsItsStrengthAndHidesNothing() {
         quad(frame.additiveBeforeTranslucents(), 100, 0x80FF4000);
-        int[] stored = colour(frame.additiveBeforeTranslucents().corners(), 0);
+        int[] stored = color(frame.additiveBeforeTranslucents().corners(), 0);
         assertEquals(128, stored[0]);
         assertEquals(32, stored[1]);
         assertEquals(0, stored[3]);
@@ -128,8 +128,8 @@ class LitQuadsTest {
         assertEquals(2, frame.additiveBeforeTranslucents().size());
         ByteBuffer corners = frame.beforeTranslucents().corners();
         assertEquals(2 * QUAD_BYTES, corners.remaining());
-        assertEquals(0, colour(corners, 4)[3]);
-        assertEquals(255, colour(corners, 5)[3]);
+        assertEquals(0, color(corners, 4)[3]);
+        assertEquals(255, color(corners, 5)[3]);
     }
 
     @Test
@@ -147,8 +147,8 @@ class LitQuadsTest {
         assertEquals(2, frame.beforeTranslucents().size());
         ByteBuffer corners = frame.beforeTranslucents().corners();
         assertEquals(10F, corners.getFloat(QUAD_BYTES), "the second mod's first corner starts its own quad");
-        assertEquals(255, colour(corners, 4)[2]);
-        assertEquals(0, colour(corners, 7)[0]);
+        assertEquals(255, color(corners, 4)[2]);
+        assertEquals(0, color(corners, 7)[0]);
     }
 
     /** A red quad, then two corners of another, left short. */
@@ -268,19 +268,11 @@ class LitQuadsTest {
         ByteBuffer overlay = frame.afterTranslucents().corners();
         assertEquals(QUAD_BYTES, overlay.remaining());
         assertEquals(5F, overlay.getFloat(0));
-        assertEquals(128, colour(overlay, 0)[2]);
-        assertEquals(128, colour(overlay, 0)[3], "blended by its alpha, as those before translucents are");
+        assertEquals(128, color(overlay, 0)[2]);
+        assertEquals(128, color(overlay, 0)[3], "blended by its alpha, as those before translucents are");
         ByteBuffer others = frame.beforeTranslucents().corners();
         assertEquals(2 * QUAD_BYTES, others.remaining());
         assertEquals(10F, others.getFloat(QUAD_BYTES));
-    }
-
-    @Test
-    @SuppressWarnings("deprecation")
-    void theOldNamesGiveTheSameBatches() {
-        assertSame(frame.beforeTranslucents(), frame.quads());
-        assertSame(frame.additiveBeforeTranslucents(), frame.additiveQuads());
-        assertSame(frame.afterTranslucents(), frame.overlayQuads());
     }
 
     @Test

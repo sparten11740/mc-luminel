@@ -30,7 +30,7 @@ public final class TerrainShown {
      * frame and the next, as the game builds a section on its workers and shows it from the next frame.
      */
     static final int LAG_FRAMES = 2;
-    /** The longest a change waits for a build in hand, in nanoseconds: one cancelled with none after never shows. */
+    /** The longest a change waits for a build in hand, in nanoseconds: one canceled with none after never shows. */
     static final long LONGEST_WAIT_NANOS = 1_000_000_000L;
     /** The most builds begun and shown waiting to be taken, past which they are dropped and those in hand forgotten. */
     static final int MOST_WAITING = 1 << 16;

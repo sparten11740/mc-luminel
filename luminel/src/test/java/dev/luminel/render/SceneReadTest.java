@@ -18,12 +18,12 @@ import java.util.stream.Stream;
 import org.junit.jupiter.api.Test;
 
 /**
- * The two rules that make the light pass's read of the main colour it draws into defined behind a texture barrier
+ * The two rules that make the light pass's read of the main color it draws into defined behind a texture barrier
  * ({@link TextureBarrier}): every read of the scene in the shaders is a texelFetch of the pixel's own texel, and a
  * lit frame readies the scene once, just before the one draw that reads it, each tree's barrier run before that draw,
  * and at half the resolution again before the draw filling in what the one putting the kept pixels together left; a
  * frame split by distance draws its near pixels and then the rest, apart, so no barrier parts the two; and the overlay
- * quads alone drawing against the depth's copy, through a view of the main colour closed with it.
+ * quads alone drawing against the depth's copy, through a view of the main color closed with it.
  * Read from the shaders this node's jar holds and from the sources, as no GPU is to be had here.
  */
 class SceneReadTest {
@@ -161,8 +161,8 @@ class SceneReadTest {
     }
 
     /**
-     * The overlay quads alone draw against the depth's copy, and into a view of the main colour of Luminel's own,
-     * closed before the copy and as soon as the target's colour changes, so the framebuffer 1.21.11's view keeps for
+     * The overlay quads alone draw against the depth's copy, and into a view of the main color of Luminel's own,
+     * closed before the copy and as soon as the target's color changes, so the framebuffer 1.21.11's view keeps for
      * the copy's GL name goes with it; the marks, the one other depth attachment, are drawn against through a view of
      * their own closed with them likewise: the target's, and the half target's, closed with its own view.
      */
@@ -177,11 +177,11 @@ class SceneReadTest {
         assertEquals(count(lightsPass, ", marksCleared)"), count(lightsPass, "fillMarks.marks(target), marksCleared)")
             + count(lightsPass, "halfLight.marks(target), marksCleared)"),
             "the marks' passes draw against the marks alone");
-        assertEquals(count(lightsPass, "fillMarks.marks(target)"), count(lightsPass, "fillMarks.colour(target)"),
-            "through their own view of the main colour");
+        assertEquals(count(lightsPass, "fillMarks.marks(target)"), count(lightsPass, "fillMarks.color(target)"),
+            "through their own view of the main color");
         String marks = Files.readString(sources().resolve("1.21.11/java/dev/luminel/render/HalfFillMarks.java"));
         String closeMarks = body(marks, "void close() {");
-        int marksView = closeMarks.indexOf("closeColour();");
+        int marksView = closeMarks.indexOf("closeColor();");
         assertTrue(marksView >= 0 && marksView < closeMarks.indexOf("texture.close()")
             && body(marks, "GpuTextureView marks(RenderTarget target) {").contains("close();")
             && body(renderer, "public void releaseCopies() {").contains("fillMarks.close();"),
@@ -194,15 +194,15 @@ class SceneReadTest {
             "the half target's marks are closed with its view, never made again while it lives");
         assertEquals(2, count(renderer, "quadsPass("), "the quads' pass is drawn from one place");
         String drawQuads = body(renderer, "public void drawQuads(");
-        assertTrue(drawQuads.contains("depth == depthCopyView ? overlayColour(frame.target())")
-            && drawQuads.contains("quadsPass(colour, depth)"),
-            "quads drawn against the depth's copy draw into Luminel's own view of the main colour");
+        assertTrue(drawQuads.contains("depth == depthCopyView ? overlayColor(frame.target())")
+            && drawQuads.contains("quadsPass(color, depth)"),
+            "quads drawn against the depth's copy draw into Luminel's own view of the main color");
         String close = body(renderer, "private void closeDepthCopy() {");
-        int view = close.indexOf("closeOverlayColour();");
+        int view = close.indexOf("closeOverlayColor();");
         assertTrue(view >= 0 && view < close.indexOf("depthCopy.close()"), "that view is closed before the copy");
-        assertTrue(body(renderer, "public void readyScene(Frame frame) {").contains("dropStaleOverlayColour(")
-            && body(renderer, "public void keepTranslucentDepth(Frame frame) {").contains("dropStaleOverlayColour("),
-            "and as soon as the target's colour is another texture, on a lit frame or one with overlay quads");
+        assertTrue(body(renderer, "public void readyScene(Frame frame) {").contains("dropStaleOverlayColor(")
+            && body(renderer, "public void keepTranslucentDepth(Frame frame) {").contains("dropStaleOverlayColor("),
+            "and as soon as the target's color is another texture, on a lit frame or one with overlay quads");
     }
 
     /** What is wrong with a use of the scene's sampler at {@code at}, or null for a read of the pixel's own texel. */

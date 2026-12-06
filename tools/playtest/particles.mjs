@@ -8,8 +8,8 @@ import {
 } from "./pad.mjs";
 import { expect } from "./run.mjs";
 
-// The spots the kinds are burst at: how far east of the pad's centre and how high over the pad, in blocks, and how far
-// apart north to south, where a light gives its neighbours' spots under a tenth of what it gives its own.
+// The spots the kinds are burst at: how far east of the pad's center and how high over the pad, in blocks, and how far
+// apart north to south, where a light gives its neighbors' spots under a tenth of what it gives its own.
 const SPOTS_EAST = -2;
 const SPOTS_HIGH = 2;
 const SPOTS_APART = 3.5;
@@ -21,12 +21,12 @@ const LIGHT_OFF = 1;
 const WALL_EAST = 14;
 const WALL_HIGH = 8;
 const WALL_HALF = 14;
-// A burst: how far its particles spread each way, and how many bursts' readings a spot's colour is the mean of.
+// A burst: how far its particles spread each way, and how many bursts' readings a spot's color is the mean of.
 const SPREAD = 0.12;
 const BURSTS = 6;
 // Each kind as the particle command names it, with how many particles a burst holds, how many ticks after it the
 // spot is read, within the particles' lives, and how many pairs of readings by a light and without it (below) it is
-// read in: the white dust is opaque, the campfire's smoke translucent, the smoke a grey that rises fast; the last three
+// read in: the white dust is opaque, the campfire's smoke translucent, the smoke a gray that rises fast; the last three
 // glow by their own light. Smoke, which rises out of the spot, and electric sparks, which live three or four ticks, are
 // burst afresh so many times a tick apart for each reading, so that a reading of sparks holds two ages.
 const DUST = { name: "dust", particle: "minecraft:dust{color:[1.0,1.0,1.0],scale:4.0}", count: 6, read: 4, pairs: 8 };
@@ -45,8 +45,8 @@ const GLOW_SEEN = 5;
 const LIGHT_SHOWN = 8;
 const PAIRS_A_SCRIPT = 8;
 const GLOW_MOVES = 8;
-// The least a red light reddens white dust from before it or behind it, the campfire's grey smoke, which lets the wall
-// show through, and grey smoke by the strong light, against no light, by Luminel's particle shader and by it against
+// The least a red light reddens white dust from before it or behind it, the campfire's gray smoke, which lets the wall
+// show through, and gray smoke by the strong light, against no light, by Luminel's particle shader and by it against
 // held off, 0-255: about half the least each read, where none would read 0.
 const DUST_LIT = 20;
 const CAMPFIRE_LIT = 12;
@@ -55,11 +55,11 @@ const SMOKE_REDDENS = 6;
 // 19 November) and intensity.
 const STRONG_REACH = 16;
 const STRONG = 3;
-// The strip standing in for the game's light of its light blocks: their level, the strip's colour and reach, how many
+// The strip standing in for the game's light of its light blocks: their level, the strip's color and reach, how many
 // blocks it runs through north to south, how far west of the smoke it lies, in blocks, and the wait for it to take its
 // blocks over.
 const STRIP_LEVEL = 12;
-const STRIP_COLOUR = "ff2020";
+const STRIP_COLOR = "ff2020";
 const STRIP_REACH = 8;
 const STRIP_BLOCKS = 3;
 const STRIP_WEST = 1.5;
@@ -79,13 +79,13 @@ const MIDNIGHT = 18000;
 const DAY_ROUNDS = 4;
 
 /** The spot a kind is burst at, by its place in the row. */
-function spotOf(centre, index) {
-  return over(onPad(centre, SPOTS_EAST, (index - 2.5) * SPOTS_APART), SPOTS_HIGH);
+function spotOf(center, index) {
+  return over(onPad(center, SPOTS_EAST, (index - 2.5) * SPOTS_APART), SPOTS_HIGH);
 }
 
-/** A light by the check's name at a place, of a colour, reach and intensity. */
-function light(at, colour, reach = LIGHT_REACH, intensity = 1) {
-  return `luminel:light add particles ${pos(at)} colour=${colour} reach=${reach} intensity=${intensity}`;
+/** A light by the check's name at a place, of a color, reach and intensity. */
+function light(at, color, reach = LIGHT_REACH, intensity = 1) {
+  return `luminel:light add particles ${pos(at)} color=${color} reach=${reach} intensity=${intensity}`;
 }
 
 /** The steps bursting a kind at a spot and waiting until it is read. */
@@ -97,7 +97,7 @@ function burst(spot, kind) {
 /** The pixels step reading a spot. */
 const readSpot = (spot) => `pixels spot=@${pos(spot)} r=${SPOT}`;
 
-/** Runs steps, if any, then reads a spot's mean colour over bursts of a kind, each read soon after it is burst. */
+/** Runs steps, if any, then reads a spot's mean color over bursts of a kind, each read soon after it is burst. */
 function readKind(node, steps, spot, kind) {
   if (steps) {
     must(node, `${steps}; wait ${SETTLE}`);
@@ -119,7 +119,7 @@ function face(node, spot) {
 const west = (spot) => [spot[0] - LIGHT_OFF, spot[1], spot[2]];
 const east = (spot) => [spot[0] + LIGHT_OFF, spot[1], spot[2]];
 const redness = (change) => Math.round(tint(change, "r"));
-const brightest = (colour) => Math.round(Math.max(colour.r, colour.g, colour.b));
+const brightest = (color) => Math.round(Math.max(color.r, color.g, color.b));
 
 /** How many batches of particles Luminel's particle shader drew last frame, as the status says. */
 function batchesSwapped(node) {
@@ -153,7 +153,7 @@ function dustUnderRed(node, spot) {
 
 /**
  * A kind read at noon and at midnight in turn, steps run before each, so the game's own scatter over the rounds falls
- * on both alike: the mean colour at each.
+ * on both alike: the mean color at each.
  */
 function noonAndMidnight(node, spot, kind, beforeNoon, beforeMidnight) {
   const noon = [];
@@ -165,7 +165,7 @@ function noonAndMidnight(node, spot, kind, beforeNoon, beforeMidnight) {
   return { noon: meanOf(noon), midnight: meanOf(midnight) };
 }
 
-/** Grey smoke beside a strong red light against none, then by it at midnight and, without it, at noon in turn. */
+/** Gray smoke beside a strong red light against none, then by it at midnight and, without it, at noon in turn. */
 function smokeUnderStrongRed(node, spot) {
   face(node, spot);
   const strong = light(west(spot), "red", STRONG_REACH, STRONG);
@@ -177,12 +177,12 @@ function smokeUnderStrongRed(node, spot) {
   return { noon: brightest(day.noon), strong: brightest(day.midnight), reddens };
 }
 
-/** A colour's red as a share of its three channels. */
-const redShare = (colour) => colour.r / Math.max(colour.r + colour.g + colour.b, 1);
-const told = (colour) => [colour.r, colour.g, colour.b].map(Math.round).join(",");
+/** A color's red as a share of its three channels. */
+const redShare = (color) => color.r / Math.max(color.r + color.g + color.b, 1);
+const told = (color) => [color.r, color.g, color.b].map(Math.round).join(",");
 
 /**
- * Grey smoke beside a red strip: unlit, lit plainly, then lying in light blocks by their game light alone and with the
+ * Gray smoke beside a red strip: unlit, lit plainly, then lying in light blocks by their game light alone and with the
  * strip standing in for it, in turn with noon, whose full light the strip does not add to.
  */
 function smokeBesideStandIn(node, spot) {
@@ -191,7 +191,7 @@ function smokeBesideStandIn(node, spot) {
   const stripX = spot[0] - STRIP_WEST;
   const cells = `${Math.floor(stripX)} ${y} ${z - half} ${Math.floor(stripX)} ${y} ${z + half}`;
   const strip = `luminel:light add particles ${pos([stripX, spot[1], z - half])} `
-    + `${pos([stripX, spot[1], z + half + 1])} colour=${STRIP_COLOUR} reach=${STRIP_REACH}`;
+    + `${pos([stripX, spot[1], z + half + 1])} color=${STRIP_COLOR} reach=${STRIP_REACH}`;
   face(node, spot);
   try {
     const dark = meanOf(Array.from({ length: WARM_ROUNDS }, () => readKind(node, "", spot, SMOKE)));
@@ -229,7 +229,7 @@ const pairChange = (litFirst, [before, after]) => Object.fromEntries(["r", "g", 
 
 /**
  * How a kind changes beside a light, against it taken away: each channel's mean change over pairs of readings, each
- * pair starting as the last ended, so the order alternates and what ageing between a pair's readings moves cancels.
+ * pair starting as the last ended, so the order alternates and what aging between a pair's readings moves cancels.
  */
 function litAgainstUnlit(node, spot, kind, addLight) {
   must(node, `${addLight}; wait ${SETTLE}`);
@@ -254,9 +254,9 @@ function litAgainstUnlit(node, spot, kind, addLight) {
  * How much each glowing kind brightens its spot, how much its blueness moves under a blue light, and the most any
  * channel moves by a blue and a red light against none, by its name.
  */
-function glowingUnderLights(node, centre) {
+function glowingUnderLights(node, center) {
   return GLOWING.map((kind, index) => {
-    const spot = spotOf(centre, 3 + index);
+    const spot = spotOf(center, 3 + index);
     face(node, spot);
     const empty = must(node, readSpot(spot)).spot;
     const dark = readKind(node, "", spot, kind);
@@ -278,17 +278,17 @@ const firstPassLightsOpaque = (node, status) => !node.startsWith("1.21.")
 const secondPassLightsTranslucent = (node, status) => !node.startsWith("1.21.") && status.shader_transparency;
 
 function checkParticles(node, start, status) {
-  const centre = layPad(node, start);
-  const [x, y] = spotOf(centre, 0).map(Math.floor);
-  const z = Math.floor(centre[2]);
+  const center = layPad(node, start);
+  const [x, y] = spotOf(center, 0).map(Math.floor);
+  const z = Math.floor(center[2]);
   const wall = `${x + WALL_EAST} ${y - SPOTS_HIGH} ${z - WALL_HALF} ${x + WALL_EAST} ${y + WALL_HIGH} ${z + WALL_HALF}`;
   try {
     fillBlocks(node, wall, "black_concrete");
-    const dust = dustUnderRed(node, spotOf(centre, 0));
-    const campfire = reddenedAndHeldOff(node, spotOf(centre, 1), CAMPFIRE);
-    const smoke = smokeUnderStrongRed(node, spotOf(centre, 2));
-    const glowing = glowingUnderLights(node, centre);
-    const standIn = smokeBesideStandIn(node, spotOf(centre, 6));
+    const dust = dustUnderRed(node, spotOf(center, 0));
+    const campfire = reddenedAndHeldOff(node, spotOf(center, 1), CAMPFIRE);
+    const smoke = smokeUnderStrongRed(node, spotOf(center, 2));
+    const glowing = glowingUnderLights(node, center);
+    const standIn = smokeBesideStandIn(node, spotOf(center, 6));
     const dustPassLit = firstPassLightsOpaque(node, status);
     const campfirePassLit = secondPassLightsTranslucent(node, status);
     const passLit = (lit) => (lit ? ", lit by a pass of Luminel's here" : "");

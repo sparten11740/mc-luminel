@@ -2,7 +2,7 @@ package dev.luminel.api;
 
 /**
  * A light at one point: a lamp, a lantern, a glowing block, built as
- * {@code PointLight.at(x, y, z).colour(0xFFAA33).intensity(0.8F).reach(9)}, each step giving a new light. It starts
+ * {@code PointLight.at(x, y, z).color(0xFFAA33).intensity(0.8F).reach(9)}, each step giving a new light. It starts
  * white, at full intensity, reaching {@link Light#DEFAULT_REACH} and facing every way; positions are as {@link Light}
  * says.
  */
@@ -41,8 +41,8 @@ public final class PointLight extends Light {
     }
 
     @Override
-    public PointLight colour(int rgb) {
-        return new PointLight(x, y, z, shine().colour(rgb));
+    public PointLight color(int rgb) {
+        return new PointLight(x, y, z, shine().color(rgb));
     }
 
     @Override

@@ -7,7 +7,7 @@ import {
 } from "./pad.mjs";
 import { expect, RUN } from "./run.mjs";
 
-// The ship's deck: white concrete on the pad, its half width, its centre west of the pad's centre, and how far east
+// The ship's deck: white concrete on the pad, its half width, its center west of the pad's center, and how far east
 // the ship is then moved, so that its old place lies past the reach of a light over it, in blocks.
 const DECK_HALF = 2;
 const DECK_WEST = 4;
@@ -74,14 +74,14 @@ function inWorld(node, plot) {
 }
 
 function checkShipLight(node, start) {
-  const centre = layPad(node, start);
-  const ship = buildShip(node, onPad(centre, -DECK_WEST));
+  const center = layPad(node, start);
+  const ship = buildShip(node, onPad(center, -DECK_WEST));
   try {
-    const spots = { west: over(onPad(centre, -DECK_WEST), DECK_HEIGHT),
-      east: over(onPad(centre, SHIP_MOVE - DECK_WEST), DECK_HEIGHT) };
+    const spots = { west: over(onPad(center, -DECK_WEST), DECK_HEIGHT),
+      east: over(onPad(center, SHIP_MOVE - DECK_WEST), DECK_HEIGHT) };
     const before = read(node, "", spots);
     const { plot } = must(node, `sable:plot ${ship.id} ${pos(over(spots.west, LIGHT_HEIGHT))}`);
-    const lit = read(node, `luminel:light add aboard ${pos(plot)} colour=red reach=${LIGHT_REACH}`, spots);
+    const lit = read(node, `luminel:light add aboard ${pos(plot)} color=red reach=${LIGHT_REACH}`, spots);
     const [x, y, z] = ship.at;
     const moved = read(node, `server sable teleport ${ship.id} ${x + SHIP_MOVE} ${y} ${z}`, spots);
     const [westLit, eastLit, eastMoved, westMoved] = [change(before, lit, "west", "r"),
@@ -112,13 +112,13 @@ function buildCabin(node, at) {
 }
 
 /** Runs steps, then reads the cabin's floor from inside it, where the ship shows it now, and the pad spot outside. */
-function readCabin(node, steps, cabin, outside, centre) {
+function readCabin(node, steps, cabin, outside, center) {
   if (steps) {
     must(node, steps);
   }
   const [eye, floor] = [inWorld(node, cabin.eye), inWorld(node, cabin.floor)];
   const inside = read(node, `camera at ${pos(eye)} look ${pos(floor)}`, { floor });
-  const pad = read(node, `camera at ${pos(over(centre, CAMERA_HEIGHT))} look ${pos(centre)}`, { outside });
+  const pad = read(node, `camera at ${pos(over(center, CAMERA_HEIGHT))} look ${pos(center)}`, { outside });
   return { ...inside, ...pad };
 }
 
@@ -133,22 +133,22 @@ function photographCabin(node, cabin, scene) {
 }
 
 function checkShipCabin(node, start) {
-  const centre = layPad(node, start);
-  const deck = onPad(centre, -DECK_WEST);
+  const center = layPad(node, start);
+  const deck = onPad(center, -DECK_WEST);
   const cabin = buildCabin(node, deck);
   const outside = onPad(deck, DECK_HALF + 0.5 + CABIN_OUTSIDE);
   try {
-    const before = readCabin(node, "", cabin, outside, centre);
-    const lit = readCabin(node, `luminel:light add cabin ${pos(cabin.light)} colour=red reach=${CABIN_REACH}`, cabin,
-      outside, centre);
+    const before = readCabin(node, "", cabin, outside, center);
+    const lit = readCabin(node, `luminel:light add cabin ${pos(cabin.light)} color=red reach=${CABIN_REACH}`, cabin,
+      outside, center);
     photographCabin(node, cabin, "cabin");
     const [x, y, z] = cabin.ship.at;
     const turnedLit = readCabin(node, `server sable teleport ${cabin.ship.id} ${x} ${y} ${z} ${CABIN_TURN} 0; `
-      + `wait ${SETTLE}`, cabin, outside, centre);
+      + `wait ${SETTLE}`, cabin, outside, center);
     photographCabin(node, cabin, "cabin-turned");
-    const turned = readCabin(node, "luminel:light remove cabin", cabin, outside, centre);
+    const turned = readCabin(node, "luminel:light remove cabin", cabin, outside, center);
     const posedLit = readCabin(node, `luminel:pose ship ${pos(cabin.light)}; luminel:light add cabin `
-      + `${pos(cabin.light)} colour=red reach=${CABIN_REACH}`, cabin, outside, centre);
+      + `${pos(cabin.light)} color=red reach=${CABIN_REACH}`, cabin, outside, center);
     const [floor, pad] = [change(before, lit, "floor", "r"), change(before, lit, "outside", "r")];
     const [turnedFloor, turnedPad] = [change(turned, turnedLit, "floor", "r"),
       change(turned, turnedLit, "outside", "r")];
@@ -165,7 +165,7 @@ function checkShipCabin(node, start) {
   }
 }
 
-/** Builds the table on the pad, its top centred over a point of the pad's surface, and assembles it into a ship. */
+/** Builds the table on the pad, its top centered over a point of the pad's surface, and assembles it into a ship. */
 function buildTable(node, at) {
   const [x, y, z] = at.map(Math.floor);
   const top = y + TABLE_LEGS;
@@ -179,8 +179,8 @@ function buildTable(node, at) {
 }
 
 function checkShipRoof(node, start) {
-  const centre = layPad(node, start);
-  const middle = onPad(centre, -DECK_WEST);
+  const center = layPad(node, start);
+  const middle = onPad(center, -DECK_WEST);
   const ship = buildTable(node, middle);
   const light = over(middle, TABLE_LEGS + 1 + TABLE_LIGHT);
   const spots = { under: middle, edge: onPad(middle, TABLE_EDGE) };
@@ -205,7 +205,7 @@ function checkShipRoof(node, start) {
   }
 }
 
-/** Builds the bearing and its arm, east of it, over the block of the pad's centre, without the motor. */
+/** Builds the bearing and its arm, east of it, over the block of the pad's center, without the motor. */
 function buildArm(node, [x, y, z]) {
   const high = y + ARM_HEIGHT;
   must(node, `server setblock ${x} ${y + 1} ${z} create:mechanical_bearing[facing=up]{ScrollValue:${NEVER_PLACE}}; `
@@ -228,8 +228,8 @@ function apart(one, other) {
 
 // The lamp is lit as docs/guide.md 5 has mods light theirs: a leased group following the contraption's pose.
 function checkContraption(node, start) {
-  const centre = layPad(node, start);
-  const block = centre.map(Math.floor);
+  const center = layPad(node, start);
+  const block = center.map(Math.floor);
   const [x, y, z] = block;
   try {
     must(node, "luminel:contraption lamps off");

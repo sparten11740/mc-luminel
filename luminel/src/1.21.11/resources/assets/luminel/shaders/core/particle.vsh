@@ -26,14 +26,14 @@ uniform sampler2D SteadyLightmapSampler;
 
 // The game's lightmap at block and sky light levels, as the game's own particle shader reads it; both lightmaps are
 // read so.
-vec3 luminelLightmapColour(vec2 levels) {
+vec3 luminelLightmapColor(vec2 levels) {
     //? if <26.1 {
     return texelFetch(Sampler2, ivec2(levels), 0).rgb;
     //?} else
     /*return texture(Sampler2, clamp((levels + 0.5) / 16.0, vec2(0.5 / 16.0), vec2(15.5 / 16.0))).rgb;*/
 }
 
-vec3 luminelSteadyLightmapColour(vec2 levels) {
+vec3 luminelSteadyLightmapColor(vec2 levels) {
     //? if <26.1 {
     return texelFetch(SteadyLightmapSampler, ivec2(levels), 0).rgb;
     //?} else
@@ -75,11 +75,11 @@ layout(location = 3) out vec4 vertexColor;
 
 // The game's light on the particle from its lightmap, and from the steady one.
 vec4 gameLight() {
-    return vec4(luminelLightmapColour(vec2(UV2) / float(LUMINEL_LIGHT_LEVELS)), 1.0);
+    return vec4(luminelLightmapColor(vec2(UV2) / float(LUMINEL_LIGHT_LEVELS)), 1.0);
 }
 
 vec3 steadyGameLight() {
-    return luminelSteadyLightmapColour(vec2(UV2) / float(LUMINEL_LIGHT_LEVELS));
+    return luminelSteadyLightmapColor(vec2(UV2) / float(LUMINEL_LIGHT_LEVELS));
 }
 
 void main() {

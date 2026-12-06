@@ -6,7 +6,7 @@ import java.util.Map;
 import java.util.Set;
 import java.util.regex.Pattern;
 
-/** The values a light file writes, as every kind of light in it reads them: a colour, a number, a flag, a place. */
+/** The values a light file writes, as every kind of light in it reads them: a color, a number, a flag, a place. */
 final class Written {
     private static final Pattern HEX = Pattern.compile("#?[0-9a-fA-F]{6}");
     private static final int CHANNEL_MAX = 255;
@@ -39,22 +39,22 @@ final class Written {
         return said;
     }
 
-    /** A light's colour, as Bedrock writes one: "#RRGGBB" or three numbers from 0 to 255. */
-    static int colour(Node light, Map<String, Node> said) throws Unreadable {
-        Node colour = said.get("light_color");
-        if (colour == null) {
+    /** A light's color, as Bedrock writes one: "#RRGGBB" or three numbers from 0 to 255. */
+    static int color(Node light, Map<String, Node> said) throws Unreadable {
+        Node color = said.get("light_color");
+        if (color == null) {
             throw new Unreadable(light, "a light needs a \"light_color\"");
         }
-        if (colour.value() instanceof String hex && HEX.matcher(hex).matches()) {
+        if (color.value() instanceof String hex && HEX.matcher(hex).matches()) {
             return Integer.parseInt(hex.substring(hex.length() - 6), 16);
         }
-        if (colour.values() == null) {
-            throw new Unreadable(colour, "\"light_color\" is \"#RRGGBB\" or [red, green, blue], each from 0 to 255");
+        if (color.values() == null) {
+            throw new Unreadable(color, "\"light_color\" is \"#RRGGBB\" or [red, green, blue], each from 0 to 255");
         }
         int packed = 0;
-        for (double channel : numbers(colour, "light_color")) {
+        for (double channel : numbers(color, "light_color")) {
             if (channel < 0 || channel > CHANNEL_MAX) {
-                throw new Unreadable(colour,
+                throw new Unreadable(color,
                     "\"light_color\" is \"#RRGGBB\" or [red, green, blue], each from 0 to 255");
             }
             packed = packed << 8 | (int) Math.round(channel);

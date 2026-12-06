@@ -4,7 +4,7 @@ This page maps what a mod does with Veil's light renderer or LambDynamicLights t
 what changed between Luminel's alphas. The [guide](guide.md) has the rest: the dependency lines, leases, poses and the
 fallback.
 
-Luminel gives coloured point, strip and spot lights with shadows, through one API on every version and loader it
+Luminel gives colored point, strip and spot lights with shadows, through one API on every version and loader it
 runs on, where Veil is 1.21.1 only.
 
 What it doesn't do is write light into the game's own lighting. LambDynamicLights raises the block light the game
@@ -22,7 +22,7 @@ only while its light buffers are on, and not at all once Iris is installed.
 | Veil | Luminel |
 |---|---|
 | `new PointLightData().setPosition(x, y, z).setRadius(r)` | `PointLight.at(x, y, z).reach(r)`, at most 32 |
-| `setColor(0xRRGGBB)`, `setBrightness(b)` | `colour(0xRRGGBB)`, `intensity(b)` from 0 to 1 |
+| `setColor(0xRRGGBB)`, `setBrightness(b)` | `color(0xRRGGBB)`, `intensity(b)` from 0 to 1 |
 | `AreaLightData`, a lit quad facing one way | `SegmentLight.between(...)` along it, with `facing(...)` |
 | `SpotLightData` (Veil 4.4), or an area light used as a beam | `SpotLight.at(...).aim(...).cone(inner, outer)` |
 | `addLight(data)` | `group.add(light)`, or `group.set(lights)` for all of a group's at once |
@@ -41,7 +41,7 @@ Luminel draws with its own renderer unless the player sets `"backend": "veil"`, 
 LambDynamicLights lights the blocks round an entity that holds or is a light source. Files in
 `assets/<namespace>/dynamiclights/item/` and `entity/` give what their `match` names a `luminance` from 0 to 15, and
 Java adds more through its `DynamicLightsInitializer`. Luminel's [light files](light-files.md) do the same with a
-colour, in `assets/<namespace>/luminel/lights/`, and code is needed only for what a file cannot say.
+color, in `assets/<namespace>/luminel/lights/`, and code is needed only for what a file cannot say.
 
 | LambDynamicLights | Luminel |
 |---|---|
@@ -50,15 +50,15 @@ colour, in `assets/<namespace>/luminel/lights/`, and code is needed only for wha
 | `"luminance": 12` | `"reach": 12`; an item that is a glowing block needs none |
 | `"luminance": { "type": "block_self" }` | leave `reach` out |
 | `"water_sensitive": true`, `lambdynlights:water_sensitive` | `"when": { "in_water": false }` |
-| your existing `dynamiclights` files, unchanged | read as they are, in one colour, once a light file says `"luminel:dynamiclights"` |
+| your existing `dynamiclights` files, unchanged | read as they are, in one color, once a light file says `"luminel:dynamiclights"` |
 | a `match` on components, an `EntityLuminance` in code | a `PointLight` set from a client tick, in a group following the entity's pose |
 | a `DynamicLightBehavior` | a light of the shape you need; `LineLightBehavior` is a `SegmentLight` |
 | `hasChanged()` | nothing: `set` the light each tick, changed or not |
 | `isRemoved()`, or `DynamicLightBehaviorManager.remove(...)` | `group.clear()`, or let the lease run out |
 | the `lambdynlights:initializer` entrypoint | none: make your owner and groups once the loader says `luminel` is loaded |
 
-A light has a colour now, so give a torch-like light a warm one, such as `#FFAA55`, rather than white. With both mods
-installed, both light what both list, white under colour, and Luminel warns in the log. To keep LambDynamicLights for
+A light has a color now, so give a torch-like light a warm one, such as `#FFAA55`, rather than white. With both mods
+installed, both light what both list, white under color, and Luminel warns in the log. To keep LambDynamicLights for
 clients where Luminel draws nothing, have your `EntityLuminance` return 0 while `LuminelApi.drawing()` is true, behind
 your check that Luminel is installed, so the two don't add up.
 
@@ -75,9 +75,9 @@ Raise your range's lower bound to the alpha whose names you compile against.
 
 The old names still work, deprecated.
 
-From 0.1.0-alpha.25 a key you built from a piece's place yourself, its ends rounded, put least first and its colours
+From 0.1.0-alpha.25 a key you built from a piece's place yourself, its ends rounded, put least first and its colors
 turned to match, can go: `group.setByPlace(lights)` keys each light by `LightKey.at(light)`, and a segment set the other
-way round now keeps its colours where they were whichever way you key it (guide, section 3). Each line of
+way round now keeps its colors where they were whichever way you key it (guide, section 3). Each line of
 `/luminel lights` gains the light's place key before its outcome, `place LightKey[...]:`, if you read it in a harness.
 
 From 0.1.0-alpha.24 the test kit's `TestLuminel.start()` also drops what earlier tests handed to `drawAfterLights`, so

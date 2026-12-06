@@ -9,7 +9,7 @@ import net.minecraft.world.level.LightLayer;
 /**
  * The game's light where a light hangs, packed as the game's lightmap texel (block light across, sky light up). Beyond
  * the grid round the camera ({@link GameLightGrid}) the shader takes the surfaces a light lights to lie in this light,
- * to find their own colour ({@code luminelSurface} in {@code lighting.glsl}). A light aboard one of Sable's ships is
+ * to find their own color ({@code luminelSurface} in {@code lighting.glsl}). A light aboard one of Sable's ships is
  * read at its place in the plot ({@link DrawnLight#inLevel}), whose light the game lights the ship with.
  */
 public final class GameLight {

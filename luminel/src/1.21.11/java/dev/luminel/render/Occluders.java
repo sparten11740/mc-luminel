@@ -25,7 +25,7 @@ public final class Occluders {
         return state.canOcclude() && state.isSolidRender();
     }
 
-    /** Whether a block in that state tints the light passing it: one that colours a beacon's beam. */
+    /** Whether a block in that state tints the light passing it: one that colors a beacon's beam. */
     public static boolean tints(BlockState state) {
         return state.getBlock() instanceof BeaconBeamBlock;
     }
