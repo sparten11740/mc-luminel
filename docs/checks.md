@@ -5831,3 +5831,28 @@ ms more and the other the same, and with shadows 5.400, 5.455, 5.377 and 5.365.
 Not played: a strip aboard a ship or on a contraption, where the gain is still each pixel's; Iris and Veil, NeoForge
 on 26.x, Fabric on 1.21.1; other GPUs, NVIDIA's among them; daylight; the consumer's own scene with the fix; an entity
 standing in a coloured block's cell, or a face whose palette colour is black, both reasoned from the shader alone.
+
+## The debug screen and macOS's pass timer, 6 Dec 2026
+
+On macOS the pass is timed only for 30 s after its times are read, and each frame timed, one every quarter of a
+second, first waits for the GPU. The debug screen's line read the times each time it was built, so F3 kept that wait
+going. In a trace of each frame's steps in a lit room on 1.21.1 NeoForge (Sodium and Sable, 100 s still and moving),
+all 92 frames whose translucent pass took over 1 ms, 5 to 8 ms each, fell within 30 s of a status; Luminel's draw
+otherwise averaged 0.32 ms a frame, at most 0.55, and no slow frame held a collection. Now only a status starts the
+timer (docs/guide.md 12).
+
+`timer-unread` (64 lights from 48 blocks up, a status, the debug screen shown without the game's GPU figure, a status
+31 s later) on main (efd3f9c6, the check copied in) and with the fix, each node in a client of its own:
+
+| Node | main, 31 s on | With the fix, 31 s on |
+|---|---|---|
+| 1.21.11 NeoForge | timed, 2.049 ms over 120 frames, draw at most 5.678 ms: fails | not timed yet, draw at most 3.492 ms |
+| 1.21.11 Fabric | | not timed yet, draw at most 3.359 ms |
+| 26.1.2 NeoForge | | not timed yet, draw at most 3.358 ms |
+| 1.21.1 NeoForge | | skipped: the debug screen always has the game time its frames, which keeps the pass's query out |
+
+`timer`, `timer-f3` and `quiet` held beside it on each node with the fix, `timer-f3`'s timestamps part skipped as this
+Mac's OpenGL keeps none. The first run of 1.21.11 NeoForge with the fix stopped at making the world (`interrupted`);
+played again, it held.
+
+Not played: macOS on 26.2 and later, timed by timestamps and never settled; a player's own Mac.
