@@ -116,6 +116,42 @@ function checkTimerShown(node, start) {
       + ` ${TIMER_SHOWN_APART} times of what it reads with the screen hidden`, seen);
 }
 
+// How long the pass is still timed on macOS after its times were last read (PassTiming.READ_KEEPS_NANOS), and a
+// second more.
+const READ_KEEPS = "620t";
+
+// On macOS the pass is timed, on a GPU first made to finish its work, only for a while after a status: a player with
+// the debug screen open must not pay for that. So with the screen shown, as the default profile shows it, the pass
+// must go untimed once that while has passed. On 1.21.1 the debug screen always has the game time its frames, which
+// keeps the pass's timer query out either way, so the check is skipped there.
+function checkTimerUnread(node, start) {
+  if (process.platform !== "darwin") {
+    skip("timer-unread", "only on macOS is the pass timed only after a status");
+    return;
+  }
+  const read = passTimes(node, start, TIMER_MANY);
+  if (read === null) {
+    skip("timer-unread", "the pass goes untimed here", must(node, "luminel:status").pass);
+    return;
+  }
+  let profiling;
+  let unread;
+  try {
+    ({ profiling } = must(node, "option hud on; luminel:debugscreen plain"));
+    unread = must(node, `wait ${READ_KEEPS}; luminel:status`).pass;
+  } finally {
+    send(node, "?luminel:debugscreen off; ?option hud off");
+  }
+  const seen = `${TIMER_MANY} lights ${timesSaid(node, read)} after a status; the debug screen shown, the game `
+    + `${profiling ? "timing" : "not timing"} its frames, then ${READ_KEEPS} on: ${unread}`;
+  if (profiling) {
+    skip("timer-unread", "the game times its frames whenever the debug screen shows here", seen);
+    return;
+  }
+  expect(timesOf(unread) === null, "on macOS the debug screen shown keeps the pass timed no longer than a status does",
+    seen);
+}
+
 // The strip room: how far off the ceiling and the floor its strips lie and their reach, that of their blocks' light
 // level, in blocks; how often, and at most how many times, the status is looked at until no volume is at work, which
 // takes the longer the fewer frames the client draws; how long its lights are left after that before the pass is read,
@@ -253,6 +289,8 @@ export const CHECKS = [
     about: "the pass's timer reads above zero, and more for more lights" },
   { name: "timer-f3", needs: ["drawing"], run: checkTimerShown,
     about: "the pass is timed while the debug screen shows the GPU's use, with timestamps, and again once hidden" },
+  { name: "timer-unread", needs: ["drawing"], run: checkTimerUnread,
+    about: "on macOS the debug screen alone does not keep the pass timed, nor the GPU made to finish its work" },
   { name: "strip-room", needs: ["drawing", "own-shading", "shadows", "stand-ins"], run: checkStripRoom,
     about: "a closed room full of strips standing in, with shadows, costs few times what it costs with neither" },
   { name: "copies", needs: ["drawing", "own-shading"], run: checkCopies,
