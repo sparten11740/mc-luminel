@@ -20,8 +20,6 @@ import org.lwjgl.opengl.GLCapabilities;
  * first settled and woken, while the times are read.
  */
 public final class GlPassTimer implements PassClock {
-    /** How long after one timed frame the next may be timed, in nanoseconds. */
-    private static final long TIMED_EVERY_NANOS = 250_000_000L;
     /**
      * How many frames due in a row may find another timer query open before the times shown are dropped as stale: a
      * second's worth, as the game keeps one open on every frame while the debug screen shows the GPU's use.
@@ -73,7 +71,7 @@ public final class GlPassTimer implements PassClock {
         if (clock == Clock.NONE || now - nextTimed < 0) {
             return;
         }
-        nextTimed = now + TIMED_EVERY_NANOS;
+        nextTimed = now + PassTiming.TIMED_EVERY_NANOS;
         if (clock == Clock.TIMER_QUERY && timerQueryOpen()) {
             if (++skipped == SKIPS_BEFORE_STALE) {
                 times.clear();

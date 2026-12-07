@@ -16,14 +16,14 @@ import java.util.stream.Stream;
 import org.junit.jupiter.api.Test;
 
 /**
- * Where 1.21.1's plain OpenGL renderer and its pass timer ask the driver anything, read from their sources: a question
+ * Where 1.21.1's plain OpenGL renderer and the pass timers ask the driver anything, read from their sources: a question
  * makes the CPU wait for the driver's thread on NVIDIA's threaded driver, so none is asked in a lit frame but once a
- * moment, as a shader loads or a texture changes, or in a frame the pass's timer times.
+ * moment, as a shader loads or a texture changes, or for a timed frame's queries a few frames on.
  */
 class DriverQuestionsTest {
     /** A call that asks the driver for an answer. */
     private static final Pattern QUESTION = Pattern.compile(
-        "\\b(getBoundFramebuffer|glCheckFramebufferStatus|_getInteger|glGet\\w*)\\s*\\(");
+        "\\b(getBoundFramebuffer|glCheckFramebufferStatus|_getInteger|glGet\\w*|getValues)\\s*\\(");
     /** A method's first line, four spaces in: its name before the parenthesis. */
     private static final Pattern METHOD = Pattern.compile("^    \\w[\\w<>\\[\\], .]*?\\b(\\w+)\\s*\\([^;]*$");
     /** For each class, the methods that may ask, and when they run. */
@@ -36,6 +36,8 @@ class DriverQuestionsTest {
         // The shared timer 1.21.1 runs. findClock: once; written and the reads: a query three frames old;
         // timerQueryOpen: a timed frame, only where the driver keeps no timestamps (macOS while read).
         "GlPassTimer.java", Set.of("findClock", "written", "betweenTimestamps", "timerQueryResult", "timerQueryOpen"),
+        // The timer from 26.2: timeOf, a pair three frames old.
+        "TimestampPassTimer.java", Set.of("timeOf"),
         // run, target: on macOS while read.
         "TimerWakeUp.java", Set.of("run", "target"),
         // As the main depth texture's id changes.
@@ -46,14 +48,33 @@ class DriverQuestionsTest {
     @Test
     void theDriverIsAskedOnlyWhereItMayBe() throws IOException {
         Path tree = Path.of(System.getProperty("luminel.oldTree"));
-        List<String> asked = new ArrayList<>(questionsOutsidePermitted(Path.of(System.getProperty("luminel.sources"),
-            "main/java/dev/luminel/render/GlPassTimer.java")));
+        List<String> asked = new ArrayList<>();
+        for (Path timer : passTimers()) {
+            asked.addAll(questionsOutsidePermitted(timer));
+        }
         try (Stream<Path> sources = Files.walk(tree)) {
             for (Path source : sources.filter(path -> path.toString().endsWith(".java")).toList()) {
                 asked.addAll(questionsOutsidePermitted(source));
             }
         }
         assertEquals(List.of(), asked, "questions asked of the driver where a lit frame may run them");
+    }
+
+    /**
+     * Each pass timer, on every tree, times a frame a quarter of a second apart and reads its queries only as
+     * {@link PendingQueries} hands them out, so a frame in play never asks after a query it has just written.
+     */
+    @Test
+    void everyPassTimerReadsOnlyQueriesAFewFramesOld() throws IOException {
+        List<String> unpaced = new ArrayList<>();
+        for (Path timer : passTimers()) {
+            String text = Files.readString(timer);
+            if (!text.contains("PendingQueries<") || !text.contains(".oldestToAsk()")
+                || !text.contains("PassTiming.TIMED_EVERY_NANOS")) {
+                unpaced.add(timer.getFileName().toString());
+            }
+        }
+        assertEquals(List.of(), unpaced, "pass timers that time or ask every frame");
     }
 
     @Test
@@ -67,6 +88,22 @@ class DriverQuestionsTest {
             }
         }
         assertEquals(List.of("ready"), askedIn);
+    }
+
+    /** Every tree's pass timers: the classes that implement {@link PassClock}, tests aside. */
+    private static List<Path> passTimers() throws IOException {
+        Path trees = Path.of(System.getProperty("luminel.sources"));
+        try (Stream<Path> sources = Files.walk(trees)) {
+            List<Path> timers = new ArrayList<>();
+            for (Path source : sources.filter(path -> path.toString().endsWith(".java")
+                && !path.startsWith(trees.resolve("test"))).toList()) {
+                if (Files.readString(source).contains(" implements PassClock ")) {
+                    timers.add(source);
+                }
+            }
+            assertTrue(timers.size() >= 2, "no pass timers found: " + timers);
+            return timers;
+        }
     }
 
     /** Each question in a source outside the methods that may ask, as file, line and method. */

@@ -3,13 +3,16 @@ package dev.luminel.render;
 import java.util.Locale;
 
 /**
- * When the light pass's OpenGL timer times a frame and when it first makes the GPU finish everything sent before it.
+ * When the light pass's timers time a frame and when the OpenGL one first makes the GPU finish everything sent before
+ * it.
  * Waiting for the GPU drains the driver and stalls the frame, so players never pay for it: everywhere but macOS the
  * pass is timed as it runs. macOS's OpenGL keeps no timestamps and misreads a timer query begun on a busy or an idle
  * GPU, so there the pass is timed, on a settled GPU, only for a while after a status; the debug screen, which a player
  * may keep open, never starts it.
  */
 public final class PassTiming {
+    /** How long after one timed frame the next may be timed, in nanoseconds. */
+    static final long TIMED_EVERY_NANOS = 250_000_000L;
     /** How long after its times were last read the pass is still timed on macOS, in nanoseconds. */
     static final long READ_KEEPS_NANOS = 30_000_000_000L;
     private static final long NANOS_A_SECOND = 1_000_000_000L;
