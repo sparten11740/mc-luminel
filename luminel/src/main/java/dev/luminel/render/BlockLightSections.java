@@ -9,6 +9,7 @@ import dev.luminel.lights.BlockCells;
 import dev.luminel.lights.RecentCost;
 import dev.luminel.lightfiles.StateLight;
 import it.unimi.dsi.fastutil.longs.Long2ObjectMap;
+import it.unimi.dsi.fastutil.longs.Long2ObjectMaps;
 import it.unimi.dsi.fastutil.longs.Long2ObjectOpenHashMap;
 import it.unimi.dsi.fastutil.objects.ObjectIterator;
 import java.util.ArrayList;
@@ -42,6 +43,7 @@ public final class BlockLightSections extends SectionSlots {
     /** How many lights are placed between two looks at the clock. */
     private static final int CLOCK_EVERY = 16;
     private static final Run[] NO_RUNS = {};
+    private static final Long2ObjectMap<Run> NONE_WANTED = Long2ObjectMaps.emptyMap();
 
     /** Reads the blocks of a section of the level that packs give a light, by its section coordinates. */
     public interface Sections {
@@ -228,6 +230,7 @@ public final class BlockLightSections extends SectionSlots {
         Arrays.setAll(section.runs, at -> new Run(found.lights[at], found.lengths[at]));
         section.blockCount = found.blockCount;
         section.placedAsWanted = false;
+        section.toPlace = null;
         chooseAgain = true;
     }
 
@@ -295,9 +298,10 @@ public final class BlockLightSections extends SectionSlots {
         for (Section section : nearestFirst) {
             int wanted = Math.min(section.blocks.length, left);
             left -= wanted;
-            if (wanted != section.wanted || wanted < section.blocks.length) {
+            if (wanted != section.wanted || wanted > 0 && wanted < section.blocks.length) {
                 section.wanted = wanted;
                 section.placedAsWanted = false;
+                section.toPlace = null;
             }
         }
     }
@@ -316,12 +320,13 @@ public final class BlockLightSections extends SectionSlots {
     }
 
     /**
-     * Takes away the lights no longer wanted, then places those wanted, the nearest sections' first, until each section
-     * has its own or the clock passes the deadline: never more than {@link #MOST_PLACED} at once.
+     * Works out the lights wanted of each section chosen anew, once a choice, and takes away those no longer wanted,
+     * then places those wanted, the nearest sections' first, until each section has its own or the clock passes the
+     * deadline: never more than {@link #MOST_PLACED} at once.
      */
     private void place(double x, double y, double z, long deadline, LongSupplier clock) {
         for (Section section : nearestFirst) {
-            if (!section.placedAsWanted) {
+            if (!section.placedAsWanted && section.toPlace == null) {
                 section.toPlace = wanted(section, x, y, z);
                 takeAwayUnwanted(section);
             }
@@ -372,6 +377,9 @@ public final class BlockLightSections extends SectionSlots {
 
     /** The lights wanted of a section, each by its first block: all, or the nearest that many. */
     private static Long2ObjectMap<Run> wanted(Section section, double x, double y, double z) {
+        if (section.wanted == 0) {
+            return NONE_WANTED;
+        }
         int count = section.blocks.length;
         long[] byDistance = new long[count];
         for (int at = 0; at < count; at++) {
