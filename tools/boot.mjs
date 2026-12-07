@@ -121,9 +121,10 @@ async function install(boot, folder, java) {
     copyFileSync(await download(boot.server.launcher), join(folder, "fabric-server-launch.jar"));
     return;
   }
-  // Written once the installer has finished, so a cut-off install starts afresh.
+  // Written once the installer has finished, naming it, so a cut-off install or another NeoForge starts afresh.
   const installed = join(folder, "installed.ok");
-  if (existsSync(installed)) {
+  if (existsSync(installed) && readFileSync(installed, "utf8").trim() === boot.server.installer
+    && existsSync(join(folder, boot.server.argsFile))) {
     return;
   }
   const installer = await download(boot.server.installer, mavenSha256(boot.server.installer));
