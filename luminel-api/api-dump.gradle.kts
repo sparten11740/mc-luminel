@@ -3,8 +3,8 @@ import javax.inject.Inject
 
 // A published jar's compatibility gate, applied by luminel-api and luminel-api-testkit: api/<project>.api holds the
 // public and protected signatures of the classes under extra["dumpedPackage"] as javap reads them, sorted, so no
-// change to them goes unseen. The dump names its version, and both tasks refuse signatures changed from HEAD's dump
-// under that dump's version, and a compile-time constant, which a mod would compile into itself.
+// change to them goes unseen. The dump names its version, and both tasks refuse signatures changed from the dump
+// committed before under that dump's version, and a compile-time constant, which a mod would compile into itself.
 abstract class ApiSignatures : DefaultTask() {
     @get:InputFiles
     @get:PathSensitive(PathSensitivity.RELATIVE)
@@ -89,11 +89,34 @@ abstract class ApiSignatures : DefaultTask() {
     }
 
     /** The dump at git's HEAD, or null without git or a committed dump. */
-    protected fun headDump(file: File): String? {
+    protected fun headDump(file: File): String? = git("show", "HEAD:./api/${file.name}")
+
+    /**
+     * The newest dump git holds that differs from {@code text}: HEAD's while the dump has changed since, else the one
+     * before the commit that made it so; null without git, or without one in a clone holding too little history. A
+     * built commit holds the dump it was built with, so HEAD's alone would never differ there.
+     */
+    protected fun dumpBefore(file: File, text: String): String? {
+        if (git("rev-parse", "--is-shallow-repository")?.trim() == "true") {
+            logger.warn("${dumpName.get()} is not checked against the dump committed before it: this clone is "
+                + "shallow, holding too little history")
+        }
+        val commits = git("log", "--first-parent", "--format=%H", "--", "api/${file.name}") ?: return null
+        for (commit in listOf("HEAD") + commits.lines().filter { it.isNotBlank() }) {
+            val dump = git("show", "$commit:./api/${file.name}") ?: continue
+            if (dump != text) {
+                return dump
+            }
+        }
+        return null
+    }
+
+    /** What git prints, asked in the project's folder, or null without git or where it fails. */
+    private fun git(vararg arguments: String): String? {
         val output = ByteArrayOutputStream()
         val result = try {
             exec.exec {
-                commandLine("git", "show", "HEAD:./api/${file.name}")
+                commandLine(listOf("git") + arguments)
                 workingDir = projectDirectory.get().asFile
                 standardOutput = output
                 errorOutput = ByteArrayOutputStream()
@@ -146,8 +169,8 @@ abstract class ApiSignatures : DefaultTask() {
 }
 
 /**
- * Fails when the signatures differ from the dump or hold a constant, and when they differ from the dump at git's
- * HEAD while the dump names that dump's version or not the mod's own.
+ * Fails when the signatures differ from the dump or hold a constant, and when they differ from the dump committed
+ * before while the dump names that dump's version, or, changed since HEAD, not the mod's own.
  */
 abstract class CheckApiDump : ApiSignatures() {
     @get:InputFiles
@@ -169,12 +192,13 @@ abstract class CheckApiDump : ApiSignatures() {
                 + " and commit both.")
         }
         refuseConstants(now)
-        val head = headDump(dump.get().asFile) ?: return
+        val before = dumpBefore(dump.get().asFile, text) ?: return
         val named = dumpVersion(text)
-        if (dumpSignatures(head) != was && (named == dumpVersion(head) || named != apiVersion.get())) {
-            throw GradleException("${dumpName.get()} has changed since HEAD, whose dump names ${dumpVersion(head)}, "
-                + "but it names $named and mod_version is ${apiVersion.get()}: raise mod_version in "
-                + "luminel/gradle.properties (the alpha number, while in alphas) and run `./gradlew "
+        val sinceHead = before == headDump(dump.get().asFile)
+        if (dumpSignatures(before) != was && (named == dumpVersion(before) || sinceHead && named != apiVersion.get())) {
+            throw GradleException("${dumpName.get()} has changed since the dump committed before it, which names "
+                + "${dumpVersion(before)}, but it names $named and mod_version is ${apiVersion.get()}: raise "
+                + "mod_version in luminel/gradle.properties (the alpha number, while in alphas) and run `./gradlew "
                 + "${dumpTask.get()}`.")
         }
     }
