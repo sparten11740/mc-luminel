@@ -41,6 +41,8 @@ final class PlacedLight implements DrawnLight {
     int continuedAt;
     /** The frames the registry had chosen as it was placed, which it has not been through while they are its count. */
     long placedAt;
+    /** The level the client was in as the light was last given, which leaving that level takes it away with. */
+    Object givenIn;
     /** The frames chosen as it last began to wait under its key, and as a group last took it from there. */
     long waitedFrom;
     long takenAt = -1;

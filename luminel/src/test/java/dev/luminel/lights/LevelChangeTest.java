@@ -5,10 +5,13 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import dev.luminel.api.LightGroup;
+import dev.luminel.api.LightHandle;
 import dev.luminel.api.LuminelApi;
 import dev.luminel.api.PointLight;
 import dev.luminel.client.LevelSeen;
 import dev.luminel.render.MovingLights;
+import java.util.List;
+import java.util.Map;
 import org.junit.jupiter.api.Test;
 
 /**
@@ -44,6 +47,48 @@ class LevelChangeTest {
 
         assertTrue(seen.left(null), "the title screen");
         assertFalse(seen.left("overworld"), "a level joined from the title screen, none left");
+    }
+
+    @Test
+    void whatTheNextLevelGivesBeforeLuminelSeesTheLastLeftOutlastsTheLeaving() {
+        LightRegistry registry = TestEngine.freshRegistry();
+        TestEngine.enterLevel("overworld");
+        LightGroup lamps = LuminelApi.owner("mymod").group();
+        LightGroup torches = LuminelApi.owner("other").group();
+        LightGroup left = LuminelApi.owner("third").group();
+        LightHandle lampLeft = lamps.add(LAMP);
+        torches.set(List.of(LAMP));
+        left.add(LAMP);
+        left.flash(LAMP, 10);
+
+        TestEngine.enterLevel("nether");
+        LightHandle lampLoaded = lamps.add(LAMP.movedTo(5, 64, 0));
+        torches.set(List.of(LAMP.movedTo(6, 64, 0)));
+        lamps.flash(LAMP, 10);
+        registry.leaveLevel();
+        assertTrue(lampLeft.removed(), "given in the level left");
+        assertFalse(lampLoaded.removed(), "given in the next level, before Luminel's tick saw the last left");
+        assertEquals(3, registry.count(), "the lamp, the torch set again and the flash, given in the next level");
+        assertFalse(registry.hasLights(left), "a group given only in the level left");
+
+        TestEngine.enterLevel(null);
+        registry.leaveLevel();
+        assertEquals(0, registry.count(), "leaving for the title screen takes every light away");
+    }
+
+    @Test
+    void aKeyedLightGivenInTheLevelLeftLeavesNoKeyBehindInAGroupGivenMoreInTheNext() {
+        LightRegistry registry = TestEngine.freshRegistry();
+        TestEngine.enterLevel("overworld");
+        LightGroup keyed = LuminelApi.owner("mymod").group();
+        keyed.set(Map.of("lamp", LAMP));
+        TestEngine.enterLevel("nether");
+        keyed.flash(LAMP, 10);
+        registry.leaveLevel();
+        assertEquals(1, registry.count(), "the flash given in the next level");
+        keyed.set(Map.of("lamp", LAMP.movedTo(5, 64, 0)));
+        assertEquals(2, registry.count(), "the lamp given again under its key, placed anew");
+        assertFalse(keyed.continued("lamp"), "nothing of the level left continues");
     }
 
     /** The player holding a torch, as the lights of things that move find it each tick. */

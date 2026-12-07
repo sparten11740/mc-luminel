@@ -29,7 +29,7 @@ import java.util.function.Supplier;
  * The engine behind the API: every owner's groups and their lights, each light placed by its handle, its index or its
  * key. Each tick it runs the leases down; each frame it expires flashes, places lights by their groups' poses or aboard
  * ships ({@link Ships}), chooses those drawn ({@link Selection}) and lets go of the lights taken away by key that no
- * longer wait under their keys. Leaving a level takes every light away.
+ * longer wait under their keys. Leaving a level takes away every light given in it.
  *
  * <p>Poses are other mods' code and may change the lights while the frame's lights are chosen; such changes wait and
  * are made in order once the choice is done, so the choice never loops over lights changing under it.
@@ -366,6 +366,7 @@ public final class LightRegistry implements LightEngine {
 
     /** Gives a placed light a new value, noting it as easing if its color or intensity is on its way. */
     private void set(PlacedLight placed, Light light) {
+        placed.givenIn = level.get();
         if (placed.set(light)) {
             easeOn(placed);
         }
@@ -403,11 +404,18 @@ public final class LightRegistry implements LightEngine {
             return;
         }
         PlacedLight placed = byHandle.remove(handle);
-        if (placed == null) {
-            return;
+        if (placed != null) {
+            takeAway(placed);
         }
+    }
+
+    /** Takes a light of a group away, its handle already let go of, leaving the group unlit if that was its last. */
+    private void takeAway(PlacedLight placed) {
         forget(placed);
         placed.group.lights.remove(placed);
+        if (placed.key != null) {
+            placed.group.byKey.remove(placed.key, placed);
+        }
         standForNothing(placed);
         if (placed.group.empty()) {
             darken(placed.group);
@@ -716,14 +724,43 @@ public final class LightRegistry implements LightEngine {
     }
 
     /**
-     * Takes every light away at once, as the player leaves the level they lit; their handles are removed, and none
-     * waits under its key.
+     * Takes every light given in another level than the client's now away at once, as the player leaves the level they
+     * lit; their handles are removed, and none waits under its key. What the next level's tick gave before the leaving
+     * was seen stays, as the game swaps its level before that tick and Luminel sees it after.
      */
     public void leaveLevel() {
-        List.copyOf(lit).forEach(this::clear);
+        Object now = level.get();
+        for (Group group : List.copyOf(lit)) {
+            if (now == null || noneGivenIn(group, now)) {
+                clear(group);
+            } else {
+                takeAwayGivenElsewhere(group, now);
+            }
+        }
         selection.forget();
         stopWaiting(true);
         letFadedGo();
+    }
+
+    private static boolean noneGivenIn(Group group, Object level) {
+        return group.lights.stream().noneMatch(placed -> placed.givenIn == level)
+            && group.flashes.stream().noneMatch(flash -> flash.givenIn == level);
+    }
+
+    /** Takes away a group's lights and flashes given in another level than {@code now}. */
+    private void takeAwayGivenElsewhere(Group group, Object now) {
+        for (PlacedLight placed : List.copyOf(group.lights)) {
+            if (placed.givenIn != now) {
+                byHandle.remove(placed.handle);
+                takeAway(placed);
+            }
+        }
+        for (PlacedLight flash : List.copyOf(group.flashes)) {
+            if (flash.givenIn != now) {
+                group.flashes.remove(flash);
+                forget(flash);
+            }
+        }
     }
 
     /**
@@ -807,6 +844,7 @@ public final class LightRegistry implements LightEngine {
         }
         PlacedLight placed = new PlacedLight(handle, group, light, flashTicks);
         placed.placedAt = frames;
+        placed.givenIn = level.get();
         inPlay.placed(tally, placed, lastView);
         if (flashTicks > 0) {
             group.flashes.add(placed);

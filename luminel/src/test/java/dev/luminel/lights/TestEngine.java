@@ -35,6 +35,7 @@ final class TestEngine implements LightEngine {
     private static boolean started;
     /** How far the frame being drawn falls between two ticks, as the game's timer would say. */
     private static float timerReading;
+    private static Object level;
 
     private LightRegistry registry = new LightRegistry(Ships.NONE, TestEngine::timer, TestEngine::clientLevel);
 
@@ -51,6 +52,7 @@ final class TestEngine implements LightEngine {
         }
         ENGINE.registry = new LightRegistry(ships, TestEngine::timer, TestEngine::clientLevel);
         timerReading = 0F;
+        level = null;
         return ENGINE.registry;
     }
 
@@ -64,9 +66,14 @@ final class TestEngine implements LightEngine {
         return timerReading;
     }
 
-    /** The level the client is in, which the registries read: none, as no test here makes a group for one. */
+    /** The level the client is in, which the registries read: none, unless a test enters one. */
     static Object clientLevel() {
-        return null;
+        return level;
+    }
+
+    /** Has the client enter that level, null for none, as the game swaps its level. */
+    static void enterLevel(Object entered) {
+        level = entered;
     }
 
     /** Moves the game's timer to a frame that far between two ticks, as it moves before the frame is drawn. */
