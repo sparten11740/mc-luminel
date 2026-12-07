@@ -1,7 +1,7 @@
 #!/bin/sh
 # Runs one of luminel-checks' checks without Gradle, as the hooks do: compiles the checks as the index holds them, once
-# for each version of their sources, into git's own folder, with a JDK of release 21 or later, and runs the class named
-# with the arguments after it.
+# for each version of their sources, into git's own folder, with a JDK of release 21 or later and for release 21, so
+# every worktree's JDK runs them, and runs the class named with the arguments after it.
 # Usage: .githooks/checker <class in dev.luminel.checks> [argument...]
 set -eu
 
@@ -47,7 +47,8 @@ bin=$(jdk) || {
     echo "luminel checks: no JDK of release 21 or later found; point JAVA_HOME at one" >&2
     exit 1
 }
-key=$(git ls-files -s -- "$sources" | git hash-object --stdin)
+target=21
+key=$( (git ls-files -s -- "$sources"; echo "release $target") | git hash-object --stdin)
 cache="$(cd "$(git rev-parse --git-common-dir)" && pwd)/luminel-checks"
 classes="$cache/$key"
 if [ ! -d "$classes" ]; then
@@ -56,7 +57,8 @@ if [ ! -d "$classes" ]; then
     trap 'rm -rf "$work"' EXIT
     git ls-files -z -- "$sources" | git checkout-index -z --stdin --prefix="$work/tree/"
     mkdir "$work/classes"
-    find "$work/tree" -name '*.java' -exec "$bin/javac" -encoding UTF-8 -proc:none -d "$work/classes" {} +
+    find "$work/tree" -name '*.java' -exec "$bin/javac" --release "$target" -encoding UTF-8 -proc:none \
+        -d "$work/classes" {} +
     [ -d "$classes" ] || mv "$work/classes" "$classes"
     find "$cache" -mindepth 1 -maxdepth 1 -type d ! -name "$key" -mtime +7 -exec rm -rf {} +
 fi
