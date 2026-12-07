@@ -176,12 +176,20 @@ function startClient(node, clientProperties) {
   return { node, gradle, spawned: new Set(), reached: false };
 }
 
+/**
+ * Waits that many seconds without blocking, so a stopping signal's handler runs, which a blocking wait or step holds
+ * back until the run next waits so.
+ */
+function pause(seconds) {
+  return new Promise((resolve) => setTimeout(resolve, seconds * 1000));
+}
+
 /** Waits until a client started answers Blockpilot, at most START_SECONDS, noting that it was reached. */
-function awaitClient(client) {
+async function awaitClient(client) {
   const { node, gradle } = client;
   const deadline = Date.now() + START_SECONDS * 1000;
   while (Date.now() < deadline) {
-    spawnSync("sleep", ["5"]);
+    await pause(5);
     if (!alive(gradle.pid)) {
       throw new GameGone(`${node}'s dev client closed as it started: `
         + `run ./gradlew :luminel:${node}:runClient to see why`);
@@ -466,12 +474,16 @@ async function playNode(node, chosen, clientProperties, keep, backend) {
     prepared = await prepareRun(node);
     if (!answers(node)) {
       started = startClient(node, clientProperties);
-      awaitClient(started);
+      await awaitClient(started);
     }
     const startedAt = freshWorld(node);
     graphicsOn(node);
     awaitHeld(node, backend);
-    chosen.forEach((check) => runCheck(check, node, startedAt, backend));
+    for (const check of chosen) {
+      await pause(0);
+      runCheck(check, node, startedAt, backend);
+    }
+    await pause(0);
     leaveWorld(node, failures.length === failedBefore);
   } catch (error) {
     if (error instanceof GameGone) {
@@ -481,6 +493,7 @@ async function playNode(node, chosen, clientProperties, keep, backend) {
       expect(false, "the test world is made ready for the checks", error.message);
     }
   }
+  await pause(0);
   STOPPING_SIGNALS.forEach((signal) => process.off(signal, stopOnSignal));
   for (let failed = failedBefore; failed < failures.length; failed++) {
     failures[failed] = `${node}: ${failures[failed]}`;
