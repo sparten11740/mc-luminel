@@ -194,7 +194,7 @@ public final class LightFile {
         Map<String, Node> said = Written.members(written, RULE_KEYS, problems);
         int color = Written.color(written, said);
         Node type = said.get("light_type");
-        if (type != null && !LIGHT_TYPES.contains(type.value())) {
+        if (type != null && !(type.value() instanceof String named && LIGHT_TYPES.contains(named))) {
             throw new Unreadable(type, "\"light_type\" is point_light or static_light");
         }
         double[] at = said.containsKey("at") ? place(said.get("at"), "at") : MIDDLE;

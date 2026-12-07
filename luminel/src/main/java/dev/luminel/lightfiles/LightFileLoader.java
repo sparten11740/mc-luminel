@@ -115,7 +115,7 @@ public final class LightFileLoader implements ResourceManagerReloadListener {
         Map<String, List<EntityLightRule>> into) {
         int passedOver = 0;
         for (Map.Entry<String, Resource> file : listed(manager, kind.dynamicLightsFolder).entrySet()) {
-            if (!readDynamicLights(file.getValue(), kind, lit, into)) {
+            if (!readDynamicLights(file.getKey(), file.getValue(), kind, lit, into)) {
                 passedOver++;
                 Luminel.LOGGER.debug("Light files: {} of the pack {} is passed over", file.getKey(),
                     file.getValue().sourcePackId());
@@ -124,11 +124,15 @@ public final class LightFileLoader implements ResourceManagerReloadListener {
         return passedOver;
     }
 
-    private static boolean readDynamicLights(Resource resource, Kind kind, EntityLightRule lit,
+    private static boolean readDynamicLights(String id, Resource resource, Kind kind, EntityLightRule lit,
         Map<String, List<EntityLightRule>> into) {
         try (Reader in = resource.openAsReader()) {
             return DynamicLightsFile.read(in, kind, lit, into);
         } catch (IOException failure) {
+            return false;
+        } catch (RuntimeException failure) {
+            Luminel.LOGGER.error("Light files: {} of the pack {} is passed over, as reading it failed", id,
+                resource.sourcePackId(), failure);
             return false;
         }
     }
@@ -142,6 +146,8 @@ public final class LightFileLoader implements ResourceManagerReloadListener {
             }
         } catch (IOException failure) {
             Luminel.LOGGER.warn("Light files: {} could not be read: {}", file, failure.toString());
+        } catch (RuntimeException failure) {
+            Luminel.LOGGER.error("Light files: {} is passed over, as reading it failed", file, failure);
         }
     }
 

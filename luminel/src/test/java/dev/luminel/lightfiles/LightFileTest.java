@@ -125,6 +125,20 @@ class LightFileTest {
     }
 
     @Test
+    void aKeyWrittenAsNullIsAMistakeThatCostsOnlyItsLight() {
+        for (String key : List.of("light_color", "light_type", "when", "intensity", "reach", "at", "to", "facing",
+            "rotate_by", "stand_in")) {
+            String lantern = key.equals("light_color") ? "{\"light_color\": null}"
+                : "{\"light_color\": \"#FFFFFF\", \"" + key + "\": null}";
+            LightFile file = TestBlockLights.read("{\"format_version\": 1, \"luminel:block_lights\": {"
+                + "\"minecraft:torch\": {\"light_color\": \"#FFB866\"}, \"minecraft:lantern\": " + lantern + "}}");
+            assertNotNull(file.blocks.get("minecraft:torch"), key);
+            assertNull(file.blocks.get("minecraft:lantern"), key);
+            assertEquals(1, TestBlockLights.PROBLEMS.size(), key + ": " + TestBlockLights.PROBLEMS);
+        }
+    }
+
+    @Test
     void aFileThatIsNotJsonOrOfAnotherFormatIsPassedOverWithItsLine() {
         assertNull(TestBlockLights.read("{\n  \"format_version\": 1,\n  \"luminel:block_lights\": {\n    oops\n}"));
         assertTrue(TestBlockLights.PROBLEMS.get(0).startsWith("4: not JSON"), TestBlockLights.PROBLEMS.toString());
