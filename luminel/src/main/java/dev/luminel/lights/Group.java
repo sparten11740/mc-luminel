@@ -109,7 +109,7 @@ final class Group {
     private boolean poseShows(float partialTick) {
         try {
             return pose.pose(partialTick, localToWorld.identity());
-        } catch (RuntimeException | LinkageError failure) {
+        } catch (Exception | LinkageError failure) {
             if (!poseFailureLogged) {
                 poseFailureLogged = true;
                 Luminel.LOGGER.error("A light pose of {} threw; its group is hidden while it does", owner.modId(),

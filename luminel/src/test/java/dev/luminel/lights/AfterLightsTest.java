@@ -58,6 +58,19 @@ class AfterLightsTest {
     }
 
     @Test
+    void oneThrowingACheckedExceptionAsKotlinsCodeMayIsNotCalledAgainAndStopsNoOther() {
+        LitDrawing throwing = LuminelApi.drawAfterLights(frame -> {
+            throw CheckedMistake.thrown();
+        });
+        LuminelApi.drawAfterLights(frame -> called.add("draws"));
+        LitFrame frame = new LitFrame(new Matrix4f(), 0, 0, 0, 0F);
+        registry.announce(frame);
+        registry.announce(frame);
+        assertEquals(List.of("draws", "draws"), called);
+        assertFalse(throwing.called());
+    }
+
+    @Test
     void oneCallingWhatThisLuminelLacksIsNotCalledAgainAndStopsNoOther() {
         LuminelApi.drawAfterLights(frame -> failToLinkAfterNoting());
         LuminelApi.drawAfterLights(frame -> called.add("draws"));

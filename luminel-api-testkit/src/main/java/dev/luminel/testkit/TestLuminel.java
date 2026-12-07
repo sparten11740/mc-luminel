@@ -261,16 +261,13 @@ public final class TestLuminel {
         for (Consumer<LitFrame> drawing : afterLights) {
             try {
                 drawing.accept(frame);
-            } catch (RuntimeException | LinkageError failure) {
+            } catch (Exception | LinkageError failure) {
                 afterLights.remove(drawing);
                 first = first == null ? failure : suppressing(first, failure);
             }
         }
-        if (first instanceof RuntimeException runtime) {
-            throw runtime;
-        }
         if (first != null) {
-            throw (LinkageError) first;
+            throw TestLuminel.<RuntimeException>asThrown(first);
         }
     }
 
@@ -312,6 +309,12 @@ public final class TestLuminel {
                 frame.cameraZ() + bytes.getFloat(at + 8), argb));
         }
         return corners;
+    }
+
+    /** Throws a mod's failure as its code threw it, a checked exception from Kotlin's code included. */
+    @SuppressWarnings("unchecked")
+    private static <T extends Throwable> T asThrown(Throwable failure) throws T {
+        throw (T) failure;
     }
 
     /** The first failure, with a later one noted as suppressed by it. */

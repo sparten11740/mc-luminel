@@ -107,6 +107,19 @@ class PosesTest {
     }
 
     @Test
+    void aPoseThrowingACheckedExceptionAsKotlinsCodeMayHidesItsGroupToo() {
+        LightGroup lamps = LuminelApi.owner("lamps").group();
+        lamps.add(PointLight.at(2, 0, 0));
+        ship.follow((partialTick, localToWorld) -> {
+            throw CheckedMistake.thrown();
+        });
+        ship.add(PointLight.at(1, 0, 0));
+        List<? extends DrawnLight> drawn = TestEngine.frame(registry, 8, 0F);
+        assertEquals(1, drawn.size());
+        assertEquals(2, drawn.get(0).x1(), CLOSE);
+    }
+
+    @Test
     void aPoseThatStartsThrowingFadesItsLightsOutAndOneThatStopsShowsThemAgain() {
         ship.follow(this::failingOrShown);
         ship.add(PointLight.at(1, 0, 0));

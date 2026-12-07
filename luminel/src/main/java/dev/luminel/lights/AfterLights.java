@@ -41,7 +41,7 @@ final class AfterLights {
         for (Consumer<LitFrame> drawing : drawings) {
             try {
                 drawing.accept(frame);
-            } catch (RuntimeException | LinkageError e) {
+            } catch (Exception | LinkageError e) {
                 drawings.remove(drawing);
                 Luminel.LOGGER.error("What a mod draws after Luminel's lights threw, and is not called again", e);
             }

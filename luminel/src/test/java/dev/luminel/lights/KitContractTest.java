@@ -24,6 +24,7 @@ import dev.luminel.api.PoseSource;
 import dev.luminel.api.SegmentLight;
 import dev.luminel.testkit.KitEngines;
 import dev.luminel.testkit.TestLuminel;
+import java.io.IOException;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
@@ -271,13 +272,29 @@ class KitContractTest {
         assertEquals(frame.beforeTranslucents().corners(), kitFrame.beforeTranslucents().corners());
     }
 
-    /** A white square a block wide, that many blocks east. */
+    @Test
+    void bothLetGoOfADrawingAfterTheLightsThatThrowsACheckedException() {
+        registry.publish(LightStatus.none().backend("depth").drawing(true).afterLights(true));
+        LitDrawing throwing = LuminelApi.drawAfterLights(frame -> {
+            throw CheckedMistake.thrown();
+        });
+        LitDrawing kept = LuminelApi.drawAfterLights(frame -> square(frame, 5));
+        LitFrame frame = new LitFrame(new Matrix4f(), 0, 0, 0, 0F);
+        LitFrame kitFrame = new LitFrame(new Matrix4f(), 0, 0, 0, 0F);
+        registry.announce(frame);
+        assertThrows(IOException.class, () -> kit.callAfterLights(kitFrame));
+        assertFalse(throwing.called());
+        assertTrue(kept.called());
+        assertEquals(frame.beforeTranslucents().corners(), kitFrame.beforeTranslucents().corners());
+    }
+
     /** A square, then a mod's mistake. */
     private static void squareThenMistake(LitFrame frame) {
         square(frame, 1);
         throw new IllegalStateException("a mod's mistake");
     }
 
+    /** A white square a block wide, that many blocks east. */
     private static void square(LitFrame frame, double east) {
         frame.beforeTranslucents().corner(east, 0, 0, 0xFFFFFFFF);
         frame.beforeTranslucents().corner(east, 0, 1, 0xFFFFFFFF);
