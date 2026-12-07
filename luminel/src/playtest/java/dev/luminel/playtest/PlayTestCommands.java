@@ -617,7 +617,7 @@ public final class PlayTestCommands {
             .option("above", "the color, a name or rrggbb, of a square a block above each, nearer a camera looking"
                 + " down and added first, as a mod adds its nearest first; none unless given")
             .help("from the next frame draws a red translucent square two blocks wide flat at <at>, as a mod draws"
-                + " its own glow: over Luminel's light, as quads of the frame the API announces (LitFrame.quads); off"
+                + " its own glow: over Luminel's light, as quads of the frame the API announces; off"
                 + " draws it no longer")
             .field("where", "over or off, as asked")
             .field("announced", "whether Luminel calls the glow's drawing after the lights, as its handle tells")
