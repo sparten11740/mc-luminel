@@ -3,7 +3,7 @@ package dev.luminel.lights;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
-import dev.luminel.api.LightGroup;
+import dev.luminel.api.HandleLightGroup;
 import dev.luminel.api.LuminelApi;
 import dev.luminel.api.PointLight;
 import dev.luminel.api.SegmentLight;
@@ -25,7 +25,7 @@ class PosesTest {
     private static final double SHIP_X = 2.0e7;
 
     private LightRegistry registry;
-    private LightGroup ship;
+    private HandleLightGroup ship;
     /** The partial ticks the ship's pose was asked at. */
     private final List<Float> asked = new ArrayList<>();
     /** Whether the ship's pose shows it. */
@@ -36,7 +36,7 @@ class PosesTest {
     @BeforeEach
     void freshRegistry() {
         registry = TestEngine.freshRegistry();
-        ship = LuminelApi.owner("mymod").group();
+        ship = LuminelApi.owner("mymod").newHandleGroup();
     }
 
     @Test
@@ -96,7 +96,7 @@ class PosesTest {
 
     @Test
     void aPoseThatThrowsHidesItsGroupAndTheOthersStillDraw() {
-        LightGroup lamps = LuminelApi.owner("lamps").group();
+        HandleLightGroup lamps = LuminelApi.owner("lamps").newHandleGroup();
         lamps.add(PointLight.at(2, 0, 0));
         ship.follow(this::failingOrShown);
         ship.add(PointLight.at(1, 0, 0));
@@ -108,7 +108,7 @@ class PosesTest {
 
     @Test
     void aPoseThrowingACheckedExceptionAsKotlinsCodeMayHidesItsGroupToo() {
-        LightGroup lamps = LuminelApi.owner("lamps").group();
+        HandleLightGroup lamps = LuminelApi.owner("lamps").newHandleGroup();
         lamps.add(PointLight.at(2, 0, 0));
         ship.follow((partialTick, localToWorld) -> {
             throw CheckedMistake.thrown();

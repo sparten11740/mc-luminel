@@ -1,8 +1,8 @@
 package dev.luminel.client;
 
 import dev.luminel.Luminel;
+import dev.luminel.api.HandleLightGroup;
 import dev.luminel.api.Light;
-import dev.luminel.api.LightGroup;
 import dev.luminel.api.LightHandle;
 import dev.luminel.api.LuminelApi;
 import java.util.ArrayList;
@@ -10,7 +10,7 @@ import java.util.List;
 
 /** The lights the command places for testing, in a group of Luminel's own, through the public API as a mod would. */
 public final class TestLights {
-    private final LightGroup group = LuminelApi.owner(Luminel.MOD_ID).group();
+    private final HandleLightGroup group = LuminelApi.owner(Luminel.MOD_ID).newHandleGroup();
     private final List<LightHandle> placed = new ArrayList<>();
 
     /** Places lights, as a consumer would, letting go of the handles of those since taken away. */

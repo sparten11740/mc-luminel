@@ -8,10 +8,10 @@ package dev.luminel.api;
  * a pose its aim turns with the pose.
  *
  * <p>Each cone angle is measured from the aim to the edge, so a cone of 30 degrees is 60 across: full strength within
- * the inner angle, fading to nothing at the outer, on top of the fall with distance. Its aim is its facing
- * ({@link #facing}, {@link #facingX()}), so it lights nothing behind it; solid blocks shadow it as a point light at its
- * place.
+ * the inner angle, fading to nothing at the outer, on top of the fall with distance. It lights nothing behind its aim
+ * ({@link #aim}); solid blocks shadow it as a point light at its place.
  */
+@CheckReturnValue
 public final class SpotLight extends Light {
     /** A new spot light's inner cone, in degrees from its aim. */
     public static final float DEFAULT_INNER_ANGLE = atRunTime(20F);
@@ -19,7 +19,7 @@ public final class SpotLight extends Light {
     public static final float DEFAULT_OUTER_ANGLE = atRunTime(30F);
     /** The widest outer cone, in degrees from its aim: all that lies before the light. */
     public static final float MAX_ANGLE = atRunTime(90F);
-    private static final Shine AIMED_DOWN = Shine.DEFAULT.facing(0, -1, 0);
+    private static final Shine AIMED_DOWN = Shine.DEFAULT.aim(0, -1, 0);
 
     private final double x;
     private final double y;
@@ -69,26 +69,39 @@ public final class SpotLight extends Light {
         return new SpotLight(coordinate(x), coordinate(y), coordinate(z), shine(), innerAngle, outerAngle);
     }
 
-    /** The same light aimed the way given, of any length; a direction of no length, or not finite, is refused. */
+    /**
+     * The same light aimed the way given, of any length; a direction of no length keeps the aim it had, and one not
+     * finite is refused.
+     */
     public SpotLight aim(double dx, double dy, double dz) {
-        return facing(dx, dy, dz);
+        return new SpotLight(x, y, z, shine().aim(dx, dy, dz), innerAngle, outerAngle);
+    }
+
+    /** Where it aims, a direction of unit length. */
+    public double aimX() {
+        return shine().facingX;
+    }
+
+    public double aimY() {
+        return shine().facingY;
+    }
+
+    public double aimZ() {
+        return shine().facingZ;
     }
 
     /**
      * The same light with another cone, in degrees from its aim: full strength within {@code innerDegrees}, nothing
-     * past {@code outerDegrees}. The outer is above 0 and at most {@link #MAX_ANGLE}, the inner from 0 to the outer
-     * (equal for a hard edge); anything else, NaN included, is refused.
+     * past {@code outerDegrees}. The outer is held to 0 and {@link #MAX_ANGLE}, the inner to 0 and the outer (equal
+     * for a hard edge); NaN and infinity are refused.
      */
     public SpotLight cone(float innerDegrees, float outerDegrees) {
-        if (!(outerDegrees > 0F && outerDegrees <= MAX_ANGLE)) {
-            throw new IllegalArgumentException("A spot light's outer cone is above 0 and at most " + MAX_ANGLE
-                + " degrees from its aim, not " + outerDegrees);
+        if (!Float.isFinite(innerDegrees) || !Float.isFinite(outerDegrees)) {
+            throw new IllegalArgumentException("A spot light's cone is two finite angles, not " + innerDegrees
+                + " and " + outerDegrees);
         }
-        if (!(innerDegrees >= 0F && innerDegrees <= outerDegrees)) {
-            throw new IllegalArgumentException("A spot light's inner cone is from 0 to its outer cone, "
-                + outerDegrees + " degrees, not " + innerDegrees);
-        }
-        return new SpotLight(x, y, z, shine(), innerDegrees, outerDegrees);
+        float outer = Math.min(Math.max(outerDegrees, 0F), MAX_ANGLE);
+        return new SpotLight(x, y, z, shine(), Math.min(Math.max(innerDegrees, 0F), outer), outer);
     }
 
     @Override
@@ -106,20 +119,34 @@ public final class SpotLight extends Light {
         return new SpotLight(x, y, z, shine().reach(blocks), innerAngle, outerAngle);
     }
 
-    /** The same light aimed the way given: a spot light faces where it aims, so this is {@link #aim}. */
     @Override
-    public SpotLight facing(double nx, double ny, double nz) {
-        return new SpotLight(x, y, z, shine().facing(nx, ny, nz), innerAngle, outerAngle);
+    public SpotLight standsIn(boolean standsIn) {
+        return new SpotLight(x, y, z, shine().standsIn(standsIn), innerAngle, outerAngle);
     }
 
     @Override
-    public SpotLight standingIn(boolean standsIn) {
-        return new SpotLight(x, y, z, shine().standingIn(standsIn), innerAngle, outerAngle);
+    public SpotLight standsInFor(int level) {
+        return reach(levelReach(level)).standsIn(true);
     }
 
     @Override
-    public SpotLight standingInFor(int level) {
-        return reach(reachOfLevel(level)).standingIn(true);
+    public SpotLight standInShare(float share) {
+        return new SpotLight(x, y, z, shine().share(share), innerAngle, outerAngle);
+    }
+
+    @Override
+    public SpotLight standInBox(BlockBox box) {
+        return new SpotLight(x, y, z, shine().box(box), innerAngle, outerAngle);
+    }
+
+    @Override
+    public SpotLight countsAs(float lights) {
+        return new SpotLight(x, y, z, shine().count(lights), innerAngle, outerAngle);
+    }
+
+    @Override
+    public SpotLight smooth(boolean on) {
+        return new SpotLight(x, y, z, shine().smooth(on), innerAngle, outerAngle);
     }
 
     @Override

@@ -4,7 +4,7 @@
 // LUMINEL_SHIP_SHADOWS with MAX_SHIP_SHADOWS where a version reads Sable's ships' shadows.
 
 // Rows of four ints in the frame's block, in a light's shadow entry and in a ship entry.
-#define FRAME_ROWS 80
+#define FRAME_ROWS 256
 #define SHADOW_ROWS 3
 #define SHIP_SHADOW_ROWS 6
 
@@ -29,10 +29,16 @@
 // The bit saying a stand-in frame is split by distance: its once variant draws only pixels nearer than
 // LUMINEL_SURFACE_ONCE_WITHIN, marking them, and the per-light variant the rest (depth_lights.glsl).
 #define LUMINEL_SURFACES_SPLIT 512
+// The bit having the pass leave pixels marked LUMINEL_FULL_BRIGHT_MARK as drawn.
+#define LUMINEL_SCENE_FULL_BRIGHT 1024
+// The bit saying a light this frame counts as more than one, whose count is read only then (luminelCounted).
+#define LUMINEL_COUNTED 2048
 
 // The alpha Luminel's particle shader gives an opaque particle drawn before the lights' pass, as from 26.1 or under
 // Iris without a pack, which that pass then leaves alone: 254 of 255, where the game's opaque geometry writes 255.
 const float LUMINEL_PARTICLE_MARK = 254.0 / 255.0;
+// The alpha a mod's opaque, unblended draw leaves in the picture to keep its pixels as drawn, unlit by the pass.
+const float LUMINEL_FULL_BRIGHT_MARK = 253.0 / 255.0;
 
 layout(std140) uniform LuminelFrame {
     // Rows, floats unless marked: 0 the screen's size in pixels, the light count (int), 1 for zero-to-one depth (int);
@@ -94,10 +100,95 @@ bool luminelMarkedParticle(vec4 seen) {
     return (Frame[1].z & LUMINEL_SCENE_MARKED) != 0 && abs(seen.a - LUMINEL_PARTICLE_MARK) < 0.5 / 255.0;
 }
 
+// Whether a pixel of the scene is a surface a mod marked full-bright, in a frame that honours the mark.
+bool luminelMarkedFullBright(vec4 seen) {
+    return (Frame[1].z & LUMINEL_SCENE_FULL_BRIGHT) != 0 && abs(seen.a - LUMINEL_FULL_BRIGHT_MARK) < 0.5 / 255.0;
+}
+
+// Whether the pass leaves a pixel of the scene as drawn: a particle lit already or a surface marked full-bright.
+bool luminelLeftAsDrawn(vec4 seen) {
+    if (luminelMarkedParticle(seen)) {
+        return true;
+    }
+    return luminelMarkedFullBright(seen);
+}
+
 // A light's color vec4 at a view-space position: at the nearest point of a segment whose color runs, else as written
 // (luminelColorAlong).
 vec4 colorAt(int light, vec3 position) {
     return luminelColorAlong(position, Lights[light * 4], Lights[light * 4 + 1], Lights[light * 4 + 2]);
+}
+
+// The frame's rows holding each light's part of its blocks' game light (render.LightBlocks): a byte a light by its
+// place in the lights' block, four to an int, the first light's lowest, in lights.DrawnLight.PART_STEPS.
+#define LUMINEL_PARTS_ROW 80
+const float LUMINEL_PART_STEPS = 255.0;
+
+// A light's part of its blocks' game light, 0 to 1 (api.Light.standInShare): 1 unless it is told to stand in, and
+// already in its color, which a light standing in takes back out to give its blocks' light back at its own strength.
+float luminelBlockPart(int light) {
+    int word = light / 4;
+    int bits = Frame[LUMINEL_PARTS_ROW + word / 4][word - word / 4 * 4];
+    return float((bits >> (light - word * 4) * 8) & 255) / LUMINEL_PART_STEPS;
+}
+
+// The frame's rows holding each light's count (render.LightBlocks): 16 bits a light by its place in the lights' block,
+// two to an int, the first light's lowest, in lights.DrawnLight.PART_STEPS.
+#define LUMINEL_COUNTS_ROW 224
+
+// Whether a light this frame counts as more than one. Each path's first loop over a pixel's lights is compiled once
+// for each answer, so a frame with none runs it with every count folded to 1; the fallback loops read counts at run
+// time, keeping the shader small.
+bool luminelCounted() {
+    return (Frame[1].z & LUMINEL_COUNTED) != 0;
+}
+
+// How many lights a light counts as, 1 and up (api.Light.countsAs): already in its color, and read only where one
+// this frame counts as more than one (luminelCounted).
+float luminelCountsAs(int light, bool counted) {
+    if (!counted) {
+        return 1.0;
+    }
+    int word = light / 2;
+    int bits = Frame[LUMINEL_COUNTS_ROW + word / 4][word - word / 4 * 4];
+    return float((bits >> (light - word * 2) * 16) & 65535) / LUMINEL_PART_STEPS;
+}
+
+// A light's part of its blocks' game light times its count (luminelCountsAs), so it takes out and recolors its
+// blocks' light as that many copies would.
+float luminelCountedPart(int light, float count) {
+    return luminelBlockPart(light) * count;
+}
+
+// The frame's rows holding each light's stand-in box (render.LightBlocks): two ints a light by its place in the
+// lights' block, its least and most block from the camera's block, ten bits an axis biased by 512, the least with
+// LUMINEL_BOX_HELD where it has one.
+#define LUMINEL_BOXES_ROW 96
+#define LUMINEL_BOX_HELD 1073741824
+const int LUMINEL_BOX_BIAS = 512;
+
+// A light's stand-in box (api.Light.standInBox) as the frame holds it: its least corner's int, then its most's.
+ivec2 luminelStandInBox(int light) {
+    ivec4 row = Frame[LUMINEL_BOXES_ROW + light / 2];
+    return light % 2 == 0 ? row.xy : row.zw;
+}
+
+// Whether a light has a stand-in box.
+bool luminelHasStandInBox(int light) {
+    return (luminelStandInBox(light).x & LUMINEL_BOX_HELD) != 0;
+}
+
+// The lesser of distanceSquared and the square distance from a place (luminelVolumePlace) to the light's stand-in box,
+// whose blocks' light it recolors as from itself.
+float luminelNearerBox(int light, vec3 place, float distanceSquared) {
+    ivec2 box = luminelStandInBox(light);
+    if ((box.x & LUMINEL_BOX_HELD) == 0) {
+        return distanceSquared;
+    }
+    vec3 least = vec3(((ivec3(box.x) >> ivec3(0, 10, 20)) & 1023) - LUMINEL_BOX_BIAS);
+    vec3 most = vec3(((ivec3(box.y) >> ivec3(0, 10, 20)) & 1023) - LUMINEL_BOX_BIAS) + 1.0;
+    vec3 outside = max(max(least - place, place - most), 0.0);
+    return min(distanceSquared, dot(outside, outside));
 }
 
 // The frame's rows for the depth bins (render.DepthBins): their scale, then each bin's set of lights, then the set of
@@ -234,15 +325,18 @@ LuminelLightWords luminelLightsAt(vec3 position) {
 
 // How much of each channel of a light the blocks let reach a place, lit what the light gives it there: all without
 // shadows, or where the mask (mayBeShadowed, luminelMayBeShadowed) says the light is seen whole; a light past the
-// mask's may be shadowed. Glass on the way lets through its own color.
+// mask's may be shadowed. Glass on the way lets through its own color. Read for the light whole, its part
+// (luminelBlockPart) taken out, so lights parting a block's light, each too faint alone, are shadowed as one, and with
+// its count kept in, so a light counting as more is shadowed as one, not copy by copy.
 vec3 seenPastBlocks(int light, LuminelVolumePlace at, int mayBeShadowed, vec3 lit) {
     if (Frame[1].y == 0 || light < LUMINEL_MASK_LIGHTS && ((mayBeShadowed >> light) & 1) == 0) {
         return vec3(1.0);
     }
-    vec3 seen = luminelVolumeVisibility(at, lit, shadowOf(light));
+    vec3 whole = lit / max(luminelBlockPart(light), 1.0 / LUMINEL_PART_STEPS);
+    vec3 seen = luminelVolumeVisibility(at, whole, shadowOf(light));
 #ifdef LUMINEL_SHIP_SHADOWS
     if ((Frame[1].z & LUMINEL_SHIP_ENTRIES) != 0) {
-        seen *= shipVisibility(at, lit, Shadows[light * SHADOW_ROWS + 2].w);
+        seen *= shipVisibility(at, whole, Shadows[light * SHADOW_ROWS + 2].w);
     }
 #endif
     return seen;

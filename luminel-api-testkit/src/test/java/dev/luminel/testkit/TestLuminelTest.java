@@ -7,11 +7,13 @@ import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import dev.luminel.api.HandleLightGroup;
+import dev.luminel.api.KeyedLightGroup;
 import dev.luminel.api.LightGroup;
 import dev.luminel.api.LightHandle;
 import dev.luminel.api.LightOwner;
 import dev.luminel.api.LightPriority;
-import dev.luminel.api.LightStatus;
+import dev.luminel.api.LightState;
 import dev.luminel.api.LitDrawing;
 import dev.luminel.api.LitFrame;
 import dev.luminel.api.LitQuads;
@@ -19,9 +21,14 @@ import dev.luminel.api.LuminelApi;
 import dev.luminel.api.PointLight;
 import dev.luminel.api.PoseSource;
 import dev.luminel.api.SegmentLight;
+import dev.luminel.api.TexturedQuads;
 import dev.luminel.testkit.TestLuminel.Corner;
+import dev.luminel.testkit.TestLuminel.Settings;
+import dev.luminel.testkit.TestLuminel.Status;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
+import java.util.OptionalInt;
 import java.util.Set;
 import java.util.concurrent.atomic.AtomicInteger;
 import org.joml.Matrix4f;
@@ -29,9 +36,10 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
 /**
- * The kit as a mod's test meets it: reset by each start, it holds lights by owner, group and index, runs leases and
- * flashes by the tick, shows lights as told where the status draws them, and calls the drawings after the lights
- * while the status says so, their handles saying which it calls, until it drops them.
+ * The kit as a mod's test meets it: reset by each start to drawing nothing, it holds lights by owner, group and index,
+ * key or handle, runs leases and flashes by the tick, renewed by every placing call, shows lights from a frame or as
+ * told where the status draws them, and calls the drawings after the lights while the status says so, their handles
+ * saying which it calls, until it drops them.
  */
 class TestLuminelTest {
     private static final PointLight RED = PointLight.at(1, 2, 3).color(0xFF0000);
@@ -45,25 +53,66 @@ class TestLuminelTest {
 
     @BeforeEach
     void startLuminel() {
-        luminel = TestLuminel.start();
+        luminel = TestLuminel.start().status(Status.ownRenderer());
     }
 
     @Test
-    void startingAgainGivesTheSameKitWithNothingPlacedAndTheDefaultsBack() {
-        LightHandle handle = mymod.group().add(RED);
-        luminel.status(LightStatus.none()).shown(0.5F);
+    void startingAgainGivesTheSameKitWithNothingPlacedAndNothingDrawnAsLuminelStarts() {
+        LightHandle handle = mymod.newHandleGroup().add(RED);
+        luminel.visibility(0.5F);
         assertSame(luminel, TestLuminel.start());
         assertTrue(handle.removed());
         assertEquals(List.of(), luminel.lights(mymod));
         assertEquals(List.of(), luminel.calls());
-        assertEquals("depth", LuminelApi.status().backend());
-        assertTrue(LuminelApi.drawing());
+        assertEquals("none", LuminelApi.status().backend());
+        assertFalse(LuminelApi.drawing());
+        assertEquals(OptionalInt.empty(), LuminelApi.status().maxLights(), "unknown until a frame says");
+        LightGroup group = mymod.newGroup();
+        group.set(List.of(RED));
+        assertEquals(LightState.NEW, group.state(0), "placed since the last frame, as Luminel says whatever draws");
+        luminel.frame();
+        assertEquals(0F, group.visibility(0));
+        assertEquals(LightState.NOT_DRAWABLE, group.state(0));
+    }
+
+    @Test
+    void theStatusIsBuiltFromNoneOrLuminelsOwnRenderer() {
+        assertEquals(Status.ownRenderer().status(), LuminelApi.status());
+        assertEquals(OptionalInt.of(256), LuminelApi.status().maxLights());
+        assertTrue(LuminelApi.status().draws(SegmentLight.class));
+        luminel.status(Status.ownRenderer().backend("veil").maxLights(64).standIns(false));
+        assertEquals("veil", LuminelApi.status().backend());
+        assertEquals(OptionalInt.of(64), LuminelApi.status().maxLights());
+        assertFalse(LuminelApi.status().standIns());
+        assertTrue(LuminelApi.status().shadows(), "the rest kept");
+        luminel.status(Status.none().drawing(true));
+        assertEquals(OptionalInt.empty(), LuminelApi.status().maxLights(), "none's most lights unknown");
+        assertEquals(Status.none(), Status.none());
+    }
+
+    @Test
+    void fullBrightMarksAreKeptByLuminelsOwnRendererAndEachOwnersSayIsNoted() {
+        assertTrue(LuminelApi.status().keepsFullBright());
+        assertFalse(Status.none().status().keepsFullBright());
+        luminel.status(Status.ownRenderer().keepsFullBright(false));
+        assertFalse(LuminelApi.status().keepsFullBright());
+        LightOwner other = LuminelApi.owner("othermod");
+        mymod.marksFullBright(true);
+        other.marksFullBright(true);
+        other.marksFullBright(false);
+        assertTrue(luminel.marksFullBright(mymod));
+        assertFalse(luminel.marksFullBright(other));
+        assertEquals(List.of("marks full-bright true", "marks full-bright true", "marks full-bright false"),
+            luminel.calls());
+        luminel.reset();
+        assertTrue(luminel.marksFullBright(mymod), "kept as Luminel keeps it");
+        mymod.marksFullBright(false);
     }
 
     @Test
     void lightsAreHeldByOwnerGroupAndIndex() {
-        LightGroup strip = mymod.group();
-        LightGroup lamp = mymod.group();
+        LightGroup strip = mymod.newGroup();
+        HandleLightGroup lamp = mymod.newHandleGroup();
         strip.set(List.of(RED, BLUE));
         LightHandle handle = lamp.add(RED);
         assertEquals(List.of(strip, lamp), luminel.groups(mymod));
@@ -82,28 +131,58 @@ class TestLuminelTest {
     }
 
     @Test
-    void aGroupsSetKeepsTheHandlesOfTheIndicesItKeepsAndRemovesTheRest() {
-        LightGroup group = mymod.group();
-        LightHandle first = group.add(RED);
-        LightHandle second = group.add(RED);
-        group.set(List.of(BLUE));
-        assertEquals(BLUE, first.light());
-        assertTrue(second.removed());
+    void aLightStartsNewAtNoVisibilityUntilAFrameOrTheTestShowsIt() {
+        LightHandle lamp = mymod.newHandleGroup().add(RED);
+        LightHandle told = mymod.newHandleGroup().add(BLUE);
+        assertEquals(LightState.NEW, lamp.state());
+        assertEquals(0F, lamp.visibility());
+        assertFalse(lamp.inSight());
+        luminel.visibility(told, 0.5F);
+        assertEquals(LightState.DRAWN, told.state(), "a visibility of its own shows it without a frame");
+        luminel.frame();
+        assertEquals(LightState.DRAWN, lamp.state());
+        assertEquals(1F, lamp.visibility());
+        assertTrue(lamp.inSight());
+        LightHandle later = mymod.newHandleGroup().add(RED);
+        assertEquals(LightState.NEW, later.state(), "placed after the frame");
+        luminel.state(later, LightState.PAST_CAP).inSight(later, false);
+        assertEquals(LightState.PAST_CAP, later.state());
+        assertFalse(later.inSight());
     }
 
     @Test
-    void settingsAreLuminelsDefaultsUntilGiven() {
-        LightGroup group = mymod.group();
-        assertEquals(new TestLuminel.Settings(LightPriority.NORMAL, null, 0, true, true), luminel.settings(group));
+    void oneLightSetAloneIsTheListOfIt() {
+        LightGroup group = mymod.newGroup();
+        group.set(List.of(RED, BLUE));
+        group.set(BLUE);
+        assertEquals(List.of(BLUE), luminel.lights(group));
+    }
+
+    @Test
+    void settingsAreLuminelsDefaultsUntilGivenAndReadBackBeforeTheFirstLight() {
+        HandleLightGroup group = mymod.newHandleGroup();
+        assertEquals(Settings.defaults(), luminel.settings(group));
+        assertEquals(LightPriority.NORMAL, luminel.settings(group).priority());
         PoseSource still = (partialTick, localToWorld) -> true;
-        group.priority(LightPriority.HIGH).follow(still).lease(20).shadows(false).add(RED);
+        group.priority(LightPriority.HIGH).follow(still).lease(20).shadows(false);
+        Settings early = Settings.defaults().priority(LightPriority.HIGH).follow(still).lease(20).shadows(false);
+        assertEquals(early, luminel.settings(group), "given before the first light");
+        group.add(RED);
         group.smooth(false);
-        assertEquals(new TestLuminel.Settings(LightPriority.HIGH, still, 20, false, false), luminel.settings(group));
+        Settings given = early.smooth(false);
+        assertEquals(given, luminel.settings(group));
+        assertEquals(given.hashCode(), luminel.settings(group).hashCode());
+        assertEquals(OptionalInt.of(20), luminel.settings(group).leaseTicks());
+        group.lease(0);
+        assertEquals(given.lease(0), luminel.settings(group), "a lease under a tick is none");
+        assertEquals(OptionalInt.empty(), luminel.settings(group).leaseTicks());
+        group.lease(20).noLease();
+        assertEquals(given.noLease(), luminel.settings(group));
     }
 
     @Test
     void aLeaseTakesTheLightsAwayUnlessRenewedOrSetWithinIt() {
-        LightGroup group = mymod.group().lease(3);
+        LightGroup group = mymod.newGroup().lease(3);
         group.set(List.of(RED));
         luminel.tick(2);
         group.renew();
@@ -116,8 +195,30 @@ class TestLuminelTest {
     }
 
     @Test
+    void everyPlacingCallRenewsTheLease() {
+        HandleLightGroup lamps = mymod.newHandleGroup().lease(2);
+        LightHandle lamp = lamps.add(RED);
+        luminel.tick();
+        lamps.add(BLUE).remove();
+        luminel.tick();
+        lamp.set(BLUE);
+        luminel.tick();
+        lamps.flash(RED, 1);
+        luminel.tick();
+        assertFalse(lamp.removed(), "an add, a handle's set and a flash each renewed it");
+        luminel.tick(2);
+        assertTrue(lamp.removed());
+        KeyedLightGroup<String> keyed = mymod.<String>newKeyedGroup().lease(2);
+        for (int tick = 0; tick < 4; tick++) {
+            keyed.set(Map.of("a", RED));
+            luminel.tick();
+        }
+        assertEquals(Map.of("a", RED), luminel.keyedLights(keyed));
+    }
+
+    @Test
     void aFlashGoesOnceItsTicksHavePassed() {
-        LightGroup group = mymod.group();
+        HandleLightGroup group = mymod.newHandleGroup();
         group.flash(RED, 2);
         assertEquals(List.of(RED), luminel.flashes(group));
         assertEquals(List.of(), luminel.lights(group));
@@ -129,24 +230,31 @@ class TestLuminelTest {
 
     @Test
     void lightsAreShownWholeOrAsToldAndNotWhereTheirKindIsNotDrawn() {
-        LightGroup group = mymod.group();
+        LightGroup group = mymod.newGroup();
         group.set(List.of(RED, SegmentLight.between(0, 0, 0, 1, 0, 0)));
-        LightHandle handle = mymod.group().add(BLUE);
-        assertEquals(1F, group.shown(0));
+        LightHandle handle = mymod.newHandleGroup().add(BLUE);
+        luminel.frame();
+        assertEquals(1F, group.visibility(0));
         assertTrue(handle.drawn());
-        luminel.shown(0.25F).shown(handle, 0.5F);
-        assertEquals(0.25F, group.shown(1));
-        assertEquals(0.5F, handle.shown());
-        luminel.shown(group, 1, 0F);
+        luminel.visibility(0.25F).visibility(handle, 0.5F);
+        assertEquals(0.25F, group.visibility(1));
+        assertEquals(0.5F, handle.visibility());
+        luminel.visibility(group, 1, 0F);
         assertFalse(group.drawn(1));
-        luminel.status(LuminelApi.status().kinds(Set.of(SegmentLight.class)));
+        luminel.status(Status.ownRenderer().kinds(Set.of(SegmentLight.class)));
         assertFalse(handle.drawn());
-        luminel.status(LightStatus.none());
-        assertEquals(0F, group.shown(0));
-        luminel.status(LightStatus.none().drawing(true).kinds(Set.of(PointLight.class)));
-        assertEquals(0F, group.shown(0), "a backend drawing no light at once");
-        assertThrows(IllegalArgumentException.class, () -> luminel.shown(group, 2, 1F));
-        assertThrows(IllegalArgumentException.class, () -> luminel.shown(1.5F));
+        luminel.status(Status.none());
+        assertEquals(0F, group.visibility(0));
+        luminel.status(Status.none().drawing(true).maxLights(0).kinds(Set.of(PointLight.class)));
+        assertEquals(0F, group.visibility(0), "a backend drawing no light at once");
+        luminel.status(Status.none().drawing(true).kinds(Set.of(PointLight.class)));
+        assertEquals(0F, group.visibility(0), "nor before a frame says how many");
+        luminel.status(Status.ownRenderer());
+        group.set(List.of(RED.reach(0)));
+        assertEquals(0F, group.visibility(0), "a light of no reach, as Luminel never draws one");
+        assertEquals(LightState.NOT_DRAWABLE, group.state(0));
+        assertThrows(IllegalArgumentException.class, () -> luminel.visibility(group, 2, 1F));
+        assertThrows(IllegalArgumentException.class, () -> luminel.visibility(1.5F));
     }
 
     @Test
@@ -173,16 +281,16 @@ class TestLuminelTest {
         });
         LitDrawing removed = LuminelApi.drawAfterLights(frame -> { });
         LitDrawing kept = LuminelApi.drawAfterLights(frame -> { });
-        assertTrue(throwing.called() && removed.called() && kept.called());
+        assertTrue(throwing.calledThisFrame() && removed.calledThisFrame() && kept.calledThisFrame());
         removed.remove();
         assertEquals(List.of("after lights", "after lights", "after lights", "stop after lights"), luminel.calls());
         assertThrows(IllegalStateException.class,
             () -> luminel.callAfterLights(new LitFrame(new Matrix4f(), 0, 0, 0, 0F)));
-        assertFalse(throwing.called(), "dropped once it threw, as in Luminel");
-        assertFalse(removed.called());
-        assertTrue(kept.called());
-        luminel.status(LuminelApi.status().afterLights(false));
-        assertFalse(kept.called(), "not called while the status says the moment is not announced");
+        assertFalse(throwing.calledThisFrame(), "dropped once it threw, as in Luminel");
+        assertFalse(removed.calledThisFrame());
+        assertTrue(kept.calledThisFrame());
+        luminel.status(Status.ownRenderer().afterLights(false));
+        assertFalse(kept.calledThisFrame(), "not called while the status says the moment is not announced");
         kept.remove();
     }
 
@@ -191,12 +299,13 @@ class TestLuminelTest {
         List<String> called = new ArrayList<>();
         LitDrawing dropped = LuminelApi.drawAfterLights(frame -> called.add("dropped"));
         assertSame(luminel, luminel.dropAfterLights());
-        assertFalse(dropped.called(), "the mod's own pass takes over");
+        assertFalse(dropped.calledThisFrame(), "the mod's own pass takes over");
         assertEquals(List.of("after lights"), luminel.calls(), "Luminel dropping a drawing is no call of the mod's");
         LitDrawing later = LuminelApi.drawAfterLights(frame -> called.add("later"));
         luminel.reset();
-        assertFalse(dropped.called(), "a reset hands nothing back");
-        assertTrue(later.called(), "a reset keeps the drawings");
+        luminel.status(Status.ownRenderer());
+        assertFalse(dropped.calledThisFrame(), "a reset hands nothing back");
+        assertTrue(later.calledThisFrame(), "a reset keeps the drawings");
         luminel.callAfterLights(new LitFrame(new Matrix4f(), 0, 0, 0, 0F));
         assertEquals(List.of("later"), called);
     }
@@ -206,7 +315,7 @@ class TestLuminelTest {
         List<String> called = new ArrayList<>();
         LitDrawing before = LuminelApi.drawAfterLights(frame -> called.add("before"));
         assertSame(luminel, TestLuminel.start());
-        assertFalse(before.called(), "each test begins with none");
+        assertFalse(before.calledThisFrame(), "each test begins with none");
         assertEquals(List.of(), luminel.calls(), "Luminel dropping a drawing is no call of the mod's");
         luminel.callAfterLights(new LitFrame(new Matrix4f(), 0, 0, 0, 0F));
         assertEquals(List.of(), called);
@@ -296,6 +405,21 @@ class TestLuminelTest {
     }
 
     @Test
+    void aTexturedQuadReadsBackItsTextureAndWhereEachCornerSamplesIt() {
+        LitFrame frame = new LitFrame(new Matrix4f(), 0.25, 64, 0, 0F);
+        square(frame.beforeTranslucents(), 0xFFFF0000);
+        TexturedQuads sign = frame.beforeTranslucents().textured("mod:sign");
+        sign.corner(0.5, 65, 0.5, 0F, 0F, 0xFFFFFFFF);
+        sign.corner(0.5, 65, 1.5, 0F, 1F, 0xFFFFFFFF);
+        sign.corner(1.5, 65, 1.5, 1F, 1F, 0xFFFFFFFF);
+        sign.corner(1.5, 65, 0.5, 1F, 0F, 0xFFFFFFFF);
+        List<Corner> corners = TestLuminel.cornersBeforeTranslucents(frame);
+        assertEquals(new Corner(0.5, 64, 0.5, 0xFFFF0000), corners.get(0), "the untextured quad without one");
+        assertEquals(new Corner(1.5, 65, 1.5, 1F, 1F, 0xFFFFFFFF, "mod:sign"), corners.get(6));
+        assertEquals(8, corners.size(), "both in the one batch");
+    }
+
+    @Test
     void theOverlayQuadsADrawingAddsAreReadBackApart() {
         LitDrawing drawing = LuminelApi.drawAfterLights(TestLuminelTest::overlayQuadAroundACorner);
         LitFrame frame = new LitFrame(new Matrix4f(), 4, 70, -2, 0.5F);
@@ -323,7 +447,7 @@ class TestLuminelTest {
         List<Double> called = new ArrayList<>();
         LuminelApi.drawAfterLights(frame -> called.add(frame.cameraX()));
         luminel.callAfterLights(new LitFrame(new Matrix4f(), 4, 70, -2, 0.5F));
-        luminel.status(LuminelApi.status().afterLights(false));
+        luminel.status(Status.ownRenderer().afterLights(false));
         luminel.callAfterLights(new LitFrame(new Matrix4f(), 5, 70, -2, 0.5F));
         assertEquals(List.of(4.0), called);
     }

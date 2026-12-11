@@ -1,13 +1,13 @@
 package dev.luminel.testkit;
 
 import dev.luminel.api.Light;
-import dev.luminel.api.LightEngine.GroupSettings;
 import dev.luminel.api.LightHandle;
 import dev.luminel.api.LightKey;
 import dev.luminel.api.LightOwner;
 import dev.luminel.api.LightPriority;
 import dev.luminel.api.LightState;
 import dev.luminel.api.PoseSource;
+import dev.luminel.api.engine.GroupSettings;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
@@ -19,7 +19,7 @@ import java.util.Map;
  */
 final class KeptGroup {
     final LightOwner owner;
-    /** The group's lights in the order placed, which is their index for its set and shown. */
+    /** The group's lights in the order placed, which is their index for its set and visibility. */
     final List<Placed> lights = new ArrayList<>();
     final List<Placed> flashes = new ArrayList<>();
     /** Its lights given by key, by their keys: every light of a group given its lights so, none otherwise. */
@@ -43,16 +43,22 @@ final class KeptGroup {
         take(GroupSettings.defaults());
     }
 
-    /** A light of a group, or a flash, with the fade a test shows it at. */
+    /** A light of a group, or a flash, with the visibility a test shows it at. */
     static final class Placed {
         final LightHandle handle;
         /** Its group: the one it was placed in, or the one that took it from those waiting under its key. */
         KeptGroup group;
         Light light;
-        /** The fade the test shows it at, or null for the kit's fade for every light. */
-        Float fade;
-        /** The state a test says it fared in, or null for the kit's, by its fade. */
+        /** The visibility the test shows it at, or null for the kit's for every light. */
+        Float visibility;
+        /** The state a test says it fared in, or null for the kit's, by its visibility. */
         LightState state;
+        /** Whether a test says it was in sight, or null for the kit's, by its state. */
+        Boolean inSight;
+        /** Whether a frame has passed since it was placed, before which it is {@code NEW}. */
+        boolean framed;
+        /** Whether a frame has drawn it since it was placed, from which it shows. */
+        boolean seen;
         private int flashTicksLeft;
         /** The key it was given by, or null; the group's set by key that last gave it, and the one that took it. */
         Object key;
@@ -84,11 +90,9 @@ final class KeptGroup {
         }
     }
 
-    /** Places a light, with or without a handle, or a flash of that many ticks; a group lit anew starts its lease. */
+    /** Places a light, with or without a handle, or a flash of that many ticks, starting the lease over. */
     Placed place(LightHandle handle, Light light, int flashTicks) {
-        if (empty()) {
-            renew();
-        }
+        renew();
         Placed placed = new Placed(handle, this, light, flashTicks);
         (flashTicks > 0 ? flashes : lights).add(placed);
         return placed;
@@ -96,9 +100,9 @@ final class KeptGroup {
 
     /**
      * Gives each index its light and places those beyond, starting the lease over, as the group's set does; the
-     * lights beyond those given are taken away and returned.
+     * lights beyond those given are taken away.
      */
-    List<Placed> set(List<? extends Light> given) {
+    void set(List<? extends Light> given) {
         renew();
         int keep = Math.min(lights.size(), given.size());
         for (int at = 0; at < keep; at++) {
@@ -107,14 +111,12 @@ final class KeptGroup {
         for (int at = keep; at < given.size(); at++) {
             place(null, given.get(at), 0);
         }
-        List<Placed> beyond = List.copyOf(lights.subList(given.size(), lights.size()));
-        lights.removeAll(beyond);
-        return beyond;
+        lights.subList(Math.min(given.size(), lights.size()), lights.size()).clear();
     }
 
-    /** The light at that index, or null where the group has none or holds its lights by key. */
+    /** The light at that index, or null where the group has none. */
     Placed at(int index) {
-        return byKey.isEmpty() && index >= 0 && index < lights.size() ? lights.get(index) : null;
+        return index >= 0 && index < lights.size() ? lights.get(index) : null;
     }
 
     /**
@@ -134,7 +136,7 @@ final class KeptGroup {
         if (given.givesPose()) {
             pose = given.pose();
         }
-        if (given.leaseTicks() > 0) {
+        if (given.leaseTicks() != null) {
             leaseTicks = given.leaseTicks();
             renew();
         }

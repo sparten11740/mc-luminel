@@ -57,9 +57,11 @@ public final class LuminelCommand<S> {
     /** The words of {@code shaderpacks}. */
     private static final String DRAW = "draw";
     private static final String SKIP = "skip";
-    /** The words of {@code shadows}, {@code translucents}, {@code halfres} and {@code debug}. */
+    /** The words of {@code shadows}, {@code translucents}, {@code fullbright}, {@code halfres} and {@code debug}. */
     private static final String ON = "on";
     private static final String OFF = "off";
+    /** The word of {@code lights} listing the last frame's ranking around the backend's cap. */
+    private static final String CAP = "cap";
     /** What the status says of something the lights could light but the backend or setup drawing now does not. */
     private static final String NOT_LIT_HERE = "not lit here";
 
@@ -94,18 +96,22 @@ public final class LuminelCommand<S> {
             (context, builder) -> SharedSuggestionProvider.suggest(Colors.names(), builder);
         SuggestionProvider<S> backends = (context, builder) -> SharedSuggestionProvider.suggest(
             Stream.concat(Stream.of(ClientConfig.AUTO), client.selector().ids().stream()), builder);
-        SuggestionProvider<S> owners = (context, builder) -> SharedSuggestionProvider.suggest(
-            Inspection.owners(client.registry()).stream().map(Inspection.OwnerRow::owner), builder);
+        SuggestionProvider<S> owners = (context, builder) -> SharedSuggestionProvider.suggest(Stream.concat(
+            Stream.of(CAP), Inspection.owners(client.registry()).stream().map(Inspection.OwnerRow::owner)), builder);
         return literal(Luminel.MOD_ID)
             .then(literal("light")
                 .then(argument("color", StringArgumentType.word()).suggests(colors)
-                    .executes(context -> light(context, DEFAULT_REACH, DEFAULT_INTENSITY))
+                    .executes(context -> light(context, DEFAULT_REACH, DEFAULT_INTENSITY, 1F))
                     .then(argument("reach", FloatArgumentType.floatArg(0.1F, Light.MAX_REACH))
                         .executes(context -> light(context, FloatArgumentType.getFloat(context, "reach"),
-                            DEFAULT_INTENSITY))
+                            DEFAULT_INTENSITY, 1F))
                         .then(argument("intensity", FloatArgumentType.floatArg(0F, 1F))
                             .executes(context -> light(context, FloatArgumentType.getFloat(context, "reach"),
-                                FloatArgumentType.getFloat(context, "intensity")))))))
+                                FloatArgumentType.getFloat(context, "intensity"), 1F))
+                            .then(argument("count", FloatArgumentType.floatArg(1F, Light.MAX_COUNT))
+                                .executes(context -> light(context, FloatArgumentType.getFloat(context, "reach"),
+                                    FloatArgumentType.getFloat(context, "intensity"),
+                                    FloatArgumentType.getFloat(context, "count"))))))))
             .then(literal("segment")
                 .then(argument("color", StringArgumentType.word()).suggests(colors)
                     .executes(context -> segment(context, DEFAULT_LENGTH, DEFAULT_REACH))
@@ -137,6 +143,9 @@ public final class LuminelCommand<S> {
             .then(literal("translucents")
                 .then(literal(ON).executes(context -> translucents(context, true)))
                 .then(literal(OFF).executes(context -> translucents(context, false))))
+            .then(literal("fullbright")
+                .then(literal(ON).executes(context -> fullBright(context, true)))
+                .then(literal(OFF).executes(context -> fullBright(context, false))))
             .then(literal("halfres")
                 .then(literal(ClientConfig.AUTO).executes(context -> halfResolution(context, HalfResolution.AUTO)))
                 .then(literal(ON).executes(context -> halfResolution(context, HalfResolution.ON)))
@@ -144,7 +153,9 @@ public final class LuminelCommand<S> {
             .then(literal("status").executes(this::status))
             .then(literal("lights").executes(context -> lights(context, null))
                 .then(argument("owner", StringArgumentType.word()).suggests(owners)
-                    .executes(context -> lights(context, StringArgumentType.getString(context, "owner")))))
+                    .executes(this::lightsOf)
+                    .then(literal(CAP)
+                        .executes(context -> atCap(context, StringArgumentType.getString(context, "owner"))))))
             .then(literal("owners").executes(this::owners))
             .then(literal("debug")
                 .then(literal(ON).executes(context -> debug(context, true)))
@@ -161,16 +172,18 @@ public final class LuminelCommand<S> {
         return RequiredArgumentBuilder.argument(name, type);
     }
 
-    private int light(CommandContext<S> context, float reach, float intensity) {
+    /** Places a point light where the player looks, counting as {@code count} lights. */
+    private int light(CommandContext<S> context, float reach, float intensity, float count) {
         String word = StringArgumentType.getString(context, "color");
         int rgb = color(context, word);
         if (rgb < 0) {
             return 0;
         }
         Vec3 at = lookedAt(OFF_FACE);
-        testLights.add(List.of(PointLight.at(at.x, at.y, at.z).color(rgb).reach(reach).intensity(intensity)));
+        testLights.add(List.of(PointLight.at(at.x, at.y, at.z).color(rgb).reach(reach).intensity(intensity)
+            .countsAs(count)));
         feedback.success(context.getSource(), Component.literal(String.format(Locale.ROOT,
-            "Light %s, reach %.1f, at %.1f %.1f %.1f", word, reach, at.x, at.y, at.z)));
+            "Light %s, reach %.1f%s, at %.1f %.1f %.1f", word, reach, DebugReport.counted(count), at.x, at.y, at.z)));
         return 1;
     }
 
@@ -312,22 +325,33 @@ public final class LuminelCommand<S> {
         return 1;
     }
 
+    /** Leaves art mods mark full-bright as drawn, or lights it as any surface, until the game restarts. */
+    private int fullBright(CommandContext<S> context, boolean on) {
+        client.depthLights().fullBright(on);
+        feedback.success(context.getSource(), Component.literal(on
+            ? "Full-bright marks on" + (client.fullBrightKept() ? ": art a mod marks full-bright is left as drawn"
+                : ", though not kept where the lights are drawn now")
+            : "Full-bright marks off: art a mod marks full-bright is lit as any surface"));
+        return 1;
+    }
+
     private int status(CommandContext<S> context) {
         LightStatus status = LuminelApi.status();
         String kinds = status.kinds().stream().map(Class::getSimpleName).sorted().collect(Collectors.joining(", "));
         int backendCap = client.activeBackend().maxLights();
+        int maxLights = status.maxLights().orElse(0);
         String message = String.format(Locale.ROOT, "Backend %s%s, %s, at most %d lights%s (%s); %d placed"
             + " (%d by this command), chosen in %s; Iris %s, lights under shader packs %s, shadows %s, translucents %s,"
-            + " particles %s, hand %s, standing in %s, half resolution %s",
+            + " particles %s, hand %s, standing in %s, half resolution %s; full-bright marks %s",
             status.backend(),
             client.selector().held() == null ? "" : " (held)", status.drawing() ? "drawing" : "not drawing",
-            status.maxLights(), status.maxLights() < backendCap ? " by maxLights, of " + backendCap : "", kinds,
+            maxLights, maxLights < backendCap ? " by maxLights, of " + backendCap : "", kinds,
             client.registry().count(), testLights.count(), client.registry().choiceCost(),
             client.iris().present() ? (status.shaderPack() ? "pack in use" : "no pack") : "absent",
             client.selector().drawsUnderShaderPacks() ? "drawn" : "skipped", shadowsName(status), translucentsName(),
             particlesName(), handName(),
             status.standIns() ? client.depthLights().standInsSummary() : "not drawn by this backend",
-            halfResolutionName());
+            halfResolutionName(), fullBrightName(status));
         feedback.success(context.getSource(), Component.literal(message));
         PassTiming.GAME.read(System.nanoTime());
         String report = client.activeBackend().report();
@@ -350,6 +374,18 @@ public final class LuminelCommand<S> {
     /** Lists the lights nearest the camera, of one mod or of every mod for null, and why each is drawn or not. */
     private int lights(CommandContext<S> context, String owner) {
         DebugReport.lights(client, owner).forEach(line -> feedback.success(context.getSource(), line));
+        return 1;
+    }
+
+    /** Lists one mod's lights nearest the camera, or for {@code cap} every mod's lights ranked around the cap. */
+    private int lightsOf(CommandContext<S> context) {
+        String owner = StringArgumentType.getString(context, "owner");
+        return owner.equals(CAP) ? atCap(context, null) : lights(context, owner);
+    }
+
+    /** Lists the last frame's ranking around the backend's cap, of one mod or of every mod for null. */
+    private int atCap(CommandContext<S> context, String owner) {
+        DebugReport.atCap(client, owner).forEach(line -> feedback.success(context.getSource(), line));
         return 1;
     }
 
@@ -407,6 +443,21 @@ public final class LuminelCommand<S> {
             return when + ", refused by the device";
         }
         return when + (client.depthLights().drewHalf() ? ", in use" : ", not in use");
+    }
+
+    /**
+     * Whether art mods mark full-bright is left as drawn, and how many mods mark; or why not: off by the player, or not
+     * kept where the lights are drawn now.
+     */
+    private String fullBrightName(LightStatus status) {
+        if (!client.depthLights().fullBright()) {
+            return OFF;
+        }
+        if (!status.keepsFullBright()) {
+            return "not kept here";
+        }
+        int marking = client.registry().ownersMarkingFullBright();
+        return "kept, " + (marking == 1 ? "1 mod marks" : marking + " mods mark");
     }
 
     /** Whether translucents are lit, or why not: off by the player, or not where the lights are drawn now. */

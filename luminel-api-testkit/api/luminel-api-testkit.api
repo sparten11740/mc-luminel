@@ -1,23 +1,32 @@
-version 0.2.0-alpha.1
+version 1.0.0-alpha.10
 public final class dev.luminel.testkit.TestLuminel {
+  public <K extends java.lang.Object> dev.luminel.testkit.TestLuminel inSight(dev.luminel.api.KeyedLightGroup<K>, K, boolean);
+  public <K extends java.lang.Object> dev.luminel.testkit.TestLuminel state(dev.luminel.api.KeyedLightGroup<K>, K, dev.luminel.api.LightState);
+  public <K extends java.lang.Object> dev.luminel.testkit.TestLuminel visibility(dev.luminel.api.KeyedLightGroup<K>, K, float);
+  public <K extends java.lang.Object> java.util.Map<K, dev.luminel.api.Light> keyedLights(dev.luminel.api.KeyedLightGroup<K>);
+  public boolean marksFullBright(dev.luminel.api.LightOwner);
   public dev.luminel.testkit.TestLuminel dropAfterLights();
   public dev.luminel.testkit.TestLuminel enterLevel(java.lang.Object);
+  public dev.luminel.testkit.TestLuminel frame();
+  public dev.luminel.testkit.TestLuminel inSight(dev.luminel.api.LightGroup, int, boolean);
+  public dev.luminel.testkit.TestLuminel inSight(dev.luminel.api.LightHandle, boolean);
   public dev.luminel.testkit.TestLuminel leaveLevel();
-  public dev.luminel.testkit.TestLuminel shown(dev.luminel.api.LightGroup, int, float);
-  public dev.luminel.testkit.TestLuminel shown(dev.luminel.api.LightHandle, float);
-  public dev.luminel.testkit.TestLuminel shown(float);
-  public dev.luminel.testkit.TestLuminel shownFor(dev.luminel.api.LightGroup, java.lang.Object, float);
-  public dev.luminel.testkit.TestLuminel status(dev.luminel.api.LightStatus);
+  public dev.luminel.testkit.TestLuminel state(dev.luminel.api.LightGroup, int, dev.luminel.api.LightState);
+  public dev.luminel.testkit.TestLuminel state(dev.luminel.api.LightHandle, dev.luminel.api.LightState);
+  public dev.luminel.testkit.TestLuminel status(dev.luminel.testkit.TestLuminel$Status);
   public dev.luminel.testkit.TestLuminel tick();
   public dev.luminel.testkit.TestLuminel tick(int);
-  public dev.luminel.testkit.TestLuminel whyFor(dev.luminel.api.LightGroup, java.lang.Object, dev.luminel.api.LightState);
-  public dev.luminel.testkit.TestLuminel$Settings settings(dev.luminel.api.LightGroup);
-  public java.util.List<dev.luminel.api.Light> flashes(dev.luminel.api.LightGroup);
+  public dev.luminel.testkit.TestLuminel visibility(dev.luminel.api.LightGroup, int, float);
+  public dev.luminel.testkit.TestLuminel visibility(dev.luminel.api.LightHandle, float);
+  public dev.luminel.testkit.TestLuminel visibility(float);
+  public dev.luminel.testkit.TestLuminel$Settings settings(dev.luminel.api.AbstractLightGroup);
+  public java.util.List<dev.luminel.api.AbstractLightGroup> groups(dev.luminel.api.LightOwner);
+  public java.util.List<dev.luminel.api.Light> flashes(dev.luminel.api.AbstractLightGroup);
+  public java.util.List<dev.luminel.api.Light> flashes(dev.luminel.api.LightOwner);
+  public java.util.List<dev.luminel.api.Light> lights(dev.luminel.api.HandleLightGroup);
   public java.util.List<dev.luminel.api.Light> lights(dev.luminel.api.LightGroup);
   public java.util.List<dev.luminel.api.Light> lights(dev.luminel.api.LightOwner);
-  public java.util.List<dev.luminel.api.LightGroup> groups(dev.luminel.api.LightOwner);
   public java.util.List<java.lang.String> calls();
-  public java.util.Map<java.lang.Object, dev.luminel.api.Light> keyedLights(dev.luminel.api.LightGroup);
   public static java.util.List<dev.luminel.testkit.TestLuminel$Corner> cornersAfterTranslucents(dev.luminel.api.LitFrame);
   public static java.util.List<dev.luminel.testkit.TestLuminel$Corner> cornersBeforeTranslucents(dev.luminel.api.LitFrame);
   public static synchronized dev.luminel.testkit.TestLuminel start();
@@ -26,6 +35,7 @@ public final class dev.luminel.testkit.TestLuminel {
 }
 
 public final class dev.luminel.testkit.TestLuminel$Corner extends java.lang.Record {
+  public dev.luminel.testkit.TestLuminel$Corner(double, double, double, float, float, int, java.lang.String);
   public dev.luminel.testkit.TestLuminel$Corner(double, double, double, int);
   public double x();
   public double y();
@@ -33,21 +43,48 @@ public final class dev.luminel.testkit.TestLuminel$Corner extends java.lang.Reco
   public final boolean equals(java.lang.Object);
   public final int hashCode();
   public final java.lang.String toString();
+  public float u();
+  public float v();
   public int argb();
+  public java.lang.String texture();
   public static int added(int);
   public static int blended(int);
 }
 
-public final class dev.luminel.testkit.TestLuminel$Settings extends java.lang.Record {
+public final class dev.luminel.testkit.TestLuminel$Settings {
+  public boolean equals(java.lang.Object);
   public boolean shadows();
   public boolean shareKeys();
   public boolean smooth();
   public dev.luminel.api.LightPriority priority();
   public dev.luminel.api.PoseSource pose();
-  public dev.luminel.testkit.TestLuminel$Settings(dev.luminel.api.LightPriority, dev.luminel.api.PoseSource, int, boolean, boolean);
-  public dev.luminel.testkit.TestLuminel$Settings(dev.luminel.api.LightPriority, dev.luminel.api.PoseSource, int, boolean, boolean, boolean);
-  public final boolean equals(java.lang.Object);
-  public final int hashCode();
-  public final java.lang.String toString();
-  public int leaseTicks();
+  public dev.luminel.testkit.TestLuminel$Settings follow(dev.luminel.api.PoseSource);
+  public dev.luminel.testkit.TestLuminel$Settings lease(int);
+  public dev.luminel.testkit.TestLuminel$Settings noLease();
+  public dev.luminel.testkit.TestLuminel$Settings priority(dev.luminel.api.LightPriority);
+  public dev.luminel.testkit.TestLuminel$Settings shadows(boolean);
+  public dev.luminel.testkit.TestLuminel$Settings shareKeys(boolean);
+  public dev.luminel.testkit.TestLuminel$Settings smooth(boolean);
+  public int hashCode();
+  public java.lang.String toString();
+  public java.util.OptionalInt leaseTicks();
+  public static dev.luminel.testkit.TestLuminel$Settings defaults();
+}
+
+public final class dev.luminel.testkit.TestLuminel$Status {
+  public boolean equals(java.lang.Object);
+  public dev.luminel.api.LightStatus status();
+  public dev.luminel.testkit.TestLuminel$Status afterLights(boolean);
+  public dev.luminel.testkit.TestLuminel$Status backend(java.lang.String);
+  public dev.luminel.testkit.TestLuminel$Status drawing(boolean);
+  public dev.luminel.testkit.TestLuminel$Status keepsFullBright(boolean);
+  public dev.luminel.testkit.TestLuminel$Status kinds(java.util.Set<java.lang.Class<? extends dev.luminel.api.Light>>);
+  public dev.luminel.testkit.TestLuminel$Status maxLights(int);
+  public dev.luminel.testkit.TestLuminel$Status shaderPack(boolean);
+  public dev.luminel.testkit.TestLuminel$Status shadows(boolean);
+  public dev.luminel.testkit.TestLuminel$Status standIns(boolean);
+  public int hashCode();
+  public java.lang.String toString();
+  public static dev.luminel.testkit.TestLuminel$Status none();
+  public static dev.luminel.testkit.TestLuminel$Status ownRenderer();
 }

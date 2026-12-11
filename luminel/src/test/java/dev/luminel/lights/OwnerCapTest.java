@@ -4,6 +4,7 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import dev.luminel.api.HandleLightGroup;
 import dev.luminel.api.Light;
 import dev.luminel.api.LightGroup;
 import dev.luminel.api.LightHandle;
@@ -53,7 +54,7 @@ class OwnerCapTest {
     void pastWhatAFrameLooksAtTheFarthestAreSetAsideWhateverOrderTheyCameIn() {
         List<LightHandle> handles = new ArrayList<>();
         square().stream().sorted(Comparator.comparingDouble(OwnerCapTest::distanceFromOrigin).reversed())
-            .forEach(light -> handles.add(owner.group().add(light)));
+            .forEach(light -> handles.add(owner.newHandleGroup().add(light)));
         List<? extends DrawnLight> drawn = settleAt(0);
         assertEquals(LightRegistry.MOST_LIGHTS_PER_OWNER, drawn.size());
         assertTrue(handles.stream().noneMatch(LightHandle::removed), "no light refused");
@@ -67,10 +68,10 @@ class OwnerCapTest {
 
     @Test
     void aLightPlacedPastTheCapComesIntoPlayOnlyIfNearerThanTheFarthestKept() {
-        square().forEach(light -> owner.group().add(light));
+        square().forEach(light -> owner.newHandleGroup().add(light));
         settleAt(0);
-        LightHandle near = owner.group().add(PointLight.at(0.25, 0, 0.25));
-        LightHandle far = owner.group().add(PointLight.at(SIDE, 0, SIDE));
+        LightHandle near = owner.newHandleGroup().add(PointLight.at(0.25, 0, 0.25));
+        LightHandle far = owner.newHandleGroup().add(PointLight.at(SIDE, 0, SIDE));
         settleAt(0);
         assertTrue(near.drawn());
         assertFalse(far.drawn());
@@ -80,12 +81,12 @@ class OwnerCapTest {
     @Test
     void asTheCameraMovesTheNearestComeBack() {
         List<LightHandle> handles = new ArrayList<>();
-        square().forEach(light -> handles.add(owner.group().add(light)));
+        square().forEach(light -> handles.add(owner.newHandleGroup().add(light)));
         settleAt(0);
         LightHandle eastEdge = handles.get(SIDE - 1);
         assertFalse(eastEdge.drawn(), "a corner of the square is among the farthest");
         for (int tick = 0; tick < InPlay.CHOSEN_AGAIN_TICKS + 4; tick++) {
-            registry.tick();
+            registry.tick(true);
             frameFrom(SIDE / 2.0);
         }
         assertTrue(eastEdge.drawn(), "the camera moved to the square's east edge");
@@ -94,12 +95,12 @@ class OwnerCapTest {
 
     @Test
     void aPosePuttingItsLightsNowhereSetsAsideOnlyThose() {
-        LightGroup nowhere = owner.group().follow(TestEngine.NOWHERE);
-        nowhere.add(PointLight.at(0, 0, 0));
+        HandleLightGroup nowhere = owner.newHandleGroup().follow(TestEngine.NOWHERE);
+        LightHandle lost = nowhere.add(PointLight.at(0, 0, 0));
         List<LightHandle> handles = new ArrayList<>();
-        square().forEach(light -> handles.add(owner.group().add(light)));
+        square().forEach(light -> handles.add(owner.newHandleGroup().add(light)));
         assertEquals(LightRegistry.MOST_LIGHTS_PER_OWNER, settleAt(0).size());
-        assertFalse(nowhere.drawn(0));
+        assertFalse(lost.drawn());
         double nearestLeft = handles.stream().filter(handle -> !handle.drawn())
             .mapToDouble(handle -> distanceFromOrigin(handle.light())).min().orElse(0);
         double farthestDrawn = handles.stream().filter(LightHandle::drawn)
@@ -109,13 +110,13 @@ class OwnerCapTest {
 
     @Test
     void anOwnerBackWithinWhatAFrameLooksAtHasEveryLightInPlayAtOnce() {
-        LightGroup strip = owner.group();
+        LightGroup strip = owner.newGroup();
         strip.set(square());
         settleAt(0);
         int kept = LightRegistry.MOST_LIGHTS_PER_OWNER - 1;
         strip.set(square().subList(0, kept));
-        LightHandle far = owner.group().add(PointLight.at(SIDE, 0, SIDE));
-        registry.tick();
+        LightHandle far = owner.newHandleGroup().add(PointLight.at(SIDE, 0, SIDE));
+        registry.tick(true);
         frameFrom(0);
         assertTrue(far.drawn(), "placed within the cap, so in play");
         assertTrue(IntStream.range(0, kept).allMatch(strip::drawn), "those set aside back without waiting");
@@ -123,12 +124,12 @@ class OwnerCapTest {
 
     @Test
     void lightsSetAsideMayBeRemovedLeasedOutOrDroppedByASet() {
-        LightGroup lamps = owner.group();
+        HandleLightGroup lamps = owner.newHandleGroup();
         List<LightHandle> handles = new ArrayList<>();
         square().forEach(light -> handles.add(lamps.add(light)));
-        LightGroup strip = owner.group();
+        LightGroup strip = owner.newGroup();
         strip.set(square());
-        LightGroup leased = owner.group().lease(LEASE_TICKS);
+        LightGroup leased = owner.newGroup().lease(LEASE_TICKS);
         leased.set(square());
         settleAt(0);
         LightHandle aside = handles.stream().filter(handle -> !handle.drawn()).findFirst().orElseThrow();
@@ -138,7 +139,7 @@ class OwnerCapTest {
         strip.set(square().subList(0, STRIP_KEPT));
         List<? extends DrawnLight> drawn = List.of();
         for (int tick = 0; tick < LEASE_TICKS + InPlay.CHOSEN_AGAIN_TICKS; tick++) {
-            registry.tick();
+            registry.tick(true);
             drawn = frameFrom(0);
         }
         int left = SIDE * SIDE - 2 + STRIP_KEPT;
@@ -153,16 +154,16 @@ class OwnerCapTest {
 
     @Test
     void aGroupWhoseLightsAreAllSetAsideIsAskedItsPoseOnlyAsTheyAreChosenAgain() {
-        square().forEach(light -> owner.group().add(light));
+        square().forEach(light -> owner.newHandleGroup().add(light));
         FarPose pose = new FarPose();
-        LightGroup posed = owner.group().follow(pose);
-        posed.add(PointLight.at(0, 0, 0));
+        HandleLightGroup posed = owner.newHandleGroup().follow(pose);
+        LightHandle far = posed.add(PointLight.at(0, 0, 0));
         int frames = InPlay.CHOSEN_AGAIN_TICKS * 3;
         for (int frame = 0; frame < frames; frame++) {
-            registry.tick();
+            registry.tick(true);
             frameFrom(0);
         }
-        assertFalse(posed.drawn(0));
+        assertFalse(far.drawn());
         assertTrue(pose.asked <= frames / InPlay.CHOSEN_AGAIN_TICKS + 1, "asked " + pose.asked + " times");
     }
 
@@ -211,47 +212,47 @@ class OwnerCapTest {
 
     @Test
     void pastTheMostKeptALightIsNotPlacedAndOtherOwnersAreUnaffected() {
-        List<LightHandle> placed = fill(owner.group());
+        List<LightHandle> placed = fill(owner.newHandleGroup());
         assertTrue(placed.stream().noneMatch(LightHandle::removed));
-        assertTrue(owner.group().add(PointLight.at(-1, 0, 0)).removed());
-        assertFalse(LuminelApi.owner("another-mod").group().add(PointLight.at(-1, 0, 0)).removed());
+        assertTrue(owner.newHandleGroup().add(PointLight.at(-1, 0, 0)).removed());
+        assertFalse(LuminelApi.owner("another-mod").newHandleGroup().add(PointLight.at(-1, 0, 0)).removed());
         assertEquals(LightRegistry.MOST_KEPT_PER_OWNER + 1, registry.count());
         assertEquals(1, Inspection.owners(registry).get(0).refused());
     }
 
     @Test
     void removingALightGivesItsPlaceBack() {
-        List<LightHandle> placed = fill(owner.group());
+        List<LightHandle> placed = fill(owner.newHandleGroup());
         placed.get(0).remove();
-        assertFalse(owner.group().add(PointLight.at(-1, 0, 0)).removed());
-        assertTrue(owner.group().add(PointLight.at(-2, 0, 0)).removed());
+        assertFalse(owner.newHandleGroup().add(PointLight.at(-1, 0, 0)).removed());
+        assertTrue(owner.newHandleGroup().add(PointLight.at(-2, 0, 0)).removed());
     }
 
     @Test
     void aGroupsLightsGivenAtOnceArePlacedUpToTheMostKeptAndDroppingThemGivesTheirPlacesBack() {
-        LightGroup strip = owner.group();
+        LightGroup strip = owner.newGroup();
         strip.set(row(LightRegistry.MOST_KEPT_PER_OWNER + 10));
         assertEquals(LightRegistry.MOST_KEPT_PER_OWNER, registry.count());
         strip.set(row(10));
-        assertFalse(owner.group().add(PointLight.at(-1, 0, 0)).removed());
+        assertFalse(owner.newHandleGroup().add(PointLight.at(-1, 0, 0)).removed());
     }
 
     @Test
     void clearingGivesTheOwnerItsRoomBack() {
-        LightGroup many = owner.group();
+        HandleLightGroup many = owner.newHandleGroup();
         fill(many);
         many.clear();
-        assertFalse(owner.group().add(PointLight.at(-1, 0, 0)).removed());
+        assertFalse(owner.newHandleGroup().add(PointLight.at(-1, 0, 0)).removed());
         fill(many);
         owner.clear();
-        assertFalse(owner.group().add(PointLight.at(-1, 0, 0)).removed());
+        assertFalse(owner.newHandleGroup().add(PointLight.at(-1, 0, 0)).removed());
     }
 
     /** A few client ticks, each with a frame seen from that place on the x axis, so that fades finish; the last's. */
     private List<? extends DrawnLight> settleAt(double x) {
         List<? extends DrawnLight> drawn = List.of();
         for (int tick = 0; tick < 4; tick++) {
-            registry.tick();
+            registry.tick(true);
             drawn = frameFrom(x);
         }
         return drawn;
@@ -280,7 +281,7 @@ class OwnerCapTest {
     }
 
     /** Places as many lights in the group as the owner may keep, and gives their handles. */
-    private static List<LightHandle> fill(LightGroup group) {
+    private static List<LightHandle> fill(HandleLightGroup group) {
         List<LightHandle> handles = new ArrayList<>();
         row(LightRegistry.MOST_KEPT_PER_OWNER).forEach(light -> handles.add(group.add(light)));
         return handles;

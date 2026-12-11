@@ -8,7 +8,8 @@ import dev.luminel.api.LitQuads;
  * A mod's own glow as the play tests draw one: translucent squares on the pad, red unless told, as strong as the
  * script's light they stand for is not shown, as a mod cross-fades its fallback with Luminel's light. Drawn over the
  * light as the frame's quads, from {@code LuminelApi.drawAfterLights}, as a mod should; or as its overlay quads, as a
- * mod draws a preview or a marker, lying flat or standing upright.
+ * mod draws a preview or a marker, lying flat or standing upright; each square showing a texture whole, tinted by its
+ * color, if told one.
  */
 final class Glow {
     /** A square's side, in blocks. */
@@ -34,6 +35,8 @@ final class Glow {
     private int rgb;
     /** The color, rrggbb, of a square above each, added before it as a mod adds its nearest first; or null. */
     private Integer above;
+    /** The id of the texture the squares show, the squares above excepted, or null for none. */
+    private String texture;
 
     /** Which of a frame's quads the glow is drawn as. */
     enum Blend {
@@ -48,8 +51,16 @@ final class Glow {
         }
     }
 
-    /** How the glow is drawn: as which quads, how strongly while its light is not shown, and upright or flat. */
-    record Look(Blend blend, float strength, boolean upright) {
+    /**
+     * How the glow is drawn: as which quads, how strongly while its light is not shown, upright or flat, and the id of
+     * the texture it shows or null.
+     */
+    record Look(Blend blend, float strength, boolean upright, String texture) {
+    }
+
+    /** Where a square adds its corners: at u, v across the glow's texture, if it has one. */
+    private interface Corners {
+        void add(double x, double y, double z, float u, float v, int argb);
     }
 
     Glow(ScriptLights lights) {
@@ -69,6 +80,7 @@ final class Glow {
         blend = look.blend();
         strength = look.strength();
         upright = look.upright();
+        texture = look.texture();
         this.rgb = rgb;
         this.above = above;
         on = true;
@@ -84,9 +96,11 @@ final class Glow {
             return;
         }
         LitQuads quads = blend.of(frame);
+        Corners plain = (cornerX, cornerY, cornerZ, u, v, argb) -> quads.corner(cornerX, cornerY, cornerZ, argb);
+        Corners corners = texture == null ? plain : quads.textured(texture)::corner;
         int alpha = alpha() << 24;
         if (upright) {
-            standing(quads, alpha | rgb);
+            standing(corners, alpha | rgb);
             return;
         }
         int across = (int) Math.ceil(Math.sqrt(squares));
@@ -96,33 +110,33 @@ final class Glow {
             double squareWest = west + square % across * SIDE;
             double squareNorth = north + square / across * SIDE;
             if (above != null) {
-                square(quads, squareWest, y + ABOVE, squareNorth, alpha | above);
+                square(plain, squareWest, y + ABOVE, squareNorth, alpha | above);
             }
-            square(quads, squareWest, y, squareNorth, alpha | rgb);
+            square(corners, squareWest, y, squareNorth, alpha | rgb);
         }
     }
 
     /** The glow's alpha, as strong as its light is not shown this frame. */
     private int alpha() {
         LightHandle handle = light == null ? null : lights.handle(light);
-        float shown = handle == null ? 0F : handle.shown();
-        return Math.round(255 * strength * (1F - shown));
+        float visible = handle == null ? 0F : handle.visibility();
+        return Math.round(255 * strength * (1F - visible));
     }
 
-    /** One square standing upright, facing west and east, its middle at the glow's place. */
-    private void standing(LitQuads quads, int argb) {
+    /** One square standing upright, facing west and east, its middle at the glow's place, a texture's top on top. */
+    private void standing(Corners corners, int argb) {
         double half = SIDE / 2;
-        quads.corner(x, y - half, z - half, argb);
-        quads.corner(x, y - half, z + half, argb);
-        quads.corner(x, y + half, z + half, argb);
-        quads.corner(x, y + half, z - half, argb);
+        corners.add(x, y - half, z - half, 0F, 1F, argb);
+        corners.add(x, y - half, z + half, 1F, 1F, argb);
+        corners.add(x, y + half, z + half, 1F, 0F, argb);
+        corners.add(x, y + half, z - half, 0F, 0F, argb);
     }
 
     /** A flat square facing up, from its north-west corner. */
-    private static void square(LitQuads quads, double west, double up, double north, int argb) {
-        quads.corner(west, up, north, argb);
-        quads.corner(west, up, north + SIDE, argb);
-        quads.corner(west + SIDE, up, north + SIDE, argb);
-        quads.corner(west + SIDE, up, north, argb);
+    private static void square(Corners corners, double west, double up, double north, int argb) {
+        corners.add(west, up, north, 0F, 0F, argb);
+        corners.add(west, up, north + SIDE, 0F, 1F, argb);
+        corners.add(west + SIDE, up, north + SIDE, 1F, 1F, argb);
+        corners.add(west + SIDE, up, north, 1F, 0F, argb);
     }
 }

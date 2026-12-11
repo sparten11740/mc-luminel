@@ -8,6 +8,8 @@ import static org.junit.jupiter.api.Assertions.assertNotSame;
 import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import dev.luminel.api.HandleLightGroup;
+import dev.luminel.api.KeyedLightGroup;
 import dev.luminel.api.Light;
 import dev.luminel.api.LightGroup;
 import dev.luminel.api.LightHandle;
@@ -32,9 +34,10 @@ import org.junit.jupiter.api.Test;
  * place as well from other corners and the other way round; a light another group holds is never taken; a group
  * sharing keys sees the fade of a light waiting under a key it holds none for, at the fade the frame will draw; a light
  * the take-over at the frame drops waits no longer; a light let go while resting stands in for none; one passed on
- * takes its new group's priority, easing and pose, by place only under the same pose; a take counts against the
- * owner's most kept and a light waiting does not; groups sharing no keys never pass lights; and leaving the level
- * leaves none waiting.
+ * takes its new group's priority, easing and pose, by place only under the same pose; a key set not smooth keeps its
+ * light, drawn as set; a key given a new count keeps its light and eases the count; a take counts against the owner's
+ * most kept and a light waiting does not; groups sharing no keys never pass lights; and leaving the level leaves none
+ * waiting.
  */
 class KeyedLightsTest {
     /** The lights the tests' backend takes at once. */
@@ -43,7 +46,7 @@ class KeyedLightsTest {
     private static final Piece KEY = new Piece(4, 64, 0);
     /** A strip standing in for the blocks it lies in, over five blocks along x. */
     private static final Light STRIP = SegmentLight.between(4, 64.5, 0.5, 9, 64.5, 0.5).color(0xFF3030).reach(12)
-        .standingIn(true);
+        .standsIn(true);
 
     private final LightRegistry registry = TestEngine.freshRegistry();
     private final LightOwner owner = LuminelApi.owner("keyed-mod");
@@ -53,8 +56,8 @@ class KeyedLightsTest {
     }
 
     @Test
-    void aKeyGivenAgainKeepsItsLightWhateverTheMapsOrderAndIndexAnswersNothing() {
-        LightGroup group = owner.group();
+    void aKeyGivenAgainKeepsItsLightWhateverTheMapsOrder() {
+        KeyedLightGroup<Object> group = owner.newKeyedGroup();
         Map<Object, Light> forward = new LinkedHashMap<>();
         Map<Object, Light> backward = new LinkedHashMap<>();
         for (int piece = 0; piece < 4; piece++) {
@@ -73,14 +76,13 @@ class KeyedLightsTest {
             assertEquals(((Piece) placed.key).x(), placed.x1(), "where its key's light lies");
             assertEquals(1F, placed.fade(), "never faded");
         }
-        assertEquals(1F, group.shownFor(new Piece(2, 0, 0)));
-        assertEquals(0F, group.shown(0), "a group given its lights by key answers nothing by index");
+        assertEquals(1F, group.visibility(new Piece(2, 0, 0)));
     }
 
     @Test
     void aLightPassedInATickToAGroupSharingKeysIsTheSameLightAtItsFade() {
-        LightGroup from = owner.group().shareKeys(true);
-        LightGroup to = owner.group().shareKeys(true);
+        KeyedLightGroup<Object> from = owner.newKeyedGroup().shareKeys(true);
+        KeyedLightGroup<Object> to = owner.newKeyedGroup().shareKeys(true);
         from.set(Map.of(KEY, STRIP));
         settle();
         PlacedLight passed = lightsOf(from).get(KEY);
@@ -91,28 +93,28 @@ class KeyedLightsTest {
         assertSame(passed, lightsOf(to).get(KEY));
         assertEquals(List.of(passed), drawn, "one light, never two crossing");
         assertEquals(1F, passed.fade());
-        assertEquals(0F, from.shownFor(KEY), "a light another group holds is not reported");
+        assertEquals(0F, from.visibility(KEY), "a light another group holds is not reported");
         to.set(Map.of(KEY, STRIP));
         assertFalse(to.continued(KEY), "true only for the set that took it");
     }
 
     @Test
     void aStripPassedByPlaceFromOtherCornersTheOtherWayRoundIsTheSameLightEasedNowhere() {
-        LightGroup from = owner.group().shareKeys(true);
-        LightGroup to = owner.group().shareKeys(true);
+        KeyedLightGroup<Object> from = owner.newKeyedGroup().shareKeys(true);
+        KeyedLightGroup<Object> to = owner.newKeyedGroup().shareKeys(true);
         SegmentLight running = SegmentLight.between(4, 64.5, 0.5, 9, 64.5, 0.5).colors(0xFF3030, 0x3030FF).reach(12)
-            .standingIn(true);
-        from.setByPlace(List.of(running));
+            .standsIn(true);
+        from.set(LightKey.byPlace(List.of(running)));
         settle();
         PlacedLight passed = registry.recordOf(from).lights.get(0);
         int version = registry.standInVersion();
-        from.setByPlace(List.of());
+        from.set(LightKey.byPlace(List.of()));
         SegmentLight otherWay = SegmentLight.between((7 + 2.1) - 0.1, 64.5, 0.5, (3 + 1.1) - 0.1, 64.5, 0.5)
-            .colors(0x3030FF, 0xFF3030).reach(12).standingIn(true);
-        to.setByPlace(List.of(otherWay));
+            .colors(0x3030FF, 0xFF3030).reach(12).standsIn(true);
+        to.set(LightKey.byPlace(List.of(otherWay)));
         assertTrue(to.continued(LightKey.at(otherWay)));
         assertSame(passed, registry.recordOf(to).lights.get(0));
-        registry.tick();
+        registry.tick(true);
         TestEngine.frame(registry, ROOMY, 0.5F);
         assertEquals(4, passed.x1(), 1e-9, "its first end where it lay");
         assertEquals(0xFF3030, passed.color(), "red where red was, nothing eased");
@@ -122,15 +124,15 @@ class KeyedLightsTest {
 
     @Test
     void aGroupByPlaceWhoseEveryLightMovesEachSetForASecondIsLoggedOnce() {
-        LightGroup moving = owner.group();
-        LightGroup ownKeys = owner.group();
-        LightGroup partly = owner.group();
+        KeyedLightGroup<Object> moving = owner.newKeyedGroup();
+        KeyedLightGroup<Object> ownKeys = owner.newKeyedGroup();
+        KeyedLightGroup<Object> partly = owner.newKeyedGroup();
         for (int set = 0; set <= LightRegistry.MOVING_SETS; set++) {
             assertFalse(set > 0 && registry.recordOf(moving).movingLogged, "set " + set);
-            moving.setByPlace(List.of(PointLight.at(set, 0, 0)));
+            moving.set(LightKey.byPlace(List.of(PointLight.at(set, 0, 0))));
             ownKeys.set(Map.of(new Piece(set, 0, 0), PointLight.at(set, 0, 0)));
-            partly.setByPlace(List.of(PointLight.at(0, 5, 0), PointLight.at(set, 5, 0)));
-            registry.tick();
+            partly.set(LightKey.byPlace(List.of(PointLight.at(0, 5, 0), PointLight.at(set, 5, 0))));
+            registry.tick(true);
         }
         assertTrue(registry.recordOf(moving).movingLogged, "a second of sets keeping none of its places");
         assertFalse(registry.recordOf(ownKeys).movingLogged, "keyed by the mod, who may move them");
@@ -139,8 +141,8 @@ class KeyedLightsTest {
 
     @Test
     void aStripStandingInPassedOnStandsInForTheSameBlocksWithoutAChange() {
-        LightGroup from = owner.group().shareKeys(true);
-        LightGroup to = owner.group().shareKeys(true);
+        KeyedLightGroup<Object> from = owner.newKeyedGroup().shareKeys(true);
+        KeyedLightGroup<Object> to = owner.newKeyedGroup().shareKeys(true);
         from.set(Map.of(KEY, STRIP));
         settle();
         long[] blocks = lightsOf(from).get(KEY).standInBlocks();
@@ -150,9 +152,9 @@ class KeyedLightsTest {
         settle();
         assertEquals(version, registry.standInVersion(), "the blocks stood in for never changed");
         assertArrayEquals(blocks, lightsOf(to).get(KEY).standInBlocks());
-        LightGroup unseen = owner.group().shareKeys(true);
+        KeyedLightGroup<Object> unseen = owner.newKeyedGroup().shareKeys(true);
         Piece placedJustNow = new Piece(4, 64, 8);
-        Light elsewhere = SegmentLight.between(4, 64.5, 8.5, 9, 64.5, 8.5).reach(12).standingIn(true);
+        Light elsewhere = SegmentLight.between(4, 64.5, 8.5, 9, 64.5, 8.5).reach(12).standsIn(true);
         unseen.set(Map.of(placedJustNow, elsewhere));
         version = registry.standInVersion();
         unseen.set(Map.of());
@@ -163,9 +165,9 @@ class KeyedLightsTest {
 
     @Test
     void passedByIndexToAGroupListingAnotherLightAfterItTheLightsMoveAndTheBlocksChange() {
-        LightGroup from = owner.group();
-        LightGroup to = owner.group();
-        Light other = SegmentLight.between(4, 64.5, 4.5, 9, 64.5, 4.5).color(0x3030FF).reach(12).standingIn(true);
+        LightGroup from = owner.newGroup();
+        LightGroup to = owner.newGroup();
+        Light other = SegmentLight.between(4, 64.5, 4.5, 9, 64.5, 4.5).color(0x3030FF).reach(12).standsIn(true);
         from.set(List.of(STRIP));
         to.set(List.of(other));
         settle();
@@ -178,8 +180,8 @@ class KeyedLightsTest {
 
     @Test
     void twoGroupsHoldingAKeyKeepTheirOwnLightsTickAfterTick() {
-        LightGroup first = owner.group().shareKeys(true);
-        LightGroup second = owner.group().shareKeys(true);
+        KeyedLightGroup<Object> first = owner.newKeyedGroup().shareKeys(true);
+        KeyedLightGroup<Object> second = owner.newKeyedGroup().shareKeys(true);
         first.set(Map.of(KEY, STRIP));
         second.set(Map.of(KEY, STRIP));
         PlacedLight firsts = lightsOf(first).get(KEY);
@@ -197,14 +199,14 @@ class KeyedLightsTest {
 
     @Test
     void aLightTakenAwayWaitsThroughCatchUpTicksUntilTheNextFrame() {
-        LightGroup from = owner.group().shareKeys(true);
-        LightGroup to = owner.group().shareKeys(true);
+        KeyedLightGroup<Object> from = owner.newKeyedGroup().shareKeys(true);
+        KeyedLightGroup<Object> to = owner.newKeyedGroup().shareKeys(true);
         from.set(Map.of(KEY, STRIP));
         settle();
         PlacedLight passed = lightsOf(from).get(KEY);
         from.set(Map.of());
         for (int tick = 0; tick < 5; tick++) {
-            registry.tick();
+            registry.tick(true);
         }
         to.set(Map.of(KEY, STRIP));
         assertTrue(to.continued(KEY));
@@ -215,37 +217,37 @@ class KeyedLightsTest {
 
     @Test
     void aGroupSharingKeysSeesTheFadeOfALightWaitingUnderAKeyItHoldsNoneFor() {
-        LightGroup from = owner.group().shareKeys(true);
-        LightGroup to = owner.group().shareKeys(true);
-        LightGroup apart = owner.group();
-        LightGroup unlike = owner.group().shareKeys(true).shadows(false);
+        KeyedLightGroup<Object> from = owner.newKeyedGroup().shareKeys(true);
+        KeyedLightGroup<Object> to = owner.newKeyedGroup().shareKeys(true);
+        KeyedLightGroup<Object> apart = owner.newKeyedGroup();
+        KeyedLightGroup<Object> unlike = owner.newKeyedGroup().shareKeys(true).shadows(false);
         from.set(Map.of(KEY, STRIP));
         to.set(Map.of(new Piece(0, 0, 0), PointLight.at(0, 0, 0)));
         apart.set(Map.of(new Piece(0, 0, 0), PointLight.at(0, 0, 0)));
         settle();
-        assertEquals(0F, to.shownFor(KEY), "a light another group holds is not reported");
+        assertEquals(0F, to.visibility(KEY), "a light another group holds is not reported");
         PlacedLight released = lightsOf(from).get(KEY);
         from.set(Map.of());
-        assertEquals(1F, to.shownFor(KEY), "the light let go, at its fade");
-        assertEquals(1F, owner.group().shareKeys(true).shownFor(KEY), "and to a group yet to be lit");
-        registry.tick();
+        assertEquals(1F, to.visibility(KEY), "the light let go, at its fade");
+        assertEquals(1F, owner.newKeyedGroup().shareKeys(true).visibility(KEY), "and to a group yet to be lit");
+        registry.tick(true);
         TestEngine.timerAt(0.5F);
-        float foreseen = to.shownFor(KEY);
+        float foreseen = to.visibility(KEY);
         TestEngine.frame(registry, ROOMY, 0.5F);
         assertEquals(released.fade(), foreseen, "the fade the frame then draws it at, fading out");
-        float fading = to.shownFor(KEY);
+        float fading = to.visibility(KEY);
         assertTrue(fading > 0F && fading < 1F, "fading out: " + fading);
-        assertEquals(0F, apart.shownFor(KEY), "a group sharing no keys could not continue it");
-        assertEquals(0F, unlike.shownFor(KEY), "nor one unlike in shadows");
+        assertEquals(0F, apart.visibility(KEY), "a group sharing no keys could not continue it");
+        assertEquals(0F, unlike.visibility(KEY), "nor one unlike in shadows");
         settle();
-        assertEquals(0F, to.shownFor(KEY), "faded out, it waits no longer");
+        assertEquals(0F, to.visibility(KEY), "faded out, it waits no longer");
     }
 
     @Test
     void aLightTheTakeOverAtTheFrameDropsWaitsNoLonger() {
-        LightGroup from = owner.group().shareKeys(true);
-        LightGroup apart = owner.group();
-        LightGroup to = owner.group().shareKeys(true);
+        KeyedLightGroup<Object> from = owner.newKeyedGroup().shareKeys(true);
+        LightGroup apart = owner.newGroup();
+        KeyedLightGroup<Object> to = owner.newKeyedGroup().shareKeys(true);
         from.set(Map.of(KEY, STRIP));
         settle();
         PlacedLight dropped = lightsOf(from).get(KEY);
@@ -261,13 +263,13 @@ class KeyedLightsTest {
 
     @Test
     void aTakeCountsAgainstTheOwnersMostKeptAndALightWaitingDoesNot() {
-        LightGroup many = owner.group();
+        HandleLightGroup many = owner.newHandleGroup();
         List<LightHandle> handles = new ArrayList<>();
         for (int light = 0; light < LightRegistry.MOST_KEPT_PER_OWNER - 1; light++) {
             handles.add(many.add(PointLight.at(light, 0, 0)));
         }
-        LightGroup from = owner.group().shareKeys(true);
-        LightGroup to = owner.group().shareKeys(true);
+        KeyedLightGroup<Object> from = owner.newKeyedGroup().shareKeys(true);
+        KeyedLightGroup<Object> to = owner.newKeyedGroup().shareKeys(true);
         from.set(Map.of(KEY, STRIP));
         assertEquals(LightRegistry.MOST_KEPT_PER_OWNER, registry.count());
         from.set(Map.of());
@@ -283,7 +285,7 @@ class KeyedLightsTest {
 
     @Test
     void aLightLetGoWhileItsBlocksRestStandsInForNoneAsItFades() {
-        LightGroup from = owner.group().shareKeys(true);
+        KeyedLightGroup<Object> from = owner.newKeyedGroup().shareKeys(true);
         from.set(Map.of(KEY, STRIP));
         settle();
         from.set(Map.of(KEY, shifted(1)));
@@ -301,10 +303,10 @@ class KeyedLightsTest {
 
     @Test
     void aLightPassedOnTakesItsNewGroupsPriorityAndEasing() {
-        LightGroup low = owner.group().shareKeys(true).priority(LightPriority.LOW);
-        LightGroup high = owner.group().shareKeys(true).priority(LightPriority.HIGH);
-        LightGroup unsmooth = owner.group().shareKeys(true).smooth(false);
-        owner.group().set(List.of(PointLight.at(1, 0, 0).reach(16)));
+        KeyedLightGroup<Object> low = owner.newKeyedGroup().shareKeys(true).priority(LightPriority.LOW);
+        KeyedLightGroup<Object> high = owner.newKeyedGroup().shareKeys(true).priority(LightPriority.HIGH);
+        KeyedLightGroup<Object> unsmooth = owner.newKeyedGroup().shareKeys(true).smooth(false);
+        owner.newGroup().set(List.of(PointLight.at(1, 0, 0).reach(16)));
         Light red = PointLight.at(4, 0, 0).color(0xFF0000);
         low.set(Map.of(KEY, red));
         settle(1);
@@ -313,7 +315,7 @@ class KeyedLightsTest {
         low.set(Map.of());
         high.set(Map.of(KEY, red.color(0x0000FF)));
         assertSame(passed, lightsOf(high).get(KEY));
-        registry.tick();
+        registry.tick(true);
         TestEngine.frame(registry, 1, 0.5F);
         assertEquals(0x800080, passed.color(), "eased half way to its new color, its new group smooth");
         settle(1);
@@ -326,9 +328,47 @@ class KeyedLightsTest {
     }
 
     @Test
+    void aKeyTurnedNotSmoothKeepsItsLightAndIsDrawnAsSet() {
+        KeyedLightGroup<Object> sign = owner.newKeyedGroup();
+        Light failing = PointLight.at(4, 0, 0).color(0xFF0000);
+        Light steady = PointLight.at(5, 0, 0).color(0xFF0000);
+        sign.set(Map.of(KEY, failing, new Piece(5, 0, 0), steady));
+        settle();
+        PlacedLight placed = lightsOf(sign).get(KEY);
+        sign.set(Map.of(KEY, failing.color(0x0000FF).smooth(false), new Piece(5, 0, 0), steady));
+        TestEngine.frame(registry, ROOMY, 0.5F);
+        assertSame(placed, lightsOf(sign).get(KEY), "the same light");
+        assertEquals(1F, placed.fade(), "never faded");
+        assertEquals(0x0000FF, placed.color(), "drawn as set from the next frame");
+        sign.set(Map.of(KEY, failing.color(0x00FF00), new Piece(5, 0, 0), steady));
+        TestEngine.frame(registry, ROOMY, 0.5F);
+        assertEquals(0x0000FF, placed.color(), "smooth again, it waits for the tick's keyframe");
+        registry.tick(true);
+        TestEngine.frame(registry, ROOMY, 0.5F);
+        assertEquals(0x008080, placed.color(), "then eases half way to its new color");
+        assertSame(placed, lightsOf(sign).get(KEY));
+    }
+
+    @Test
+    void aKeyGivenAgainCountingAsMoreKeepsItsLightAndEasesTheCount() {
+        KeyedLightGroup<Object> sign = owner.newKeyedGroup();
+        Light tube = PointLight.at(4, 0, 0).color(0xFF0000);
+        sign.set(Map.of(KEY, tube));
+        settle();
+        PlacedLight placed = lightsOf(sign).get(KEY);
+        sign.set(Map.of(KEY, tube.countsAs(8F)));
+        assertSame(placed, lightsOf(sign).get(KEY), "the count no part of its key");
+        registry.tick(true);
+        TestEngine.frame(registry, ROOMY, 0.5F);
+        assertEquals(1F, placed.fade(), "never faded");
+        assertEquals(4.5F, placed.countsAs(), 1e-5F, "eased half way to its new count");
+        assertEquals(4.5F, placed.intensity(), 1e-5F, "and its intensity with it");
+    }
+
+    @Test
     void aLightPassedBetweenGroupsFollowingPosesIsPlacedByTheNewPose() {
-        LightGroup first = owner.group().shareKeys(true).follow(KeyedLightsTest::twoEast);
-        LightGroup second = owner.group().shareKeys(true).follow(KeyedLightsTest::fourEast);
+        KeyedLightGroup<Object> first = owner.newKeyedGroup().shareKeys(true).follow(KeyedLightsTest::twoEast);
+        KeyedLightGroup<Object> second = owner.newKeyedGroup().shareKeys(true).follow(KeyedLightsTest::fourEast);
         Light lamp = PointLight.at(1, 0, 0);
         first.set(Map.of(KEY, lamp));
         settle();
@@ -344,28 +384,28 @@ class KeyedLightsTest {
     @Test
     void aLightKeptByPlacePassesBetweenGroupsFollowingPosesOnlyUnderTheSamePose() {
         PoseSource twoEast = KeyedLightsTest::twoEast;
-        LightGroup first = owner.group().shareKeys(true).follow(twoEast);
-        LightGroup same = owner.group().shareKeys(true).follow(twoEast);
-        LightGroup other = owner.group().shareKeys(true).follow(KeyedLightsTest::fourEast);
+        KeyedLightGroup<Object> first = owner.newKeyedGroup().shareKeys(true).follow(twoEast);
+        KeyedLightGroup<Object> same = owner.newKeyedGroup().shareKeys(true).follow(twoEast);
+        KeyedLightGroup<Object> other = owner.newKeyedGroup().shareKeys(true).follow(KeyedLightsTest::fourEast);
         Light lamp = PointLight.at(1, 0, 0);
-        first.setByPlace(List.of(lamp));
+        first.set(LightKey.byPlace(List.of(lamp)));
         settle();
         PlacedLight passed = registry.recordOf(first).lights.get(0);
-        first.setByPlace(List.of());
-        assertEquals(0F, other.shownFor(LightKey.at(lamp)), "not another pose's to continue");
-        other.setByPlace(List.of(lamp));
+        first.set(LightKey.byPlace(List.of()));
+        assertEquals(0F, other.visibility(LightKey.at(lamp)), "not another pose's to continue");
+        other.set(LightKey.byPlace(List.of(lamp)));
         assertFalse(other.continued(LightKey.at(lamp)), "another thing's place: its own light, never one jumping");
         assertNotSame(passed, registry.recordOf(other).lights.get(0));
-        same.setByPlace(List.of(lamp));
+        same.set(LightKey.byPlace(List.of(lamp)));
         assertTrue(same.continued(LightKey.at(lamp)), "the same pose object");
         assertSame(passed, registry.recordOf(same).lights.get(0));
     }
 
     @Test
     void groupsSharingNoKeysNeverPassLightsButEachContinuesItsOwn() {
-        LightGroup from = owner.group();
-        LightGroup to = owner.group();
-        LightGroup sharing = owner.group().shareKeys(true);
+        KeyedLightGroup<Object> from = owner.newKeyedGroup();
+        KeyedLightGroup<Object> to = owner.newKeyedGroup();
+        KeyedLightGroup<Object> sharing = owner.newKeyedGroup().shareKeys(true);
         from.set(Map.of(KEY, STRIP));
         settle();
         PlacedLight own = lightsOf(from).get(KEY);
@@ -382,9 +422,9 @@ class KeyedLightsTest {
 
     @Test
     void aKeyLetGoTwiceBeforeItIsTakenGivesTheLaterLight() {
-        LightGroup first = owner.group().shareKeys(true);
-        LightGroup second = owner.group().shareKeys(true);
-        LightGroup to = owner.group().shareKeys(true);
+        KeyedLightGroup<Object> first = owner.newKeyedGroup().shareKeys(true);
+        KeyedLightGroup<Object> second = owner.newKeyedGroup().shareKeys(true);
+        KeyedLightGroup<Object> to = owner.newKeyedGroup().shareKeys(true);
         first.set(Map.of(KEY, STRIP));
         second.set(Map.of(KEY, STRIP));
         PlacedLight later = lightsOf(second).get(KEY);
@@ -396,39 +436,25 @@ class KeyedLightsTest {
 
     @Test
     void lightsPassOnlyBetweenGroupsAlikeInShadowsAndPose() {
-        LightGroup from = owner.group().shareKeys(true);
-        LightGroup shadowless = owner.group().shareKeys(true).shadows(false);
-        LightGroup posed = owner.group().shareKeys(true).follow((partialTick, localToWorld) -> true);
+        KeyedLightGroup<Object> from = owner.newKeyedGroup().shareKeys(true);
+        KeyedLightGroup<Object> shadowless = owner.newKeyedGroup().shareKeys(true).shadows(false);
+        KeyedLightGroup<Object> posed = owner.newKeyedGroup().shareKeys(true)
+            .follow((partialTick, localToWorld) -> true);
         from.set(Map.of(KEY, STRIP));
         settle();
         from.set(Map.of());
         shadowless.set(Map.of(KEY, STRIP));
         posed.set(Map.of(KEY, STRIP));
         assertFalse(shadowless.continued(KEY) || posed.continued(KEY));
-        LightGroup alike = owner.group().shareKeys(true);
+        KeyedLightGroup<Object> alike = owner.newKeyedGroup().shareKeys(true);
         alike.set(Map.of(KEY, STRIP));
         assertTrue(alike.continued(KEY), "still waiting for a group alike");
     }
 
     @Test
-    void aGroupGivenLightsByKeyAndAnotherWayHasTheOthersTakenAwayFirst() {
-        LightGroup group = owner.group().shareKeys(true);
-        group.set(List.of(PointLight.at(1, 0, 0), PointLight.at(2, 0, 0)));
-        group.set(Map.of(KEY, STRIP));
-        assertEquals(1, registry.count(), "the lights given by index taken away");
-        LightHandle added = group.add(PointLight.at(3, 0, 0));
-        assertEquals(List.of(PointLight.at(3, 0, 0)), registry.recordOf(group).lights.stream()
-            .map(PlacedLight::light).toList(), "the light given by key taken away");
-        assertTrue(lightsOf(group).isEmpty());
-        group.set(Map.of(KEY, STRIP));
-        assertTrue(added.removed());
-        assertTrue(group.continued(KEY), "the light given by key waited for its key");
-    }
-
-    @Test
     void aLeaseRunningOutLetsItsLightsWaitForAnotherGroup() {
-        LightGroup leased = owner.group().shareKeys(true).lease(6);
-        LightGroup to = owner.group().shareKeys(true);
+        KeyedLightGroup<Object> leased = owner.newKeyedGroup().shareKeys(true).lease(6);
+        KeyedLightGroup<Object> to = owner.newKeyedGroup().shareKeys(true);
         leased.set(Map.of(KEY, STRIP));
         settle();
         PlacedLight passed = lightsOf(leased).get(KEY);
@@ -441,8 +467,8 @@ class KeyedLightsTest {
 
     @Test
     void leavingTheLevelLeavesNoLightWaiting() {
-        LightGroup from = owner.group().shareKeys(true);
-        LightGroup to = owner.group().shareKeys(true);
+        KeyedLightGroup<Object> from = owner.newKeyedGroup().shareKeys(true);
+        KeyedLightGroup<Object> to = owner.newKeyedGroup().shareKeys(true);
         from.set(Map.of(KEY, STRIP));
         settle();
         PlacedLight left = lightsOf(from).get(KEY);
@@ -455,7 +481,7 @@ class KeyedLightsTest {
     }
 
     /** The group's lights by key, as the registry keeps them. */
-    private Map<Object, PlacedLight> lightsOf(LightGroup group) {
+    private Map<Object, PlacedLight> lightsOf(KeyedLightGroup<Object> group) {
         return registry.recordOf(group).byKey;
     }
 
@@ -474,7 +500,7 @@ class KeyedLightsTest {
     /** The strip moved that many blocks east, onto other blocks. */
     private static Light shifted(int east) {
         return SegmentLight.between(4 + east, 64.5, 0.5, 9 + east, 64.5, 0.5).color(0xFF3030).reach(12)
-            .standingIn(true);
+            .standsIn(true);
     }
 
     /** A pose two blocks east of the world's origin. */

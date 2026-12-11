@@ -5,6 +5,8 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import dev.luminel.api.HandleLightGroup;
+import dev.luminel.api.Light;
 import dev.luminel.api.LightGroup;
 import dev.luminel.api.LightHandle;
 import dev.luminel.api.LuminelApi;
@@ -22,10 +24,10 @@ import org.junit.jupiter.api.Test;
  * for a light told to, not a flash, one following a pose or one in a ship's plot; the count of changes still while the
  * same blocks are stood in for; a light taken away keeping its blocks until its fade ends; and a light whose blocks
  * change twice in a second standing in for none until it has rested, yet placed standing in all the while and as it
- * fades.
+ * fades; and a light standing in drawn at its share of its blocks' light.
  */
 class StandInsTest {
-    private static final PointLight LAMP = PointLight.at(1.5, 2.5, 3.5).standingIn(true);
+    private static final PointLight LAMP = PointLight.at(1.5, 2.5, 3.5).standsIn(true);
 
     private final LightRegistry registry = TestEngine.freshRegistry(new Ships() {
         @Override
@@ -38,7 +40,7 @@ class StandInsTest {
             return null;
         }
     });
-    private final LightGroup group = LuminelApi.owner("standins").group();
+    private final HandleLightGroup group = LuminelApi.owner("standins").newHandleGroup();
 
     private Set<Long> blocks() {
         return Set.copyOf(registry.standInBlocks());
@@ -89,9 +91,33 @@ class StandInsTest {
         LightHandle lamp = group.add(LAMP);
         assertEquals(Set.of(BlockCells.of(1, 2, 3)), blocks());
         assertArrayEquals(new long[] {BlockCells.of(1, 2, 3)}, registry.standInBlocks(lamp));
-        lamp.set(LAMP.standingIn(false));
+        lamp.set(LAMP.standsIn(false));
         assertTrue(blocks().isEmpty());
         assertEquals(List.of(), registry.standInLights());
+    }
+
+    @Test
+    void aLightStandingInIsDrawnAtItsShareOfItsBlocksLightAndOneNotStandingInWhole() {
+        group.add(LAMP.intensity(0.8F).standInShare(0.25F));
+        group.add(PointLight.at(5.5, 2.5, 3.5).standInShare(0.25F));
+        List<? extends DrawnLight> drawn = TestEngine.frame(registry, 8, 0F);
+        DrawnLight lamp = drawn.stream().filter(light -> light.x1() < 2).findFirst().orElseThrow();
+        DrawnLight other = drawn.stream().filter(light -> light.x1() > 2).findFirst().orElseThrow();
+        float part = 64F / DrawnLight.PART_STEPS;
+        assertEquals(part, lamp.blockPart(), "a quarter, to a byte's step");
+        assertEquals(0.8F * part, lamp.intensity(), 1e-6F, "its intensity times its share, as every backend draws it");
+        assertEquals(1F, other.blockPart(), "a share counts only for a light told to stand in");
+        assertEquals(1F, other.intensity());
+    }
+
+    @Test
+    void aShareTooSmallForAByteStepIsDrawnAtOneStepAndAShareOf0AtNone() {
+        LightHandle tiny = group.add(LAMP.standInShare(0.001F));
+        assertEquals(1F / DrawnLight.PART_STEPS, TestEngine.frame(registry, 8, 0F).get(0).blockPart(),
+            "never rounded down to no light at all");
+        tiny.set(LAMP.standInShare(0F));
+        registry.tick(true);
+        assertEquals(0F, TestEngine.frame(registry, 8, 1F).get(0).blockPart(), "unless asked for none");
     }
 
     @Test
@@ -110,17 +136,19 @@ class StandInsTest {
 
     @Test
     void theCountOfChangesIsStillWhileTheBlocksAreTheSame() {
-        group.set(List.of(LAMP, LAMP.movedTo(5.5, 2.5, 3.5)));
+        LightGroup lamps = LuminelApi.owner("standins").newGroup();
+        lamps.set(List.of(LAMP, LAMP.movedTo(5.5, 2.5, 3.5)));
         int version = registry.standInVersion();
-        group.set(List.of(LAMP.color(0xFF0000).intensity(0.3F).reach(3), LAMP.movedTo(5.25, 2.75, 3.5)));
-        registry.tick();
+        List<Light> changed = List.of(LAMP.color(0xFF0000).intensity(0.3F).reach(3), LAMP.movedTo(5.25, 2.75, 3.5));
+        lamps.set(changed);
+        registry.tick(true);
         TestEngine.frame(registry, 1, 0.5F);
-        group.add(LAMP);
+        lamps.set(List.of(changed.get(0), changed.get(1), LAMP));
         assertEquals(version, registry.standInVersion(), "another color, a move within the block, a frame that draws"
             + " one of them, and another light in a block stood in for already");
-        group.set(List.of(LAMP, LAMP.movedTo(5.5, 2.5, 3.5)));
+        lamps.set(List.of(LAMP, LAMP.movedTo(5.5, 2.5, 3.5)));
         assertEquals(version, registry.standInVersion(), "a light taken away, another still in its block");
-        group.set(List.of(LAMP));
+        lamps.set(List.of(LAMP));
         assertEquals(version, registry.standInVersion(), "a light taken away while drawn, its block kept as it fades");
         for (int tick = 0; tick < Selection.FADE_TICKS; tick++) {
             TestEngine.tickAndFrame(registry, 1);
@@ -132,7 +160,7 @@ class StandInsTest {
     @Test
     void lightsTakenAwayLetTheirBlocksGo() {
         LightHandle lamp = group.add(LAMP);
-        group.add(SegmentLight.between(0.5, 0.5, 0.5, 2.5, 0.5, 0.5).standingIn(true));
+        group.add(SegmentLight.between(0.5, 0.5, 0.5, 2.5, 0.5, 0.5).standsIn(true));
         assertEquals(4, blocks().size());
         lamp.remove();
         assertEquals(3, blocks().size());
@@ -176,17 +204,17 @@ class StandInsTest {
         LightHandle lamp = group.add(LAMP);
         lamp.set(LAMP.movedTo(5.5, 2.5, 3.5));
         assertEquals(Set.of(BlockCells.of(5, 2, 3)), blocks(), "moved once, it stands in where it is");
-        registry.tick();
+        registry.tick(true);
         lamp.set(LAMP.movedTo(6.5, 2.5, 3.5));
         assertTrue(blocks().isEmpty(), "moved again within the second");
         for (int tick = 1; tick < StandInPlaces.SETTLE_TICKS; tick++) {
-            registry.tick();
+            registry.tick(true);
             assertTrue(blocks().isEmpty(), "still resting at tick " + tick);
         }
-        registry.tick();
+        registry.tick(true);
         assertEquals(Set.of(BlockCells.of(6, 2, 3)), blocks(), "rested a second");
         for (int tick = 0; tick < StandInPlaces.SETTLE_TICKS; tick++) {
-            registry.tick();
+            registry.tick(true);
         }
         lamp.set(LAMP.movedTo(7.5, 2.5, 3.5));
         assertEquals(Set.of(BlockCells.of(7, 2, 3)), blocks(), "moved once more after its rest");
@@ -197,7 +225,7 @@ class StandInsTest {
         group.add(PointLight.at(9.5, 2.5, 3.5));
         LightHandle lamp = group.add(LAMP);
         lamp.set(LAMP.movedTo(5.5, 2.5, 3.5));
-        registry.tick();
+        registry.tick(true);
         lamp.set(LAMP.movedTo(6.5, 2.5, 3.5));
         TestEngine.tickAndFrame(registry, 8);
         TestEngine.tickAndFrame(registry, 8);

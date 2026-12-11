@@ -4,6 +4,8 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import dev.luminel.api.HandleLightGroup;
+import dev.luminel.api.KeyedLightGroup;
 import dev.luminel.api.LightGroup;
 import dev.luminel.api.LightHandle;
 import dev.luminel.api.LuminelApi;
@@ -25,7 +27,7 @@ class LevelChangeTest {
     void theFirstFrameInTheNextLevelLeavesTheLastAndWhatItPlacesOutlastsTheTick() {
         LightRegistry registry = TestEngine.freshRegistry();
         LevelSeen<String> seen = new LevelSeen<>();
-        LightGroup mod = LuminelApi.owner("mymod").group();
+        HandleLightGroup mod = LuminelApi.owner("mymod").newHandleGroup();
         MovingLights<String> moving = new MovingLights<>((thing, offset) -> (partialTick, pose) -> {
             pose.translation(offset[0], 64 + offset[1], offset[2]);
             return true;
@@ -53,9 +55,9 @@ class LevelChangeTest {
     void whatTheNextLevelGivesBeforeLuminelSeesTheLastLeftOutlastsTheLeaving() {
         LightRegistry registry = TestEngine.freshRegistry();
         TestEngine.enterLevel("overworld");
-        LightGroup lamps = LuminelApi.owner("mymod").group();
-        LightGroup torches = LuminelApi.owner("other").group();
-        LightGroup left = LuminelApi.owner("third").group();
+        HandleLightGroup lamps = LuminelApi.owner("mymod").newHandleGroup();
+        LightGroup torches = LuminelApi.owner("other").newGroup();
+        HandleLightGroup left = LuminelApi.owner("third").newHandleGroup();
         LightHandle lampLeft = lamps.add(LAMP);
         torches.set(List.of(LAMP));
         left.add(LAMP);
@@ -69,7 +71,8 @@ class LevelChangeTest {
         assertTrue(lampLeft.removed(), "given in the level left");
         assertFalse(lampLoaded.removed(), "given in the next level, before Luminel's tick saw the last left");
         assertEquals(3, registry.count(), "the lamp, the torch set again and the flash, given in the next level");
-        assertFalse(registry.hasLights(left), "a group given only in the level left");
+        Group record = registry.recordOf(left);
+        assertTrue(record == null || record.lights.isEmpty(), "a group given only in the level left");
 
         TestEngine.enterLevel(null);
         registry.leaveLevel();
@@ -80,7 +83,7 @@ class LevelChangeTest {
     void aKeyedLightGivenInTheLevelLeftLeavesNoKeyBehindInAGroupGivenMoreInTheNext() {
         LightRegistry registry = TestEngine.freshRegistry();
         TestEngine.enterLevel("overworld");
-        LightGroup keyed = LuminelApi.owner("mymod").group();
+        KeyedLightGroup<Object> keyed = LuminelApi.owner("mymod").newKeyedGroup();
         keyed.set(Map.of("lamp", LAMP));
         TestEngine.enterLevel("nether");
         keyed.flash(LAMP, 10);

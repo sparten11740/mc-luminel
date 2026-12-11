@@ -5,6 +5,11 @@ import dev.luminel.LuminelClient;
 import net.minecraft.client.renderer.culling.Frustum;
 import net.minecraft.world.phys.Vec3;
 import org.joml.Matrix4f;
+//? if <26.3 {
+import dev.luminel.render.PipelineWarmUp;
+import net.fabricmc.fabric.api.resource.v1.ResourceLoader;
+import net.minecraft.server.packs.PackType;
+//?}
 //? if <26.1 {
 import net.fabricmc.fabric.api.client.rendering.v1.world.WorldExtractionContext;
 import net.fabricmc.fabric.api.client.rendering.v1.world.WorldRenderEvents;
@@ -44,6 +49,12 @@ public final class FabricRendering {
     /** Wires the client's drawing to the game's render events, where this version draws. */
     public static void wire(LuminelClient client) {
         FabricRendering rendering = new FabricRendering(client);
+        //? if <26.1 {
+        ResourceLoader.get(PackType.CLIENT_RESOURCES).registerReloader(PipelineWarmUp.ID, new PipelineWarmUp());
+        //?}
+        //? if >=26.1 && <26.3 {
+        /*ResourceLoader.get(PackType.CLIENT_RESOURCES).registerReloadListener(PipelineWarmUp.ID, new PipelineWarmUp());
+        *///?}
         //? if <26.1 {
         WorldRenderEvents.END_EXTRACTION.register(rendering::keepView);
         WorldRenderEvents.BEFORE_TRANSLUCENT.register(context -> rendering.atOpaque());

@@ -37,11 +37,9 @@ struct LitPoint {
     vec3 direct;
 };
 
-// Adds what one light gives a point to its sums.
-void addToPoint(vec3 lit, inout LitPoint point) {
-    vec3 squared = lit * lit;
-    point.sum += lit;
-    point.fourths += squared * squared;
+// Adds what one light counting as `count` lights (luminelCountsAs) gives a point to its sums.
+void addToPoint(vec3 lit, float count, inout LitPoint point) {
+    luminelAddCounted(lit, vec3(0.0), 0.0, count, point.sum, point.fourths);
 }
 
 // The game's light at a point as the stand-in math take it, with and without the blocks lights stand in for.
@@ -68,18 +66,23 @@ void readStandIn(inout LitPoint point, vec3 view) {
 void addLightToPoint(int light, vec3 view, LuminelVolumePlace at, int mayBeShadowed, float share,
     inout LitPoint point, inout LuminelStandInReach reach) {
     vec4 color = colorAt(light, view);
+    float count = luminelCountsAs(light, luminelCounted());
     if (!luminelStandsIn(color)) {
-        addToPoint(shadeAroundPastBlocks(light, view, at, mayBeShadowed, vec4(color.rgb * share, color.w)), point);
+        addToPoint(shadeAroundPastBlocks(light, view, at, mayBeShadowed, vec4(color.rgb * share, color.w)), count,
+            point);
     } else {
         readStandIn(point, view);
         vec3 delivered = shadeAroundPastBlocks(light, view, at, mayBeShadowed, vec4(vec3(share), color.w));
-        point.direct += luminelStandInUndimmed(color) * delivered * luminelStandInShare(color);
-        addToPoint(luminelStandInColor(color, point.gameHue) * delivered, point);
-        float reached = luminelStandInReached(view, Lights[light * 4], Lights[light * 4 + 1], color,
-            Lights[light * 4 + 3]);
+        float part = luminelCountedPart(light, count);
+        point.direct += luminelStandInUndimmed(color, part) * delivered * luminelStandInShare(color);
+        addToPoint(luminelStandInColor(color, point.gameHue) * delivered, count, point);
+        vec3 toLight = luminelNearestOnStretch(view, Lights[light * 4].xyz, Lights[light * 4 + 1].xyz) - view;
+        float distanceSquared = dot(toLight, toLight);
+        float reached = luminelStandInReachedAt(view, luminelNearerBox(light, at.place, distanceSquared),
+            Lights[light * 4], Lights[light * 4 + 1], luminelStandInShare(color), Lights[light * 4 + 3]);
         vec3 seen = seenPastBlocks(light, at, mayBeShadowed, vec3(1.0));
-        luminelReachStandIn(reach, color, hueAt(light, luminelHue(color.rgb), seen), reached,
-            luminelStandInProvenance(view, Lights[light * 4], Lights[light * 4 + 1], luminelBrightest(seen)));
+        luminelReachStandIn(reach, color, part, hueAt(light, luminelHue(color.rgb), seen), reached,
+            luminelStandInProvenanceAt(distanceSquared, Lights[light * 4].w, luminelBrightest(seen)));
     }
 }
 

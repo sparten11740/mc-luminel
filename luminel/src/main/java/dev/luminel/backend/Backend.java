@@ -55,11 +55,12 @@ public interface Backend {
     }
 
     /**
-     * Draws the quads mods added once its light was on the picture, {@code quads} of them as {@code LitQuads.corners}
-     * gives them: those of {@code LitFrame.beforeTranslucents}, or its {@code afterTranslucents}, hidden by the
-     * translucent geometry before them too; asked only of a backend laying its light {@link Capabilities#ontoPicture}.
+     * Draws the quads mods added once its light was on the picture, their corners and textures as
+     * {@code EngineSide.corners} and {@code EngineSide.textures} give them: those of
+     * {@code LitFrame.beforeTranslucents}, or its {@code afterTranslucents}, hidden by the translucent geometry before
+     * them too; asked only of a backend laying its light {@link Capabilities#ontoPicture}.
      */
-    default void drawQuads(Frame frame, ByteBuffer corners, int quads, boolean overlay) {
+    default void drawQuads(Frame frame, ByteBuffer corners, List<String> textures, boolean overlay) {
     }
 
     /** When a frame's overlay quads ({@code LitFrame.afterTranslucents}) are drawn. */

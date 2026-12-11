@@ -4,7 +4,6 @@ import dev.luminel.api.LuminelApi;
 
 /** Whether this mod lights anything through Luminel. */
 final class LuminelCheck {
-    /** Luminel is installed and has the API this mod was built against, 0.2. */
     static volatile boolean active;
 
     private LuminelCheck() {
@@ -12,10 +11,10 @@ final class LuminelCheck {
 
     /** Called once as the client starts, with whether the loader has the mod "luminel". */
     static void clientStarted(boolean installed) {
-        active = installed && LuminelApi.atLeast(0, 2);
+        active = installed && LuminelApi.atLeast(1, 0);
     }
 
-    /** Lights belong to the client's own level, never to a copy of the world drawn elsewhere. */
+    /** Only for blocks in the world the player is in, not in copies of it drawn elsewhere, like a schematic preview. */
     static boolean lightsIn(Level level) {
         return active && level == Minecraft.getInstance().level;
     }

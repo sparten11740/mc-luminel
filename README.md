@@ -32,22 +32,25 @@ Mod settings can be found in `config/luminel.json`:
   on a slow machine.
 - `halfResolution`: above about two million pixels (1920 by 1080 and up), `auto` works out the light for every other
   pixel only. It's cheaper and looks the same. `on` forces it, `off` turns it off. F3 tells you when it's active.
+- `fullBright`: some mods mark art that should stay as drawn, like a sign's glowing face, and by default Luminel leaves
+  it unlit. `false` lights it like everything else.
 
 In-game commands:
 
-| Command                                       | What it does                                         |
-|-----------------------------------------------|------------------------------------------------------|
-| `/luminel status`                             | Shows which backend is drawing and what it costs     |
-| `/luminel light <color> [reach] [intensity]`  | Drops a test light where you're looking, e.g. `red`  |
-| `/luminel segment <color> [length] [reach]`   | Lays a test strip on the face you're looking at      |
-| `/luminel clear`                              | Removes the test lights                              |
-| `/luminel backend <id>`                       | Switches the backend                                 |
-| `/luminel shadows on\|off`                    | Turns shadows on or off                              |
-| `/luminel translucents on\|off`               | Toggle lights for water, glass and ice               |
-| `/luminel halfres auto\|on\|off`              | Toggle half resolution rendering                     |
-| `/luminel shaderpacks draw\|skip`             | Toggle drawing over a shader pack                    |
+| Command                                              | What it does                                        |
+|------------------------------------------------------|-----------------------------------------------------|
+| `/luminel status`                                    | Shows which backend is drawing and what it costs    |
+| `/luminel light <color> [reach] [intensity] [count]` | Drops a test light where you're looking, e.g. `red` |
+| `/luminel segment <color> [length] [reach]`          | Lays a test strip on the face you're looking at     |
+| `/luminel clear`                                     | Removes the test lights                             |
+| `/luminel backend <id>`                              | Switches the backend                                |
+| `/luminel shadows on\|off`                           | Turns shadows on or off                             |
+| `/luminel translucents on\|off`                      | Toggle lights for water, glass and ice              |
+| `/luminel halfres auto\|on\|off`                     | Toggle half resolution rendering                    |
+| `/luminel shaderpacks draw\|skip`                    | Toggle drawing over a shader pack                   |
+| `/luminel fullbright on\|off`                        | Toggle leaving mods' full-bright art unlit          |
 
-The last five override your settings until you restart.
+The last six override your settings until you restart.
 
 ### Colored vanilla lights
 
@@ -75,7 +78,7 @@ Compile against the API jar from Maven Central. It's the same jar for every vers
 ([guide, section 1](docs/guide.md#1-depending-on-luminel)).
 
 ```kotlin
-dependencies { compileOnly("dev.luminel:luminel-api:0.2.0-alpha.1") }
+dependencies { compileOnly("dev.luminel:luminel-api:1.0.0-alpha.10") }
 ```
 
 List Luminel as a required dependency on your CurseForge project, so it gets installed with your mod. In your mod's
@@ -88,11 +91,11 @@ Here's a lamp's light, set from its block entity's client tick:
 ```java
 /** A lamp's light through Luminel, set from the lamp's client tick. */
 final class LampLight {
-    private final LightGroup light = LuminelApi.owner("mymod").group().lease(20);  // gone a second after the last set
+    private final LightGroup light = LuminelApi.owner("mymod").newGroup().lease(20);  // gone 1s after the last set
 
     /** Each client tick of the lamp's block entity, on screen or not. */
     void tick(double x, double y, double z) {
-        light.set(List.of(PointLight.at(x, y, z).color(0xFFAA33).reach(Light.reachOfLevel(14))));  // 0xRRGGBB, blocks
+        light.set(PointLight.at(x, y, z).color(0xFFAA33).reach(14));  // 0xRRGGBB, blocks
     }
 
     /** As the block entity is removed: the light fades out. */
@@ -111,11 +114,12 @@ A few things that trip people up:
 
 - Set lights from a client tick, never from a renderer. The game skips the renderer for a block just out of view, but
   its light still lands on what you can see.
-- Give each group a lease, so its lights go away once your code stops calling, say when a chunk unloads.
+- Give each group a lease, so its lights go away once your code stops calling, say when a chunk unloads. Every
+  `set` renews it.
 - Don't touch Luminel's classes until the loader says `luminel` is loaded, and place lights on the client's main
   thread.
-- Keep your own glow for when `drawing()` is false. `group.shown(index)` tells you how strongly a light is drawn, from
-  0 to 1, so you can fade your glow out as Luminel's fades in.
+- Keep your own glow for when `drawing()` is false. `group.visibility(index)` tells you how visible a light is, 1 when
+  drawn whole and 0 when not, so you can fade your glow out as Luminel's fades in.
 
 ## Building
 

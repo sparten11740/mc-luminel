@@ -1,5 +1,6 @@
 package dev.luminel.render;
 
+import dev.luminel.api.BlockBox;
 import dev.luminel.lights.BlockCells;
 import dev.luminel.lights.RecentCost;
 import it.unimi.dsi.fastutil.ints.IntArrayList;
@@ -23,7 +24,7 @@ import java.util.function.LongSupplier;
 import java.util.function.Predicate;
 
 /**
- * The game's light without the blocks lights stand in for ({@link dev.luminel.api.Light#standingIn}): a second texture
+ * The game's light without the blocks lights stand in for ({@link dev.luminel.api.Light#standsIn()}): a second texture
  * laid out as the {@link GameLightGrid}'s, dimmer where those blocks' light is gone ({@link LightWithout}), from which
  * the shader finds their share of each pixel. The nearest {@link #MOST_BLOCKS} giving off light are gathered into
  * clusters whose light may meet, each worked out apart within {@link #WORK_NANOS} a frame, again only as its blocks or
@@ -299,12 +300,12 @@ public final class StandIns {
 
     /**
      * A frame: looks again at the blocks the placed lights lie in ({@code candidates}, as {@link BlockCells} packs
-     * them) if they, one of those blocks, the camera's section or the game's light where one lies changed, or the chunk
-     * of one awaited has arrived with its light, and works on the light without them. {@code now} and {@code clock} are
-     * in nanoseconds.
+     * them, among them {@code boxes}', each taken whole or not at all: {@link StandInBoxes}) if they, one of those
+     * blocks, the camera's section or the game's light where one lies changed, or the chunk of one awaited has arrived
+     * with its light, and works on the light without them. {@code now} and {@code clock} are in nanoseconds.
      */
-    public void frame(Collection<Long> candidates, int candidatesVersion, Level level, double cameraX, double cameraY,
-        double cameraZ, long now, LongSupplier clock) {
+    public void frame(Collection<Long> candidates, Collection<BlockBox> boxes, int candidatesVersion, Level level,
+        double cameraX, double cameraY, double cameraZ, long now, LongSupplier clock) {
         long started = clock.getAsLong();
         takeChanges();
         int[] section = {SectionWindow.sectionOf(cameraX), SectionWindow.sectionOf(cameraY),
@@ -317,7 +318,7 @@ public final class StandIns {
             lookAgain = false;
             lookNow = false;
             lookedAt = now;
-            look(candidates, level, cameraX, cameraY, cameraZ, now);
+            look(candidates, boxes, level, cameraX, cameraY, cameraZ, now);
         }
         away.removeIf(cluster -> now - cluster.leftAt > KeptWhileNeeded.NANOS);
         clusters.forEach(cluster -> cluster.lookForLight(level));
@@ -574,10 +575,10 @@ public final class StandIns {
 
     /**
      * What the lights told to stand in ({@code lights}, each by the blocks it lies in) do now, for the status: the
-     * blocks they stand in for by {@code drawn} (null for none), how many are out of range and how many stand in for
-     * none, so a mod's mistake shows.
+     * blocks they stand in for by {@code drawn} (null for none), how many of those lie in their stand-in boxes, how
+     * many lights are out of range and how many stand in for none, so a mod's mistake shows.
      */
-    public static String summary(StandIns drawn, List<long[]> lights) {
+    public static String summary(StandIns drawn, List<long[]> lights, Collection<BlockBox> boxes) {
         Set<Long> stoodInFor = new HashSet<>();
         int outOfRange = 0;
         int forNone = 0;
@@ -590,7 +591,10 @@ public final class StandIns {
                 forNone++;
             }
         }
+        long inBoxes = stoodInFor.stream()
+            .filter(block -> boxes.stream().anyMatch(box -> StandInBoxes.holds(box, block))).count();
         return lights.size() + " lights for " + stoodInFor.size() + " blocks"
+            + (boxes.isEmpty() ? "" : ", " + inBoxes + " in boxes")
             + (outOfRange == 0 ? "" : ", " + outOfRange + " out of range")
             + (forNone == 0 ? "" : ", " + forNone + " of them for none");
     }
@@ -622,12 +626,14 @@ public final class StandIns {
     }
 
     /** Looks at the blocks the lights lie in again, noting those in range, and gathers clusters anew if they change. */
-    private void look(Collection<Long> candidates, Level level, double cameraX, double cameraY, double cameraZ,
-        long now) {
+    private void look(Collection<Long> candidates, Collection<BlockBox> boxes, Level level, double cameraX,
+        double cameraY, double cameraZ, long now) {
         candidateSections.clear();
         candidateBlocks.clear();
         awaitedColumns.clear();
         inRange.clear();
+        StandInBoxes whole = boxes.isEmpty() ? StandInBoxes.NONE
+            : new StandInBoxes(boxes, box -> wholeInRange(box, level));
         LongArrayList giving = new LongArrayList();
         for (long block : candidates) {
             int x = BlockCells.x(block);
@@ -645,6 +651,9 @@ public final class StandIns {
                 awaitedColumns.add(BlockCells.of(sectionX, 0, sectionZ));
                 continue;
             }
+            if (whole.outOfRange(block)) {
+                continue;
+            }
             if (LightWithout.gives(traitsShown(level, x, y, z))) {
                 giving.add(block);
             } else {
@@ -653,7 +662,7 @@ public final class StandIns {
         }
         giving.sort((one, other) -> Double.compare(distanceSquared(one, cameraX, cameraY, cameraZ),
             distanceSquared(other, cameraX, cameraY, cameraZ)));
-        long[] nearest = giving.subList(0, Math.min(giving.size(), MOST_BLOCKS)).toLongArray();
+        long[] nearest = whole.nearest(giving, MOST_BLOCKS);
         inRange.addAll(LongArrayList.wrap(nearest));
         Arrays.sort(nearest);
         if (!Arrays.equals(nearest, blocks)) {
@@ -663,6 +672,15 @@ public final class StandIns {
             gather(now);
             keepNearest(cameraX, cameraY, cameraZ);
         }
+    }
+
+    /** Whether every block of a box lies in a section the grid holds and a chunk column loaded. */
+    private boolean wholeInRange(BlockBox box, Level level) {
+        int shift = SectionSlots.SECTION_SHIFT;
+        return first.holds(box.minX() >> shift, box.minY() >> shift, box.minZ() >> shift)
+            && first.holds(box.maxX() >> shift, box.maxY() >> shift, box.maxZ() >> shift)
+            && level.loaded(box.minX(), box.minZ()) && level.loaded(box.minX(), box.maxZ())
+            && level.loaded(box.maxX(), box.minZ()) && level.loaded(box.maxX(), box.maxZ());
     }
 
     /** Whether a chunk column awaited has arrived with its light since the blocks were last looked at. */

@@ -1,5 +1,6 @@
 package dev.luminel.render;
 
+import dev.luminel.api.BlockBox;
 import java.util.Collection;
 import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.core.BlockPos;
@@ -68,10 +69,12 @@ public final class LevelGameLight implements GameLightGrid.Sections {
 
     /**
      * The game's light without the blocks lights stand in for, for a frame {@link #frame} gave a grid: kept while the
-     * backend draws stand-ins ({@code drawn}) and a placed light lies in a block ({@code candidates}, with the
-     * registry's count of their changes), and a while after; null when the frame has none to draw with.
+     * backend draws stand-ins ({@code drawn}) and a placed light lies in a block ({@code candidates}, with the stand-in
+     * boxes among them and the registry's count of their changes), and a while after; null when the frame has none to
+     * draw with.
      */
-    public StandIns standIns(boolean drawn, Collection<Long> candidates, int version, Vec3 camera) {
+    public StandIns standIns(boolean drawn, Collection<Long> candidates, Collection<BlockBox> boxes, int version,
+        Vec3 camera) {
         long now = System.nanoTime();
         boolean needed = drawn && grid.get() != null && !candidates.isEmpty();
         if (needed) {
@@ -79,7 +82,7 @@ public final class LevelGameLight implements GameLightGrid.Sections {
         }
         StandIns kept = standIns.at(now);
         if (kept != null) {
-            kept.frame(candidates, version, blocks, camera.x, camera.y, camera.z, now, System::nanoTime);
+            kept.frame(candidates, boxes, version, blocks, camera.x, camera.y, camera.z, now, System::nanoTime);
         }
         return needed ? kept : null;
     }

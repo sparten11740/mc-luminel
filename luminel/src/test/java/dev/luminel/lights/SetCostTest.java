@@ -4,8 +4,11 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import com.sun.management.ThreadMXBean;
+import dev.luminel.api.AbstractLightGroup;
+import dev.luminel.api.KeyedLightGroup;
 import dev.luminel.api.Light;
 import dev.luminel.api.LightGroup;
+import dev.luminel.api.LightKey;
 import dev.luminel.api.LightOwner;
 import dev.luminel.api.LuminelApi;
 import dev.luminel.api.PointLight;
@@ -17,6 +20,7 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.function.IntConsumer;
+import java.util.function.Supplier;
 import org.junit.jupiter.api.Test;
 
 /**
@@ -46,46 +50,47 @@ class SetCostTest {
 
     @Test
     void everyLampSettingTheSameLightEachTickTakesLittleOfATick() {
-        List<LightGroup> lamps = lamps();
+        List<LightGroup> lamps = lamps(() -> owner.newGroup().lease(20));
         assertCheap("every lamp setting the same light", tick -> setEvery(lamps, 0xFFAA33));
     }
 
     @Test
     void everyLampSettingALightRecoloredEachTickTakesLittleOfATick() {
-        List<LightGroup> lamps = lamps();
+        List<LightGroup> lamps = lamps(() -> owner.newGroup().lease(20));
         assertCheap("every lamp setting a light recolored", tick -> setEvery(lamps, recolored(tick)));
     }
 
     @Test
     void everyLampSettingItsLightByKeyEachTickTakesLittleOfATick() {
-        List<LightGroup> lamps = lamps();
+        List<KeyedLightGroup> lamps = lamps(() -> owner.newKeyedGroup().lease(20));
         assertCheap("every lamp setting its light by key", tick -> setEveryByKey(lamps, recolored(tick)));
     }
 
     @Test
     void oneGroupSettingEveryLampsLightByKeyEachTickTakesLittleOfATick() {
-        LightGroup all = owner.group().lease(20);
+        KeyedLightGroup<Object> all = owner.newKeyedGroup().lease(20);
         assertCheap("one group setting every lamp's light by key", tick -> all.set(byKey(recolored(tick))));
     }
 
     @Test
     void oneGroupSettingEveryLampsLightByPlaceEachTickTakesLittleOfATick() {
-        LightGroup all = owner.group().lease(20);
-        assertCheap("one group setting every lamp's light by place", tick -> all.setByPlace(lights(recolored(tick))));
+        KeyedLightGroup<Object> all = owner.newKeyedGroup().lease(20);
+        assertCheap("one group setting every lamp's light by place",
+            tick -> all.set(LightKey.byPlace(lights(recolored(tick)))));
     }
 
     @Test
     void oneGroupSettingTheSameLightsByPlaceEachTickTakesLittleOfATick() {
-        LightGroup all = owner.group().lease(20);
+        KeyedLightGroup<Object> all = owner.newKeyedGroup().lease(20);
         List<Light> kept = lights(0xFFAA33);
-        assertCheap("one group setting the same lights by place", tick -> all.setByPlace(kept));
+        assertCheap("one group setting the same lights by place", tick -> all.set(LightKey.byPlace(kept)));
     }
 
-    /** As many lamps as a frame looks at of one mod, each a leased group of its own. */
-    private List<LightGroup> lamps() {
-        List<LightGroup> lamps = new ArrayList<>(LAMPS);
+    /** As many lamps as a frame looks at of one mod, each a leased group of its own, as made. */
+    private static <G extends AbstractLightGroup> List<G> lamps(Supplier<G> made) {
+        List<G> lamps = new ArrayList<>(LAMPS);
         for (int lamp = 0; lamp < LAMPS; lamp++) {
-            lamps.add(owner.group().lease(20));
+            lamps.add(made.get());
         }
         return lamps;
     }
@@ -97,7 +102,7 @@ class SetCostTest {
     private void assertCheap(String what, IntConsumer setTick) {
         for (int tick = 0; tick < WARM_UP_TICKS; tick++) {
             setTick.accept(tick);
-            registry.tick();
+            registry.tick(true);
         }
         long[] nanos = new long[TIMED_TICKS];
         long[] bytes = new long[TIMED_TICKS];
@@ -107,7 +112,7 @@ class SetCostTest {
             setTick.accept(tick);
             nanos[tick] = THREADS.getCurrentThreadCpuTime() - start;
             bytes[tick] = THREADS.getCurrentThreadAllocatedBytes() - allocated;
-            registry.tick();
+            registry.tick(true);
         }
         Arrays.sort(nanos);
         Arrays.sort(bytes);
@@ -131,7 +136,7 @@ class SetCostTest {
     }
 
     /** One client tick of every lamp setting its light by its block, as a mod keying its lights does. */
-    private static void setEveryByKey(List<LightGroup> lamps, int color) {
+    private static void setEveryByKey(List<KeyedLightGroup> lamps, int color) {
         for (int lamp = 0; lamp < lamps.size(); lamp++) {
             lamps.get(lamp).set(Map.of(new Lamp(lamp % 64, 64, lamp / 64), lampLight(lamp, color)));
         }

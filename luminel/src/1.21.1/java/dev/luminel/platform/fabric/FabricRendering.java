@@ -1,25 +1,39 @@
 package dev.luminel.platform.fabric;
 
-import com.mojang.blaze3d.vertex.DefaultVertexFormat;
 import dev.luminel.LevelFrame;
+import dev.luminel.Luminel;
 import dev.luminel.LuminelClient;
+import dev.luminel.render.LightShaderLoader;
 import dev.luminel.render.LightShaders;
 import java.io.IOException;
+import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.Executor;
 import net.fabricmc.fabric.api.client.rendering.v1.CoreShaderRegistrationCallback;
 import net.fabricmc.fabric.api.client.rendering.v1.WorldRenderContext;
 import net.fabricmc.fabric.api.client.rendering.v1.WorldRenderEvents;
+import net.fabricmc.fabric.api.event.Event;
+import net.fabricmc.fabric.api.resource.IdentifiableResourceReloadListener;
+import net.fabricmc.fabric.api.resource.ResourceManagerHelper;
+import net.fabricmc.fabric.impl.client.rendering.FabricShaderProgram;
 import net.minecraft.client.renderer.culling.Frustum;
 import net.minecraft.resources.ResourceLocation;
+import net.minecraft.server.packs.PackType;
+import net.minecraft.server.packs.resources.ResourceManager;
+import net.minecraft.util.profiling.ProfilerFiller;
+import net.minecraft.world.phys.HitResult;
 import net.minecraft.world.phys.Vec3;
 import org.joml.Matrix4f;
 
 /**
- * The wiring into Fabric's render events on 1.21.1: registers Luminel's shaders as the game loads its core shaders and
- * hands {@link LevelFrame} its moments: once the frustum is set up, before the terrain; just before the debug
- * renderer, once the opaque world and block entities are drawn; and once the whole level is drawn, through
- * {@code mixin.GameRendererMixin}.
+ * The wiring into Fabric's render events on 1.21.1: loads Luminel's shaders ({@link LightShaderLoader}, the particles'
+ * among the game's core shaders) and hands {@link LevelFrame} its moments: once the frustum is set up, before the
+ * terrain; before the block outline, once the block entities are drawn; just before the debug renderer, once the
+ * opaque world is drawn; and once the whole level is drawn, through {@code mixin.GameRendererMixin}.
  */
 public final class FabricRendering {
+    /** The phase flushing the block entities before other mods buffer their own outlines, which stay unlit. */
+    private static final ResourceLocation BEFORE_OUTLINES = ResourceLocation.fromNamespaceAndPath(Luminel.MOD_ID,
+        "before_outlines");
     /** The wiring the mixin reaches, once the client has started. */
     private static FabricRendering wired;
 
@@ -37,11 +51,23 @@ public final class FabricRendering {
     /** Wires the client's drawing to the game's render events, where this version draws. */
     public static void wire(LuminelClient client) {
         FabricRendering rendering = new FabricRendering(client);
+        ResourceManagerHelper.get(PackType.CLIENT_RESOURCES).registerReloadListener(new ShaderReload());
         CoreShaderRegistrationCallback.EVENT.register(FabricRendering::registerShaders);
         WorldRenderEvents.START.register(rendering::keepView);
         WorldRenderEvents.AFTER_SETUP.register(rendering::keepFrustum);
+        WorldRenderEvents.BEFORE_BLOCK_OUTLINE.addPhaseOrdering(BEFORE_OUTLINES, Event.DEFAULT_PHASE);
+        WorldRenderEvents.BEFORE_BLOCK_OUTLINE.register(BEFORE_OUTLINES, rendering::beforeOutline);
         WorldRenderEvents.BEFORE_DEBUG_RENDER.register(context -> rendering.atOpaque());
         wired = rendering;
+    }
+
+    private static void registerShaders(CoreShaderRegistrationCallback.RegistrationContext context)
+        throws IOException {
+        for (LightShaders.Program program : LightShaders.programs()) {
+            if (program.core()) {
+                context.register(program.name(), program.format(), program.loaded());
+            }
+        }
     }
 
     /** Hands over the moment the whole level is drawn; called by the mixin. */
@@ -49,24 +75,6 @@ public final class FabricRendering {
         if (wired != null) {
             LevelFrame.afterLevel(wired.client, wired.modelView, wired.cameraPos, wired.cullFrustum);
         }
-    }
-
-    private static void registerShaders(CoreShaderRegistrationCallback.RegistrationContext context)
-        throws IOException {
-        for (ResourceLocation name : LightShaders.FIRST_PASS) {
-            context.register(name, LightShaders.FORMAT, shader -> LightShaders.firstPassLoaded(name, shader));
-        }
-        context.register(LightShaders.COMPOSITE, LightShaders.FORMAT, LightShaders::compositeLoaded);
-        context.register(LightShaders.TRANSLUCENT, LightShaders.FORMAT, LightShaders::translucentLoaded);
-        context.register(LightShaders.PARTIAL_TRANSLUCENT, LightShaders.FORMAT,
-            LightShaders::partialTranslucentLoaded);
-        context.register(LightShaders.WRAPPING_TRANSLUCENT, LightShaders.FORMAT,
-            LightShaders::wrappingTranslucentLoaded);
-        for (ResourceLocation name : LightShaders.TRANSLUCENT_HALF) {
-            context.register(name, LightShaders.FORMAT, shader -> LightShaders.translucentHalfLoaded(name, shader));
-        }
-        context.register(LightShaders.PARTICLES, DefaultVertexFormat.PARTICLE, LightShaders::particlesLoaded);
-        context.register(LightShaders.HAND, LightShaders.FORMAT, LightShaders::handLoaded);
     }
 
     private void keepView(WorldRenderContext context) {
@@ -80,7 +88,29 @@ public final class FabricRendering {
         LevelFrame.beforeLevel(client, modelView, cameraPos, cullFrustum);
     }
 
+    /** Hands over the moment the block entities are drawn, which this event follows every frame; keeps the outline. */
+    private boolean beforeOutline(WorldRenderContext context, HitResult hit) {
+        LevelFrame.afterBlockEntities(client);
+        return true;
+    }
+
     private void atOpaque() {
         LevelFrame.atOpaque(client, modelView, cameraPos, cullFrustum);
+    }
+
+    /** Luminel's shaders' loading, under the name Fabric orders reload listeners by. */
+    private static final class ShaderReload implements IdentifiableResourceReloadListener {
+        private final LightShaderLoader loader = new LightShaderLoader(FabricShaderProgram::new);
+
+        @Override
+        public ResourceLocation getFabricId() {
+            return ResourceLocation.fromNamespaceAndPath(Luminel.MOD_ID, "shaders");
+        }
+
+        @Override
+        public CompletableFuture<Void> reload(PreparationBarrier barrier, ResourceManager resources,
+            ProfilerFiller preparing, ProfilerFiller applying, Executor background, Executor renderThread) {
+            return loader.reload(barrier, resources, preparing, applying, background, renderThread);
+        }
     }
 }

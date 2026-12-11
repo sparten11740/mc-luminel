@@ -23,6 +23,7 @@ const DEVLIBS = join(ROOT, "build", "devlibs");
 const METADATA = {
   fabric: {
     file: "fabric.mod.json",
+    version: (text) => JSON.parse(text).version,
     pins: (text, range) => JSON.parse(text).depends?.minecraft === range,
     clientOnly: (text) => JSON.parse(text).environment === "client",
     mixinConfigs: (text) => (JSON.parse(text).mixins ?? []).map((entry) => entry.config ?? entry),
@@ -30,6 +31,7 @@ const METADATA = {
   },
   neoforge: {
     file: "META-INF/neoforge.mods.toml",
+    version: (text) => text.match(/^version\s*=\s*"([^"]*)"/m)?.[1],
     pins: (text, range) => minecraftRange(text) === range,
     mixinConfigs: (text) => [...text.matchAll(/^config\s*=\s*"([^"]*)"/gm)].map((match) => match[1]),
     foreign: ["fabric"],
@@ -41,6 +43,8 @@ const UNZIP_OUTPUT = 1 << 26;
 // What no jar may hold: Blockpilot, which only drives the dev client, and Veil, reached only where installed.
 const NEVER = [/blockpilot/i, /^foundry\/veil\//];
 const API_PACKAGE = "dev/luminel/api/";
+// The version LuminelApi.version() reads, beside the API's classes.
+const API_VERSION = `${API_PACKAGE}version.txt`;
 
 const failures = [];
 
@@ -67,13 +71,19 @@ function entryBytes(jar, path) {
   return spawnSync("unzip", ["-p", jar, path], { maxBuffer: UNZIP_OUTPUT }).stdout;
 }
 
-/** Checks a jar's own metadata: there, pinning its Minecraft versions, and client-only. */
-function auditMetadata(jar, name, paths, own, range) {
+/**
+ * Checks a jar's own metadata: there, at the mod's version as it is, pinning its Minecraft versions, and client-only.
+ * A "+node" on the version would break a consumer's exact pin on NeoForge, which reads it as a qualifier.
+ */
+function auditMetadata(jar, name, paths, own, version, range) {
   if (!paths.includes(own.file)) {
     fault(name, `no ${own.file}`);
     return;
   }
   const text = entryText(jar, own.file);
+  if (own.version(text) !== version) {
+    fault(name, `${own.file} gives version ${own.version(text)}, not ${version}`);
+  }
   if (!own.pins(text, range)) {
     fault(name, `${own.file} does not pin Minecraft ${range}`);
   }
@@ -126,7 +136,13 @@ function audit(node, api) {
   const loader = loaderOf(node);
   const paths = entries(jar);
   const own = METADATA[loader];
-  auditMetadata(jar, name, paths, own, nodeProperties(node).minecraft_version_range);
+  const version = treeProperties().mod_version;
+  auditMetadata(jar, name, paths, own, version, nodeProperties(node).minecraft_version_range);
+  if (!paths.includes(API_VERSION)) {
+    fault(name, `lacks ${API_VERSION}, which LuminelApi.version() reads`);
+  } else if (entryText(jar, API_VERSION).trim() !== version) {
+    fault(name, `${API_VERSION} says ${entryText(jar, API_VERSION).trim()}, not ${version}`);
+  }
   if (paths.includes(own.file)) {
     auditMixins(jar, name, paths, own.mixinConfigs(entryText(jar, own.file)));
   }
@@ -186,7 +202,8 @@ function auditPacks(loader) {
   }
   const paths = entries(jar);
   const own = METADATA[loader];
-  auditMetadata(jar, name, paths, own, packsProperties()[`minecraft_version_range_${loader}`]);
+  const packs = packsProperties();
+  auditMetadata(jar, name, paths, own, packs.mod_version, packs[`minecraft_version_range_${loader}`]);
   const othersMetadata = Object.entries(METADATA).filter(([other]) => other !== loader).map(([, meta]) => meta.file);
   const strays = paths.filter((path) => othersMetadata.includes(path)
     || own.foreign.some((half) => path.startsWith(`${PACKS_PACKAGE}platform/${half}/`))

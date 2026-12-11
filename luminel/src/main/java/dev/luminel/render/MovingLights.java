@@ -1,7 +1,7 @@
 package dev.luminel.render;
 
+import dev.luminel.api.HandleLightGroup;
 import dev.luminel.api.Light;
-import dev.luminel.api.LightGroup;
 import dev.luminel.api.LightHandle;
 import dev.luminel.api.LightOwner;
 import dev.luminel.api.LightPriority;
@@ -40,7 +40,7 @@ public final class MovingLights<K> {
 
     /** A thing lit: its group and light, where the light lies from the thing, and the scan that last offered it. */
     private static final class Lit {
-        LightGroup group;
+        HandleLightGroup group;
         LightHandle handle;
         Light light;
         final double[] offset = new double[3];
@@ -126,7 +126,8 @@ public final class MovingLights<K> {
         }
         if (one == null) {
             one = new Lit();
-            one.group = owner.group().priority(LightPriority.LOW).shadows(shadowed).follow(poses.of(thing, one.offset));
+            one.group = owner.newHandleGroup().priority(LightPriority.LOW).shadows(shadowed)
+                .follow(poses.of(thing, one.offset));
             one.shadowed = shadowed;
             lit.put(thing, one);
         }

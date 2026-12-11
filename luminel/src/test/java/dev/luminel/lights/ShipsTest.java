@@ -5,7 +5,7 @@ import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
-import dev.luminel.api.LightGroup;
+import dev.luminel.api.HandleLightGroup;
 import dev.luminel.api.LuminelApi;
 import dev.luminel.api.PointLight;
 import dev.luminel.api.PoseSource;
@@ -35,7 +35,7 @@ class ShipsTest {
     private static final double SHOWN_Z = -6;
 
     private LightRegistry registry;
-    private LightGroup lamps;
+    private HandleLightGroup lamps;
     /** The ship holding the plot this frame, or null once it is gone. */
     private Ship ship;
     /** How many times the registry asked which ship holds a place. */
@@ -58,7 +58,7 @@ class ShipsTest {
     @BeforeEach
     void freshRegistry() {
         registry = TestEngine.freshRegistry(ships);
-        lamps = LuminelApi.owner("mymod").group();
+        lamps = LuminelApi.owner("mymod").newHandleGroup();
         ship = shipAt(new Matrix4d().translation(SHOWN_X - PLOT_X, SHOWN_Y - PLOT_Y, SHOWN_Z - PLOT_Z));
     }
 

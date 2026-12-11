@@ -37,8 +37,12 @@ class LightPipelinesTest {
     private static final String SHADER = "depth_lights";
     /** The hand's lightmap's fragment shader; its vertex shader, the game's screen quad, declares nothing. */
     private static final String HAND_SHADER = "hand_light.fsh";
-    /** The uniform blocks the game's includes the light shader imports declare. */
-    private static final Map<String, Set<String>> GAME_BLOCKS = Map.of("fog.glsl", Set.of(LightPipelines.FOG_UNIFORM));
+    /** Mods' quads' shaders, the vertex and the fragment shader under that name. */
+    private static final String QUADS_SHADER = "lit_quads";
+    /** The uniform blocks the game's includes Luminel's shaders import declare. */
+    private static final Map<String, Set<String>> GAME_BLOCKS = Map.of("fog.glsl", Set.of(LightPipelines.FOG_UNIFORM),
+        "projection.glsl", Set.of(LightPipelines.PROJECTION_UNIFORM), "dynamictransforms.glsl",
+        Set.of("DynamicTransforms"));
     /** The stand-in shaders working a pixel's surface out for each light, the ones a frame split by distance takes. */
     private static final List<DepthGpu.Shading> SPLIT_SHADINGS = List.of(DepthGpu.Shading.STAND_IN_PER_LIGHT,
         DepthGpu.Shading.STAND_IN_FADING_PER_LIGHT);
@@ -72,9 +76,21 @@ class LightPipelinesTest {
         assertNamesWhatItsStagesAsk(hand, ShaderDeclarations.of(HAND_SHADER, defines(hand)));
     }
 
+    /** Mods' quads' pipelines, fogged or not, name the texture their shaders sample and the blocks they import. */
+    @Test
+    void theQuadsPipelinesNameWhatTheirShadersDeclare() throws IOException {
+        for (RenderPipeline quads : List.of(LightPipelines.quads(true), LightPipelines.quads(false))) {
+            ShaderDeclarations vertex = ShaderDeclarations.of(QUADS_SHADER + ".vsh", defines(quads));
+            ShaderDeclarations fragment = ShaderDeclarations.of(QUADS_SHADER + ".fsh", defines(quads));
+            String name = quads.getLocation().toString();
+            assertEquals(samplers(vertex, fragment), namedSamplers(quads), name);
+            assertTrue(namedBlocks(quads).containsAll(blocks(vertex, fragment)), name);
+        }
+    }
+
     /**
      * The light shader's, the hand's and the particles' pipelines, those they read bound and those they declare
-     * unread given the fixed texel, apart; mods' quads bind none of Luminel's samplers.
+     * unread given the white texel, apart; mods' quads bind none of Luminel's samplers.
      */
     @Test
     void eachPassBindsTheSamplersItsPipelineNames() {

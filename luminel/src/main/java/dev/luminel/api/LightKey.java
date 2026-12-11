@@ -1,18 +1,23 @@
 package dev.luminel.api;
 
+import java.util.Collections;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
 import java.util.Objects;
 
 /**
- * Where a light lies, as a key for {@link LightGroup#set(java.util.Map)}, {@link LightGroup#shownFor} and
- * {@link LightGroup#continued}: equal for lights of one kind lying alike to a 64th of a block, so groups working a
- * light's place out apart, from different corners or with its ends the other way round, key it alike. From
- * 0.1.0-alpha.25.
+ * Where a light lies, as a key for {@link KeyedLightGroup#set}, {@link KeyedLightGroup#visibility} and
+ * {@link KeyedLightGroup#continued}: equal for lights of one kind lying alike to a 64th of a block, so groups working a
+ * light's place out apart, from different corners or with its ends the other way round, key it alike. A group keeps
+ * its lights by place with {@code set(LightKey.byPlace(lights))}.
  *
  * <p>A point keys by its place and facing, a segment by its two ends either way round and its facing, a spot by its
- * place alone, as a spot turns; color, intensity, reach, cone and standing in are the light's value, not its key. A
- * place is read in the coordinates it is given in, a group's pose's own where it follows one, so a light that moves
- * there has a new key each time and fades out and in: key such a light yourself. Places worked out in floats in world
- * coordinates far from the origin are not exact to a 64th, and two lights within a 128th of a block key alike.
+ * place alone, as a spot turns; color, intensity, reach, cone, standing in, share, count and smoothing are the light's
+ * value, not its key. A place is read in the coordinates it is given in, a group's pose's own where it follows one, so
+ * a light that moves there has a new key each time and fades out and in: key such a light yourself. A place keys as
+ * its nearest 64th, so two places a hair apart may round to neighbouring 64ths and key apart; places worked out in
+ * floats in world coordinates far from the origin are not exact to a 64th.
  */
 public final class LightKey {
     /** Steps a block that places and facings are rounded to: exact for a model's places, far above a double's error. */
@@ -30,7 +35,7 @@ public final class LightKey {
     private final byte facingX;
     private final byte facingY;
     private final byte facingZ;
-    /** Its number among lights lying alike in one set by place, from 0 ({@link LightGroup#setByPlace}). */
+    /** Its number among lights lying alike in one list keyed by place, from 0 ({@link #byPlace}). */
     private final int alike;
     private final int hash;
 
@@ -50,7 +55,17 @@ public final class LightKey {
         int sum = 31 * kind.hashCode() + x1;
         sum = 31 * (31 * (31 * (31 * (31 * sum + y1) + z1) + x2) + y2) + z2;
         sum = 31 * (31 * (31 * sum + facingX) + facingY) + facingZ;
-        hash = 31 * sum + alike;
+        hash = mixed(31 * sum + alike);
+    }
+
+    /**
+     * The sum with its bits mixed (MurmurHash3's finish): places lie on a grid of 64ths, so the sum's low bits barely
+     * vary, which an {@code Map.copyOf} probing by them turns quadratic.
+     */
+    private static int mixed(int sum) {
+        int mixed = (sum ^ sum >>> 16) * 0x85EBCA6B;
+        mixed = (mixed ^ mixed >>> 13) * 0xC2B2AE35;
+        return mixed ^ mixed >>> 16;
     }
 
     /**
@@ -64,6 +79,25 @@ public final class LightKey {
             light.placeKey = key;
         }
         return key;
+    }
+
+    /**
+     * The lights by where each lies ({@link #at}), for a {@link KeyedLightGroup} to keep by place, so a light another
+     * group sharing keys let go where one of these lies is continued, however each group worked its place out. Lights
+     * lying alike are told apart by their order among themselves, the first keyed by {@code at}, and the group they
+     * are set in logs it once, as two lights at one place light it twice. It costs a key the first time a light is
+     * given, and a map; a null list or light is refused.
+     */
+    public static Map<LightKey, Light> byPlace(List<? extends Light> lights) {
+        Objects.requireNonNull(lights, "lights");
+        Map<LightKey, Light> byPlace = new HashMap<>(lights.size() * 2);
+        for (Light light : lights) {
+            LightKey key = at(Objects.requireNonNull(light, "a light of those given"));
+            while (byPlace.putIfAbsent(key, light) != null) {
+                key = key.next();
+            }
+        }
+        return Collections.unmodifiableMap(byPlace);
     }
 
     private static LightKey of(Light light) {
@@ -105,9 +139,14 @@ public final class LightKey {
         return (byte) Math.round(component * STEPS);
     }
 
-    /** The key of the next light lying where this one does in one set, told apart by its order. */
-    LightKey next() {
+    /** The key of the next light lying where this one does in one list, told apart by its order. */
+    private LightKey next() {
         return new LightKey(kind, x1, y1, z1, x2, y2, z2, facingX, facingY, facingZ, alike + 1);
+    }
+
+    /** Whether it keys a light lying where an earlier one of its list lies ({@link #byPlace}). */
+    boolean alike() {
+        return alike > 0;
     }
 
     @Override

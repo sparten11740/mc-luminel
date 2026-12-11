@@ -18,8 +18,9 @@ public enum LightReason {
     KIND_NOT_DRAWN(Look.NOT_DRAWN, LightState.NOT_DRAWABLE, "a kind the backend does not draw"),
     HIDDEN_BY_POSE(Look.NOT_DRAWN, LightState.NOT_DRAWABLE, "hidden by its pose"),
     NO_SHIP(Look.NOT_DRAWN, LightState.NOT_DRAWABLE, "no ship holds its plot"),
-    OUT_OF_REACH(Look.NOT_DRAWN, LightState.NOT_DRAWABLE, "beyond the render distance plus its reach"),
-    WAITING_FOR_PLACE(Look.CAPPED, LightState.PAST_CAP, "waiting for a place as others fade out"),
+    NO_REACH(Look.NOT_DRAWN, LightState.NOT_DRAWABLE, "a reach of 0, so it lights nothing"),
+    OUT_OF_REACH(Look.NOT_DRAWN, LightState.NOT_DRAWABLE, "beyond the render distance plus its reach and any box"),
+    WAITING_FOR_PLACE(Look.CAPPED, LightState.WAITING_FOR_PLACE, "waiting for a place as others fade out"),
     PAST_CAP(Look.CAPPED, LightState.PAST_CAP, "ranked below the backend's cap"),
     OUT_OF_SIGHT_PAST_CAP(Look.CAPPED, LightState.PAST_CAP, "out of sight, ranked below the backend's cap");
 

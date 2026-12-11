@@ -3,64 +3,56 @@ package dev.luminel.api;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotEquals;
-import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import dev.luminel.api.engine.StatusBuilder;
 import java.util.HashSet;
+import java.util.OptionalInt;
 import java.util.Set;
 import org.junit.jupiter.api.Test;
 
 /**
- * The status as a value: each wither gives a new status, or the same one when it changes nothing; kinds are copied,
- * bad input is refused, and statuses are equal when everything they say is.
+ * The status as a value a mod reads: built only on Luminel's side, its kinds copied, its most lights unknown until a
+ * frame says, and statuses equal when everything they say is.
  */
 class StatusTest {
     @Test
-    void nothingIsDrawnUntilAWitherSaysOtherwise() {
-        LightStatus none = LightStatus.none();
+    void nothingIsDrawnAndTheMostLightsAreUnknownUntilTheBuilderSaysOtherwise() {
+        LightStatus none = new StatusBuilder().build();
         assertEquals("none", none.backend());
         assertFalse(none.drawing());
-        assertEquals(0, none.maxLights());
+        assertEquals(OptionalInt.empty(), none.maxLights());
         assertEquals(Set.of(), none.kinds());
         assertFalse(none.shaderPack());
         assertFalse(none.shadows());
         assertFalse(none.standIns());
         assertFalse(none.afterLights());
+        assertFalse(none.keepsFullBright());
+        assertEquals(LightStatus.NONE, none);
     }
 
     @Test
-    void eachWitherGivesANewStatusAndLeavesTheOneItWasAskedOfAsItWas() {
-        LightStatus none = LightStatus.none();
-        LightStatus depth = none.backend("depth").drawing(true).maxLights(256).kinds(Set.of(PointLight.class))
-            .shaderPack(true).shadows(true).standIns(true).afterLights(true);
+    void theStatusSaysWhatItWasBuiltWith() {
+        LightStatus depth = new StatusBuilder().backend("depth").drawing(true).maxLights(256)
+            .kinds(Set.of(PointLight.class)).shaderPack(true).shadows(true).standIns(true).afterLights(true)
+            .keepsFullBright(true).build();
         assertEquals("depth", depth.backend());
         assertTrue(depth.drawing());
-        assertEquals(256, depth.maxLights());
+        assertEquals(OptionalInt.of(256), depth.maxLights());
         assertEquals(Set.of(PointLight.class), depth.kinds());
         assertTrue(depth.shaderPack());
         assertTrue(depth.shadows());
         assertTrue(depth.standIns());
         assertTrue(depth.afterLights());
-        assertEquals("none", none.backend());
-        assertFalse(none.drawing());
-        assertEquals(0, none.maxLights());
-        assertEquals(Set.of(), none.kinds());
-        assertFalse(none.shaderPack());
-        assertFalse(none.shadows());
-    }
-
-    @Test
-    void aWitherChangingNothingGivesTheSameStatusBack() {
-        LightStatus depth = LightStatus.none().backend("depth").kinds(Set.of(PointLight.class));
-        assertSame(depth, depth.backend("depth").drawing(false).maxLights(0).kinds(Set.of(PointLight.class))
-            .shaderPack(false).shadows(false).standIns(false).afterLights(false));
+        assertTrue(depth.keepsFullBright());
+        assertTrue(depth.toString().endsWith(", keeps full-bright]"), depth.toString());
     }
 
     @Test
     void theKindsAreCopied() {
         Set<Class<? extends Light>> kinds = new HashSet<>(Set.of(PointLight.class));
-        LightStatus status = LightStatus.none().kinds(kinds);
+        LightStatus status = new StatusBuilder().kinds(kinds).build();
         kinds.add(SegmentLight.class);
         assertEquals(Set.of(PointLight.class), status.kinds());
         assertTrue(status.draws(PointLight.class));
@@ -68,18 +60,19 @@ class StatusTest {
     }
 
     @Test
-    void noBackendAndFewerThanNoLightsAreRefused() {
-        assertThrows(NullPointerException.class, () -> LightStatus.none().backend(null));
-        assertThrows(IllegalArgumentException.class, () -> LightStatus.none().maxLights(-1));
-        assertThrows(NullPointerException.class, () -> LightStatus.none().kinds(null));
+    void fewerThanNoLightsAreHeldAtNoneAndNoBackendIsRefused() {
+        assertEquals(OptionalInt.of(0), new StatusBuilder().maxLights(-1).build().maxLights());
+        assertThrows(NullPointerException.class, () -> new StatusBuilder().backend(null));
+        assertThrows(NullPointerException.class, () -> new StatusBuilder().kinds(null));
     }
 
     @Test
     void statusesAreEqualWhenEverythingTheySayIs() {
-        LightStatus shadowed = LightStatus.none().backend("depth").shadows(true);
-        assertEquals(shadowed, LightStatus.none().shadows(true).backend("depth"));
-        assertEquals(shadowed.hashCode(), LightStatus.none().shadows(true).backend("depth").hashCode());
-        assertNotEquals(shadowed, shadowed.shadows(false));
-        assertNotEquals(shadowed, shadowed.shaderPack(true));
+        LightStatus shadowed = new StatusBuilder().backend("depth").shadows(true).build();
+        assertEquals(shadowed, new StatusBuilder().shadows(true).backend("depth").build());
+        assertEquals(shadowed.hashCode(), new StatusBuilder().shadows(true).backend("depth").build().hashCode());
+        assertNotEquals(shadowed, new StatusBuilder().backend("depth").build());
+        assertNotEquals(shadowed, new StatusBuilder().backend("depth").shadows(true).maxLights(0).build());
+        assertNotEquals(shadowed, new StatusBuilder().backend("depth").shadows(true).keepsFullBright(true).build());
     }
 }

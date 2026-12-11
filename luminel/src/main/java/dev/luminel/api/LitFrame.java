@@ -1,6 +1,8 @@
 package dev.luminel.api;
 
 import java.util.Objects;
+import java.util.Set;
+import java.util.concurrent.ConcurrentHashMap;
 import java.util.function.Consumer;
 import org.joml.Matrix4f;
 import org.joml.Matrix4fc;
@@ -14,6 +16,9 @@ import org.joml.Matrix4fc;
  * own tests, and read back the quads its drawing added.
  */
 public final class LitFrame {
+    /** The classes of the drawings logged for a quad that draws nothing, each said once. */
+    private static final Set<String> CLEAR_QUADS_LOGGED = ConcurrentHashMap.newKeySet();
+
     private final Matrix4fc view;
     private final double cameraX;
     private final double cameraY;
@@ -69,7 +74,7 @@ public final class LitFrame {
      * Quads blended over the picture by their alpha, drawn back to front once every mod has been called, before
      * translucent blocks: water and glass tint them, and as they write no depth, even glass farther back covers a glow
      * hung in mid-air. Where Luminel draws once those are drawn (26.3 without its mixin, a shader pack's picture), they
-     * go over them. From 0.1.0-alpha.24.
+     * go over them.
      */
     public LitQuads beforeTranslucents() {
         return before;
@@ -77,7 +82,7 @@ public final class LitFrame {
 
     /**
      * Quads added to the picture, as strongly as their alpha says, drawn with {@link #beforeTranslucents()}: light that
-     * never darkens what lies behind. From 0.1.0-alpha.24.
+     * never darkens what lies behind.
      */
     public LitQuads additiveBeforeTranslucents() {
         return additiveBefore;
@@ -87,7 +92,7 @@ public final class LitFrame {
      * Quads blended as {@link #beforeTranslucents()} are, but drawn once translucent blocks are: a placement preview, a
      * selection box or a marker shows over water and stained glass, and stays hidden behind those nearer than it, as
      * behind any block, with Fabulous graphics too. Where Luminel draws once those are drawn (26.3 without its mixin, a
-     * shader pack's picture), both batches go over them. From 0.1.0-alpha.24.
+     * shader pack's picture), both batches go over them.
      */
     public LitQuads afterTranslucents() {
         return after;
@@ -111,6 +116,17 @@ public final class LitFrame {
             batch.endCall();
             overlayBatch.endCall();
             budget.endCall();
+        }
+        if (batch.clearQuadInCall() || overlayBatch.clearQuadInCall()) {
+            logClearQuadOnce(drawing.getClass().getName());
+        }
+    }
+
+    /** Tells the log, the first time only for the drawing's class, that it added a quad that draws nothing. */
+    private static void logClearQuadOnce(String drawing) {
+        if (CLEAR_QUADS_LOGGED.add(drawing)) {
+            LuminelApi.LOG.log(System.Logger.Level.WARNING, drawing + " added a quad whose four corners have alpha 0,"
+                + " so it draws nothing: leave it out or give it an alpha; this is said once for the drawing's class.");
         }
     }
 }

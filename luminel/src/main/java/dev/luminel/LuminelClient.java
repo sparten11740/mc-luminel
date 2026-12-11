@@ -3,7 +3,8 @@ package dev.luminel;
 import com.mojang.blaze3d.systems.RenderSystem;
 import dev.luminel.api.LightStatus;
 import dev.luminel.api.LitFrame;
-import dev.luminel.api.LuminelApi;
+import dev.luminel.api.engine.EngineSide;
+import dev.luminel.api.engine.StatusBuilder;
 import dev.luminel.backend.Backend;
 import dev.luminel.backend.BackendSelector;
 import dev.luminel.backend.Frame;
@@ -50,8 +51,6 @@ import org.joml.Matrix4fStack;
 public final class LuminelClient {
     /** Blocks across a chunk. */
     private static final int CHUNK_BLOCKS = 16;
-    /** The bytes of a quad as {@code LitQuads.corners} gives it: four corners of 16. */
-    private static final int QUAD_BYTES = 64;
     /** The mods that draw the terrain in the game's place, whose sections our renderer then cannot read. */
     private static final List<String> TERRAIN_RENDERERS = List.of("sodium", "embeddium");
 
@@ -77,9 +76,10 @@ public final class LuminelClient {
     private int drawnLights;
     /** How many quads mods added to the last frame announced. */
     private int drawnQuads;
-    /** The frame whose overlay quads wait for a later moment, with their corners; null while none do. */
+    /** The frame whose overlay quads wait for a later moment, with their corners and textures; null while none do. */
     private Frame overlayFrame;
     private ByteBuffer overlayCorners;
+    private List<String> overlayTextures;
     /** Whether the waiting overlay quads go on once the translucent terrain is drawn, not once the level is. */
     private boolean overlayAfterTranslucents;
     /** Whether a shader pack was in use when last noted. */
@@ -90,8 +90,9 @@ public final class LuminelClient {
     private boolean shadows;
     /** The player's settings, read as the game started. */
     private final ClientConfig config;
-    /** Whether the API has been started, which the first tick does. */
+    /** Whether the API has been started, which the first tick does, and whether a frame has picked a backend since. */
     private boolean started;
+    private boolean framed;
     /** The level the player is in as last seen by a tick or a frame, so that leaving it is seen at once. */
     private final LevelSeen<ClientLevel> level = new LevelSeen<>();
     /** Watches each frame's lights for the play tests; null while none. */
@@ -127,13 +128,16 @@ public final class LuminelClient {
         shadows = config.shadows();
         depthLights.translucents(config.translucents());
         depthLights.halfResolution(config.halfResolution());
+        depthLights.fullBright(config.fullBright());
         this.config = config;
         Luminel.LOGGER.info("Luminel started; backends {}, best first; Iris {}; lights under shader packs {}; shadows"
-            + " {}; translucents {}; at most {} lights drawn; half resolution {}; {}", selector.ids(),
-            iris.present() ? "present" : "absent", config.drawUnderShaderPacks() ? "drawn" : "not drawn",
-            shadows ? "on" : "off", config.translucents() ? "on" : "off",
+            + " {}; translucents {}; at most {} lights drawn; half resolution {}; full-bright marks {}; {}",
+            selector.ids(), iris.present() ? "present" : "absent",
+            config.drawUnderShaderPacks() ? "drawn" : "not drawn", shadows ? "on" : "off",
+            config.translucents() ? "on" : "off",
             config.maxLights() == ClientConfig.BACKENDS_CAP ? "as many as the backend takes" : config.maxLights(),
-            config.halfResolution().name().toLowerCase(Locale.ROOT), sable.describe());
+            config.halfResolution().name().toLowerCase(Locale.ROOT), config.fullBright() ? "kept" : "lit",
+            sable.describe());
         if (config.preferredBackend() != null && !selector.ids().contains(config.preferredBackend())) {
             Luminel.LOGGER.warn("No backend called {} on this version, as config/luminel.json asks; Luminel picks as"
                 + " if it said {}", config.preferredBackend(), ClientConfig.AUTO);
@@ -143,19 +147,25 @@ public final class LuminelClient {
 
     /**
      * A client tick: starts the API on the first, leaves the level once the player has, and runs the leases down unless
-     * the game is paused, when entities stop ticking and lights they renew would run out behind the pause screen.
+     * the game is paused or the level frozen ({@code /tick freeze}), when the tickers renewing them stop.
      */
     public void tick() {
         if (!started) {
             started = true;
             publishStatus();
-            LuminelApi.start(registry);
+            EngineSide.start(registry);
         }
         noteLevel();
         if (!Minecraft.getInstance().isPaused()) {
-            registry.tick();
+            registry.tick(levelRuns());
             packLights.tick();
         }
+    }
+
+    /** Whether the client's level runs: not frozen, or stepping ({@code /tick step}), as its block entities tick. */
+    private static boolean levelRuns() {
+        ClientLevel now = Minecraft.getInstance().level;
+        return now == null || now.tickRateManager().runsNormally();
     }
 
     /** Leaves the level last seen once the player is no longer in it. */
@@ -249,7 +259,8 @@ public final class LuminelClient {
         Frame drawn = frame.drawnWith(false, shaderPackInUse);
         withLevelView(drawn, () -> announce(drawn, lit));
         drawnQuads = lit.beforeTranslucents().size();
-        overlayCorners = lit.afterTranslucents().corners();
+        overlayCorners = EngineSide.corners(lit.afterTranslucents());
+        overlayTextures = EngineSide.textures(lit.afterTranslucents());
         if (!overlayCorners.hasRemaining()) {
             return;
         }
@@ -263,9 +274,9 @@ public final class LuminelClient {
 
     private void announce(Frame frame, LitFrame lit) {
         registry.announce(lit);
-        ByteBuffer corners = lit.beforeTranslucents().corners();
+        ByteBuffer corners = EngineSide.corners(lit.beforeTranslucents());
         if (corners.hasRemaining()) {
-            active.drawQuads(frame, corners, corners.remaining() / QUAD_BYTES, false);
+            active.drawQuads(frame, corners, EngineSide.textures(lit.beforeTranslucents()), false);
         }
     }
 
@@ -274,8 +285,7 @@ public final class LuminelClient {
         Frame frame = overlayFrame;
         overlayFrame = null;
         if (frame != null) {
-            withLevelView(frame, () -> active.drawQuads(frame, overlayCorners, overlayCorners.remaining() / QUAD_BYTES,
-                true));
+            withLevelView(frame, () -> active.drawQuads(frame, overlayCorners, overlayTextures, true));
         }
     }
 
@@ -308,6 +318,7 @@ public final class LuminelClient {
             active.release();
             active = picked;
         }
+        framed = true;
         publishStatus();
         return active;
     }
@@ -434,6 +445,11 @@ public final class LuminelClient {
         return active == depthLights && !shaderPackInUse && depthLights.lightsTranslucents();
     }
 
+    /** Whether art a mod marks full-bright is left as drawn where the lights are drawn now. */
+    public boolean fullBrightKept() {
+        return active.capabilities().keepsFullBright() && !shaderPackInUse;
+    }
+
     /** Whether the game's particles take the lights where they are drawn now. */
     public boolean particlesLit() {
         return active == depthLights && !shaderPackInUse && depthLights.lightsParticles();
@@ -514,14 +530,20 @@ public final class LuminelClient {
         return packLights.blocks();
     }
 
-    /** Tells the API what can be drawn now, publishing only when that has changed. */
+    /**
+     * Tells the API what can be drawn now, publishing only when that has changed; the most lights only once a frame has
+     * picked its backend.
+     */
     private void publishStatus() {
-        LightStatus was = registry.status();
-        LightStatus now = was.backend(active.id()).drawing(active != Backend.NONE)
-            .maxLights(config.maxLights(active.maxLights()))
+        StatusBuilder built = new StatusBuilder().backend(active.id()).drawing(active != Backend.NONE)
             .kinds(active.kinds()).shaderPack(shaderPackInUse).shadows(shadows && active.capabilities().shadows())
-            .standIns(standInsDrawn()).afterLights(active.capabilities().ontoPicture());
-        if (!now.equals(was)) {
+            .standIns(standInsDrawn()).afterLights(active.capabilities().ontoPicture())
+            .keepsFullBright(fullBrightKept());
+        if (framed) {
+            built.maxLights(config.maxLights(active.maxLights()));
+        }
+        LightStatus now = built.build();
+        if (!now.equals(registry.status())) {
             registry.publish(now);
         }
     }

@@ -5,12 +5,18 @@ import static org.junit.jupiter.api.Assertions.assertNotEquals;
 import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 
+import java.util.Arrays;
+import java.util.List;
+import java.util.Map;
+import java.util.Set;
+import java.util.stream.Collectors;
 import org.junit.jupiter.api.Test;
 
 /**
  * Where a light lies, as a key: alike for ends worked out from different corners, a segment either way round and a
  * facing of any length; apart for another kind, facing or 64th of a block; blind to a spot's aim and every light's
- * value; worked out once a light; and said in blocks.
+ * value; worked out once a light; and said in blocks. A list keyed by place keeps every light, lights lying alike
+ * told apart by their order.
  */
 class LightKeyTest {
     /** A corner 20 million blocks out, as Sable's plots lie, where a double's last bit is 2^-28 of a block. */
@@ -66,7 +72,7 @@ class LightKeyTest {
         assertEquals(LightKey.at(spot), LightKey.at(spot.aim(1, 0, 0).cone(5, 10)), "a spot turning keeps its key");
         PointLight lamp = PointLight.at(0.5, 64.5, 0.5);
         assertEquals(LightKey.at(lamp), LightKey.at(lamp.color(0x123456).intensity(0.2F).reach(3)
-            .standingInFor(7)));
+            .standsInFor(7).smooth(false).standInShare(0.5F).countsAs(4F)));
     }
 
     @Test
@@ -89,6 +95,25 @@ class LightKeyTest {
         assertEquals("LightKey[spot -3 70 0.25]", LightKey.at(SpotLight.at(-3, 70, 0.25)).toString());
         assertEquals("LightKey[point 1 2 3, facing 0.703125 0.703125 0]",
             LightKey.at(PointLight.at(1, 2, 3).facing(1, 1, 0)).toString());
-        assertEquals("LightKey[point 1 2 3, alike 1]", LightKey.at(PointLight.at(1, 2, 3)).next().toString());
+        assertEquals(Set.of("LightKey[point 1 2 3]", "LightKey[point 1 2 3, alike 1]"),
+            LightKey.byPlace(List.of(PointLight.at(1, 2, 3), PointLight.at(1, 2, 3))).keySet().stream()
+                .map(LightKey::toString).collect(Collectors.toSet()));
+    }
+
+    @Test
+    void aListByPlaceKeepsEveryLightAndTellsThoseLyingAlikeApartByOrder() {
+        PointLight first = PointLight.at(1, 2, 3).color(0xFF0000);
+        PointLight second = PointLight.at(1, 2, 3).color(0x00FF00);
+        PointLight apart = PointLight.at(5, 2, 3);
+        Map<LightKey, Light> byPlace = LightKey.byPlace(List.of(first, apart, second));
+        assertEquals(3, byPlace.size(), "the two lying alike both kept");
+        assertEquals(first, byPlace.get(LightKey.at(first)), "the first in the list keeps the plain key");
+        assertEquals(apart, byPlace.get(LightKey.at(apart)));
+        assertEquals(Map.of(LightKey.at(first), second, LightKey.at(apart), apart),
+            Map.of(LightKey.at(second), LightKey.byPlace(List.of(second, first)).get(LightKey.at(second)),
+                LightKey.at(apart), apart), "the order alone tells them apart");
+        assertThrows(UnsupportedOperationException.class, () -> byPlace.clear(), "read only");
+        assertThrows(NullPointerException.class, () -> LightKey.byPlace(Arrays.asList(first, null)));
+        assertEquals(Map.of(), LightKey.byPlace(List.of()));
     }
 }

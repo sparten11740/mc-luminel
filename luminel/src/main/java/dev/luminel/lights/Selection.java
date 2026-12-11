@@ -13,23 +13,24 @@ import java.util.function.Consumer;
 import java.util.function.Predicate;
 
 /**
- * Each frame's choice of the lights a backend draws. Lights beyond the view distance plus their reach are left out;
- * the rest are ranked those in {@link Sight} first, then by group priority, then by what each adds to the picture
- * (luminance times intensity times reach squared over square distance, by the light as set rather than as eased),
- * those drawn last frame favored so lights near the cap do not trade places. A light of a kind the backend does not
- * draw is never chosen, and is dropped at once when the backend changes, so a mod reading the status draws its
- * fallback for it.
+ * Each frame's choice of the lights a backend draws. Lights of no reach, which light nothing, and lights beyond the
+ * view distance plus their reach, out from any box they stand in for, are left out; the rest are ranked those in
+ * {@link Sight} first, then by group priority, then by what each adds to the picture (luminance times intensity, any
+ * share of its blocks' light and the lights it counts as, times reach squared over square distance, the reach out from
+ * any box it stands in for, by the light as set rather than as eased), those drawn last frame favored so lights near
+ * the cap do not trade places. A light of a kind the backend does not draw is never chosen, and is dropped at once
+ * when the backend changes, so a mod reading the status draws its fallback for it.
  *
  * <p>Lights fade in and out over {@link #FADE_TICKS}, and a newly chosen one takes a place only once one is free, so
  * the backend never draws more than it takes and no light pops in or out; only a flash starts at full strength. A light
- * placed lying just as one taken away and still drawn takes over its place and fade, and in a smooth group eases from
+ * placed lying just as one taken away and still drawn takes over its place and fade, and, where it eases, eases from
  * its color and intensity as a set would, so the two are drawn as one.
  */
 final class Selection {
     /** Ticks a light takes to fade fully in or out. */
     static final float FADE_TICKS = 3F;
     /** How many times more a light drawn last frame counts in the ranking than one that was not. */
-    private static final double DRAWN_FAVOR = 1.5;
+    static final double DRAWN_FAVOR = 1.5;
     /** The least square distance the ranking divides by, in square blocks, so a light at the camera ranks finitely. */
     private static final double NEAREST_SQUARED = 1;
     /** How much each channel of a color counts towards how bright it looks, as Rec. 709 weighs them. */
@@ -99,11 +100,22 @@ final class Selection {
         return drawn;
     }
 
+    /** The last frame's candidates, in the order gathered, kept until the next frame or until the level is left. */
+    List<PlacedLight> candidates() {
+        return candidates;
+    }
+
+    /** The lights the last frame chose, best first, kept until the next frame or until the level is left. */
+    List<PlacedLight> chosen() {
+        return ranking.lastBest();
+    }
+
     /** Forgets every light drawn, as the level they lit is left. */
     void forget() {
         drawn.forEach(light -> light.drawn = false);
         drawn.clear();
         candidates.clear();
+        ranking.forget();
     }
 
     /** Places every group's lights in play and gathers those the backend may draw. */
@@ -121,25 +133,33 @@ final class Selection {
         }
     }
 
-    /** Measures a light and gathers it unless it is unplaced, of a kind the backend does not draw, or out of reach. */
+    /**
+     * Measures a light and gathers it unless it is unplaced, of a kind the backend does not draw, of no reach, or out
+     * of reach.
+     */
     private void consider(PlacedLight light, Viewpoint view, Set<Class<? extends Light>> kinds) {
         Light set = light.light();
-        if (!light.placed || !kinds.contains(set.getClass())) {
+        if (!light.placed || !kinds.contains(set.getClass()) || !reaches(set)) {
             return;
         }
         light.measure(view);
         light.chosen = false;
-        double reach = light.reach() + view.viewDistance();
+        double lit = light.rankedReach();
+        double reach = lit + view.viewDistance();
         if (!(light.distanceSquared <= reach * reach)) {
             return;
         }
         light.look(view);
         double favor = light.drawn ? DRAWN_FAVOR : 1;
         light.contribution = Math.max(luminance(set.color()), luminance(LightKind.of(set).endColor(set)))
-            * set.intensity() * set.reach() * set.reach()
-            / Math.max(light.distanceSquared, NEAREST_SQUARED) * favor;
+            * PlacedLight.drawnIntensity(set) * lit * lit / Math.max(light.distanceSquared, NEAREST_SQUARED) * favor;
         light.gathered = candidates.size();
         candidates.add(light);
+    }
+
+    /** Whether a light reaches anywhere, so a backend may draw it: a reach of 0 never reaches the shader. */
+    static boolean reaches(Light light) {
+        return light.reach() > 0F;
     }
 
     /** How bright a color, 0xRRGGBB as it looks on a block, looks: from 0 for black to 1 for white. */
@@ -150,14 +170,16 @@ final class Selection {
 
     /**
      * Fades the lights drawn a step in when chosen and out when not; those faded out give up their places, and at once
-     * those of a kind the backend no longer draws, which it would draw as another kind while they faded.
+     * those of a kind the backend no longer draws, which it would draw as another kind while they faded, and those set
+     * to no reach, which light nothing from then on.
      */
     private void fade(float step, Set<Class<? extends Light>> kinds) {
         Iterator<PlacedLight> lights = drawn.iterator();
         while (lights.hasNext()) {
             PlacedLight light = lights.next();
             light.fade = faded(light.fade, light.chosen, step);
-            if (!light.chosen && light.fade <= 0F || !kinds.contains(light.light().getClass())) {
+            Light set = light.light();
+            if (!light.chosen && light.fade <= 0F || !kinds.contains(set.getClass()) || !reaches(set)) {
                 light.drawn = false;
                 lights.remove();
             }
@@ -192,7 +214,7 @@ final class Selection {
         }
     }
 
-    /** Has a light that took over another's place ease from that one's color and intensity, if its group eases. */
+    /** Has a light that took over another's place ease from that one's color and intensity, if it eases. */
     private void easeOn(PlacedLight light, PlacedLight gone, float partialTick) {
         if (light.easeOnFrom(gone, partialTick)) {
             easing.accept(light);

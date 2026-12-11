@@ -1,18 +1,23 @@
 package dev.luminel.render;
 
+import dev.luminel.api.engine.EngineSide;
 import java.nio.ByteBuffer;
 import java.nio.ByteOrder;
 import java.util.Arrays;
+import java.util.Collections;
+import java.util.List;
 
 /**
  * Mods' quads put back to front by how far their middles lie from the camera, as blended quads that write no depth
- * show right only so; a quad's four corners stay together, and quads as far off keep the order added.
+ * show right only so; a quad's four corners and its texture stay together, and quads as far off keep the order added.
  */
 final class QuadOrder {
-    /** A corner's bytes as {@code LitQuads.corners} gives them: x, y and z from the camera as floats, then color. */
-    private static final int CORNER_BYTES = 16;
-    private static final int QUAD_CORNERS = 4;
-    private static final int QUAD_BYTES = QUAD_CORNERS * CORNER_BYTES;
+    /** A corner's layout, as {@link EngineSide#corners} gives it. */
+    static final int CORNER_BYTES = EngineSide.CORNER_BYTES;
+    static final int UV_AT = EngineSide.UV_AT;
+    static final int COLOR_AT = EngineSide.COLOR_AT;
+    static final int QUAD_CORNERS = 4;
+    static final int QUAD_BYTES = QUAD_CORNERS * CORNER_BYTES;
     /** The bits of a key's distance each pass of the sort orders by, and how many values they hold. */
     private static final int DIGIT_BITS = 11;
     private static final int DIGITS = 1 << DIGIT_BITS;
@@ -23,22 +28,29 @@ final class QuadOrder {
     private long[] passed = new long[0];
     /** Where each digit's keys go in a pass. */
     private final int[] starts = new int[DIGITS];
-    /** The quads back to front. */
+    /** The quads back to front, and their textures. */
     private ByteBuffer sorted = ByteBuffer.allocate(0);
+    private String[] sortedTextures = new String[0];
+
+    /** Quads back to front: their corners, and the texture of each, null for one without. */
+    record Ordered(ByteBuffer corners, List<String> textures) {
+    }
 
     /**
-     * The first {@code quads} quads of {@code corners}, from its start, back to front; reused by the next call. The
-     * corners are read in the machine's order, as written, whatever order the buffer handed in reads in.
+     * The quads of {@code corners}, from its start, one for each of {@code textures}, back to front; reused by the next
+     * call. The corners are read in the machine's order, as written, whatever order the buffer handed in reads in.
      */
-    ByteBuffer backToFront(ByteBuffer corners, int quads) {
+    Ordered backToFront(ByteBuffer corners, List<String> textures) {
+        int quads = textures.size();
         if (quads < 2) {
-            return corners;
+            return new Ordered(corners, textures);
         }
         ByteBuffer source = corners.duplicate().order(ByteOrder.nativeOrder());
         if (keys.length < quads) {
             keys = new long[Math.max(quads, keys.length * 2)];
             passed = new long[keys.length];
             sorted = ByteBuffer.allocate(keys.length * QUAD_BYTES).order(ByteOrder.nativeOrder());
+            sortedTextures = new String[keys.length];
         }
         for (int quad = 0; quad < quads; quad++) {
             int farness = Float.floatToIntBits(middleDistanceSquared(source, quad));
@@ -46,9 +58,12 @@ final class QuadOrder {
         }
         long[] ordered = sortedByDistance(quads);
         for (int at = 0; at < quads; at++) {
-            sorted.put(at * QUAD_BYTES, source, (int) ordered[at] * QUAD_BYTES, QUAD_BYTES);
+            int quad = (int) ordered[at];
+            sorted.put(at * QUAD_BYTES, source, quad * QUAD_BYTES, QUAD_BYTES);
+            sortedTextures[at] = textures.get(quad);
         }
-        return sorted.asReadOnlyBuffer().order(ByteOrder.nativeOrder()).limit(quads * QUAD_BYTES);
+        return new Ordered(sorted.asReadOnlyBuffer().order(ByteOrder.nativeOrder()).limit(quads * QUAD_BYTES),
+            Collections.unmodifiableList(Arrays.asList(sortedTextures).subList(0, quads)));
     }
 
     /**

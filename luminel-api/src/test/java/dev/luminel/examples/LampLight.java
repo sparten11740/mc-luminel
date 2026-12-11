@@ -1,18 +1,16 @@
 package dev.luminel.examples;
 
-import dev.luminel.api.Light;
 import dev.luminel.api.LightGroup;
 import dev.luminel.api.LuminelApi;
 import dev.luminel.api.PointLight;
-import java.util.List;
 
 /** A lamp's light through Luminel, set from the lamp's client tick. */
 final class LampLight {
-    private final LightGroup light = LuminelApi.owner("mymod").group().lease(20);  // gone a second after the last set
+    private final LightGroup light = LuminelApi.owner("mymod").newGroup().lease(20);  // gone 1s after the last set
 
     /** Each client tick of the lamp's block entity, on screen or not. */
     void tick(double x, double y, double z) {
-        light.set(List.of(PointLight.at(x, y, z).color(0xFFAA33).reach(Light.reachOfLevel(14))));  // 0xRRGGBB, blocks
+        light.set(PointLight.at(x, y, z).color(0xFFAA33).reach(14));  // 0xRRGGBB, blocks
     }
 
     /** As the block entity is removed: the light fades out. */

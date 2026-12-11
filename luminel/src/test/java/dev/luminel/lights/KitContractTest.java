@@ -6,9 +6,10 @@ import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import dev.luminel.api.AbstractLightGroup;
+import dev.luminel.api.HandleLightGroup;
+import dev.luminel.api.KeyedLightGroup;
 import dev.luminel.api.Light;
-import dev.luminel.api.LightEngine;
-import dev.luminel.api.LightEngine.GroupSettings;
 import dev.luminel.api.LightGroup;
 import dev.luminel.api.LightHandle;
 import dev.luminel.api.LightKey;
@@ -22,10 +23,16 @@ import dev.luminel.api.LuminelApi;
 import dev.luminel.api.PointLight;
 import dev.luminel.api.PoseSource;
 import dev.luminel.api.SegmentLight;
+import dev.luminel.api.TexturedQuads;
+import dev.luminel.api.engine.EngineSide;
+import dev.luminel.api.engine.GroupSettings;
+import dev.luminel.api.engine.LightEngine;
+import dev.luminel.api.engine.StatusBuilder;
 import dev.luminel.testkit.KitEngines;
 import dev.luminel.testkit.TestLuminel;
 import java.io.IOException;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -39,7 +46,8 @@ import org.junit.jupiter.api.Test;
 
 /**
  * The test kit keeps lights as the registry it stands in for does: one script played through the API against both,
- * compared after each step and tick, leaves every group, handle and flash the same in both.
+ * compared after each step and tick, leaves every group, handle and flash the same in both, and both say alike how
+ * each light by index fared and whether it was in sight.
  */
 @Tag("startsApi")
 class KitContractTest {
@@ -57,7 +65,7 @@ class KitContractTest {
 
     private final LightOwner owner = LuminelApi.owner("contract-mod");
     /** The script's groups and the handles it was given, compared after each step. */
-    private final List<LightGroup> groups = new ArrayList<>();
+    private final List<AbstractLightGroup> groups = new ArrayList<>();
     private final List<LightHandle> handles = new ArrayList<>();
     /** The keys the script gives, whose lights and continuation are compared in each keyed group after each step. */
     private final List<Object> keys = List.of("a", "b", "c", "d");
@@ -68,24 +76,25 @@ class KitContractTest {
 
     @BeforeAll
     static void startTheApiWithBoth() {
-        LuminelApi.start(BOTH);
+        EngineSide.start(BOTH);
     }
 
     @BeforeEach
     void freshEngines() {
         clientLevel = null;
         registry = new LightRegistry(Ships.NONE, () -> 0, () -> clientLevel);
-        kit = KitEngines.apart();
+        kit = KitEngines.apart().status(TestLuminel.Status.ownRenderer());
         BOTH.registry = registry;
         BOTH.kit = KitEngines.engineOf(kit);
     }
 
     @Test
     void oneScriptLeavesBothTheSameLightsHandlesAndSettings() {
-        LightGroup lamps = compared(owner.group().lease(LEASE_TICKS).priority(LightPriority.HIGH).shadows(false));
-        LightGroup strip = compared(owner.group());
-        LightGroup sparks = compared(owner.group().smooth(false));
-        compared(owner.group().priority(LightPriority.LOW));
+        HandleLightGroup lamps = compared(owner.newHandleGroup().lease(LEASE_TICKS).priority(LightPriority.HIGH)
+            .shadows(false));
+        LightGroup strip = compared(owner.newGroup());
+        HandleLightGroup sparks = compared(owner.newHandleGroup().smooth(false));
+        compared(owner.newGroup().priority(LightPriority.LOW));
         handles.add(lamps.add(light(1)));
         handles.add(lamps.add(light(2)));
         handles.add(lamps.add(light(3)));
@@ -97,13 +106,24 @@ class KitContractTest {
         strip.set(lights(10, 2));
         strip.set(lights(30, 5));
         frameAndCompare("changed");
+        strip.set(List.of(light(30), light(31).smooth(false), light(32), light(33), light(34)));
+        handles.get(1).set(light(4).smooth(false));
+        frameAndCompare("lights not smooth");
+        strip.set(lights(30, 5));
+        handles.get(1).set(light(4));
+        frameAndCompare("smooth again");
+        handles.get(1).set(light(4).countsAs(4F));
+        frameAndCompare("a light counting as four");
+        assertEquals(4F, BOTH.kit.light(handles.get(1)).countsAs(), "read back from the kit");
+        assertEquals(4F, registry.light(handles.get(1)).countsAs(), "and from the registry");
+        handles.get(1).set(light(4));
         tickAndCompare(FLASH_TICKS, "the flash run out");
         lamps.renew();
         tickAndCompare(LEASE_TICKS, "the lease run out after a renewal");
         handles.add(lamps.add(light(5)));
         handles.add(lamps.add(light(6)));
-        lamps.set(List.of(light(7)));
-        frameAndCompare("set over handles");
+        strip.set(light(7));
+        frameAndCompare("one light set alone");
         PoseSource still = (partialTick, localToWorld) -> true;
         strip.follow(still);
         sparks.shadows(true).smooth(true);
@@ -116,6 +136,7 @@ class KitContractTest {
         frameAndCompare("lit again");
         registry.leaveLevel();
         kit.reset();
+        kit.status(TestLuminel.Status.ownRenderer());
         frameAndCompare("level left");
         strip.set(lights(50, 2));
         handles.add(lamps.add(light(9)));
@@ -125,24 +146,27 @@ class KitContractTest {
     @Test
     void aGroupMadeForALevelPlacesLightsInItAloneInBoth() {
         Object first = new Object();
-        LightGroup early = compared(owner.group(first));
+        LightGroup early = compared(owner.newGroup(first));
         early.set(lights(5, 1));
         frameAndCompare("made between levels: nothing placed yet");
         enter(first);
         early.set(lights(5, 1));
-        LightGroup inFirst = compared(owner.group(first));
-        LightGroup anywhere = compared(owner.group());
-        LightGroup inOther = compared(owner.group(new Object()));
+        LightGroup inFirst = compared(owner.newGroup(first));
+        HandleLightGroup lampsInFirst = compared(owner.newHandleGroup(first));
+        LightGroup anywhere = compared(owner.newGroup());
+        Object other = new Object();
+        LightGroup inOther = compared(owner.newGroup(other));
+        HandleLightGroup lampsInOther = compared(owner.newHandleGroup(other));
         SegmentLight run = SegmentLight.between(0, 0, 0, 4, 0, 0);
         inFirst.set(List.of(run.colors(0xFF0000, 0x0000FF), light(1)));
-        handles.add(inFirst.add(light(2)));
+        handles.add(lampsInFirst.add(light(2)));
         anywhere.set(List.of(run.colors(0x00FF00, 0xFFFF00)));
         inOther.set(lights(10, 2));
-        handles.add(inOther.add(light(12)));
+        handles.add(lampsInOther.add(light(12)));
         frameAndCompare("placed in the first level");
         leave();
         inFirst.set(lights(20, 2));
-        handles.add(inFirst.add(light(22)));
+        handles.add(lampsInFirst.add(light(22)));
         inFirst.flash(light(23), FLASH_TICKS);
         anywhere.set(lights(30, 1));
         frameAndCompare("the first level left: its group places nothing, the other again");
@@ -178,16 +202,16 @@ class KitContractTest {
 
     @Test
     void lightsKeptByKeyPassBetweenGroupsSharingKeysAlikeInBoth() {
-        LightGroup left = compared(owner.group().shareKeys(true));
-        LightGroup right = compared(owner.group().shareKeys(true));
-        LightGroup apart = compared(owner.group());
-        LightGroup shadowless = compared(owner.group().shareKeys(true).shadows(false));
+        KeyedLightGroup<String> left = compared(owner.<String>newKeyedGroup().shareKeys(true));
+        KeyedLightGroup<String> right = compared(owner.<String>newKeyedGroup().shareKeys(true));
+        KeyedLightGroup<String> apart = compared(owner.newKeyedGroup());
+        KeyedLightGroup<String> shadowless = compared(owner.<String>newKeyedGroup().shareKeys(true).shadows(false));
         left.set(Map.of("a", light(1), "b", light(2), "c", light(3)));
         right.set(Map.of("d", light(4)));
         apart.set(Map.of("a", light(5)));
         tickAndCompare(FADE_TICKS, "lit by key");
         left.set(Map.of("a", light(1), "c", light(3)));
-        right.set(Map.of("d", light(4), "b", light(6)));
+        right.set(Map.of("d", light(4), "b", light(6).smooth(false)));
         frameAndCompare("b passed from left to right in a tick, moved");
         left.set(Map.of("c", light(3), "a", light(7)));
         apart.set(Map.of());
@@ -204,12 +228,13 @@ class KitContractTest {
         frameAndCompare("a and b continued by left a tick later");
         tickAndCompare(PAST_WAIT_TICKS, "the rest's wait run out");
         right.set(Map.of("d", light(4), "c", light(9)));
-        left.set(List.of(light(10)));
-        frameAndCompare("c lit anew past the wait; left given a list, its lights by key taken away first");
+        left.set(Map.of());
+        frameAndCompare("c lit anew past the wait; left emptied, a and b waiting");
         right.set(Map.of("d", light(4), "c", light(9), "a", light(1)));
         left.set(Map.of("b", light(2)));
-        frameAndCompare("a and b continued once more, left's list taken away");
-        LightGroup leased = compared(owner.group().shareKeys(true).lease(LATER_LEASE_TICKS));
+        frameAndCompare("a and b continued once more");
+        KeyedLightGroup<String> leased = compared(owner.<String>newKeyedGroup().shareKeys(true)
+            .lease(LATER_LEASE_TICKS));
         leased.set(Map.of("a", light(11)));
         right.set(Map.of("d", light(4), "c", light(9)));
         tickAndCompare(LATER_LEASE_TICKS, "the lease run out, a waiting");
@@ -218,6 +243,7 @@ class KitContractTest {
         right.set(Map.of("d", light(4), "c", light(9)));
         registry.leaveLevel();
         kit.reset();
+        kit.status(TestLuminel.Status.ownRenderer());
         right.set(Map.of("a", light(12)));
         frameAndCompare("the level left, nothing waits");
     }
@@ -225,18 +251,19 @@ class KitContractTest {
     @Test
     void lightsKeptByPlacePassBetweenGroupsFollowingPosesOnlyUnderTheSamePoseInBoth() {
         PoseSource pose = (partialTick, localToWorld) -> true;
-        LightGroup first = compared(owner.group().shareKeys(true).follow(pose));
-        LightGroup same = compared(owner.group().shareKeys(true).follow(pose));
-        LightGroup other = compared(owner.group().shareKeys(true).follow((partialTick, localToWorld) -> true));
-        LightGroup unposed = compared(owner.group().shareKeys(true));
-        first.setByPlace(List.of(light(1), light(2)));
+        KeyedLightGroup<LightKey> first = compared(owner.<LightKey>newKeyedGroup().shareKeys(true).follow(pose));
+        KeyedLightGroup<LightKey> same = compared(owner.<LightKey>newKeyedGroup().shareKeys(true).follow(pose));
+        KeyedLightGroup<LightKey> other = compared(owner.<LightKey>newKeyedGroup().shareKeys(true)
+            .follow((partialTick, localToWorld) -> true));
+        KeyedLightGroup<String> unposed = compared(owner.<String>newKeyedGroup().shareKeys(true));
+        first.set(LightKey.byPlace(List.of(light(1), light(2))));
         tickAndCompare(FADE_TICKS, "lit by place under a pose");
-        first.setByPlace(List.of());
-        other.setByPlace(List.of(light(1)));
+        first.set(LightKey.byPlace(List.of()));
+        other.set(LightKey.byPlace(List.of(light(1))));
         unposed.set(Map.of("a", light(3)));
         frameAndCompare("1 set by place under another pose, lit anew");
         assertFalse(BOTH.continued(other, LightKey.at(light(1))));
-        same.setByPlace(List.of(light(1), light(2)));
+        same.set(LightKey.byPlace(List.of(light(1), light(2))));
         frameAndCompare("1 and 2 continued under the same pose");
         assertTrue(BOTH.continued(same, LightKey.at(light(2))));
     }
@@ -255,26 +282,45 @@ class KitContractTest {
     }
 
     @Test
+    void bothNoteWhichOwnersMarkFullBright() {
+        LightOwner other = LuminelApi.owner("contract-other");
+        assertFalse(registry.marksFullBright());
+        owner.marksFullBright(true);
+        other.marksFullBright(true);
+        other.marksFullBright(false);
+        for (LightOwner each : List.of(owner, other)) {
+            assertEquals(registry.marksFullBright(each), kit.marksFullBright(each), each.modId());
+        }
+        assertTrue(registry.marksFullBright());
+        assertEquals(1, registry.ownersMarkingFullBright());
+        owner.marksFullBright(false);
+        assertFalse(registry.marksFullBright());
+    }
+
+    @Test
     void bothLetGoOfADrawingAfterTheLightsThatThrowsOrIsRemovedAndDropTheQuadsOfOneThatThrows() {
-        registry.publish(LightStatus.none().backend("depth").drawing(true).afterLights(true));
+        registry.publish(new StatusBuilder().backend("depth").drawing(true).afterLights(true).build());
         LitDrawing throwing = LuminelApi.drawAfterLights(KitContractTest::squareThenMistake);
         LitDrawing removed = LuminelApi.drawAfterLights(frame -> { });
-        LitDrawing kept = LuminelApi.drawAfterLights(frame -> square(frame, 5));
+        LitDrawing kept = LuminelApi.drawAfterLights(KitContractTest::squareAndSign);
         removed.remove();
         LitFrame frame = new LitFrame(new Matrix4f(), 0, 0, 0, 0F);
         LitFrame kitFrame = new LitFrame(new Matrix4f(), 0, 0, 0, 0F);
         registry.announce(frame);
         assertThrows(IllegalStateException.class, () -> kit.callAfterLights(kitFrame));
-        assertFalse(throwing.called());
-        assertFalse(removed.called());
-        assertTrue(kept.called());
-        assertEquals(1, frame.beforeTranslucents().size(), "the kept drawing's square alone");
-        assertEquals(frame.beforeTranslucents().corners(), kitFrame.beforeTranslucents().corners());
+        assertFalse(throwing.calledThisFrame());
+        assertFalse(removed.calledThisFrame());
+        assertTrue(kept.calledThisFrame());
+        assertEquals(2, frame.beforeTranslucents().size(), "the kept drawing's square and sign alone");
+        assertEquals(EngineSide.corners(frame.beforeTranslucents()), EngineSide.corners(kitFrame.beforeTranslucents()));
+        assertEquals(Arrays.asList(null, "mod:sign"), EngineSide.textures(frame.beforeTranslucents()));
+        assertEquals(EngineSide.textures(frame.beforeTranslucents()),
+            EngineSide.textures(kitFrame.beforeTranslucents()));
     }
 
     @Test
     void bothLetGoOfADrawingAfterTheLightsThatThrowsACheckedException() {
-        registry.publish(LightStatus.none().backend("depth").drawing(true).afterLights(true));
+        registry.publish(new StatusBuilder().backend("depth").drawing(true).afterLights(true).build());
         LitDrawing throwing = LuminelApi.drawAfterLights(frame -> {
             throw CheckedMistake.thrown();
         });
@@ -283,15 +329,25 @@ class KitContractTest {
         LitFrame kitFrame = new LitFrame(new Matrix4f(), 0, 0, 0, 0F);
         registry.announce(frame);
         assertThrows(IOException.class, () -> kit.callAfterLights(kitFrame));
-        assertFalse(throwing.called());
-        assertTrue(kept.called());
-        assertEquals(frame.beforeTranslucents().corners(), kitFrame.beforeTranslucents().corners());
+        assertFalse(throwing.calledThisFrame());
+        assertTrue(kept.calledThisFrame());
+        assertEquals(EngineSide.corners(frame.beforeTranslucents()), EngineSide.corners(kitFrame.beforeTranslucents()));
     }
 
     /** A square, then a mod's mistake. */
     private static void squareThenMistake(LitFrame frame) {
         square(frame, 1);
         throw new IllegalStateException("a mod's mistake");
+    }
+
+    /** A white square 5 blocks east, then a textured one beside it. */
+    private static void squareAndSign(LitFrame frame) {
+        square(frame, 5);
+        TexturedQuads sign = frame.beforeTranslucents().textured("mod:sign");
+        sign.corner(6, 0, 0, 0F, 0F, 0xFFFFFFFF);
+        sign.corner(6, 0, 1, 0F, 1F, 0xFFFFFFFF);
+        sign.corner(7, 0, 1, 1F, 1F, 0xFFFFFFFF);
+        sign.corner(7, 0, 0, 1F, 0F, 0xFFFFFFFF);
     }
 
     /** A white square a block wide, that many blocks east. */
@@ -303,7 +359,7 @@ class KitContractTest {
     }
 
     /** A group the script plays, compared after each step. */
-    private LightGroup compared(LightGroup group) {
+    private <G extends AbstractLightGroup> G compared(G group) {
         groups.add(group);
         return group;
     }
@@ -312,16 +368,21 @@ class KitContractTest {
     private void frameAndCompare(String when) {
         registry.frame(new Viewpoint(0, 0, 0, 0F, VIEW_DISTANCE, Sight.EVERYTHING), MAX_LIGHTS, LightKind.all());
         registry.noteShown(light -> true);
+        kit.frame();
         for (int at = 0; at < groups.size(); at++) {
-            LightGroup group = groups.get(at);
+            AbstractLightGroup group = groups.get(at);
             Group record = registry.recordOf(group);
             String which = when + ", group " + at;
-            assertEquals(kit.lights(group), record == null ? List.of() : lightsOf(record.lights), which);
             assertEquals(kit.flashes(group), record == null ? List.of() : lightsOf(record.flashes), which);
-            assertEquals(kit.settings(group), settingsOf(record == null ? new Group(owner, 0) : record), which);
-            assertEquals(kit.keyedLights(group), record == null ? Map.of() : keyedLightsOf(record), which);
-            for (Object key : keys) {
-                BOTH.continued(group, key);
+            TestLuminel.Settings settings = record == null ? settingsOf(EngineSide.settings(group))
+                : settingsOf(record);
+            assertEquals(kit.settings(group), settings, which + ", settings, the API's own until the first light");
+            if (group instanceof LightGroup listed) {
+                compareByIndex(listed, record, which);
+            } else if (group instanceof HandleLightGroup lamps) {
+                assertEquals(kit.lights(lamps), record == null ? List.of() : lightsOf(record.lights), which);
+            } else {
+                compareByKey((KeyedLightGroup<?>) group, record, which);
             }
         }
         for (LightHandle handle : handles) {
@@ -330,10 +391,29 @@ class KitContractTest {
         }
     }
 
+    /** The group's lights alike in both, and how each fared and whether it was in sight, one past the last too. */
+    private void compareByIndex(LightGroup group, Group record, String which) {
+        List<Light> lights = record == null ? List.of() : lightsOf(record.lights);
+        assertEquals(kit.lights(group), lights, which);
+        for (int index = 0; index <= lights.size(); index++) {
+            String at = which + ", index " + index;
+            assertEquals(registry.state(group, index), BOTH.kit.state(group, index), at);
+            assertEquals(registry.inSight(group, index), BOTH.kit.inSight(group, index), at);
+        }
+    }
+
+    /** The group's lights by key alike in both, and whether it continued each key's light. */
+    private void compareByKey(KeyedLightGroup<?> group, Group record, String which) {
+        assertEquals(kit.keyedLights(group), record == null ? Map.of() : keyedLightsOf(record), which);
+        for (Object key : keys) {
+            BOTH.continued(group, key);
+        }
+    }
+
     /** That many client ticks of both, each followed by a frame and compared. */
     private void tickAndCompare(int ticks, String when) {
         for (int tick = 1; tick <= ticks; tick++) {
-            registry.tick();
+            registry.tick(true);
             kit.tick();
             frameAndCompare(when + ", tick " + tick);
         }
@@ -350,8 +430,13 @@ class KitContractTest {
     }
 
     private static TestLuminel.Settings settingsOf(Group record) {
-        return new TestLuminel.Settings(record.priority, record.givenPose(), record.leaseTicks(), record.shadows,
-            record.smooth, record.sharesKeys);
+        return TestLuminel.Settings.defaults().priority(record.priority).follow(record.givenPose())
+            .lease(record.leaseTicks()).shadows(record.shadows).smooth(record.smooth).shareKeys(record.sharesKeys);
+    }
+
+    private static TestLuminel.Settings settingsOf(GroupSettings given) {
+        return TestLuminel.Settings.defaults().priority(given.priority()).follow(given.pose())
+            .lease(given.leaseTicks()).shadows(given.shadows()).smooth(given.smooth()).shareKeys(given.shareKeys());
     }
 
     private static Light light(int x) {
@@ -364,15 +449,15 @@ class KitContractTest {
     }
 
     /**
-     * The engine the API starts with here: every call goes to both, answered by the registry, but whether a group has
-     * lights and whether a drawing after the lights is still called, which both must say alike.
+     * The engine the API starts with here: every call goes to both, answered by the registry, but whether a key's
+     * light was continued and whether a drawing after the lights is still called, which both must say alike.
      */
     private static final class Both implements LightEngine {
         LightRegistry registry;
         LightEngine kit;
 
         @Override
-        public void add(LightGroup group, LightHandle handle, Light light) {
+        public void add(HandleLightGroup group, LightHandle handle, Light light) {
             registry.add(group, handle, light);
             kit.add(group, handle, light);
         }
@@ -390,13 +475,13 @@ class KitContractTest {
         }
 
         @Override
-        public void set(LightGroup group, Map<?, ? extends Light> lights) {
+        public void set(KeyedLightGroup<?> group, Map<?, ? extends Light> lights) {
             registry.set(group, lights);
             kit.set(group, lights);
         }
 
         @Override
-        public void flash(LightGroup group, Light light, int ticks) {
+        public void flash(AbstractLightGroup group, Light light, int ticks) {
             registry.flash(group, light, ticks);
             kit.flash(group, light, ticks);
         }
@@ -413,31 +498,56 @@ class KitContractTest {
         }
 
         @Override
-        public float shown(LightHandle handle) {
-            return registry.shown(handle);
+        public float visibility(LightHandle handle) {
+            return registry.visibility(handle);
         }
 
         @Override
-        public float shown(LightGroup group, int index) {
-            return registry.shown(group, index);
+        public LightState state(LightHandle handle) {
+            return registry.state(handle);
         }
 
         @Override
-        public float shownFor(LightGroup group, Object key) {
-            return registry.shownFor(group, key);
+        public boolean inSight(LightHandle handle) {
+            return registry.inSight(handle);
+        }
+
+        @Override
+        public float visibility(LightGroup group, int index) {
+            return registry.visibility(group, index);
+        }
+
+        @Override
+        public LightState state(LightGroup group, int index) {
+            return registry.state(group, index);
+        }
+
+        @Override
+        public boolean inSight(LightGroup group, int index) {
+            return registry.inSight(group, index);
+        }
+
+        @Override
+        public float visibility(KeyedLightGroup<?> group, Object key) {
+            return registry.visibility(group, key);
         }
 
         /** Whether the registry's group continued the key's light, which the kit's must say alike. */
         @Override
-        public boolean continued(LightGroup group, Object key) {
+        public boolean continued(KeyedLightGroup<?> group, Object key) {
             boolean continued = registry.continued(group, key);
             assertEquals(continued, kit.continued(group, key), "whether the group continued the key's light");
             return continued;
         }
 
         @Override
-        public LightState whyFor(LightGroup group, Object key) {
-            return registry.whyFor(group, key);
+        public LightState state(KeyedLightGroup<?> group, Object key) {
+            return registry.state(group, key);
+        }
+
+        @Override
+        public boolean inSight(KeyedLightGroup<?> group, Object key) {
+            return registry.inSight(group, key);
         }
 
         @Override
@@ -446,7 +556,7 @@ class KitContractTest {
         }
 
         @Override
-        public void clear(LightGroup group) {
+        public void clear(AbstractLightGroup group) {
             registry.clear(group);
             kit.clear(group);
         }
@@ -458,20 +568,13 @@ class KitContractTest {
         }
 
         @Override
-        public boolean hasLights(LightGroup group) {
-            boolean has = registry.hasLights(group);
-            assertEquals(has, kit.hasLights(group), "whether the group has lights");
-            return has;
-        }
-
-        @Override
-        public void renew(LightGroup group) {
+        public void renew(AbstractLightGroup group) {
             registry.renew(group);
             kit.renew(group);
         }
 
         @Override
-        public void settings(LightGroup group, GroupSettings given) {
+        public void settings(AbstractLightGroup group, GroupSettings given) {
             registry.settings(group, given);
             kit.settings(group, given);
         }
@@ -479,6 +582,12 @@ class KitContractTest {
         @Override
         public LightStatus status() {
             return registry.status();
+        }
+
+        @Override
+        public void marksFullBright(LightOwner owner, boolean marks) {
+            registry.marksFullBright(owner, marks);
+            kit.marksFullBright(owner, marks);
         }
 
         @Override

@@ -12,11 +12,11 @@ import { join } from "node:path";
 import { must, mustAll, REPLY_SECONDS, send } from "../blockpilot.mjs";
 import { loadingResources, testPackFolder, writePackMeta } from "./light-files.mjs";
 import {
-  buildRoom, CAMERA_HEIGHT, change, channels, displayState, EASED_WITHIN, FACE_CAMERA_HIGH, faceTheWall, FADE_BETWEEN,
-  FADE_GONE_BY, FADE_SAMPLES, fillBlocks, gateScene, layPad, layPatch, letTheSkyIn, LIGHT_HEIGHT, LIT, litShare, meanOf,
-  onFace, onPad, over, PAD_HALF, PART_WAY, photograph, pos, read, readPicture, readPoints, readPointsSteady, readSteady,
-  ROOM_CAMERA_HEIGHT, ROOM_HALF, SETTLE, shutTheSky, SPOT, STILL, stillApart, STRIP_BLOCK_LIGHT, SURFACE, tint,
-  untilDark, volumesAtWork, wallBlocks, WALL_EAST,
+  apart, buildRoom, CAMERA_HEIGHT, change, channels, displayState, EASED_WITHIN, FACE_CAMERA_HIGH, faceTheWall,
+  FADE_BETWEEN, FADE_GONE_BY, FADE_SAMPLES, fillBlocks, gateScene, layPad, layPatch, letTheSkyIn, LIGHT_HEIGHT, LIT,
+  litShare, meanOf, onFace, onPad, over, PAD_HALF, PART_WAY, photograph, pos, read, readPicture, readPoints,
+  readPointsSteady, readSteady, ROOM_CAMERA_HEIGHT, ROOM_HALF, SETTLE, shownRgb, shutTheSky, SPOT, STILL, stillApart,
+  STRIP_BLOCK_LIGHT, SURFACE, tint, untilDark, volumesAtWork, wallBlocks, WALL_EAST,
 } from "./pad.mjs";
 import { expect, RUN } from "./run.mjs";
 
@@ -65,6 +65,11 @@ const GRAZE_KEPT = 0.9;
 const DIM_SHARE = 0.5;
 const DIM_SOUTH = [1, 3];
 const DIM_WITHIN = 0.15;
+// stand-in-share: how many lights part the strip's blocks' light, each standing in for a share of one over that.
+const SHARE_LIGHTS = 4;
+// stand-in-box: the reach of a light lying in the strip's west cell alone, in blocks, short of the pad beside the
+// east cell, so only the strip given as its box recolors there.
+const BOX_REACH = 3;
 // A white carpet in the middle of the strip's cells, the strip lying inside it so high over the pad, as a strip's
 // light lies inside the bars of its own thin model, and the carpet's top, in blocks.
 const OWN_FACE_OVER = 1 / 32;
@@ -517,7 +522,7 @@ function checkStandInWarm(node, start) {
   const { cells, ends } = standInStrip(center);
   const spots = { beside: onPad(center, 0, 1) };
   const warmth = (reading) => Math.round(reading.beside.r - reading.beside.b);
-  const color = ({ beside }) => [beside.r, beside.g, beside.b].map(Math.round).join(" ");
+  const color = ({ beside }) => shownRgb(beside);
   try {
     fillBlocks(node, cells, `light[level=${STRIP_BLOCK_LIGHT}]`);
     const alone = readSteady(node, `wait ${STAND_IN_SETTLE}`, spots);
@@ -720,6 +725,73 @@ function checkStandInDim(node, start) {
         + `full, ${shown(byColor[name])} by color, ${shown(byIntensity[name])} by intensity`).join("; ")
         + "; lifted by " + lifts.map(({ name, shares }) => `${name} ${shares.map((share) => share.toFixed(2))
         .join(" and ")}`).join(", ") + " of full");
+  } finally {
+    send(node, `?server fill ${cells} minecraft:air`);
+  }
+}
+
+function checkStandInShare(node, start) {
+  const center = layPad(node, start);
+  const { cells, ends } = standInStrip(center);
+  const spots = Object.fromEntries(DIM_SOUTH.map((south) => [`south${south}`, onPad(center, 0, south)]));
+  const parts = Array.from({ length: SHARE_LIGHTS }, (_, at) => `part${at}`);
+  const each = (op, options) => parts.map((name) => `luminel:light ${op} ${name} ${ends} ${options}; `).join("")
+    + `wait ${STAND_IN_SETTLE}`;
+  const brightest = (seen) => Math.max(...Object.keys(spots).map((name) => Math.max(seen[name].r, seen[name].g,
+    seen[name].b)));
+  try {
+    const dark = readSteady(node, "", spots);
+    fillBlocks(node, cells, `light[level=${STRIP_BLOCK_LIGHT}]`);
+    const whole = readSteady(node, `luminel:light add strip ${ends} color=${STAND_IN_COLOR} `
+      + `reach=${STRIP_BLOCK_LIGHT} facing=0,1,0 standin=on; wait ${STAND_IN_SETTLE}`, spots);
+    const parted = readSteady(node, `luminel:light remove strip; ` + each("add", `color=${STAND_IN_COLOR} `
+      + `reach=${STRIP_BLOCK_LIGHT} facing=0,1,0 standin=on share=${1 / SHARE_LIGHTS}`), spots);
+    const standing = must(node, "luminel:lights").rows.filter((row) => parts.includes(row.name))
+      .map((row) => row.stands_in_for);
+    photograph(node, "stand-in-share");
+    const divided = readSteady(node, each("move", `share=1 intensity=${1 / SHARE_LIGHTS}`), spots);
+    const added = readSteady(node, each("move", "intensity=1"), spots);
+    const readings = Object.keys(spots).map((name) => `${name}: ${shownRgb(dark[name])} dark, `
+      + `${shownRgb(whole[name])} whole, ${shownRgb(parted[name])} parted, ${shownRgb(divided[name])} by intensity, `
+      + `${shownRgb(added[name])} without shares`).join("; ");
+    expect(standing.length === SHARE_LIGHTS && standing.every((count) => count === 2 * STAND_IN_HALF + 1)
+      && brightest(whole) >= brightest(dark) + LIT && apart(parted, whole) <= STILL,
+      `${SHARE_LIGHTS} lights standing in for a strip's blocks at a share of 1/${SHARE_LIGHTS} each read as one light`
+        + " standing in whole", `standing in for ${standing.join(", ")} blocks; ${readings}`);
+    expect(brightest(divided) < brightest(whole) - STILL && brightest(added) > brightest(whole) + STILL,
+      "the controls: dividing intensity among them instead gives their blocks' light back dimmer, and lights without"
+        + " shares add up brighter beside them", readings);
+  } finally {
+    send(node, `?server fill ${cells} minecraft:air`);
+  }
+}
+
+function checkStandInBox(node, start) {
+  const center = layPad(node, start);
+  const { cells, first } = standInStrip(center);
+  const spots = { beside: onPad(center, STAND_IN_HALF, 1) };
+  const ends = `${pos(first)} ${pos([first[0] + 1, first[1], first[2]])}`;
+  const box = cells.split(" ").join(",");
+  const blueness = (reading) => Math.round(tint(reading.beside, "b"));
+  const color = ({ beside }) => shownRgb(beside);
+  try {
+    fillBlocks(node, cells, `light[level=${STRIP_BLOCK_LIGHT}]`);
+    const alone = readSteady(node, `wait ${STAND_IN_SETTLE}`, spots);
+    const own = readSteady(node, `luminel:light add end ${ends} color=${STAND_IN_COLOR} reach=${BOX_REACH} `
+      + `facing=0,1,0 standin=on; wait ${STAND_IN_SETTLE}`, spots);
+    const ownBlocks = must(node, "luminel:lights").rows.find((row) => row.name === "end").stands_in_for;
+    const boxed = readSteady(node, `luminel:light move end ${ends} box=${box}; wait ${STAND_IN_SETTLE}`, spots);
+    photograph(node, "stand-in-box");
+    const boxBlocks = must(node, "luminel:lights").rows.find((row) => row.name === "end").stands_in_for;
+    const readings = `${color(alone)} by the game's light alone, ${color(own)} standing in for its own block, `
+      + `${color(boxed)} with the strip as its box; blueness ${blueness(alone)}, ${blueness(own)}, `
+      + `${blueness(boxed)}`;
+    expect(ownBlocks === 1 && boxBlocks === 2 * STAND_IN_HALF + 1, "a light given the strip as its box stands in"
+      + " for every block of it, its own alone without", `${ownBlocks} blocks, then ${boxBlocks}; `
+      + `${must(node, "luminel:status").standing_in}`);
+    expect(blueness(boxed) >= STAND_IN_BLUE && boxed.beside.r <= own.beside.r - STAND_IN_RED_LESS,
+      "past its own reach, the pad beside the strip's far end takes the light's color from its box, not the warm"
+        + " game light it keeps without one", readings);
   } finally {
     send(node, `?server fill ${cells} minecraft:air`);
   }
@@ -1595,8 +1667,6 @@ function checkGradientStandsIn(node, start) {
     const tailing = readSteady(node, strip(`color=${STAND_IN_COLOR} endcolor=${tail}`), spots);
     const bright = readSteady(node, strip(`color=${STAND_IN_COLOR}`), spots);
     const dark = readSteady(node, strip(`color=${tail}`), spots);
-    const apart = (one, other) => Math.max(...["r", "g", "b"].map((channel) => Math.abs(one[channel]
-      - other[channel])));
     for (const south of GRADIENT_SOUTH) {
       const [head, end] = [`first${south}`, `second${south}`];
       expect(apart(tailing[head], bright[head]) <= GRADIENT_AS_ONE && apart(tailing[end], dark[end]) <= GRADIENT_AS_ONE,
@@ -2040,9 +2110,9 @@ function checkStandInReplaced(node, start) {
     for (let round = 0; round < REPLACED_ROUNDS; round++) {
       const rows = frames(`wait ${round + 1}t; luminel:light remove replaced${round}; ${strip(`replaced${round + 1}`)}`,
         REPLACED_READ);
-      const apart = (row) => Object.keys(spots).map((spot) => row[spot] - settled[spot]);
-      const changes = rows.flatMap(apart);
-      const off = rows.filter((row) => apart(row).some((change) => Math.abs(change) > STILL));
+      const fromSettled = (row) => Object.keys(spots).map((spot) => row[spot] - settled[spot]);
+      const changes = rows.flatMap(fromSettled);
+      const off = rows.filter((row) => fromSettled(row).some((change) => Math.abs(change) > STILL));
       rounds.push({ over: Math.max(...changes), under: -Math.min(...changes), off: off.length, frames: rows.length });
       must(node, `wait ${STAND_IN_SETTLE}`);
     }
@@ -2104,9 +2174,9 @@ function checkStandInKeyed(node, start) {
     for (let round = 0; round < rounds; round++) {
       const group = round % 2 === 0 ? "b" : "a";
       const rows = frames(`wait ${round + 1}t; ${strip("piece", endsIn(group), group)}`, KEYED_READ);
-      const apart = (row) => Object.keys(spots).map((spot) => row[spot] - settled[spot]);
-      const changes = rows.flatMap(apart);
-      const off = rows.filter((row) => apart(row).some((change) => Math.abs(change) > STILL));
+      const fromSettled = (row) => Object.keys(spots).map((spot) => row[spot] - settled[spot]);
+      const changes = rows.flatMap(fromSettled);
+      const off = rows.filter((row) => fromSettled(row).some((change) => Math.abs(change) > STILL));
       passes.push({ over: Math.max(...changes), under: -Math.min(...changes), off: off.length, frames: rows.length });
       must(node, `wait ${STAND_IN_SETTLE}`);
     }
@@ -2562,6 +2632,10 @@ export const CHECKS = [
     about: "the wall a dim strip standing in for its blocks only grazes reads the strip's hue, none of it left warm" },
   { name: "stand-in-dim", needs: ["drawing", "stand-ins"], run: checkStandInDim,
     about: "a light standing in, dimmed by color or intensity, gives its blocks' light back as much dimmer" },
+  { name: "stand-in-share", needs: ["drawing", "stand-ins"], run: checkStandInShare,
+    about: "lights parting their blocks' light by their shares read as one light standing in for it whole" },
+  { name: "stand-in-box", needs: ["drawing", "stand-ins"], run: checkStandInBox,
+    about: "a light given a strip's blocks as its box stands in for all of them and recolors beside the far end" },
   { name: "stand-in-own-face", needs: ["drawing", "stand-ins"], run: checkStandInOwnFace,
     about: "the face of the block a light standing in lies in keeps the game's light, however thin, however dim" },
   { name: "stand-in-joints", needs: ["drawing", "stand-ins"], run: checkStandInJoints,

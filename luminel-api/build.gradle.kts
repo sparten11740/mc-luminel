@@ -24,9 +24,21 @@ java {
     withJavadocJar()
 }
 
+// The version LuminelApi.version() reads, from the template the mod's jars take theirs from.
+val apiVersionFile = tasks.register<ProcessResources>("apiVersionFile") {
+    val properties = mapOf("mod_version" to version.toString())
+    inputs.properties(properties)
+    expand(properties)
+    from(treeDir.resolve("src/main/templates")) {
+        include("dev/luminel/api/version.txt")
+    }
+    into(layout.buildDirectory.dir("generated/apiVersion"))
+}
+
 sourceSets.main {
     java.setSrcDirs(listOf(treeDir.resolve("src/main/java")))
     java.include("dev/luminel/api/**")
+    resources.setSrcDirs(listOf(apiVersionFile))
 }
 
 repositories {

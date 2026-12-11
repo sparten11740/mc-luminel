@@ -28,16 +28,17 @@ import java.util.Locale;
  *                             for as many as the backend takes
  * @param halfResolution       "auto" to shade our renderer's lights at half the resolution past about two million
  *                             pixels, "on" always, "off" never
+ * @param fullBright           whether our renderer leaves art a mod marks full-bright as drawn; true by default
  */
 public record ClientConfig(String backend, boolean drawUnderShaderPacks, boolean shadows, boolean translucents,
-    int maxLights, HalfResolution halfResolution) {
+    int maxLights, HalfResolution halfResolution, boolean fullBright) {
     /** The setting that leaves the pick to this version's own order of preference, or the cap to the backend. */
     public static final String AUTO = "auto";
     /** The most lights drawn at once when the file says "auto": as many as the backend takes. */
     public static final int BACKENDS_CAP = Integer.MAX_VALUE;
     /** The settings when the file says nothing. */
     public static final ClientConfig DEFAULTS = new ClientConfig(AUTO, false, true, true, BACKENDS_CAP,
-        HalfResolution.AUTO);
+        HalfResolution.AUTO, true);
     /** The file's name in the game's config folder. */
     private static final String FILE = Luminel.MOD_ID + ".json";
     /** The settings' names in the file. */
@@ -47,6 +48,7 @@ public record ClientConfig(String backend, boolean drawUnderShaderPacks, boolean
     private static final String TRANSLUCENTS = "translucents";
     private static final String MAX_LIGHTS = "maxLights";
     private static final String HALF_RESOLUTION = "halfResolution";
+    private static final String FULL_BRIGHT = "fullBright";
     private static final Gson GSON = new GsonBuilder().setPrettyPrinting().create();
 
     /** Reads the settings from the config folder given, writing the file with its defaults where there is none. */
@@ -80,7 +82,8 @@ public record ClientConfig(String backend, boolean drawUnderShaderPacks, boolean
             truth(json.get(UNDER_SHADER_PACKS), UNDER_SHADER_PACKS, DEFAULTS.drawUnderShaderPacks()),
             truth(json.get(SHADOWS), SHADOWS, DEFAULTS.shadows()),
             truth(json.get(TRANSLUCENTS), TRANSLUCENTS, DEFAULTS.translucents()), maxLights(json.get(MAX_LIGHTS)),
-            halfResolution(json.get(HALF_RESOLUTION)));
+            halfResolution(json.get(HALF_RESOLUTION)),
+            truth(json.get(FULL_BRIGHT), FULL_BRIGHT, DEFAULTS.fullBright()));
     }
 
     /** The most lights drawn as the file gives it: "auto", or a whole number from 1; else its default, "auto". */
@@ -157,6 +160,7 @@ public record ClientConfig(String backend, boolean drawUnderShaderPacks, boolean
         json.add(MAX_LIGHTS, config.maxLights() == BACKENDS_CAP ? new JsonPrimitive(AUTO)
             : new JsonPrimitive(config.maxLights()));
         json.addProperty(HALF_RESOLUTION, config.halfResolution().name().toLowerCase(Locale.ROOT));
+        json.addProperty(FULL_BRIGHT, config.fullBright());
         return json;
     }
 }

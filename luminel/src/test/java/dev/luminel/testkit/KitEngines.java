@@ -1,6 +1,6 @@
 package dev.luminel.testkit;
 
-import dev.luminel.api.LightEngine;
+import dev.luminel.api.engine.LightEngine;
 
 /**
  * The test kit as Luminel's own contract test reaches it: a kit apart from the API and the engine behind it, so that

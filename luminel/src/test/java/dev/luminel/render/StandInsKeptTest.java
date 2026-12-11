@@ -128,7 +128,7 @@ class StandInsKeptTest {
             terrain.frame(now);
             first.follow(cameraX, 8.5, 8.5);
             first.update(this::readLevel, readBudget, () -> now);
-            standIns.frame(candidates, version, level, cameraX, 8.5, 8.5, now, workClock);
+            standIns.frame(candidates, List.of(), version, level, cameraX, 8.5, 8.5, now, workClock);
             if (uploading) {
                 upload();
             }

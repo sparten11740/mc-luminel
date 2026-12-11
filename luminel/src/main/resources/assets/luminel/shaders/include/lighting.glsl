@@ -370,6 +370,15 @@ vec3 luminelTogether(vec3 sum, vec3 fourths) {
     return min(sum, knee) + room * more / max(room + more, vec3(1e-6));
 }
 
+// Adds a light counting as `count` lights (api.Light.countsAs) to the sums luminelTogether reads, light what it gives
+// before it grows (luminelHeadroomBoost): as that many copies of its light over the count, each grown and held alone.
+void luminelAddCounted(vec3 light, vec3 scene, float boost, float count, inout vec3 sum, inout vec3 fourths) {
+    vec3 copy = luminelHeadroomBoost(light / count, scene, boost);
+    vec3 squared = copy * copy;
+    sum += copy * count;
+    fourths += squared * (squared * count);
+}
+
 // The game's light levels, 0 to 15, which are also the texels of its lightmap along each axis.
 const int LUMINEL_LIGHT_LEVELS = 16;
 // What a light aboard one of Sable's ships adds to its color's w, past every lightmap texel's number.
@@ -454,12 +463,16 @@ float luminelStandInShare(vec4 color) {
     return luminelStandInTakenOver(color) * luminelStandInFade(color);
 }
 
-// A standing-in light's strength at a place, 0 to 1, color its color vec4 there (luminelColorAlong): its color
-// times intensity in its brightest channel, without its fade, which its share carries, held to 1. Its color carries
-// its fade and LUMINEL_BRIGHTNESS too, so these are taken out again. The fade is kept in 255 steps where the color
-// carries it exactly, so a light just fading in is off by a step's share of its fade (a fifth at 0.01), unseen there.
-float luminelStandInStrength(vec4 color) {
-    return min(max(max(color.r, color.g), color.b) / (luminelStandInFade(color) * LUMINEL_BRIGHTNESS), 1.0);
+// The least part of its blocks' game light a light's strength is worked out against: a step of a byte's.
+const float LUMINEL_LEAST_PART = 1.0 / 255.0;
+
+// A standing-in light's strength at a place, 0 to 1, color its color vec4 there (luminelColorAlong): its brightest
+// channel over its fade, its part times its count (luminelCountedPart) and LUMINEL_BRIGHTNESS, held to 1. The fade is
+// kept in 255 steps where the color carries it exactly, so a light just fading in is off by a step's share of its fade
+// (a fifth at 0.01), unseen there.
+float luminelStandInStrength(vec4 color, float part) {
+    return min(max(max(color.r, color.g), color.b)
+        / (luminelStandInFade(color) * max(part, LUMINEL_LEAST_PART) * LUMINEL_BRIGHTNESS), 1.0);
 }
 
 // The own color of the block a pixel's surface belongs to (luminelBlockColor): its color on the face the pixel

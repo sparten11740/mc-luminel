@@ -28,11 +28,9 @@ final class QuadDepthPull {
     static final double PER_DISTANCE_SQUARED = Math.scalb(1.0, -23) / NEAR;
     /** The most a corner is pulled, in blocks: a 32nd, reached at about 115 blocks, so a quad under a 16th stays. */
     static final double MOST = 1.0 / 32;
-    /** A corner's bytes as {@code LitQuads.corners} gives them: x, y and z from the camera as floats, then color. */
-    private static final int CORNER_BYTES = 16;
-    /** Where a corner's color starts in its bytes, which are copied as they lie. */
-    private static final int COLOR = 3 * Float.BYTES;
-    private static final int QUAD_CORNERS = 4;
+    /** Where a corner's bytes past its place start, u, v and color, which are copied as they lie. */
+    private static final int PAST_PLACE = QuadOrder.UV_AT;
+    private static final int CORNER_BYTES = QuadOrder.CORNER_BYTES;
 
     /** The quads pulled; grown as a frame holds more. */
     private ByteBuffer pulled = ByteBuffer.allocate(0);
@@ -42,7 +40,7 @@ final class QuadDepthPull {
      * corners are read in the machine's order, as written, whatever order the buffer handed in reads in.
      */
     ByteBuffer pulled(ByteBuffer corners, int quads) {
-        int bytes = quads * QUAD_CORNERS * CORNER_BYTES;
+        int bytes = quads * QuadOrder.QUAD_BYTES;
         if (pulled.capacity() < bytes) {
             pulled = ByteBuffer.allocate(Math.max(bytes, pulled.capacity() * 2)).order(ByteOrder.nativeOrder());
         }
@@ -54,7 +52,7 @@ final class QuadDepthPull {
             float z = source.getFloat(from + at + 2 * Float.BYTES);
             float keep = (float) kept(x, y, z);
             pulled.putFloat(at, x * keep).putFloat(at + Float.BYTES, y * keep).putFloat(at + 2 * Float.BYTES, z * keep)
-                .put(at + COLOR, source, from + at + COLOR, CORNER_BYTES - COLOR);
+                .put(at + PAST_PLACE, source, from + at + PAST_PLACE, CORNER_BYTES - PAST_PLACE);
         }
         return pulled.asReadOnlyBuffer().order(ByteOrder.nativeOrder()).limit(bytes);
     }

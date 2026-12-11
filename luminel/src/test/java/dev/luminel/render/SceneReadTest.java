@@ -156,8 +156,20 @@ class SceneReadTest {
         String unread = body(newer, "private void bindUnread(RenderPass drawn, RenderPipeline pipeline) {");
         assertTrue(passes.contains("bindUnread(drawn, pipeline);") && hand.contains("bindUnread(drawn,"),
             "every pass of 1.21.11's binds the samplers its pipeline declares unread");
-        assertTrue(unread.contains("unreadTexture") && !unread.contains("sceneView") && !unread.contains("target"),
-            "from 26.2 a sampler declared unread, the second pass's scene among them, is bound the fixed texel alone");
+        assertTrue(unread.contains("whiteTexture") && !unread.contains("sceneView") && !unread.contains("target"),
+            "from 26.2 a sampler declared unread, the second pass's scene among them, is bound the white texel alone");
+    }
+
+    /** The white texel untextured quads sample is written before their pass opens, as no texture may be inside one. */
+    @Test
+    void theQuadsWhiteTexelIsWrittenBeforeTheirPassOpens() throws IOException {
+        String renderer = Files.readString(
+            sources().resolve("1.21.11/java/dev/luminel/render/DepthLightRenderer.java"));
+        String drawQuads = body(renderer, "public void drawQuads(");
+        int white = drawQuads.indexOf("whiteTexel()");
+        assertTrue(white >= 0 && white < drawQuads.indexOf("quadsPass(color, depth)")
+            && !body(renderer, "private static void drawRun(").contains(".write("),
+            "the texel is made before the quads' pass, and a run writes no texture");
     }
 
     /**

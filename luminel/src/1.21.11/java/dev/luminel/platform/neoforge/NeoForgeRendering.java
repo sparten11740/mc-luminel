@@ -15,6 +15,10 @@ import net.neoforged.neoforge.client.event.RegisterDebugEntriesEvent;
 import net.neoforged.neoforge.client.event.RegisterRenderPipelinesEvent;
 import net.neoforged.neoforge.client.event.RenderLevelStageEvent;
 import net.neoforged.neoforge.common.NeoForge;
+//? if <26.3 {
+import dev.luminel.render.PipelineWarmUp;
+import net.neoforged.neoforge.client.event.AddClientReloadListenersEvent;
+//?}
 //? if <26.1 {
 import net.minecraft.client.renderer.state.CameraRenderState;
 import org.joml.Matrix4f;
@@ -52,6 +56,8 @@ public final class NeoForgeRendering {
     public static void wire(IEventBus modBus, LuminelClient client) {
         NeoForgeRendering rendering = new NeoForgeRendering(client);
         modBus.addListener(rendering::registerPipelines);
+        //? if <26.3
+        modBus.addListener(NeoForgeRendering::warmUpPipelines);
         modBus.addListener(rendering::registerDebugEntry);
         NeoForge.EVENT_BUS.addListener(rendering::keepFrustum);
         //? if <26.1
@@ -70,6 +76,13 @@ public final class NeoForgeRendering {
     private void registerPipelines(RegisterRenderPipelinesEvent event) {
         LightPipelines.all().forEach(event::registerPipeline);
     }
+
+    //? if <26.3 {
+    /** Has the pipelines compiled ahead as the game loads its resources, before it compiles them. */
+    private static void warmUpPipelines(AddClientReloadListenersEvent event) {
+        event.addListener(PipelineWarmUp.ID, new PipelineWarmUp());
+    }
+    //?}
 
     /** Adds Luminel's line to the debug screen. */
     private void registerDebugEntry(RegisterDebugEntriesEvent event) {

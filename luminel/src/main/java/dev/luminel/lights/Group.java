@@ -1,12 +1,13 @@
 package dev.luminel.lights;
 
 import dev.luminel.Luminel;
-import dev.luminel.api.LightEngine.GroupSettings;
-import dev.luminel.api.LightGroup;
+import dev.luminel.api.AbstractLightGroup;
 import dev.luminel.api.LightKey;
 import dev.luminel.api.LightOwner;
 import dev.luminel.api.LightPriority;
 import dev.luminel.api.PoseSource;
+import dev.luminel.api.engine.GroupSettings;
+import java.lang.ref.ReferenceQueue;
 import java.lang.ref.WeakReference;
 import java.util.ArrayList;
 import java.util.HashMap;
@@ -29,6 +30,8 @@ final class Group {
     final LightOwner owner;
     /** Its number among its owner's groups, from 1 in the order made, by which the reports tell them apart. */
     final int number;
+    /** The API's group, held weakly, as the registry makes the record; null for one a test makes. */
+    ApiGroup api;
     /** The group's lights still placed, in the order they were placed, which is their index for its set. */
     final List<PlacedLight> lights = new ArrayList<>();
     /** Its lights given by key, by their keys: every light of a group given its lights so, none otherwise. */
@@ -58,9 +61,9 @@ final class Group {
     /** The lease's length in ticks, or 0 for none, and the ticks left before it runs out. */
     private int leaseTicks;
     private int ticksLeft;
-    /** Whether solid blocks stop the group's lights, where the backend draws shadows ({@link LightGroup#shadows}). */
+    /** Whether solid blocks stop its lights, where the backend draws shadows ({@link AbstractLightGroup#shadows}). */
     boolean shadows;
-    /** Whether the group's lights' color and intensity are eased between ticks ({@link LightGroup#smooth}). */
+    /** Whether it eases its smooth lights' color and intensity between ticks ({@link AbstractLightGroup#smooth}). */
     boolean smooth;
     /** Whether lights taken away by key pass between it and the owner's groups sharing keys too. */
     boolean sharesKeys;
@@ -127,7 +130,7 @@ final class Group {
         if (settings.givesPose()) {
             follow(settings.pose());
         }
-        if (settings.leaseTicks() > 0) {
+        if (settings.leaseTicks() != null) {
             leaseTicks = settings.leaseTicks();
             renew();
         }
@@ -147,8 +150,21 @@ final class Group {
      * not, and by a place ({@link LightKey}) only under the same pose, as one moving thing's place is not another's.
      */
     boolean alike(Group other, Object key) {
-        return shadows == other.shadows && followsPose() == other.followsPose()
-            && (!(key instanceof LightKey) || givenPose() == other.givenPose());
+        return unlikeness(other, key) == null;
+    }
+
+    /** How the two groups are unlike for a light passing by that key ({@link #alike}), for the log; null if alike. */
+    String unlikeness(Group other, Object key) {
+        if (shadows != other.shadows) {
+            return "one has shadows and the other not";
+        }
+        if (followsPose() != other.followsPose()) {
+            return "one follows a pose and the other not";
+        }
+        if (key instanceof LightKey && givenPose() != other.givenPose()) {
+            return "they follow different pose objects, and the key is a place (LightKey)";
+        }
+        return null;
     }
 
     /** Has the group's lights follow the pose given, or stay in world coordinates for null. */
@@ -177,7 +193,10 @@ final class Group {
         pose = null;
     }
 
-    /** Sets whether the lights are eased between ticks; no longer, each is drawn as last set from the next frame. */
+    /**
+     * Sets whether its smooth lights are eased between ticks; no longer, each is drawn as last set from the next
+     * frame.
+     */
     private void smooth(boolean on) {
         smooth = on;
         if (!on) {
@@ -208,6 +227,16 @@ final class Group {
     /** Whether the group has neither lights nor flashes placed. */
     boolean empty() {
         return lights.isEmpty() && flashes.isEmpty();
+    }
+
+    /** The API's group as its record holds it: weakly, noted in the registry's queue once the mod lets it go. */
+    static final class ApiGroup extends WeakReference<AbstractLightGroup> {
+        final Group record;
+
+        ApiGroup(AbstractLightGroup group, Group record, ReferenceQueue<AbstractLightGroup> letGo) {
+            super(group, letGo);
+            this.record = record;
+        }
     }
 
     /**

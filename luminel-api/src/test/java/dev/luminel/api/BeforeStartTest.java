@@ -6,8 +6,10 @@ import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import dev.luminel.api.engine.EngineSide;
 import dev.luminel.testkit.TestLuminel;
 import java.util.List;
+import java.util.OptionalInt;
 import java.util.Set;
 import java.util.concurrent.atomic.AtomicReference;
 import java.util.function.Supplier;
@@ -19,8 +21,9 @@ import org.junit.jupiter.api.TestMethodOrder;
 
 /**
  * The API before, as and after Luminel starts, in order: calls before are kept from any thread (flashes let go) and
- * handed over as it starts, settings first and removed lights and stopped drawings left out; after, lights are placed
- * on the main thread only, groups are made and set on any until their first light, and Luminel starts only once.
+ * handed over as it starts, marks and settings first and removed lights and stopped drawings left out; after, lights
+ * are placed on the main thread only, marks said and groups made and set on any until their first light, and Luminel
+ * starts only once.
  */
 @Tag("startsApi")
 @TestMethodOrder(MethodOrderer.OrderAnnotation.class)
@@ -40,7 +43,7 @@ class BeforeStartTest {
         LightStatus status = LuminelApi.status();
         assertFalse(LuminelApi.drawing());
         assertEquals("none", status.backend());
-        assertEquals(0, status.maxLights());
+        assertEquals(OptionalInt.empty(), status.maxLights());
         assertEquals(Set.of(), status.kinds());
     }
 
@@ -55,16 +58,20 @@ class BeforeStartTest {
     @Test
     @Order(3)
     void callsBeforeLuminelStartsAreKeptFromAnyThread() throws InterruptedException {
-        LightGroup panel = LuminelApi.owner("mymod").group().priority(LightPriority.HIGH).lease(20).shadows(false);
+        HandleLightGroup panel = LuminelApi.owner("mymod").newHandleGroup().priority(LightPriority.HIGH).lease(20)
+            .shadows(false);
         Thread loading = new Thread(() -> removed = panel.add(PointLight.at(1, 2, 3)));
         loading.start();
         loading.join();
-        LuminelApi.owner("mymod").group().priority(LightPriority.LOW);
+        Thread marking = new Thread(() -> LuminelApi.owner("mymod").marksFullBright(true));
+        marking.start();
+        marking.join();
+        LuminelApi.owner("mymod").newGroup().priority(LightPriority.LOW);
         panel.flash(PointLight.at(0, 0, 0), 5);
         drawing = LuminelApi.drawAfterLights(frame -> { });
         stopped = LuminelApi.drawAfterLights(frame -> { });
         stopped.remove();
-        assertFalse(drawing.called(), "nothing is drawn before Luminel starts");
+        assertFalse(drawing.calledThisFrame(), "nothing is drawn before Luminel starts");
         kept = panel.add(PointLight.at(4, 5, 6));
         kept.set(PointLight.at(7, 8, 9));
         panel.lease(30).smooth(false);
@@ -72,32 +79,42 @@ class BeforeStartTest {
         assertTrue(removed.removed());
         assertFalse(kept.removed());
         assertFalse(kept.drawn(), "nothing is drawn before Luminel starts");
-        assertEquals(0F, kept.shown(), "nothing is drawn before Luminel starts");
+        assertEquals(0F, kept.visibility(), "nothing is drawn before Luminel starts");
     }
 
     @Test
     @Order(4)
     void aGroupsLightsGivenAllAtOnceBeforeLuminelStartsAreKeptByIndex() {
-        strip = LuminelApi.owner("mymod").group();
+        strip = LuminelApi.owner("mymod").newGroup();
         strip.set(List.of(PointLight.at(10, 0, 0), PointLight.at(11, 0, 0), PointLight.at(12, 0, 0)));
         strip.set(List.of(PointLight.at(13, 0, 0), PointLight.at(14, 0, 0)));
         assertEquals(PointLight.at(7, 8, 9), kept.light());
         assertNull(removed.light());
         assertFalse(strip.drawn(0));
-        assertEquals(0F, strip.shown(0));
+        assertEquals(0F, strip.visibility(0));
+        assertEquals(LightState.NONE, strip.state(0), "no light is placed before Luminel starts");
+        assertFalse(strip.inSight(0));
     }
 
     @Test
     @Order(5)
-    void asLuminelStartsWhatWasCalledIsHandedOverSettingsFirst() {
-        luminel = TestLuminel.start();
-        assertEquals(List.of("priority HIGH, lease 30, shadows false, smooth false",
+    void aKeyedGroupAskedByKeyBeforeLuminelStartsHasNoLightThere() {
+        KeyedLightGroup<Object> sign = LuminelApi.owner("mymod").newKeyedGroup();
+        assertEquals(LightState.NONE, sign.state("tube"), "no light is placed before Luminel starts");
+        assertFalse(sign.inSight("tube"));
+    }
+
+    @Test
+    @Order(6)
+    void asLuminelStartsWhatWasCalledIsHandedOverMarksAndSettingsFirst() {
+        luminel = TestLuminel.start().status(TestLuminel.Status.ownRenderer());
+        assertEquals(List.of("marks full-bright true", "priority HIGH, lease 30, shadows false, smooth false",
             "add PointLight[7.0 8.0 9.0, #FFFFFF, intensity 1.0, reach 8.0]",
-            "add PointLight[13.0 0.0 0.0, #FFFFFF, intensity 1.0, reach 8.0]",
-            "add PointLight[14.0 0.0 0.0, #FFFFFF, intensity 1.0, reach 8.0]", "after lights"), luminel.calls());
+            "set 2 lights", "after lights"), luminel.calls());
+        assertEquals(List.of(PointLight.at(13, 0, 0), PointLight.at(14, 0, 0)), luminel.lights(strip), "the last set");
         assertTrue(LuminelApi.drawing());
-        assertTrue(drawing.called());
-        assertFalse(stopped.called());
+        assertTrue(drawing.calledThisFrame());
+        assertFalse(stopped.calledThisFrame());
         strip.set(List.of());
         assertEquals("set 0 lights", lastCall(0));
         strip.flash(PointLight.at(0, 0, 0), 5);
@@ -105,7 +122,7 @@ class BeforeStartTest {
     }
 
     @Test
-    @Order(6)
+    @Order(7)
     void afterLuminelStartsLightsArePlacedOnTheClientsMainThreadOnly() throws InterruptedException {
         AtomicReference<Throwable> placing = new AtomicReference<>();
         AtomicReference<Boolean> reading = new AtomicReference<>();
@@ -114,21 +131,24 @@ class BeforeStartTest {
         other.join();
         assertTrue(reading.get());
         assertTrue(placing.get() instanceof IllegalStateException);
+        assertEquals("marks full-bright false", lastCall(0), "said on any thread");
         kept.remove();
         assertEquals("remove", lastCall(0));
     }
 
-    /** Reads whether light is drawn, then tries to place a light, as another thread would. */
+    /** Reads whether light is drawn, tries to place a light and says the mod marks nothing, as another thread would. */
     private static void readAndPlace(AtomicReference<Boolean> reading, AtomicReference<Throwable> placing) {
         reading.set(LuminelApi.drawing());
         placing.set(assertThrows(IllegalStateException.class, () -> kept.set(PointLight.at(0, 0, 0))));
+        LuminelApi.owner("mymod").marksFullBright(false);
     }
 
     @Test
-    @Order(7)
+    @Order(8)
     void afterLuminelStartsGroupsAreMadeAndGivenSettingsOnAnyThreadUntilTheirFirstLight()
         throws InterruptedException {
-        LightGroup made = onAnotherThread(() -> LuminelApi.owner("late-mod").group().priority(LightPriority.LOW));
+        HandleLightGroup made = onAnotherThread(() -> LuminelApi.owner("late-mod").newHandleGroup()
+            .priority(LightPriority.LOW));
         assertEquals("late-mod", made.owner().modId());
         made.add(PointLight.at(0, 0, 0));
         assertEquals("priority LOW", lastCall(1), "handed over with its first light");
@@ -138,9 +158,9 @@ class BeforeStartTest {
     }
 
     @Test
-    @Order(8)
+    @Order(9)
     void luminelStartsOnlyOnce() {
-        assertThrows(IllegalStateException.class, () -> LuminelApi.start(new PendingLights()));
+        assertThrows(IllegalStateException.class, () -> EngineSide.start(new PendingLights()));
     }
 
     /** The call the kit was handed that many calls before the last. */

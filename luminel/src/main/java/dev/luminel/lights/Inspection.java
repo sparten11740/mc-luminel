@@ -2,6 +2,7 @@ package dev.luminel.lights;
 
 import dev.luminel.api.LightKey;
 import dev.luminel.api.LightOwner;
+import dev.luminel.api.LightPriority;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.HashSet;
@@ -9,6 +10,7 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
+import java.util.function.Predicate;
 
 /**
  * What the registry and the last frame's choice say of each placed light and each owner, for the debugging commands
@@ -45,6 +47,26 @@ public final class Inspection {
     public record Listing(List<LightRow> rows, int total) {
     }
 
+    /**
+     * One light of the last frame's ranking: its place from 1, its row as {@link #lights} gives it, its group's
+     * priority, how far it lit for ranking ({@link PlacedLight#rankedReach}) and the contribution it was ranked by.
+     */
+    public record RankedRow(int place, LightRow row, LightPriority priority, double rankedReach, double contribution) {
+    }
+
+    /**
+     * The last frame's ranking around the backend's cap: the cap, how many lights were ranked and how many of them are
+     * the owner's asked for (all for every owner), how many times more a light drawn the frame before counted, and the
+     * rows listed just inside the cap and just past it.
+     */
+    public record AtCap(int cap, int ranked, int asked, double drawnFavor, List<RankedRow> inside,
+        List<RankedRow> past) {
+        /** Whether as many lights were ranked as the cap takes, so one sat at it. */
+        public boolean reached() {
+            return cap > 0 && ranked >= cap;
+        }
+    }
+
     /** A light placed, or fading out once taken away, with its square distance from the last frame's camera. */
     private record Near(PlacedLight light, boolean placed, double distanceSquared) {
     }
@@ -75,6 +97,37 @@ public final class Inspection {
             rows.add(row(registry, seen));
         }
         return new Listing(rows, near.size());
+    }
+
+    /**
+     * The last frame's ranking around the backend's cap: for every owner (null) the places from {@code around} below
+     * the cap to {@code around} past it, for one owner up to {@code around} of its lights each side of the cap, nearest
+     * it. Places up to the cap are the frame's own choice, in its order; only the rest are ranked here, by
+     * {@link Ranking#compare}, so a frame pays nothing for it.
+     */
+    public static AtCap atCap(LightRegistry registry, String owner, int around) {
+        List<PlacedLight> chosen = registry.chosenLights();
+        Set<PlacedLight> taken = new HashSet<>(chosen);
+        List<PlacedLight> order = new ArrayList<>(chosen);
+        registry.rankedLights().stream().filter(light -> !taken.contains(light)).sorted(Ranking::compare)
+            .forEach(order::add);
+        Predicate<PlacedLight> asked = light -> owner == null || light.group.owner.modId().equals(owner);
+        // Every owner's window holds the place at the cap and the `around` below it.
+        int mostInside = owner == null ? around + 1 : around;
+        List<RankedRow> inside = new ArrayList<>();
+        for (int at = chosen.size() - 1; at >= 0 && inside.size() < mostInside; at--) {
+            if (asked.test(order.get(at))) {
+                inside.add(0, ranked(registry, order.get(at), at + 1));
+            }
+        }
+        List<RankedRow> past = new ArrayList<>();
+        for (int at = chosen.size(); at < order.size() && past.size() < around; at++) {
+            if (asked.test(order.get(at))) {
+                past.add(ranked(registry, order.get(at), at + 1));
+            }
+        }
+        return new AtCap(registry.lastMaxLights(), order.size(), (int) order.stream().filter(asked).count(),
+            Selection.DRAWN_FAVOR, inside, past);
     }
 
     /** Every owner with lights placed, refused or leased out, most lights placed first. */
@@ -113,6 +166,12 @@ public final class Inspection {
         return new Near(light, placed, view == null ? 0 : light.distanceSquaredTo(view.x(), view.y(), view.z()));
     }
 
+    /** A light the last frame ranked, at that place; taken away since if no longer among its owner's. */
+    private static RankedRow ranked(LightRegistry registry, PlacedLight light, int place) {
+        LightRow row = row(registry, near(light, light.ownerAt >= 0, registry.lastView()));
+        return new RankedRow(place, row, light.group.priority, light.rankedReach(), light.contribution);
+    }
+
     private static LightRow row(LightRegistry registry, Near seen) {
         PlacedLight light = seen.light();
         String kind = LightKind.of(light.light()).name().toLowerCase(Locale.ROOT)
@@ -127,6 +186,17 @@ public final class Inspection {
      * how far its choice got.
      */
     static LightReason stateOf(LightRegistry registry, PlacedLight light) {
+        LightReason passedOver = passedOver(registry, light);
+        return passedOver != null ? passedOver : chosenState(light);
+    }
+
+    /** Whether the last frame weighed the light against the others and found the box round its reach in sight. */
+    static boolean inSight(LightRegistry registry, PlacedLight light) {
+        return light.inSight && passedOver(registry, light) == null;
+    }
+
+    /** Why the last frame passed the light over before weighing it, or null where it weighed it. */
+    private static LightReason passedOver(LightRegistry registry, PlacedLight light) {
         Viewpoint view = registry.lastView();
         if (view == null || registry.lastMaxLights() == 0) {
             return LightReason.NOTHING_DRAWS;
@@ -143,11 +213,14 @@ public final class Inspection {
         if (!light.placed) {
             return LightReason.NO_SHIP;
         }
-        double reach = light.reach() + view.viewDistance();
+        if (!Selection.reaches(light.light())) {
+            return LightReason.NO_REACH;
+        }
+        double reach = light.rankedReach() + view.viewDistance();
         if (!(light.distanceSquared <= reach * reach)) {
             return LightReason.OUT_OF_REACH;
         }
-        return chosenState(light);
+        return null;
     }
 
     /** How far a light that was a candidate in the last frame got: drawn, waiting, or ranked below the cap. */

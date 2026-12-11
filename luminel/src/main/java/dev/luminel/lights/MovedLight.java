@@ -82,6 +82,16 @@ public class MovedLight implements DrawnLight {
     }
 
     @Override
+    public float blockPart() {
+        return light.blockPart();
+    }
+
+    @Override
+    public float countsAs() {
+        return light.countsAs();
+    }
+
+    @Override
     public float reach() {
         return light.reach();
     }

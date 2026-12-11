@@ -21,13 +21,13 @@ only while its light buffers are on, and not at all once Iris is installed.
 | Veil | Luminel |
 |---|---|
 | `new PointLightData().setPosition(x, y, z).setRadius(r)` | `PointLight.at(x, y, z).reach(r)`, at most 32 |
-| `setColor(0xRRGGBB)`, `setBrightness(b)` | `color(0xRRGGBB)`, `intensity(b)` from 0 to 1 |
+| `setColor(0xRRGGBB)`, `setBrightness(b)` | `color(0xRRGGBB)`, `intensity(b)` from 0 to 1, above 1 `intensity(1).countsAs(b)` |
 | `AreaLightData`, a lit quad facing one way | `SegmentLight.between(...)` along it, with `facing(...)` |
 | `SpotLightData` (Veil 4.4), or an area light used as a beam | `SpotLight.at(...).aim(...).cone(inner, outer)` |
-| `addLight(data)` | `group.add(light)`, or `group.set(lights)` for all of a group's at once |
+| `addLight(data)` | `add(light)` on a group from `owner.newHandleGroup()` with no lease, as Veil keeps a light until it's freed; or `group.set(lights)` each tick for all of a group's at once, with a lease |
 | changing the data, then `handle.markDirty()` | `handle.set(light)`, or `group.set(...)` again |
-| `handle.free()` | `handle.remove()` or `group.clear()`, or let the group's lease run out |
-| a map of your own from a block to its handle, freed and added again as pieces come, go or change owner | `group.set(map)` by key, `pos.asLong()` say, each light kept by its key, passed between groups that `shareKeys(true)` (guide, section 3) |
+| `handle.free()` | `handle.remove()` or `group.clear()`, or let the group's lease run out if you gave one |
+| a map of your own from a block to its handle, freed and added again as pieces come, go or change owner | a keyed group (`owner.newKeyedGroup()`) and its `set(map)`, keyed by `pos.asLong()` say, each light kept by its key, passed between groups that `shareKeys(true)` (guide, section 3) |
 | `setOcclusionEnabled(true)` | on by default; `group.shadows(false)` turns it off |
 | `enableBuffers(...)` for Veil's light buffers | nothing |
 

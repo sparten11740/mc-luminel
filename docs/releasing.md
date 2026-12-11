@@ -26,7 +26,7 @@ unverified namespace fails validation.
 ## A release
 
 1. Set the version. Both jars go out at `mod_version` in `luminel/gradle.properties`, and Central takes each version
-   once, so raise the alpha number (`0.1.0-alpha.25` to `0.1.0-alpha.26`) if Central holds it already. A changed API
+   once, so raise the alpha number (`1.0.0-alpha.1` to `1.0.0-alpha.2`) if Central holds it already. A changed API
    or kit raises it anyway, with `./gradlew apiDump` ([plan.md](plan.md#api-and-versioning)).
    Commit and push to main.
 2. Run the workflow on main, the only branch it uploads from: Actions, publish, Run workflow, or

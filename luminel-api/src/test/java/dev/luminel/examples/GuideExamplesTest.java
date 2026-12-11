@@ -2,9 +2,12 @@ package dev.luminel.examples;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNotEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import dev.luminel.api.KeyedLightGroup;
+import dev.luminel.api.Light;
 import dev.luminel.api.LightOwner;
 import dev.luminel.api.LitFrame;
 import dev.luminel.api.LitQuads;
@@ -12,12 +15,15 @@ import dev.luminel.api.LuminelApi;
 import dev.luminel.api.PointLight;
 import dev.luminel.api.PoseSource;
 import dev.luminel.api.SegmentLight;
-import dev.luminel.testkit.TestLuminel;
 import dev.luminel.testkit.TestLuminel.Corner;
+import dev.luminel.testkit.TestLuminel;
 import java.io.IOException;
-import java.nio.ByteBuffer;
+import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import org.joml.Matrix4d;
 import org.joml.Matrix4f;
 import org.joml.Vector3d;
@@ -36,6 +42,9 @@ class GuideExamplesTest {
     private static final double CLOSE = 1e-9;
     /** The same for a corner stored as a float from the camera, in blocks. */
     private static final float CLOSE_FLOAT = 1e-5F;
+    /** The neon sign's failing tube while it is out, and the game times its tests run through. */
+    private static final float DROPPED_OUT = 0.15F;
+    private static final int SIGN_TICKS = 2000;
 
     private final LightOwner mymod = LuminelApi.owner("mymod");
     /** The test kit the API is started with, reset before each test. */
@@ -43,7 +52,7 @@ class GuideExamplesTest {
 
     @BeforeEach
     void installedInTheClientsLevel() {
-        luminel = TestLuminel.start();
+        luminel = TestLuminel.start().status(TestLuminel.Status.ownRenderer());
         LuminelCheck.clientStarted(true);
         Minecraft.getInstance().level = new Level();
         Minecraft.getInstance().player = null;
@@ -55,6 +64,22 @@ class GuideExamplesTest {
         List<String> examples = HeldExamples.in("luminel.guide");
         assertFalse(examples.isEmpty(), "the guide has Java examples");
         assertEquals(List.of(), HeldExamples.notHeld(examples), "not held verbatim in dev.luminel.examples");
+    }
+
+    @Test
+    void aGlowingFaceIsMarkedAndDrawsItsOwnCopyOnlyWhereLuminelLightsItAndTheMarkDoesNotHold() {
+        GlowingFace.register();
+        assertTrue(luminel.marksFullBright(mymod));
+        assertEquals(LuminelApi.FULL_BRIGHT_ALPHA, GlowingFace.vertexAlpha());
+        assertFalse(GlowingFace.drawsOwnCopy(), "Luminel's own renderer keeps the mark");
+        luminel.status(TestLuminel.Status.ownRenderer().keepsFullBright(false));
+        assertTrue(GlowingFace.drawsOwnCopy());
+        luminel.status(TestLuminel.Status.none());
+        assertFalse(GlowingFace.drawsOwnCopy(), "nothing lights the face");
+        LuminelCheck.clientStarted(false);
+        assertEquals(255, GlowingFace.vertexAlpha());
+        assertFalse(GlowingFace.drawsOwnCopy());
+        mymod.marksFullBright(false);
     }
 
     @Test
@@ -75,10 +100,12 @@ class GuideExamplesTest {
         lamp.clientTick();
         lamp.clientTick();
         assertEquals(List.of("lease 20", "set 1 lights", "set 1 lights"), luminel.calls());
-        assertEquals(List.of(PointLight.at(4.5, 64.5, -1.5).color(0xFFAA33).reach(14).standingIn(true)),
+        assertEquals(List.of(PointLight.at(4.5, 64.5, -1.5).color(0xFFAA33).reach(14).standsIn(true)),
             luminel.lights(mymod), "the lamp's color, reaching as far as its block's light level, standing in");
+        assertEquals(1F, lamp.haloStrength(), "the halo whole until a frame draws the light");
+        luminel.frame();
         assertEquals(0F, lamp.haloStrength(), "Luminel draws the light whole, so the halo is gone");
-        luminel.shown(0.25F);
+        luminel.visibility(0.25F);
         assertEquals(0.75F, lamp.haloStrength(), "the halo fades out as the light fades in");
         lamp.setRemoved();
         assertEquals(List.of(), luminel.lights(mymod));
@@ -106,7 +133,8 @@ class GuideExamplesTest {
         lamp.place(Minecraft.getInstance().level, new BlockPos(4, 64, -2));
         BlockEntity other = new BlockEntity();
         other.place(Minecraft.getInstance().level, new BlockPos(8, 64, -2));
-        assertEquals(0F, ForeignLamps.shown(lamp), "nothing drawn before its first tick, and no group made by asking");
+        assertEquals(0F, ForeignLamps.visibility(lamp),
+            "nothing drawn before its first tick, and no group made by asking");
         for (int tick = 0; tick < 15; tick++) {
             ForeignLamps.tick(lamp, 0x33AAFF);
             ForeignLamps.tick(other, 0xFF3311);
@@ -116,11 +144,12 @@ class GuideExamplesTest {
         assertEquals(List.of(PointLight.at(4.5, 64.5, -1.5).color(0x33AAFF).reach(8), otherLight),
             luminel.lights(mymod), "a group each, its lease renewed every tick");
         assertEquals(2, luminel.groups(mymod).size());
-        assertEquals(1F, ForeignLamps.shown(lamp), "drawn whole, so its halo is gone");
+        luminel.frame();
+        assertEquals(1F, ForeignLamps.visibility(lamp), "drawn whole, so its halo is gone");
         ForeignLamps.removed(lamp);
         assertEquals(List.of(otherLight), luminel.lights(mymod), "the removed one's light gone at once");
-        assertEquals(0F, ForeignLamps.shown(lamp), "its halo's renderer hears it is gone");
-        assertEquals(1F, ForeignLamps.shown(other));
+        assertEquals(0F, ForeignLamps.visibility(lamp), "its halo's renderer hears it is gone");
+        assertEquals(1F, ForeignLamps.visibility(other));
         luminel.tick(10);
         assertEquals(List.of(), luminel.lights(mymod), "the other's gone once a lease passes without its tick");
     }
@@ -135,6 +164,7 @@ class GuideExamplesTest {
             luminel.lights(mymod).get(0), "the first run red at its first end, blue at its second");
         strip.tick(runs.subList(0, 1), 0, -1, 0);
         assertEquals(List.of("lease 20", "set 2 lights", "set 1 lights"), luminel.calls());
+        luminel.frame();
         assertTrue(strip.drawn(0));
         assertFalse(strip.drawn(1), "the second run is gone");
         strip.removed();
@@ -163,18 +193,69 @@ class GuideExamplesTest {
         east.tick(List.of(red, blue));
         east.tick(List.of(blue, red));
         SegmentLight blueStrip = SegmentLight.between(1, 64.05, 0.5, 2, 64.05, 0.5).color(0x1020FF).facing(0, 1, 0)
-            .standingInFor(10);
+            .standsInFor(10);
         assertEquals(Map.of(first.asLong(), SegmentLight.between(0, 64.05, 0.5, 1, 64.05, 0.5).color(0xFF2010)
-            .facing(0, 1, 0).standingInFor(10), second.asLong(), blueStrip),
-            luminel.keyedLights(luminel.groups(mymod).get(0)), "a strip each, kept by its block in either order");
-        luminel.shownFor(luminel.groups(mymod).get(0), second.asLong(), 0.4F);
+            .facing(0, 1, 0).standsInFor(10), second.asLong(), blueStrip),
+            luminel.keyedLights(keyedGroup(0)), "a strip each, kept by its block in either order");
+        luminel.visibility(keyedGroup(0), second.asLong(), 0.4F);
         east.tick(List.of(red));
         west.tick(List.of(blue));
         assertEquals(List.of("lease 20, shareKeys true", "set 2 lights by key", "set 2 lights by key",
             "set 1 lights by key", "lease 20, shareKeys true", "set 1 lights by key"), luminel.calls());
-        assertEquals(0.4F, west.shown(second), "the blue piece's light passed on, at its fade");
-        assertEquals(0F, east.shown(second));
-        assertEquals(1F, east.shown(first));
+        luminel.frame();
+        assertEquals(0.4F, west.visibility(second), "the blue piece's light passed on, at its fade");
+        assertEquals(0F, east.visibility(second));
+        assertEquals(1F, east.visibility(first));
+    }
+
+    @Test
+    void theSignBreathesInOneGroupAndStepsOnlyItsFailingTube() {
+        BlockEntity block = new BlockEntity();
+        block.place(Minecraft.getInstance().level, new BlockPos(8, 70, -3));
+        Map<NeonSign.Piece, SegmentLight> pieces = tubesOf(block);
+        NeonSign sign = new NeonSign();
+        long[] times = {18, 58, 78};
+        float[] breaths = {1F, 0.5F, 0.75F}; // two ticks on, where the eased tubes get by the next tick
+        for (int at = 0; at < times.length; at++) {
+            Minecraft.getInstance().level.setGameTime(times[at]);
+            sign.tick(block, pieces, 1);
+            Map<Object, Light> lit = luminel.keyedLights(keyedGroup(0));
+            for (int piece = 0; piece < 2; piece++) {
+                Light breathing = lit.get(new NeonSign.Piece(0, piece));
+                assertTrue(breathing.smooth(), "tube 0 eased at " + times[at]);
+                assertEquals(breaths[at], breathing.intensity(), CLOSE_FLOAT, "tube 0's breath at " + times[at]);
+                assertFalse(lit.get(new NeonSign.Piece(1, piece)).smooth(), "tube 1 stepped at " + times[at]);
+            }
+            sign.tick(block, pieces, 1);
+            assertEquals(lit, luminel.keyedLights(keyedGroup(0)), "the same tick again, the same");
+        }
+        assertEquals(1, luminel.groups(mymod).size(), "one group for the whole sign");
+    }
+
+    @Test
+    void theFailingTubeBuzzesUnderATenthAndDropsOutAtMostThreeTimesASecondUnlikeAnotherSign() {
+        BlockEntity first = new BlockEntity();
+        first.place(Minecraft.getInstance().level, new BlockPos(8, 70, -3));
+        BlockEntity second = new BlockEntity();
+        second.place(Minecraft.getInstance().level, new BlockPos(-40, 64, 12));
+        Map<NeonSign.Piece, SegmentLight> firstPieces = tubesOf(first);
+        Map<NeonSign.Piece, SegmentLight> secondPieces = tubesOf(second);
+        NeonSign firstSign = new NeonSign();
+        NeonSign secondSign = new NeonSign();
+        List<Long> firstDropOuts = new ArrayList<>();
+        List<Long> secondDropOuts = new ArrayList<>();
+        for (long time = 0; time < SIGN_TICKS; time++) {
+            Minecraft.getInstance().level.setGameTime(time);
+            firstSign.tick(first, firstPieces, 1);
+            secondSign.tick(second, secondPieces, 1);
+            noteFailingTube(keyedGroup(0), time, firstDropOuts);
+            noteFailingTube(keyedGroup(1), time, secondDropOuts);
+        }
+        assertAtMostThreeASecond(firstDropOuts);
+        assertAtMostThreeASecond(secondDropOuts);
+        assertFalse(firstDropOuts.isEmpty(), "the first sign's tube drops out");
+        assertFalse(secondDropOuts.isEmpty(), "and the second's");
+        assertNotEquals(firstDropOuts, secondDropOuts, "the two signs not in step");
     }
 
     @Test
@@ -244,7 +325,7 @@ class GuideExamplesTest {
         assertEquals(4, frame.beforeTranslucents().size(), "a strip each side of the lamp");
         assertEquals(Corner.blended(0x30FFAA33), TestLuminel.cornersBeforeTranslucents(frame).get(0).argb(),
             "blended, recoloring the game light the halo shows over");
-        luminel.status(LuminelApi.status().afterLights(false));
+        luminel.status(TestLuminel.Status.ownRenderer().afterLights(false));
         assertTrue(LuminelHalos.drawnInOwnPass(), "Luminel does not call, so the mod's own hook draws");
         LitFrame uncalled = new LitFrame(new Matrix4f(), 4, 64, -2, 0.5F);
         luminel.callAfterLights(uncalled);
@@ -273,26 +354,92 @@ class GuideExamplesTest {
     }
 
     @Test
+    void aSignsGlowSamplesItsWholeTextureTintedByItsColor() {
+        LitFrame frame = new LitFrame(new Matrix4f(), 4, 64, -2, 0F);
+        SignGlow.draw(frame.additiveBeforeTranslucents(), 4, 64, -3, 0xFFFF8000);
+        List<Corner> corners = TestLuminel.cornersBeforeTranslucents(frame);
+        String glow = "mymod:textures/misc/sign_glow.png";
+        assertEquals(new Corner(5, 65, -3, 0F, 0F, Corner.added(0xFFFF8000), glow), corners.get(0),
+            "the texture's top left at the face's, seen from the north, where east lies left");
+        assertEquals(new Corner(4, 64, -3, 1F, 1F, Corner.added(0xFFFF8000), glow), corners.get(2));
+    }
+
+    @Test
+    void aHaloAtNoStrengthTakesNoRoom() {
+        LitFrame frame = new LitFrame(new Matrix4f(), 4, 64, -2, 0F);
+        LuminelHalos.floor(frame.beforeTranslucents(), 4.5, 64.5, -1.5, 0xFFAA33, 0F);
+        LuminelHalos.floor(frame.beforeTranslucents(), 4.5, 64.5, -1.5, 0xFFAA33, 0.004F);
+        assertEquals(0, frame.beforeTranslucents().size(), "a clear halo would still take four quads of MAX_QUADS");
+    }
+
+    @Test
     void aHaloIsDrawnWholeOrNotAtAll() {
         LitFrame frame = new LitFrame(new Matrix4f(), 4, 64, -2, 0F);
-        fill(frame.beforeTranslucents(), LitQuads.max() - 3);
+        fill(frame.beforeTranslucents(), LitQuads.MAX_QUADS - 3);
         LuminelHalos.floor(frame.beforeTranslucents(), 4.5, 64.5, -1.5, 0xFFAA33, 0.5F);
-        assertEquals(LitQuads.max() - 3, frame.beforeTranslucents().size(), "no room for its four strips");
+        assertEquals(LitQuads.MAX_QUADS - 3, frame.beforeTranslucents().size(), "no room for its four strips");
     }
 
     @Test
     void aPlacementPreviewDrawsTheFacesTheCameraSeesWholeOrNotAtAll() {
         LitFrame frame = new LitFrame(new Matrix4f(), 0, 70, 0, 0F);
         PlacementPreview.draw(frame, new BlockPos(4, 64, -2), 0x6033AAFF);
-        ByteBuffer corners = frame.afterTranslucents().corners();
-        assertEquals(3 * 4 * 16, corners.remaining(), "three faces, as overlay quads");
-        assertEquals(3.998F, corners.getFloat(0), CLOSE_FLOAT, "the west face first, as the camera lies west");
-        assertEquals(-4.998F, corners.getFloat(4 * 16 + 4), CLOSE_FLOAT, "then the top, as the camera lies above");
-        assertEquals(-0.998F, corners.getFloat(8 * 16 + 8), CLOSE_FLOAT, "then the south face, the camera south");
+        List<Corner> corners = TestLuminel.cornersAfterTranslucents(frame);
+        assertEquals(3 * 4, corners.size(), "three faces, as overlay quads");
+        assertEquals(3.998, corners.get(0).x(), CLOSE_FLOAT, "the west face first, as the camera lies west");
+        assertEquals(65.002, corners.get(4).y(), CLOSE_FLOAT, "then the top, as the camera lies above");
+        assertEquals(-0.998, corners.get(8).z(), CLOSE_FLOAT, "then the south face, the camera south");
         LitFrame full = new LitFrame(new Matrix4f(), 0, 70, 0, 0F);
-        fill(full.beforeTranslucents(), LitQuads.max() - 2);
+        fill(full.beforeTranslucents(), LitQuads.MAX_QUADS - 2);
         PlacementPreview.draw(full, new BlockPos(4, 64, -2), 0x6033AAFF);
-        assertEquals(0, full.afterTranslucents().corners().remaining(), "no room for all three faces, so none");
+        assertEquals(List.of(), TestLuminel.cornersAfterTranslucents(full), "no room for all three faces, so none");
+    }
+
+    /** A sign's two tubes on the north face of its block, two pieces each, by tube and piece. */
+    private static Map<NeonSign.Piece, SegmentLight> tubesOf(BlockEntity sign) {
+        BlockPos pos = sign.getBlockPos();
+        Map<NeonSign.Piece, SegmentLight> pieces = new HashMap<>();
+        for (int tube = 0; tube < 2; tube++) {
+            for (int piece = 0; piece < 2; piece++) {
+                double x = pos.getX() + 0.5 * piece;
+                double y = pos.getY() + 0.25 + 0.5 * tube;
+                pieces.put(new NeonSign.Piece(tube, piece),
+                    SegmentLight.between(x, y, pos.getZ(), x + 0.5, y, pos.getZ()).color(0xFF2080).facing(0, 0, -1));
+            }
+        }
+        return pieces;
+    }
+
+    /** The mod's group lit at that place among its groups, which the example keeps by key. */
+    @SuppressWarnings("unchecked")
+    private <K> KeyedLightGroup<K> keyedGroup(int at) {
+        return (KeyedLightGroup<K>) luminel.groups(mymod).get(at);
+    }
+
+    /**
+     * Checks the sign's failing tube at that game time, both pieces at one intensity, out or under a tenth below the
+     * breath of the time the next frames show, and notes the time if it is out.
+     */
+    private void noteFailingTube(KeyedLightGroup<Object> sign, long time, List<Long> dropOuts) {
+        Map<Object, Light> lit = luminel.keyedLights(sign);
+        float buzz = lit.get(new NeonSign.Piece(1, 0)).intensity();
+        float breath = NeonSign.breath(time + 1);
+        assertEquals(buzz, lit.get(new NeonSign.Piece(1, 1)).intensity(), "one buzz for the tube at " + time);
+        if (buzz == DROPPED_OUT) {
+            dropOuts.add(time);
+        } else {
+            assertTrue(buzz >= 0.9F * breath && buzz <= breath, buzz + " under a breath of " + breath + " at " + time);
+        }
+    }
+
+    /** Checks that no 20 ticks see the tube drop out more than three times, a drop-out lasting while it stays out. */
+    private static void assertAtMostThreeASecond(List<Long> dropOuts) {
+        Set<Long> out = new HashSet<>(dropOuts);
+        List<Long> onsets = dropOuts.stream().filter(time -> !out.contains(time - 1)).toList();
+        for (long onset : onsets) {
+            long inASecond = onsets.stream().filter(time -> time >= onset && time < onset + 20).count();
+            assertTrue(inASecond <= 3, inASecond + " drop-outs in the second from " + onset);
+        }
     }
 
     /** That many quads, each a square on the ground. */

@@ -1,18 +1,21 @@
 package dev.luminel.lights;
 
+import dev.luminel.api.AbstractLightGroup;
+import dev.luminel.api.HandleLightGroup;
+import dev.luminel.api.KeyedLightGroup;
 import dev.luminel.api.Light;
-import dev.luminel.api.LightEngine;
-import dev.luminel.api.LightEngine.GroupSettings;
 import dev.luminel.api.LightGroup;
 import dev.luminel.api.LightHandle;
 import dev.luminel.api.LightOwner;
 import dev.luminel.api.LightState;
 import dev.luminel.api.LightStatus;
 import dev.luminel.api.LitFrame;
-import dev.luminel.api.LuminelApi;
 import dev.luminel.api.PointLight;
 import dev.luminel.api.PoseSource;
 import dev.luminel.api.SegmentLight;
+import dev.luminel.api.engine.EngineSide;
+import dev.luminel.api.engine.GroupSettings;
+import dev.luminel.api.engine.LightEngine;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -48,7 +51,7 @@ final class TestEngine implements LightEngine {
     static LightRegistry freshRegistry(Ships ships) {
         if (!started) {
             started = true;
-            LuminelApi.start(ENGINE);
+            EngineSide.start(ENGINE);
         }
         ENGINE.registry = new LightRegistry(ships, TestEngine::timer, TestEngine::clientLevel);
         timerReading = 0F;
@@ -108,12 +111,12 @@ final class TestEngine implements LightEngine {
 
     /** A client tick, then a frame at its start. */
     static List<? extends DrawnLight> tickAndFrame(LightRegistry registry, int maxLights) {
-        registry.tick();
+        registry.tick(true);
         return frame(registry, maxLights, 0F);
     }
 
     @Override
-    public void add(LightGroup group, LightHandle handle, Light light) {
+    public void add(HandleLightGroup group, LightHandle handle, Light light) {
         registry.add(group, handle, light);
     }
 
@@ -128,12 +131,12 @@ final class TestEngine implements LightEngine {
     }
 
     @Override
-    public void set(LightGroup group, Map<?, ? extends Light> lights) {
+    public void set(KeyedLightGroup<?> group, Map<?, ? extends Light> lights) {
         registry.set(group, lights);
     }
 
     @Override
-    public void flash(LightGroup group, Light light, int ticks) {
+    public void flash(AbstractLightGroup group, Light light, int ticks) {
         registry.flash(group, light, ticks);
     }
 
@@ -143,28 +146,53 @@ final class TestEngine implements LightEngine {
     }
 
     @Override
-    public float shown(LightHandle handle) {
-        return registry.shown(handle);
+    public float visibility(LightHandle handle) {
+        return registry.visibility(handle);
     }
 
     @Override
-    public float shown(LightGroup group, int index) {
-        return registry.shown(group, index);
+    public LightState state(LightHandle handle) {
+        return registry.state(handle);
     }
 
     @Override
-    public float shownFor(LightGroup group, Object key) {
-        return registry.shownFor(group, key);
+    public boolean inSight(LightHandle handle) {
+        return registry.inSight(handle);
     }
 
     @Override
-    public boolean continued(LightGroup group, Object key) {
+    public float visibility(LightGroup group, int index) {
+        return registry.visibility(group, index);
+    }
+
+    @Override
+    public LightState state(LightGroup group, int index) {
+        return registry.state(group, index);
+    }
+
+    @Override
+    public boolean inSight(LightGroup group, int index) {
+        return registry.inSight(group, index);
+    }
+
+    @Override
+    public float visibility(KeyedLightGroup<?> group, Object key) {
+        return registry.visibility(group, key);
+    }
+
+    @Override
+    public boolean continued(KeyedLightGroup<?> group, Object key) {
         return registry.continued(group, key);
     }
 
     @Override
-    public LightState whyFor(LightGroup group, Object key) {
-        return registry.whyFor(group, key);
+    public LightState state(KeyedLightGroup<?> group, Object key) {
+        return registry.state(group, key);
+    }
+
+    @Override
+    public boolean inSight(KeyedLightGroup<?> group, Object key) {
+        return registry.inSight(group, key);
     }
 
     @Override
@@ -178,7 +206,7 @@ final class TestEngine implements LightEngine {
     }
 
     @Override
-    public void clear(LightGroup group) {
+    public void clear(AbstractLightGroup group) {
         registry.clear(group);
     }
 
@@ -188,17 +216,12 @@ final class TestEngine implements LightEngine {
     }
 
     @Override
-    public boolean hasLights(LightGroup group) {
-        return registry.hasLights(group);
-    }
-
-    @Override
-    public void renew(LightGroup group) {
+    public void renew(AbstractLightGroup group) {
         registry.renew(group);
     }
 
     @Override
-    public void settings(LightGroup group, GroupSettings given) {
+    public void settings(AbstractLightGroup group, GroupSettings given) {
         registry.settings(group, given);
     }
 
@@ -220,6 +243,11 @@ final class TestEngine implements LightEngine {
     @Override
     public LightStatus status() {
         return registry.status();
+    }
+
+    @Override
+    public void marksFullBright(LightOwner owner, boolean marks) {
+        registry.marksFullBright(owner, marks);
     }
 
     @Override

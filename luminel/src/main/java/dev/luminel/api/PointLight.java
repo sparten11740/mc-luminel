@@ -6,6 +6,7 @@ package dev.luminel.api;
  * white, at full intensity, reaching {@link Light#DEFAULT_REACH} and facing every way; positions are as {@link Light}
  * says.
  */
+@CheckReturnValue
 public final class PointLight extends Light {
     private final double x;
     private final double y;
@@ -55,19 +56,60 @@ public final class PointLight extends Light {
         return new PointLight(x, y, z, shine().reach(blocks));
     }
 
-    @Override
+    /**
+     * The same light facing the direction given, of any length: it lights only what is before it. A direction of no
+     * length faces every way again; one not finite is refused.
+     */
     public PointLight facing(double nx, double ny, double nz) {
         return new PointLight(x, y, z, shine().facing(nx, ny, nz));
     }
 
-    @Override
-    public PointLight standingIn(boolean standsIn) {
-        return new PointLight(x, y, z, shine().standingIn(standsIn));
+    /** Whether the light faces one way and lights only what is before it. */
+    public boolean hasFacing() {
+        return shine().faces();
+    }
+
+    /** The facing normal, of unit length, or zero when the light faces every way. */
+    public double facingX() {
+        return shine().facingX;
+    }
+
+    public double facingY() {
+        return shine().facingY;
+    }
+
+    public double facingZ() {
+        return shine().facingZ;
     }
 
     @Override
-    public PointLight standingInFor(int level) {
-        return reach(reachOfLevel(level)).standingIn(true);
+    public PointLight standsIn(boolean standsIn) {
+        return new PointLight(x, y, z, shine().standsIn(standsIn));
+    }
+
+    @Override
+    public PointLight standsInFor(int level) {
+        return reach(levelReach(level)).standsIn(true);
+    }
+
+    @Override
+    public PointLight standInShare(float share) {
+        return new PointLight(x, y, z, shine().share(share));
+    }
+
+    @Override
+    public PointLight standInBox(BlockBox box) {
+        return new PointLight(x, y, z, shine().box(box));
+    }
+
+    @Override
+    public PointLight countsAs(float lights) {
+        return new PointLight(x, y, z, shine().count(lights));
+    }
+
+    @Override
+    public PointLight smooth(boolean on) {
+        return new PointLight(x, y, z, shine().smooth(on));
     }
 
     @Override

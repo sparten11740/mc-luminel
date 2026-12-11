@@ -18,9 +18,10 @@ import org.junit.jupiter.api.Test;
 
 /**
  * Which lights are drawn when more are placed than a backend takes: those out of reach left out, those in sight first,
- * then priority, then what each adds to the picture (luminance times intensity times reach squared over distance
- * squared), a light already drawn keeping its place against one a little better. The best few match a full sort, ties
- * going to the light gathered first.
+ * then priority, then what each adds to the picture (luminance times intensity, any share of its blocks' light and the
+ * lights it counts as, times reach squared over distance squared, the reach out from any box it stands in for), a light
+ * already drawn keeping its place against one a little better. The best few match a full sort, ties going to the light
+ * gathered first.
  */
 class RankingTest {
     /** Sight of everything ahead of the camera, which looks along positive x from the origin. */
@@ -38,16 +39,16 @@ class RankingTest {
     @Test
     void lightsBeyondTheViewDistanceAndTheirReachAreLeftOut() {
         double edge = TestEngine.VIEW_DISTANCE + 8;
-        owner.group().add(PointLight.at(edge - 1, 0, 0).reach(8));
-        owner.group().add(PointLight.at(edge + 1, 0, 0).reach(8));
+        owner.newHandleGroup().add(PointLight.at(edge - 1, 0, 0).reach(8));
+        owner.newHandleGroup().add(PointLight.at(edge + 1, 0, 0).reach(8));
         assertEquals(Set.of(edge - 1), xs(TestEngine.frame(registry, 8, 0F)));
     }
 
     @Test
     void onlyLightsInReachAreAskedWhetherTheyAreInSight() {
         double edge = TestEngine.VIEW_DISTANCE + 8;
-        owner.group().add(PointLight.at(edge - 1, 0, 0).reach(8));
-        owner.group().add(PointLight.at(edge + 1, 0, 0).reach(8));
+        owner.newHandleGroup().add(PointLight.at(edge - 1, 0, 0).reach(8));
+        owner.newHandleGroup().add(PointLight.at(edge + 1, 0, 0).reach(8));
         int[] asked = {0};
         TestEngine.frame(registry, 8, 0F, (minX, minY, minZ, maxX, maxY, maxZ) -> ++asked[0] > 0);
         assertEquals(1, asked[0], "the light out of reach left out before its sight is asked");
@@ -55,18 +56,18 @@ class RankingTest {
 
     @Test
     void aLightInSightWinsOverAHigherPriorityNearerBrighterLightOutOfSight() {
-        owner.group().priority(LightPriority.HIGH).add(PointLight.at(-10, 0, 0).reach(4));
-        owner.group().priority(LightPriority.LOW).add(PointLight.at(30, 0, 0).reach(4).intensity(0.1F));
-        owner.group().add(PointLight.at(-3, 0, 0).reach(2));
+        owner.newHandleGroup().priority(LightPriority.HIGH).add(PointLight.at(-10, 0, 0).reach(4));
+        owner.newHandleGroup().priority(LightPriority.LOW).add(PointLight.at(30, 0, 0).reach(4).intensity(0.1F));
+        owner.newHandleGroup().add(PointLight.at(-3, 0, 0).reach(2));
         assertEquals(Set.of(30.0), xs(TestEngine.frame(registry, 1, 0F, AHEAD)));
     }
 
     @Test
     void aLightOutOfSightKeepsItsPlaceWhileTheBackendHasRoom() {
-        owner.group().add(PointLight.at(-10, 0, 0).reach(4));
-        owner.group().add(PointLight.at(10, 0, 0).reach(4));
+        owner.newHandleGroup().add(PointLight.at(-10, 0, 0).reach(4));
+        owner.newHandleGroup().add(PointLight.at(10, 0, 0).reach(4));
         for (int tick = 0; tick < 8; tick++) {
-            registry.tick();
+            registry.tick(true);
             TestEngine.frame(registry, 8, 0F, AHEAD);
         }
         List<? extends DrawnLight> drawn = TestEngine.frame(registry, 8, 0F, AHEAD);
@@ -75,29 +76,56 @@ class RankingTest {
     }
 
     @Test
+    void aLightStandingInRanksByItsShareOfItsBlocksLight() {
+        owner.newHandleGroup().add(PointLight.at(10, 0, 0).reach(8).standsIn(true).standInShare(0.1F));
+        owner.newHandleGroup().add(PointLight.at(20, 0, 0).reach(8));
+        assertEquals(Set.of(20.0), xs(TestEngine.frame(registry, 1, 0F)),
+            "a tenth of its block's light at 10 blocks adds less than a whole light at 20");
+    }
+
+    @Test
+    void aShareCountsInRankingOnlyForALightToldToStandIn() {
+        owner.newHandleGroup().add(PointLight.at(10, 0, 0).reach(8).standInShare(0.1F));
+        owner.newHandleGroup().add(PointLight.at(20, 0, 0).reach(8));
+        assertEquals(Set.of(10.0), xs(TestEngine.frame(registry, 1, 0F)));
+    }
+
+    @Test
+    void aLightCountingAsFourRanksAsEightAtHalfAShare() {
+        PointLight tube = PointLight.at(10, 0, 0).reach(8).standsIn(true);
+        assertEquals(8 * PlacedLight.drawnIntensity(tube.standInShare(0.5F)),
+            PlacedLight.drawnIntensity(tube.countsAs(4F)), 8F / DrawnLight.PART_STEPS,
+            "to the step a share is drawn in");
+        owner.newHandleGroup().add(PointLight.at(10, 0, 0).reach(8).countsAs(4F));
+        owner.newHandleGroup().add(PointLight.at(6, 0, 0).reach(8));
+        assertEquals(Set.of(10.0), xs(TestEngine.frame(registry, 1, 0F)),
+            "four lights at 10 blocks add more than one at 6");
+    }
+
+    @Test
     void aHigherPriorityWinsOverANearerBrighterLight() {
-        owner.group().priority(LightPriority.LOW).add(PointLight.at(1, 0, 0).reach(32));
-        owner.group().priority(LightPriority.HIGH).add(PointLight.at(40, 0, 0).reach(2).intensity(0.1F));
-        owner.group().add(PointLight.at(2, 0, 0).reach(32));
+        owner.newHandleGroup().priority(LightPriority.LOW).add(PointLight.at(1, 0, 0).reach(32));
+        owner.newHandleGroup().priority(LightPriority.HIGH).add(PointLight.at(40, 0, 0).reach(2).intensity(0.1F));
+        owner.newHandleGroup().add(PointLight.at(2, 0, 0).reach(32));
         assertEquals(Set.of(40.0, 2.0), xs(TestEngine.frame(registry, 2, 0F)));
     }
 
     @Test
     void theLightsAddingMostToThePictureWin() {
-        owner.group().add(PointLight.at(30, 0, 0).reach(8));
-        owner.group().add(PointLight.at(3, 0, 0).reach(8));
-        owner.group().add(PointLight.at(10, 0, 0).reach(16));
-        owner.group().add(PointLight.at(4, 0, 0).reach(8).intensity(0.05F));
+        owner.newHandleGroup().add(PointLight.at(30, 0, 0).reach(8));
+        owner.newHandleGroup().add(PointLight.at(3, 0, 0).reach(8));
+        owner.newHandleGroup().add(PointLight.at(10, 0, 0).reach(16));
+        owner.newHandleGroup().add(PointLight.at(4, 0, 0).reach(8).intensity(0.05F));
         assertEquals(Set.of(3.0, 10.0), xs(TestEngine.frame(registry, 2, 0F)));
     }
 
     @Test
     void aLightDrawnKeepsItsPlaceAgainstOneOnlyALittleBetter() {
-        owner.group().add(PointLight.at(10, 0, 0).reach(8));
+        owner.newHandleGroup().add(PointLight.at(10, 0, 0).reach(8));
         for (int tick = 0; tick < 4; tick++) {
             TestEngine.tickAndFrame(registry, 1);
         }
-        owner.group().add(PointLight.at(9, 0, 0).reach(8));
+        owner.newHandleGroup().add(PointLight.at(9, 0, 0).reach(8));
         for (int tick = 0; tick < 8; tick++) {
             assertEquals(Set.of(10.0), xs(TestEngine.tickAndFrame(registry, 1)));
         }
@@ -105,37 +133,37 @@ class RankingTest {
 
     @Test
     void aDimColorAtFullIntensityRanksBelowWhite() {
-        owner.group().add(PointLight.at(-3, 0, 0).color(0x202020));
-        owner.group().add(PointLight.at(3, 0, 0).color(0xFFFFFF));
+        owner.newHandleGroup().add(PointLight.at(-3, 0, 0).color(0x202020));
+        owner.newHandleGroup().add(PointLight.at(3, 0, 0).color(0xFFFFFF));
         assertEquals(Set.of(3.0), xs(TestEngine.frame(registry, 1, 0F)));
     }
 
     @Test
     void aSegmentWhoseColorRunsRanksByItsBrighterEnd() {
-        owner.group().add(SegmentLight.between(-3, 0, -1, -3, 0, 1).colors(0x202020, 0xFFFFFF));
-        owner.group().add(PointLight.at(3, 0, 0).color(0xC0C0C0));
+        owner.newHandleGroup().add(SegmentLight.between(-3, 0, -1, -3, 0, 1).colors(0x202020, 0xFFFFFF));
+        owner.newHandleGroup().add(PointLight.at(3, 0, 0).color(0xC0C0C0));
         assertEquals(Set.of(-3.0), xs(TestEngine.frame(registry, 1, 0F)), "white at one end wins over light gray");
         LightRegistry darker = TestEngine.freshRegistry();
-        owner.group().add(SegmentLight.between(-3, 0, -1, -3, 0, 1).colors(0x202020, 0x808080));
-        owner.group().add(PointLight.at(3, 0, 0).color(0xC0C0C0));
+        owner.newHandleGroup().add(SegmentLight.between(-3, 0, -1, -3, 0, 1).colors(0x202020, 0x808080));
+        owner.newHandleGroup().add(PointLight.at(3, 0, 0).color(0xC0C0C0));
         assertEquals(Set.of(3.0), xs(TestEngine.frame(darker, 1, 0F)), "mid gray at its brighter end loses");
     }
 
     @Test
     void howBrightALightIsIsItsColorsLuminanceTimesItsIntensity() {
-        owner.group().add(PointLight.at(-3, 0, 0).color(0xFFFFFF).intensity(0.25F));
-        owner.group().add(PointLight.at(3, 0, 0).color(0x808080));
+        owner.newHandleGroup().add(PointLight.at(-3, 0, 0).color(0xFFFFFF).intensity(0.25F));
+        owner.newHandleGroup().add(PointLight.at(3, 0, 0).color(0x808080));
         assertEquals(Set.of(3.0), xs(TestEngine.frame(registry, 1, 0F)), "mid gray at full intensity, 0.5, wins");
         LightRegistry blue = TestEngine.freshRegistry();
-        owner.group().add(PointLight.at(-3, 0, 0).color(0x0000FF));
-        owner.group().add(PointLight.at(3, 0, 0).color(0xFFFFFF).intensity(0.25F));
+        owner.newHandleGroup().add(PointLight.at(-3, 0, 0).color(0x0000FF));
+        owner.newHandleGroup().add(PointLight.at(3, 0, 0).color(0xFFFFFF).intensity(0.25F));
         assertEquals(Set.of(3.0), xs(TestEngine.frame(blue, 1, 0F)), "white at a quarter wins over blue, 0.07");
     }
 
     @Test
     void aLightAPosePutsNowhereTakesNoPlace() {
-        owner.group().follow(TestEngine.NOWHERE).add(PointLight.at(0, 0, 0));
-        owner.group().add(PointLight.at(30, 0, 0).intensity(0.1F));
+        owner.newHandleGroup().follow(TestEngine.NOWHERE).add(PointLight.at(0, 0, 0));
+        owner.newHandleGroup().add(PointLight.at(30, 0, 0).intensity(0.1F));
         assertEquals(Set.of(30.0), xs(TestEngine.frame(registry, 1, 0F)));
     }
 

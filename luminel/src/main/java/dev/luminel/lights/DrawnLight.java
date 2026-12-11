@@ -1,5 +1,7 @@
 package dev.luminel.lights;
 
+import dev.luminel.api.BlockBox;
+
 /**
  * One light as a backend draws it this frame: the stretch it shines from in world coordinates, any pose applied, with
  * its color, intensity, reach, facing, cone, fade and shadows; a backend multiplies the intensity by the fade. It is
@@ -9,6 +11,8 @@ package dev.luminel.lights;
 public interface DrawnLight {
     /** The half-angle of the cone a light without one shines in, in radians: open all the way round. */
     float OPEN_CONE = (float) Math.PI;
+    /** The steps to 1 a light's share of its blocks' light and its count are drawn in, as the shader reads them. */
+    int PART_STEPS = 255;
 
     /** The first end, in world blocks. */
     double x1();
@@ -37,8 +41,27 @@ public interface DrawnLight {
         return endColor() != color();
     }
 
-    /** How strong the light is, from 0 to 1, before its fade. */
+    /**
+     * How strong the light is before its fade: its share of its blocks' light and the lights it counts as are in it, so
+     * it may pass 1.
+     */
     float intensity();
+
+    /**
+     * Its share of its blocks' game light, 0 to 1, 1 unless it is told to stand in: already in its intensity, and taken
+     * back out where it stands in, so its blocks' light comes back at its own strength.
+     */
+    default float blockPart() {
+        return 1F;
+    }
+
+    /**
+     * How many lights it counts as, 1 and up ({@link dev.luminel.api.Light#countsAs}): already in its intensity, taken
+     * back out with its share where it stands in, and added as that many copies where lights add up.
+     */
+    default float countsAs() {
+        return 1F;
+    }
 
     /** How far it reaches from the nearest point of its stretch, in blocks. */
     float reach();
@@ -62,7 +85,7 @@ public interface DrawnLight {
     }
 
     /**
-     * The angle from its facing beyond which it lights nothing, in radians, from above 0 to a right angle for a spot
+     * The angle from its facing beyond which it lights nothing, in radians, from 0 to a right angle for a spot
      * light; {@link #OPEN_CONE} for any other light.
      */
     default float coneOuter() {
@@ -89,11 +112,39 @@ public interface DrawnLight {
     }
 
     /**
-     * The blocks whose game light it stands in for now ({@link dev.luminel.api.Light#standingIn}), packed by
+     * The blocks whose game light it stands in for now ({@link dev.luminel.api.Light#standsIn(boolean)}), packed by
      * {@link BlockCells}; a backend keeps those giving off light. The same array while the blocks are the same.
      */
     default long[] standInBlocks() {
         return BlockCells.NONE;
+    }
+
+    /**
+     * The box among the blocks it stands in for now ({@link dev.luminel.api.Light#standInBox}), from whose nearest
+     * point its blocks' light is recolored as from its own; null for none.
+     */
+    default BlockBox standInBox() {
+        return null;
+    }
+
+    /**
+     * The box holding its stretch, at {@code ends} (six numbers, each end's x, y and z), and its stand-in box, least x,
+     * y and z then most, into {@code into}: what it may recolor round by its reach.
+     */
+    default void spanned(double[] ends, double[] into) {
+        for (int axis = 0; axis < 3; axis++) {
+            into[axis] = Math.min(ends[axis], ends[axis + 3]);
+            into[axis + 3] = Math.max(ends[axis], ends[axis + 3]);
+        }
+        BlockBox box = standInBox();
+        if (box != null) {
+            into[0] = Math.min(into[0], box.minX());
+            into[1] = Math.min(into[1], box.minY());
+            into[2] = Math.min(into[2], box.minZ());
+            into[3] = Math.max(into[3], box.maxX() + 1);
+            into[4] = Math.max(into[4], box.maxY() + 1);
+            into[5] = Math.max(into[5], box.maxZ() + 1);
+        }
     }
 
     /**

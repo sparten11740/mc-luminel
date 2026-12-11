@@ -5,7 +5,7 @@ package dev.luminel.api;
  * added on and the call of a mod's they are added in.
  */
 final class QuadBudget {
-    /** The most quads a frame draws, every mod's and every batch's together: 512 KB of corners. */
+    /** The most quads a frame draws, every mod's and every batch's together: 768 KB of corners. */
     static final int MAX_QUADS = 8192;
 
     /** The thread the frame was made on, the client's main thread in the game. */

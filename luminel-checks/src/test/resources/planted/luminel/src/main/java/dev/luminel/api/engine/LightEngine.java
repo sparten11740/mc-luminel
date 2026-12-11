@@ -1,4 +1,4 @@
-package dev.luminel.api;
+package dev.luminel.api.engine;
 
 /** Planted: Luminel's own side, an interface mods never touch. */
 public interface LightEngine {

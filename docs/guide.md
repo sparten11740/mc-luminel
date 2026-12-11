@@ -1,34 +1,34 @@
 # Luminel for mod authors
 
-Luminel's build compiles and runs every example. Imports are left out, `Entity`, `BlockPos` and the like are the
-game's, and the mod id is `mymod`. Coming from Veil's lights or LambDynamicLights:
-[migrating.md](migrating.md).
+Every example in this guide is compiled against the latest Luminel version. The examples leave imports out for
+brevity. `Entity`, `BlockPos` and the like are Minecraft classes. `mymod` is the assumed mod id of the implementing mod.
+
+If you're coming from Veil's lights or LambDynamicLights refer to the [migration guide](migrating.md).
 
 ## 1. Depending on Luminel
 
-Compile against `dev.luminel:luminel-api`, plain Java 17; its one dependency, JOML, ships with the game.
+Compile against `dev.luminel:luminel-api`. The API is written in plain Java 17.
 
 ```kotlin
 repositories {
-    mavenLocal() // until Luminel is published: `./gradlew :luminel-api:publishToMavenLocal` in Luminel's sources
+    mavenCentral()
 }
 
 dependencies {
-    compileOnly("dev.luminel:luminel-api:0.2.0-alpha.1")
+    compileOnly("dev.luminel:luminel-api:1.0.0-alpha.10")
 }
 ```
 
-Don't bundle or shade it: Luminel's jar carries the same classes. For your dev client, put Luminel's jar in the
-run's `mods` folder (`./gradlew :luminel:<minecraft>-<loader>:build` until it is published). On CurseForge, list
-Luminel as a required dependency so it installs with your mod. In your metadata, declare it optional, on the client
-only, as Luminel doesn't load on servers:
+Do not bundle or shade the Luminel API, the Luminel jar includes all API classes. For your dev client, put Luminel's jar
+in the run's `mods` folder. On CurseForge, list Luminel as a required dependency so it installs with your mod, but
+declare it optional and client only in your mod metadata:
 
 ```toml
 # neoforge.mods.toml
 [[dependencies.mymod]]
 modId = "luminel"
 type = "optional"
-versionRange = "[0.2.0-alpha.1,0.3-alpha)"
+versionRange = "[1.0.0-alpha.10]"
 ordering = "NONE"
 side = "CLIENT"
 ```
@@ -36,13 +36,20 @@ side = "CLIENT"
 In `fabric.mod.json`:
 
 ```json
-"suggests": { "luminel": ">=0.2.0-alpha.1 <0.3.0-" },
-"breaks": { "luminel": ["<0.2.0-alpha.1", ">=0.3.0-"] }
+"suggests": { "luminel": "1.0.0-alpha.10" },
+"breaks": { "luminel": ["<1.0.0-alpha.10", ">1.0.0-alpha.10"] }
 ```
 
-Start the range at the version you compiled against: `LuminelApi.atLeast` can't tell alphas apart. End it before
-0.3, which may change the API. On NeoForge that bound is `0.3-alpha`, as `0.3.0-alpha.1` sorts before `0.3`. Fabric
-never enforces `suggests`, so `breaks` holds both bounds.
+While Luminel is in alpha, pin the exact alpha you compiled against. Any alpha can break the API, and
+`LuminelApi.atLeast` can't tell alphas apart. From 1.0.0 on, start the range at the version you compiled against and
+end it before the next major: `[1.0.0,2-alpha)` on NeoForge, because `2.0.0-alpha.1` sorts before `2`, and
+`>=1.0.0 <2.0.0-` on Fabric. Fabric never enforces `suggests`, so `breaks` holds the bounds.
+
+With an exact pin, a player who updates Luminel to the next alpha gets a game that won't start. If you'd rather your
+mod starts anyway, accept any Luminel in your metadata (`[0,)` on NeoForge, `*` on Fabric, no `breaks`) and check the
+version yourself as the client starts. Ask the loader for it (`ModList.get().getModContainerById("luminel")` or
+`FabricLoader.getInstance().getModContainer("luminel")`) and only turn on your Luminel side if it's the alpha you
+compiled against. Otherwise log a warning and run without colored light.
 
 Luminel's classes exist only where it is installed, so ask the loader first (`ModList.get().isLoaded("luminel")` or
 `FabricLoader.getInstance().isModLoaded("luminel")`) and keep every call to Luminel in classes reached only after that:
@@ -50,7 +57,6 @@ Luminel's classes exist only where it is installed, so ask the loader first (`Mo
 ```java
 /** Whether this mod lights anything through Luminel. */
 final class LuminelCheck {
-    /** Luminel is installed and has the API this mod was built against, 0.2. */
     static volatile boolean active;
 
     private LuminelCheck() {
@@ -58,62 +64,104 @@ final class LuminelCheck {
 
     /** Called once as the client starts, with whether the loader has the mod "luminel". */
     static void clientStarted(boolean installed) {
-        active = installed && LuminelApi.atLeast(0, 2);
+        active = installed && LuminelApi.atLeast(1, 0);
     }
 
-    /** Lights belong to the client's own level, never to a copy of the world drawn elsewhere. */
+    /** Only for blocks in the world the player is in, not in copies of it drawn elsewhere, like a schematic preview. */
     static boolean lightsIn(Level level) {
         return active && level == Minecraft.getInstance().level;
     }
 }
 ```
 
+Call it once as your client starts: `LuminelCheck.clientStarted(ModList.get().isLoaded("luminel"))` from NeoForge's
+`FMLClientSetupEvent`, or `LuminelCheck.clientStarted(FabricLoader.getInstance().isModLoaded("luminel"))` from your
+`ClientModInitializer`.
+
 ## 2. A lamp block
 
 The lamp's block entity keeps its calls to Luminel in a class of their own:
 
 ```java
-/** A lamp block's light, made by its block entity on the client. */
+/** The block entity encapsulates Luminel related logic in a separate class. */
 final class LuminelLamp {
-    /** Leased: the light goes a second after the lamp last ticks, if nothing clears it first. */
-    private final LightGroup light = LuminelApi.owner("mymod").group().lease(20);
+    /** A leased light, removed after 20 ticks (1s) unless refreshed (see tick). */
+    private final LightGroup light = LuminelApi.owner("mymod").newGroup().lease(20);
 
-    /** Each client tick, on screen or not: a light in the middle of the block, standing in for its game light. */
+    /** Keep the light centered in the block, taking over the block's level-14 light. */
     void tick(BlockPos pos) {
-        light.set(List.of(PointLight.at(pos.getX() + 0.5, pos.getY() + 0.5, pos.getZ() + 0.5).color(0xFFAA33)
-            .standingInFor(14)));
+        light.set(PointLight.at(pos.getX() + 0.5, pos.getY() + 0.5, pos.getZ() + 0.5).color(0xFFAA33)
+            .standsInFor(14));
     }
 
-    /** As the block entity is removed: the light fades out. */
+    /** Fades the light out upon removal. */
     void removed() {
         light.clear();
     }
 
-    /** How strongly the light was drawn this frame, from 0 to 1. */
-    float shown() {
-        return light.shown(0);
+    /** How visible the light at index 0 was this frame, from 0 to 1. */
+    float visibility() {
+        return light.visibility(0);
     }
 }
 ```
 
-The block entity makes one at its first client tick where `LuminelCheck.lightsIn(getLevel())`, calls
-`tick(getBlockPos())` from its client ticker and `removed()` from `setRemoved()`.
+The block entity checks `LuminelCheck.lightsIn` on every client tick and only instantiates and ticks the light when
+Luminel is installed (with open metadata, the alpha you compiled against) and the block is in the player's world.
+
+```java
+/** The parts of a lamp's block entity that deal with its light. */
+class LampBlockEntity extends BlockEntity {
+    /** Made at the first client tick, and only where Luminel is in use. */
+    private LuminelLamp light;
+
+    /** From the block's client ticker. */
+    void clientTick() {
+        if (!LuminelCheck.lightsIn(getLevel())) {
+            return;
+        }
+        if (light == null) {
+            light = new LuminelLamp();
+        }
+        light.tick(getBlockPos());
+    }
+
+    @Override
+    public void setRemoved() {
+        super.setRemoved();
+        if (light != null) {
+            light.removed();
+        }
+    }
+
+    /** How strongly the lamp's renderer draws its own halo: whole where Luminel's light is missing. */
+    float haloStrength() {
+        return light == null ? 1F : 1F - light.visibility();
+    }
+}
+```
+
+Your block's `getTicker` returns a ticker that calls `clientTick()` on the client.
 
 - Set lights every client tick, never from a renderer: the game skips renderers out of view, but their light still
-  falls in view. `set` renews the lease; Luminel eases color and intensity between ticks, so animate from the tick.
-- `set(List.of())` switches the lamp off. `Light.reachOfLevel(0)` throws, so check a level read from the block state.
-- Color is `0xRRGGBB`, reach in blocks up to 32. Luminel draws a light at 60% of its color, so several meet short of
-  white, and it fades fast: halfway to its reach it keeps about a tenth of its strength, so a wall takes the color of
-  the light nearest it. `standingInFor(14)` replaces the block's own game light of level 14, which would turn the
-  light pale (section 9), and reaches as far; for a block that gives none, give `reach(...)` instead.
-- A light standing in takes its brightness from the level, so give it the lamp's full color: one darkened to match a
-  dim lamp is dimmed twice.
+  falls in view. `set` renews the lease, as every call that places a light does; Luminel eases color and intensity
+  between ticks, so animate from the tick.
+- `set(List.of())` switches the lamp off. A level of 0 read from the block state is fine too: `standsInFor(0)` lights
+  nothing.
+- Color is `0xRRGGBB`, reach in blocks up to 32.
+- Luminel draws a light at 60% of its color, so several meet short of white, and it fades fast: after half of its
+  maximum reach, only a tenth of its strength remains, so that a wall takes the color of the nearest light.
+- `standsInFor(14)` replaces the block's own game light of level 14, which would turn the light pale (section 9), and
+  sets the reach to match. Call `reach(...)` after it to change that.
+- For a block that emits no light on its own, use `reach(...)` instead.
+- `standsInFor` and `reach` already set how far the light gets, and so how bright the room is. Pass the lamp's full
+  color: if you darken it to match the level, the light gets dimmed twice and ends up too dark.
 
 ### Block entities you don't own
 
-Luminel keeps a group for each object you key it by, so lights on another mod's block entities,
-or vanilla's, need no map of your own. `groupFor(key, level)` gives the same group for the same object, told apart by
-identity, as long as the object lives:
+When adding lights to blocks you don't own, such as vanilla's or another mod's block entities, you can't keep the light
+in a class field. `groupFor(key, level)` can be used instead. Pass the block entity as the key, and you get the same
+group every time for that same object. Once the game drops the object, its group goes too:
 
 ```java
 /** Lights on block entities this mod does not own, a group each, which Luminel keeps for them. */
@@ -124,7 +172,7 @@ final class ForeignLamps {
     static void tick(BlockEntity lamp, int rgb) {
         BlockPos pos = lamp.getBlockPos();
         OWNER.groupFor(lamp, lamp.getLevel()).lease(10)
-            .set(List.of(PointLight.at(pos.getX() + 0.5, pos.getY() + 0.5, pos.getZ() + 0.5).color(rgb).reach(8)));
+            .set(PointLight.at(pos.getX() + 0.5, pos.getY() + 0.5, pos.getZ() + 0.5).color(rgb).reach(8));
     }
 
     /** As the block entity is removed: its light goes at once. */
@@ -132,21 +180,27 @@ final class ForeignLamps {
         OWNER.forget(lamp);
     }
 
-    /** How strongly its light is drawn this frame, for a halo drawn at 1 - shown(); 0 once it is removed. */
-    static float shown(BlockEntity lamp) {
-        LightGroup light = OWNER.keptGroup(lamp);
-        return light == null ? 0 : light.shown(0);
+    /** How visible its light is this frame, for a halo drawn at 1 - visibility(); 0 once it is removed. */
+    static float visibility(BlockEntity lamp) {
+        LightGroup light = OWNER.existingGroup(lamp);
+        return light == null ? 0 : light.visibility(0);
     }
 }
 ```
 
-- Give the lease every tick if that's simpler: it renews, never stacks, and leaves other settings alone.
-- `forget(key)` takes the lights at once. `keptGroup(key)` looks a group up without making one, so a renderer can ask
-  each frame and hears none after `forget`.
+- The key is the object itself, told apart by identity. A number, string or record is refused. A `BlockPos` isn't,
+  but each new one is a new key, so pass the block entity.
+- Give the settings on every call, like the lease above. Once the lease runs out or the player leaves the level,
+  Luminel lets the group go and the next call makes a new one. A lease given again renews, never stacks.
+- `forget(key)` takes the lights at once. `existingGroup(key)` looks a group up without making one, so a renderer can
+  ask each frame and hears none after `forget`.
 - A group whose key the game drops is cleared on a later call of any of the three, so lease it to have it go
   promptly.
 - Asked with another level, `groupFor` clears the old group and makes one for the new level.
-- A pose (`follow`) that holds the key keeps it alive: forget the key or let the lease end the group.
+- `keyedGroupFor(key, level)` and `existingKeyedGroup(key)` do the same for a keyed group (section 3). A key holds one
+  group of each kind side by side, and `forget` clears both.
+- A pose (`follow`) may hold the key. That's fine: the group goes with its lease or its level, and the key with it.
+  Without a lease, `forget` the key.
 
 ## 3. Strips and other groups of lights
 
@@ -162,7 +216,7 @@ final class LuminelStrip {
 
     /** The strip's lights belong to its level: Luminel clears them as the player leaves it, for good. */
     LuminelStrip(Level level) {
-        strip = LuminelApi.owner("mymod").group(level).lease(20);
+        strip = LuminelApi.owner("mymod").newGroup(level).lease(20);
     }
 
     /** One straight run: its ends, its color at each end at full brightness, and its brightness from 0 to 1. */
@@ -199,32 +253,39 @@ final class LuminelStrip {
 - A run's color runs from its first end's to its second's, each place taking the color of the run's point nearest
   it; `color(rgb)` gives a run one. Cut a rainbow or a chase into short runs, each with the colors at its own two
   ends, and no step shows between them. Veil draws a run facing one way in its middle's color.
-- `group(level)` ties the strip to its level, `getLevel()` of its block entity: leaving the level clears it, and a
+- `newGroup(level)` ties the strip to its level, `getLevel()` of its block entity: leaving the level clears it, and a
   last tick from the old level lights nothing in the next.
 - Lights are matched by index: keep the order stable and one that moves or changes color won't fade. Where lights
-  come and go mid-list or pass between groups, keep them by key instead (below).
+  come and go mid-list or pass between groups, use a keyed group instead (below).
 - Put the line at or just over the surface; `facing` keeps light off what lies behind it. In a corner, face it along
   the sum of the two normals, a quarter block out that way.
-- Dim with `intensity`, not color: the brightest are kept when there are too many.
-- `group.smooth(false)` turns off the easing, for a chase or a strobe.
-- `group.add(light)` returns a handle to one light, dead once it is gone (`removed()`). Don't mix `add` and `set` in
-  one group.
+- Use `intensity` to dim a whole light. A dark color has only a few steps per channel, so its hue can shift. It stops
+  at 1; for a light brighter than that, count it as more lights with `countsAs` (section 9).
+- To fade a run from one end to the other, give its ends different brightness with `colors(start, end)`. Luminel
+  ranks a run by its brighter end.
+- `group.smooth(false)` turns off easing for the whole group, for example for a chase or a strobe.
+  `light.smooth(false)` does the same for a single light (see Flicker and pulse below).
+- `set(light)` sets a single light, the same as a list of one.
+- For lights you place and move one at a time, `owner.newHandleGroup()` gives a group whose `add(light)` returns a
+  handle. Move the light with `handle.set(...)`, ask `handle.visibility()` or `handle.state()`, and `remove()` it. A
+  handle is dead once its light is gone (`removed()`).
 - Groups need no disposing of: once you drop a cleared group, Luminel lets it go. One dropped with lights still
-  placed keeps them until its lease runs out.
+  placed keeps them until its lease runs out, or without a lease until the player leaves the level. The log tells you
+  once.
 
 ### Lights kept by key
 
-`set(Map)` keeps each light by a key of yours instead of its index. A key given again keeps its
-light whatever order the map comes in, so pieces coming and going around it never move it or fade it; a key left out
-fades out. Groups that `shareKeys(true)` pass lights between them: a key one group drops and another sets before the
-next frame is drawn keeps its light, with its fade, the game light it stands in for and its shadow, where a new light
-would fade in over the old one fading out. Drop and set in the same place, both in your client tick or both at frame
-time: a key dropped at frame time and set at the next tick fades for the frames between.
+`owner.newKeyedGroup()` makes a group that keeps each light by a key of yours instead of its index, so its `set` takes a
+map. A key given again keeps its light whatever order the map comes in, so pieces coming and going around it never move
+it or fade it; a key left out fades out. Groups that `shareKeys(true)` pass lights between them: a key one group drops
+and another sets before the next frame is drawn keeps its light, with its fade, the game light it stands in for and its
+shadow, where a new light would fade in over the old one fading out. Drop and set in the same place, both in your client
+tick or both at frame time: a key dropped at frame time and set at the next tick fades for the frames between.
 
 ```java
 /** A run of light pieces fed by one controller, whose pieces pass to another controller as runs split and join. */
 final class LuminelRun {
-    private final LightGroup run = LuminelApi.owner("mymod").group().lease(20).shareKeys(true);
+    private final KeyedLightGroup<Long> run = LuminelApi.owner("mymod").<Long>newKeyedGroup().lease(20).shareKeys(true);
 
     /** One piece of the run: the block it lies on and its color. */
     record Piece(BlockPos pos, int rgb) {
@@ -237,42 +298,44 @@ final class LuminelRun {
             BlockPos pos = piece.pos();
             lights.put(pos.asLong(), SegmentLight.between(pos.getX(), pos.getY() + 0.05, pos.getZ() + 0.5,
                 pos.getX() + 1, pos.getY() + 0.05, pos.getZ() + 0.5).color(piece.rgb()).facing(0, 1, 0)
-                .standingInFor(10));
+                .standsInFor(10));
         }
         run.set(lights);
     }
 
-    /** How strongly the piece on that block was drawn this frame, for a glow of the mod's own at 1 - shown. */
-    float shown(BlockPos pos) {
-        return run.shownFor(pos.asLong());
+    /** How visible the piece on that block was this frame, for a glow of the mod's own at 1 - visibility. */
+    float visibility(BlockPos pos) {
+        return run.visibility(pos.asLong());
     }
 }
 ```
 
-- Keys compare by `equals`, so give values that never change: `asLong()` of a block position, or a record of your
-  own. A `BlockPos` you hold may be a mutable one.
-- A light dropped waits under its key while it fades out, and at least until the next frame however many ticks the
-  game catches up. Set before that frame it is kept whole; set a tick later it is still continued, faded by the
-  frames between. Have the losing group drop it first: a key set while another group still holds it gets a light of its own, and the two cross as the old
-  one fades, unless they lie exactly alike.
-- Ask by key: `shownFor(key)` and `drawnFor(key)`; by index a keyed group answers 0. In a group sharing keys,
-  `shownFor` also sees a light another group dropped until this one takes it, so your glow at `1 - shownFor` meets it.
+- The type in `<Long>` is your key's. Keys compare by `equals`, so give values that never change: `asLong()` of a
+  block position, or a record of your own. A `BlockPos` you hold may be a mutable one. A key whose hash changes after
+  you set it is logged once.
+- A light dropped waits under its key while it fades out, and at least until the next frame however many ticks the game
+  catches up. Set before that frame it is kept whole; set a tick later it is still continued, faded by the frames
+  between. Have the losing group drop it first: a key set while another group still holds it gets a light of its own,
+  and the two cross as the old one fades, unless they lie exactly alike.
+- Ask by key: `visibility(key)` and `drawn(key)`. In a group sharing keys, `visibility` also sees a light another
+  group dropped until this one takes it, so your glow at `1 - visibility` meets it.
 - `continued(key)` says whether the last `set` took the key's light from one dropped, for a log line or a check.
 - Lights pass only between groups alike in `shadows` and in following a pose or not, and by place only under the
-  same pose. Groups that don't share keys never trade lights, so the same keys in unrelated groups are safe.
-- Give a group its lights one way: a keyed `set` takes away lights given by `add` or a list, and those take keyed
-  ones away.
+  same pose. The log names the difference once when a light can't pass.
+- Groups that don't share keys never trade lights, so the same keys in unrelated groups are safe. Set a key one of
+  your groups just let go in another that doesn't share keys, and the log tells you once.
 
 ### Lights kept by place
 
 Luminel can also key a light by where it lies, so groups passing lights between them need no key of
-yours. In the run above, `run.setByPlace(lights)` takes a list in place of the map and keeps each light by
-`LightKey.at(light)`, and `run.shownFor(LightKey.at(light))` asks after it.
+yours. In a `KeyedLightGroup<LightKey>`, `set(LightKey.byPlace(lights))` takes a list in place of the map and keeps
+each light by `LightKey.at(light)`, and `visibility(LightKey.at(light))` asks after it.
 
 - A key is the light's kind, its point or both ends, and its facing, each to a 64th of a block. Two owners working a
   strip's ends out from different corners, or giving them the other way round, get the same key, and the light carries
   on with each color where it was. A spot keys by its place alone, so it may turn.
-- Color, intensity, reach, a spot's cone and standing in belong to the light, not its key: change them freely.
+- Color, intensity, reach, a spot's cone, standing in, the stand-in share, the count and smoothing aren't part of the
+  key, so you can change them freely.
 - A light that moves gets a new key each time, and fades out as a new one fades in. Key a moving light yourself or give
   it a handle; a group whose every light has moved each set for a second is logged once.
 - Two lights lying alike in one list both stay, told apart by their order, and the log says so once for the group, as
@@ -281,7 +344,86 @@ yours. In the run above, `run.setByPlace(lights)` takes a list in place of the m
   kept by place pass only between groups following the same pose object, so give one moving thing's groups one pose.
   To pass lights between poses on purpose, key them yourself with the thing as well, as
   `record Aboard(UUID thing, LightKey at)`.
-- `LightKey.at` works with `set(Map)` too, beside keys of your own; lights pass only under equal keys.
+- In a `KeyedLightGroup<Object>`, `LightKey.at` keys sit beside keys of your own; lights pass only under equal keys.
+
+### Flicker and pulse
+
+Animate your lights from the client tick. Luminel eases each light from one tick's value to the next, which is all a
+slow pulse needs. A flicker shouldn't be eased though. Keep the group smooth and call `smooth(false)` on the lights that
+flicker. A light is only eased when both the light and its group are smooth, so the flickering lights are drawn exactly
+as you set them while the rest still ease.
+
+In this example the tubes of a neon sign breathe together, while one failing tube buzzes and drops out:
+
+```java
+/** The lights of a neon sign. All tubes breathe together, except a failing one that buzzes. */
+final class NeonSign {
+    private final KeyedLightGroup<Piece> tubes = LuminelApi.owner("mymod").<Piece>newKeyedGroup().lease(20);
+
+    /** One light of the sign: the tube it belongs to and its position along that tube. */
+    record Piece(int tube, int piece) {
+    }
+
+    /** Called every client tick of the sign's block entity. Tubes breathe over 4 s, the failing one isn't eased. */
+    void tick(BlockEntity sign, Map<Piece, SegmentLight> pieces, int failing) {
+        long time = sign.getLevel().getGameTime() + 1; // the time the next frames show
+        float breath = breath(time + 1); // smooth lights get there a tick late
+        long seed = sign.getBlockPos().asLong();
+        float buzz = dropsOut(seed, failing, time) ? 0.15F
+            : breath(time) * (0.92F + 0.08F * noise(seed, failing, time));
+        Map<Piece, Light> lights = new HashMap<>();
+        pieces.forEach((piece, light) -> lights.put(piece,
+            piece.tube() == failing ? light.intensity(buzz).smooth(false) : light.intensity(breath)));
+        tubes.set(lights);
+    }
+
+    /** How bright the tubes are at a game time: they breathe between 0.5 and 1 over 4 s. */
+    static float breath(long time) {
+        return 0.75F + 0.25F * (float) Math.sin(Math.floorMod(time, 80) * Math.PI / 40);
+    }
+
+    /** Whether the tube is out. Decided in steps of 4 ticks, so it drops out at most three times a second. */
+    static boolean dropsOut(long sign, int tube, long time) {
+        return noise(sign, tube, -1 - time / 4) < 0.2F;
+    }
+
+    /** A number from 0 to 1, the same on every client for a sign, tube and step. Drop-outs use negative steps. */
+    static float noise(long sign, int tube, long step) {
+        long hash = sign * 0x9E3779B97F4A7C15L + tube * 0xC2B2AE3D27D4EB4FL + step;
+        hash = (hash ^ hash >>> 30) * 0xBF58476D1CE4E5B9L;
+        hash = (hash ^ hash >>> 27) * 0x94D049BB133111EBL;
+        return ((hash ^ hash >>> 31) >>> 40) / (float) (1 << 24);
+    }
+}
+```
+
+- Set the lights from your block entity's client ticker and use the level's game time as the clock. Game time is the
+  same on every client, so everyone sees the same flicker.
+- The ticker and game time both stop while the game is paused or the level is frozen with `/tick freeze`. Leases wait
+  too, so your lights stay as they were.
+- A client tick listener keeps running behind the pause screen. If you use one, listen at the start of the tick
+  (`START_CLIENT_TICK` on Fabric, `ClientTickEvent.Pre` on NeoForge). A listener at the end of the tick may run after
+  Luminel's, and your smooth lights then lag a tick behind.
+- Game time can jump back when the server lags. If clients don't need to agree, use the block entity's own tick count
+  instead.
+- Get your noise from a hash of the sign, the tube and the time, not from `Math.random()`. Every client then sees the
+  same flicker, each sign flickers differently, and your renderer can work out the same value to match its glow.
+- Your ticker runs before the game time moves on, so the frames after it show `getGameTime() + 1`. A light with
+  `smooth(false)` shows what you set from the next frame, so set it for that time. A smooth light moves from the last
+  tick's value to the new one over the next tick, so set it one tick further, for `getGameTime() + 2`. Your renderer
+  reads the game time after it moved on, so it needs no `+ 1`.
+- When a sputter hits several tubes, set all of them to `smooth(false)`. Otherwise the smooth ones fade into the drop
+  over a tick instead of cutting out.
+- Flicker with intensity, don't remove and add lights. A removed light fades out and a new one fades in.
+- The same goes for a sign that writes itself: place every piece at intensity 0 and ramp them up one by one. Don't grow
+  a line by moving its end. Ends aren't eased, so they jump 20 times a second. A standing-in light that moves more than
+  once a second stops standing in, and with lights kept by place, every new end counts as a new light.
+- If your signs may hit the cap, give their group a higher priority (`group.priority(LightPriority.HIGH)`). A tube at
+  0 keeps its place below the cap, but intensity counts in Luminel's ranking, so at the cap it can lose its place and
+  has to fade back in.
+- Keep deep flashes, like a tube dropping out or going dark, to three a second or fewer, for players who are sensitive
+  to flashing light. The example decides its drop-outs in steps of 4 ticks, so it never has more, and its buzz changes
+  the brightness by less than a tenth. Luminel doesn't check any of this for you.
 
 ## 4. Spot lights
 
@@ -295,7 +437,7 @@ final class Flashlight implements PoseSource {
     private static final List<Light> BEAM = List.of(SpotLight.at(0, 0, 0).aim(0, 0, 1).cone(12, 25)
         .color(0xFFF4E0).reach(24));
 
-    private final LightGroup beam = LuminelApi.owner("mymod").group().priority(LightPriority.HIGH).lease(10);
+    private final LightGroup beam = LuminelApi.owner("mymod").newGroup().priority(LightPriority.HIGH).lease(10);
 
     Flashlight() {
         beam.follow(this);
@@ -341,8 +483,9 @@ Anything that moves between ticks works like the flashlight: give its lights in 
 group follow a pose. An entity's pose moves to its position between `xo` and `getX()` by the partial tick and returns
 `!entity.isRemoved()`. Held and dropped torches need no Java (section 13).
 
-Projectiles and particles share one group with `shadows(false)`, so their lights never wait for a shadow: each
-`add`s its light as it spawns, moves it with `handle.set(...)` each tick and `remove()`s it as it goes.
+Projectiles and particles share one handle group (`newHandleGroup()`) with `shadows(false)`, so their lights never
+wait for a shadow: each `add`s its light as it spawns, moves it with `handle.set(...)` each tick and `remove()`s it as
+it goes.
 
 On Sable's ships (1.21.1) the lamp works unchanged, shadowed by the ship. Create's contraptions and Ponder scenes
 copy your block entities into a level of their own, which `lightsIn` turns away. Light a moving contraption's lamp
@@ -353,18 +496,21 @@ from its `MovementBehaviour`'s `tick`, at `context.localPos`, with a pose from t
 
 `group.flash(light, ticks)` lights a light for a moment, with nothing to remove, as a muzzle flash:
 `flash(PointLight.at(x, y, z).color(0xFFC46B).reach(12), 2)`. It holds that many ticks, fades over three more and
-takes its group's pose, priority and shadows.
+takes its group's pose, priority and shadows. Without a group of your own, `owner.flash(light, ticks)` does the same in
+world space, at normal priority, with shadows.
 
 ## 7. Your own fallback
 
 Where Luminel draws nothing, your mod keeps its own glow. `LuminelApi.drawing()` says whether any light is drawn,
-and `handle.shown()` or `group.shown(index)` how strongly one is this frame, from 0 to 1 (0 past the cap, while it
-waits for its shadow, or for a kind the backend doesn't draw).
+and `handle.visibility()`, `group.visibility(index)` or a keyed group's `visibility(key)` how visible one is this
+frame: 1 when drawn whole, 0 when not drawn (past the cap, while it waits for its shadow, or for a kind the backend
+doesn't draw).
 
-Draw a fallback halo at `1 - shown()`: it shows past the cap and fades out as the light fades in. A glow you want
-always ignores `shown()`. Draw either over the light, never under it: Luminel reads each surface's color from the
-picture, so a glow already there makes the light flare. `drawAfterLights` calls you once the light is on the picture,
-after your renderers have run: they collect the halos and your drawing draws them:
+Draw a fallback halo at `1 - visibility()`: it shows past the cap and fades out as the light fades in. A glow you
+always want, like a tight bloom along a tube, ignores `visibility()`. Keep that one small, because a broad glow on top
+of Luminel's light doubles the light. Draw either over the light, never under it: Luminel reads each surface's color
+from the picture, so a glow already there makes the light flare. `drawAfterLights` calls you once the light is on the
+picture, after your renderers have run: they collect the halos and your drawing draws them:
 
 ```java
 /** Draws a mod's halos over Luminel's light, never under it. */
@@ -374,7 +520,7 @@ final class LuminelHalos {
     /** Luminel's call of the halos, or null where Luminel is not in use. */
     private static volatile LitDrawing drawing;
 
-    /** The mod's halos: each adds its quads, at 1 - shown(). */
+    /** The mod's halos: each adds its quads, at 1 - visibility(). */
     interface Halos {
         void draw(LitQuads quads);
     }
@@ -386,15 +532,15 @@ final class LuminelHalos {
 
     /** Whether the mod's own render hook draws the halos this frame: whenever Luminel will not call. */
     static boolean drawnInOwnPass() {
-        return drawing == null || !drawing.called();
+        return drawing == null || !drawing.calledThisFrame();
     }
 
     /** A soft halo on the floor round a lamp: four strips, each at full color by the lamp and gone at the edge. */
     static void floor(LitQuads quads, double x, double y, double z, int rgb, float strength) {
-        if (!quads.room(4)) {
+        int near = Math.round(96 * strength) << 24 | rgb;
+        if (near >>> 24 == 0 || !quads.room(4)) {
             return;
         }
-        int near = Math.round(96 * strength) << 24 | rgb;
         for (int side = 0; side < 4; side++) {
             double ax = side < 2 ? -1 : 1;
             double az = side == 1 || side == 2 ? 1 : -1;
@@ -410,9 +556,9 @@ final class LuminelHalos {
 ```
 
 - Call `drawAfterLights` once, as the client starts. Luminel calls your drawing on the main thread every frame its own
-  renderer draws, until it throws or you `remove()` it, and `drawing.called()` says so for the whole frame, so any of
-  your renderers may ask; otherwise draw the halo from your own render hook. Once your drawing has thrown or been
-  removed, `called()` stays false.
+  renderer draws, until it throws or you `remove()` it, and `drawing.calledThisFrame()` says so for the whole frame,
+  so any of your renderers may ask; otherwise draw the halo from your own render hook. Once your drawing has thrown or
+  been removed, `calledThisFrame()` stays false.
 - `corner(x, y, z, argb)` adds a corner in the world, four to a quad.
   `cornerFromCamera(dx, dy, dz, argb)` takes one from the camera along the world's axes, as a block entity renderer's
   pose stack places it. Quads show from both sides and hide behind nearer blocks. One may lie exactly on a block's
@@ -424,9 +570,14 @@ final class LuminelHalos {
 - Both are drawn before water and glass, which tint them; as they write no depth, even glass farther back covers a
   glow hung in mid-air. `afterTranslucents()`, for a placement preview or a selection box, are drawn after them, so
   they show over water and glass.
-- Quads are drawn back to front by their middles, so split a long one that overlaps others. Past `LitQuads.max()` a
-  frame, every mod's together, the last added are dropped: add those you want most first, and ask `room(n)` before a
-  shape of n quads, as a placement preview asks `room(3)` for the faces of its block the camera sees.
+- Quads are drawn back to front by their middles, so split a long one that overlaps others. A frame draws at most
+  `LitQuads.MAX_QUADS` quads, every mod's together, and Luminel may share them out between mods; past your call's room
+  the last added are dropped: add those you want most first, and ask `room(n)` before a shape of n quads, as a
+  placement preview asks `room(3)` for the faces of its block the camera sees.
+- Skip halos that are too faint to see. A quad uses up room no matter how transparent it is, and one with alpha 0 at
+  all four corners draws nothing, which the log says once for your drawing.
+- For a sign with three or more tubes seen from far away, one soft rectangle around the whole sign is cheaper than a
+  halo per tube. It takes 9 quads: one in the middle, a strip along each edge and a wedge in each corner.
 
 When Luminel's light and each batch go on:
 
@@ -440,6 +591,83 @@ When Luminel's light and each batch go on:
 The opaque world is solid blocks, entities and block entities. Anything your mod draws itself before the light goes on
 is lit too, and so is anything drawn after water and glass that writes depth. Draw markers that must stay unlit as
 `afterTranslucents()`.
+
+### Textured quads
+
+A quad can show a texture too. `textured(id)` on any of the three batches gives you quads whose corners also take `u`
+and `v`, from 0 to 1 across the texture from its top left. The id names a texture the game knows: one in a resource
+pack, or a `DynamicTexture` you registered with the texture manager under your own id. Luminel looks it up every
+frame, so you can register, change or release yours whenever you like.
+
+```java
+/** A sign's glow: a texture over its face. */
+final class SignGlow {
+    /** A texture in the mod's resource pack. */
+    private static final String GLOW = "mymod:textures/misc/sign_glow.png";
+
+    /** The glow over the north face of the block at x, y, z, tinted by argb. */
+    static void draw(LitQuads quads, int x, int y, int z, int argb) {
+        if (!quads.room(1)) {
+            return;
+        }
+        TexturedQuads glow = quads.textured(GLOW);
+        glow.corner(x + 1, y + 1, z, 0F, 0F, argb);
+        glow.corner(x, y + 1, z, 1F, 0F, argb);
+        glow.corner(x, y, z, 1F, 1F, argb);
+        glow.corner(x + 1, y, z, 0F, 1F, argb);
+    }
+}
+```
+
+- The corner color multiplies the texture, so white shows it as it is. Texels are straight alpha, like a corner's
+  `argb`, and Luminel filters them premultiplied, so a clear texel adds nothing, whatever its color.
+- Everything else is the same as for your other quads. They blend or add, hide behind blocks, fade in fog, and share
+  the room, the cap and the back-to-front order.
+- A quad is four corners in a row in one batch. `beforeTranslucents` and `additiveBeforeTranslucents` share a batch,
+  so switching texture, or between blending and adding, mid-quad throws. `afterTranslucents` has its own. Don't spread
+  one quad's corners across batches: Luminel can't catch that, and may drop them or join corners from two quads.
+- Luminel samples the texture smoothly, without mipmaps, and doesn't wrap it at the edges.
+- An id the game doesn't know draws nothing. The log names the first few such ids, once each.
+
+### Art that stays full-bright
+
+Luminel lights the whole opaque world, so a sign's glowing face or a screen drawn at full brightness takes on a light's
+color too. Mark that art and Luminel leaves it as drawn:
+
+- Draw it opaque with alpha 253, `LuminelApi.FULL_BRIGHT_ALPHA`. The vertex color is the easy route: in a block entity
+  renderer, take `entityCutout` with your texture (`RenderType` before 1.21.11, `RenderTypes` from then on), full-bright
+  light, and `setColor(r, g, b, LuminelApi.FULL_BRIGHT_ALPHA)` on the face's vertices. A texture whose alpha is 253
+  works too, for entities and block entity renderers. A translucent render type blends the alpha away, so it can't
+  carry the mark.
+- Say once as your client starts that your mod marks: `owner.marksFullBright(true)`. Luminel only honors 253 while a
+  mod says so, so a stray 253 in a resource pack is lit as usual for everyone else.
+- `LuminelApi.status().keepsFullBright()` says whether the mark holds this frame. It does while Luminel's own renderer
+  draws outside a shader pack. Under a shader pack, with Veil drawing the lights, or once the player turns it off with
+  `/luminel fullbright off`, it doesn't, so keep doing what you did before, like drawing your own copy of the face over
+  the light.
+
+```java
+/** A sign's glowing face: left as drawn where Luminel can, the mod's own copy over the light where it can't. */
+final class GlowingFace {
+    /** Called once as the client starts, where Luminel is in use. */
+    static void register() {
+        LuminelApi.owner("mymod").marksFullBright(true);
+    }
+
+    /** The alpha the face's vertices take. */
+    static int vertexAlpha() {
+        return LuminelCheck.active ? LuminelApi.FULL_BRIGHT_ALPHA : 255;
+    }
+
+    /** Whether the mod draws its own copy of the face over the light this frame, as it did before the mark. */
+    static boolean drawsOwnCopy() {
+        return LuminelCheck.active && LuminelApi.drawing() && !LuminelApi.status().keepsFullBright();
+    }
+}
+```
+
+Blocks baked into chunks aren't covered: from 26.1 the game draws a block texture with alpha under 255 as
+translucent. The mark stays 253 for all of 1.x, so you can bake it into textures and vertex colors.
 
 ## 8. Shadows, fog, water and glass
 
@@ -467,19 +695,58 @@ shader or pipelines.
 ## 9. Colored lamps that give off game light
 
 A lamp block's own game light turns a colored light over it pale, so section 2's lamp stands in for it with
-`standingInFor(level)`, at the reach of its block's light level. It stands in for the light-giving blocks it lies in
-or touches, in the picture only: light levels and mob spawning stay the game's. Their light takes the lamp's color
-as far as the lamp's reach, so a room's far corners are lit dimly in its color; at the reach of the block's level
-that is all of it. Its own block's faces keep their glow. The block's light level sets how bright that light is and
-how far it spreads, so pass the light's full color: `color(0xFFAA33).standingInFor(7)` is a level-7 lamp in orange,
-and a color darkened for level 7 is dimmed twice. A darker color or lower intensity dims it further, as for a
-pulsing lamp. A run whose color changes along it stands in by the color of each part, so a chase's dark tail looks
-as a dark lamp would. What it lights takes its color as under a real lamp: under a red one a diamond
-sword goes dark. Art drawn full-bright, as glowing sign text or a screen, keeps its look where it shows brighter than
-a white block beside it, and holds still while the game's lamps flicker; dimmer art, and an item in a glow item frame,
-take the color like any surface. A light that changes blocks more than once a second stands in for none until it
-settles. Only Luminel's own renderer stands lights in (`status().standIns()`), and not in posed groups, aboard ships
-or for flashes.
+`standsInFor(level)`, at the reach of its block's light level. It stands in for the light-giving blocks it lies in or
+touches, in the picture only: light levels and mob spawning stay the game's. Their light takes the lamp's color as far
+as the lamp's reach, so a room's far corners are lit dimly in its color; at the reach of the block's level that is all
+of it. Its own block's faces keep their glow. The block's light level sets how bright that light is and how far it
+spreads, so pass the light's full color: `color(0xFFAA33).standsInFor(7)` is a level-7 lamp in orange, and a color
+darkened for level 7 is dimmed twice. A darker color or lower intensity dims it further, as for a pulsing lamp. A run
+whose color changes along it stands in by the color of each part, so a chase's dark tail looks as a dark lamp would.
+What it lights takes its color as under a real lamp: under a red one a diamond sword goes dark. Art drawn full-bright,
+as glowing sign text or a screen, keeps its look where it shows brighter than a white block beside it, and holds still
+while the game's lamps flicker; dimmer art, and an item in a glow item frame, take the color like any surface. A light
+that changes blocks more than once a second stands in for none until it settles. Only Luminel's own renderer stands
+lights in (`status().standIns()`), and not in posed groups, aboard ships or for flashes. Lights stand in up to at least
+48 blocks from the camera. Farther away they light as if they didn't stand in.
+
+Several lights can stand in for the same block, like the tubes of a sign. Lights add up, so eight tubes standing in
+light the room like eight lamps. Give each light a share of the block's light with `standInShare`, for example by tube
+length, so that the shares of the lights in each block add up to 1. Together they then light the room like one lamp of
+the block's level, around corners too. A light counts its share in every block it lies in or touches, so cut a tube at
+the edge of a block. Don't divide the intensity between them instead, because that also dims the block's light around
+them.
+
+Say a sign's tubes don't lie in every lit block of it, like letters on a glowing board. The blocks no tube lies in keep
+their warm game light around the sign. Give each light the sign's blocks with
+`standInBox(BlockBox.of(x1, y1, z1, x2, y2, z2))`, then it stands in for every lit block in that box as well, and
+recolors their light as far from the box as from itself. The box has to hold or touch the light, and it's at most 16
+blocks on a side and 256 blocks in all (`BlockBox.MAX_SIDE`, `MAX_BLOCKS`): a bigger one stands in for nothing, and the
+log says so once. Use the same box for all lights of a sign, since each light counts its share in
+every block of the box. That goes for a lamp next to the sign too, so keep the box tight. Luminel takes a box whole or
+not at all, so a sign never stands in halfway. Boxes that overlap count as one, and Luminel stands in for 256 lit
+blocks at most, so keep the boxes of signs next to each other apart. Changing the box counts as a move.
+
+Far away, one light can stand for a whole sign. Give it the sign's box and count it as the lights it replaces with
+`countsAs`. It then lights like that many copies of itself in one place, so the room gets the sign's full light and the
+light ranks like the sign at the cap. Work it out from the tubes it replaces:
+
+- Add up each tube's color times its intensity times its share, each channel from 0 to 1. Call that sum S.
+- Its share is the sum of the tubes' shares, at most 1. Its count is that sum over its share, so eight tubes at share
+  0.5 make one light at share 1 that `countsAs(4)`.
+- Its intensity is the brightest channel of S over the sum of the shares.
+- Its color is S, scaled up until its brightest channel is full.
+
+Its own light then matches the tubes'. The block's light it takes out goes by the brightest channel, so tubes that peak
+in different channels, like red and blue, give that light back only roughly. Share and count multiply. A share splits
+a block's light between lights, a count merges lights into one. Don't put the count into the intensity, as the
+intensity also sets how strong the block's light comes back. A light counts as 256 at most (`Light.MAX_COUNT`), so a
+bigger merge comes out dimmer. All its light comes from one point, so anything closer to it than the sign is wide gets
+a hot spot. On a sign wider than a few blocks, merge into a few lights instead of one, each about a block at most from
+the farthest tube it stands for.
+
+Only draw the parts that really glow at full brightness. Luminel judges a surface by the game's light at its position,
+so a dark backing, a frame or a switched-off tube drawn full-bright looks lighter than it is, and Luminel lights it up.
+Draw those with the light your renderer gets (`packedLight`, or `lightCoords` from 1.21.11).
 
 ![End rods under a pink strip](images/stand-in.jpg)
 *End rods under a pink strip: pale over their warm game light (left), pink standing in for it (right).*
@@ -494,7 +761,7 @@ true`. Pack authors: [shader-packs.md](shader-packs.md).
 
 Place, change and remove lights on the client's main thread; owners and groups can be made anywhere. Off it a call
 throws once Luminel has started, so hand a packet's work to `Minecraft.getInstance().execute(...)`. Leaving a level
-removes every light; the next `set` places them again, unless the group was made for that level (`group(level)`),
+removes every light; the next `set` places them again, unless the group was made for that level (`newGroup(level)`),
 which places none from then on. One made for any other object than the client's level, a server's say, places
 nothing, and the log says so once.
 
@@ -517,13 +784,19 @@ lights nearest the camera; past 65,536 it refuses new ones.
 
 ## 12. When a light does not show
 
-Three commands, a call and a line on the F3 screen say what Luminel made of your lights last frame:
+Three commands, two calls and a line on the F3 screen say what Luminel made of your lights last frame:
 
 - `/luminel lights [modid]` lists the ten lights nearest the camera, each with its place key, and why any wasn't
-  drawn.
-- `group.whyFor(key)` says how a light kept by key or place fared in the last frame: drawn, new, waiting for its
-  shadow, past the cap, not drawable, waiting under its key, another level, or none. It is for logs and checks: draw
-  your fallback by `shownFor`, as from a renderer `whyFor` is a frame behind, and more answers may come.
+  drawn. Add `cap` to see the lights ranked just above and below the cap instead, with the score each was ranked by.
+- `group.state(index)`, or `state(key)` in a keyed group, says how a light fared in the last frame: drawn, new,
+  waiting for its shadow, waiting for a place, past the cap, not drawable, waiting under its key, another level, or
+  none. Use it for logs, checks, or to lower your own detail when a light stays past the cap for more than a few
+  ticks. Draw your fallback based on `visibility`, because from a renderer `state` is one frame behind. More answers
+  may be added later, but a light the cap leaves out always answers past the cap. A light chosen while others fade out
+  to make room answers waiting for a place for a few ticks, so don't count it as lost.
+- `group.inSight(index)`, or `inSight(key)`, says whether that light's reach was in view last frame. Lights in view win
+  at the cap, so when you lower your detail, only count the lights that are past the cap and in sight. Keep setting the
+  ones out of sight though: their light can still reach what you see.
 - `/luminel owners` counts each mod's lights placed, drawn, standing in, set aside and refused.
 - `/luminel debug on` draws the lights near the camera as lines, with their reach, facing and cone: green drawn,
   yellow lost to the cap, aqua waiting for its shadow, red not drawn.
@@ -534,6 +807,15 @@ Three commands, a call and a line on the F3 screen say what Luminel made of your
   timed frame wait for the GPU, so the frame rate runs a little low for those 30 seconds. F3 alone shows no GPU time
   there.
 
+Which call to read for what:
+
+| Call | Says | Read it for |
+|---|---|---|
+| `visibility` | how visible the light is this frame: 1 drawn whole, 0 not drawn | your fallback, at `1 - visibility` |
+| `drawn` | whether any of it is drawn this frame, `visibility > 0` | a fallback that's on or off |
+| `state` | how it fared last frame, a frame behind from a renderer | logs, checks, detail while it stays `PAST_CAP` |
+| `inSight` | whether its reach was in view last frame | your detail: count only the lights past the cap and in sight |
+
 ## 13. A lamp without a block entity
 
 A block that needs only one fixed color needs no Java: a file in your mod's assets,
@@ -543,12 +825,15 @@ A block that needs only one fixed color needs no Java: a file in your mod's asse
 ## 14. Testing without the game
 
 `dev.luminel:luminel-api-testkit` runs your Luminel code in plain unit tests: add it with `testImplementation` at
-Luminel's version (`./gradlew :luminel-api-testkit:publishToMavenLocal` until it is published). `TestLuminel.start()`
+Luminel's version. `TestLuminel.start()`
 takes Luminel's place: it keeps the lights your code places, `tick(n)` runs leases and flashes down, and `status(...)`
-and `shown(...)` set its answers. Call `start()` before each test, on one thread. `enterLevel(level)` and
-`leaveLevel()` move the client between levels, for groups made for one. `callAfterLights(frame)` calls the drawings
-handed over since `start()`, which drops those of earlier tests, and `TestLuminel.cornersBeforeTranslucents(frame)`
-reads their quads' corners back in the world.
+and `visibility(...)` set its answers. Like Luminel, it starts drawing nothing, so a test of what's drawn first sets
+`status(TestLuminel.Status.ownRenderer())`. A new light shows at 0 until the test steps a frame with `frame()`.
+Call `start()` before each test, on one thread. `enterLevel(level)` and `leaveLevel()` move the client between levels,
+for groups made for one. `callAfterLights(frame)` calls the drawings handed over since `start()`, which drops those of
+earlier tests, and `TestLuminel.cornersBeforeTranslucents(frame)` reads their quads' corners back in the world.
+`marksFullBright(owner)` says whether your mod marked full-bright art, and `Status.ownRenderer().keepsFullBright(false)`
+tries a frame where the mark doesn't hold.
 
 ```java
 class LuminelLampTest {
@@ -562,21 +847,22 @@ class LuminelLampTest {
 
     @Test
     void theLampLightsItsBlockUntilItStopsTicking() {
+        luminel.status(TestLuminel.Status.ownRenderer());
         LuminelLamp lamp = new LuminelLamp();
         lamp.tick(new BlockPos(4, 64, -2));
-        assertEquals(List.of(PointLight.at(4.5, 64.5, -1.5).color(0xFFAA33).standingInFor(14)),
+        assertEquals(List.of(PointLight.at(4.5, 64.5, -1.5).color(0xFFAA33).standsInFor(14)),
             luminel.lights(mymod));
-        assertEquals(1F, lamp.shown());
+        luminel.frame();
+        assertEquals(1F, lamp.visibility());
         luminel.tick(20);
         assertEquals(List.of(), luminel.lights(mymod), "gone a second after the last tick");
     }
 
     @Test
     void theLampKnowsWhenNothingIsDrawn() {
-        luminel.status(LightStatus.none());
         LuminelLamp lamp = new LuminelLamp();
         lamp.tick(new BlockPos(4, 64, -2));
-        assertEquals(0F, lamp.shown());
+        assertEquals(0F, lamp.visibility());
     }
 }
 ```

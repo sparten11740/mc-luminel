@@ -21,6 +21,12 @@ public enum LightKind {
             PointLight point = (PointLight) light;
             write(ends, point.x(), point.y(), point.z(), point.x(), point.y(), point.z());
         }
+
+        @Override
+        void facing(Light light, double[] into) {
+            PointLight point = (PointLight) light;
+            write(into, point.facingX(), point.facingY(), point.facingZ());
+        }
     },
     SEGMENT(SegmentLight.class) {
         @Override
@@ -33,12 +39,24 @@ public enum LightKind {
         int endColor(Light light) {
             return ((SegmentLight) light).endColor();
         }
+
+        @Override
+        void facing(Light light, double[] into) {
+            SegmentLight segment = (SegmentLight) light;
+            write(into, segment.facingX(), segment.facingY(), segment.facingZ());
+        }
     },
     SPOT(SpotLight.class) {
         @Override
         void ends(Light light, double[] ends) {
             SpotLight spot = (SpotLight) light;
             write(ends, spot.x(), spot.y(), spot.z(), spot.x(), spot.y(), spot.z());
+        }
+
+        @Override
+        void facing(Light light, double[] into) {
+            SpotLight spot = (SpotLight) light;
+            write(into, spot.aimX(), spot.aimY(), spot.aimZ());
         }
 
         @Override
@@ -67,6 +85,9 @@ public enum LightKind {
     /** Writes the light's two ends into {@code ends}: x, y and z of the first, then of the second. */
     abstract void ends(Light light, double[] ends);
 
+    /** Writes the light's facing into {@code into}, x, y and z, of unit length, or zero where it faces every way. */
+    abstract void facing(Light light, double[] into);
+
     /** The light's color at its second end, 0xRRGGBB: its one color but for a segment's that runs. */
     int endColor(Light light) {
         return light.color();
@@ -90,6 +111,12 @@ public enum LightKind {
     /** The classes of every kind, for backends that draw every kind, spot lights' cones among them. */
     public static Set<Class<? extends Light>> all() {
         return ALL;
+    }
+
+    private static void write(double[] into, double x, double y, double z) {
+        into[0] = x;
+        into[1] = y;
+        into[2] = z;
     }
 
     private static void write(double[] ends, double x1, double y1, double z1, double x2, double y2, double z2) {

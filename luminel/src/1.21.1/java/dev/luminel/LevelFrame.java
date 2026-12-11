@@ -35,6 +35,16 @@ public final class LevelFrame {
     }
 
     /**
+     * Once the block entities are drawn and before the game buffers the block outline: draws those drawn last, in a
+     * render type the game keeps no buffer for, which it holds back past {@link #atOpaque}, so the lights fall on them.
+     */
+    public static void afterBlockEntities(LuminelClient client) {
+        if (client.mayDraw() && !client.shaderPackInUse()) {
+            Minecraft.getInstance().renderBuffers().bufferSource().endLastBatch();
+        }
+    }
+
+    /**
      * Draws the items in the level (in frames, dropped, held, on display) and banners' and shields' patterns, which the
      * game holds back past this moment, so the lights fall on them as on the rest of the opaque world.
      */

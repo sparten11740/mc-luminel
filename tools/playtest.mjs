@@ -26,7 +26,7 @@
 // the display sleeps. --shots keeps a screenshot of each lit scene in a folder. The checks play in a fresh flat world,
 // deleted once every check held. The exit code is 0 when every check held or was skipped, 1 when one failed, and 2
 // when a game could not be started or reached; a client the run started is quit, or else its Gradle run interrupted
-// and ended, once it cannot be reached or the run is stopped.
+// and ended, once it cannot be reached, does not close on quitting, or the run is stopped.
 import { spawn, spawnSync } from "node:child_process";
 import { existsSync, mkdirSync } from "node:fs";
 import { basename, resolve } from "node:path";
@@ -37,7 +37,9 @@ import {
   clearRenderer, described, GRAPHICS, otherModsOn, prepareRenderer, rendererLeft, setupOn,
 } from "./renderers.mjs";
 import * as colors from "./playtest/colors.mjs";
+import * as counts from "./playtest/counts.mjs";
 import * as diagnostics from "./playtest/diagnostics.mjs";
+import * as fullBright from "./playtest/full-bright.mjs";
 import * as hand from "./playtest/hand.mjs";
 import * as lightFiles from "./playtest/light-files.mjs";
 import * as lights from "./playtest/lights.mjs";
@@ -61,7 +63,7 @@ import * as walls from "./playtest/walls.mjs";
  * one judging what a light adds over the moonlit pad against the pad without it plays with the moon's light whole.
  */
 const CHECKS = [start, packs, lights, shading, colors, ranking, walls, translucents, particles, hand, strips, standIns,
-  lightFiles, ships, diagnostics].flatMap((topic) => topic.CHECKS);
+  counts, fullBright, lightFiles, ships, diagnostics].flatMap((topic) => topic.CHECKS);
 
 /** A need judged from luminel:status, skipping the check with why and what was seen where it is not met. */
 function need(met, why, seen = () => "") {
@@ -243,10 +245,10 @@ function signal(pid, name) {
 }
 
 /**
- * Stops a client this run started that it could not reach, or as the run is stopped: asks it to quit where it answered
- * this run, else interrupts the Gradle run spawned, which cancels the build and so ends the game Gradle forked, then
- * ends and kills what is left of that process tree, KILL_SECONDS apart. Nothing outside the tree is touched, so another
- * client, of the same node and checkout or not, keeps running.
+ * Stops a client this run started, once done with it, unreachable or as the run is stopped: asks it to quit where it
+ * answered this run; else, or if it does not close, interrupts the Gradle run spawned, which cancels the build and so
+ * ends the game Gradle forked, then ends and kills what is left of that process tree, KILL_SECONDS apart. Nothing
+ * outside the tree is touched, so another client, of the same node and checkout or not, keeps running.
  */
 function stopClient(client) {
   if (client.reached && answers(client.node)) {
@@ -337,10 +339,11 @@ function awaitHeld(node, backend) {
 
 /**
  * Puts everything back as every check starts: no test lights, glow or overlay, the backend as the run asks, lights
- * drawn under a shader pack, shadows on, ships' shadows, the game's fog, the surface grid, block faces' normals and
- * the sky's yield as the run asks (the moon's light whole for a check that asks it), the sky path, the depth bins, the
- * game light's texels read once for the blocks sharing them, the depth read as it is, translucents, particles and the
- * hand lit, smoothing on, the player's own camera and the player where they joined, at midnight.
+ * drawn under a shader pack, shadows on, ships' shadows, the game's fog, the surface grid, block faces' normals and the
+ * sky's yield as the run asks (the moon's light whole for a check that asks it), the sky path, the depth bins, the game
+ * light's texels read once for the blocks sharing them, the depth read as it is, translucents, particles and the hand
+ * lit, smoothing on, the test owner marking nothing full-bright, the player's own camera and the player where they
+ * joined, at midnight.
  */
 function backToStart(node, [x, y, z], backend, moonWhole) {
   send(node, "?luminel:light clear; ?luminel:glow off; ?cmd luminel debug off; ?camera reset");
@@ -351,7 +354,7 @@ function backToStart(node, [x, y, z], backend, moonWhole) {
     + `luminel:smooth on; `
     + `luminel:facenormals ${RUN.faceNormals}; luminel:coarsedepth off; luminel:halfres ${RUN.halfRes}; `
     + `luminel:moonyield ${moonWhole ? "off" : RUN.moonYield}; luminel:skypath auto; luminel:zbins on; `
-    + `luminel:texels once; `
+    + `luminel:texels once; luminel:marks off; `
     + `server tp @p ${x} ${y} ${z} 0 0; wait 5t`);
 }
 
@@ -385,12 +388,12 @@ function runCheck(check, node, startedAt, backend) {
   }
 }
 
-/** Quits a node's client, which saves the world and waits for the game to exit. */
+/** Quits a node's client, which saves the world and waits for the game to exit, its reply maybe cut off. */
 function closeGame(node) {
   try {
     send(node, "quit");
   } catch (error) {
-    if (!(error instanceof GameGone)) {
+    if (!(error instanceof GameGone || error instanceof SyntaxError)) {
       throw error;
     }
   }
@@ -501,10 +504,8 @@ async function playNode(node, chosen, clientProperties, keep, backend) {
   for (let passed = skippedBefore; passed < skipped.length; passed++) {
     skipped[passed] = `${node}: ${skipped[passed]}`;
   }
-  if (started && !reached) {
+  if (started && (!reached || !keep)) {
     stopClient(started);
-  } else if (started && !keep) {
-    closeGame(node);
   }
   if (prepared) {
     finishRun(node, Boolean(started) && reached && keep);

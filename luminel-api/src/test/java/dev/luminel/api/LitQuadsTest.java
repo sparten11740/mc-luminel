@@ -1,26 +1,36 @@
 package dev.luminel.api;
 
+import static org.junit.jupiter.api.Assertions.assertDoesNotThrow;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
-import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.nio.ByteBuffer;
 import java.nio.ByteOrder;
+import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.List;
 import java.util.concurrent.atomic.AtomicReference;
+import java.util.function.Consumer;
+import java.util.logging.Handler;
+import java.util.logging.LogRecord;
+import java.util.logging.Logger;
 import org.joml.Matrix4f;
 import org.junit.jupiter.api.Test;
 
 /**
  * A frame's quads as a mod adds them and Luminel reads them: corners from the camera, given in the world or from it,
  * colors times their alpha, one count for both views, the batch after translucents apart under the same cap, a quad
- * left short dropped as its mod's call ends, every quad of a call that throws dropped, the cap and the room left under
- * it, and who may add when.
+ * left short dropped as its mod's call ends, every quad of a call that throws dropped, a clear quad logged, the cap and
+ * the room left under it, who may add when, and textured quads among the others, sharing all of that.
  */
 class LitQuadsTest {
-    private static final int CORNER_BYTES = 16;
+    private static final int CORNER_BYTES = 24;
     private static final int QUAD_BYTES = 4 * CORNER_BYTES;
+    /** Where a corner's u and v start, after its place, and its color, after those. */
+    private static final int UV_AT = 12;
+    private static final int COLOR_AT = 20;
 
     private final LitFrame frame = new LitFrame(new Matrix4f(), 100, 64, -20, 0F);
 
@@ -40,7 +50,7 @@ class LitQuadsTest {
     }
 
     private static int[] color(ByteBuffer corners, int corner) {
-        int at = corner * CORNER_BYTES + 12;
+        int at = corner * CORNER_BYTES + COLOR_AT;
         return new int[] {corners.get(at) & 0xFF, corners.get(at + 1) & 0xFF, corners.get(at + 2) & 0xFF,
             corners.get(at + 3) & 0xFF};
     }
@@ -84,15 +94,15 @@ class LitQuadsTest {
     void aQuadMayMixCornersInTheWorldAndFromTheCamera() {
         frame.beforeTranslucents().corner(100, 64, -20, 0xFFFFFFFF);
         frame.beforeTranslucents().cornerFromCamera(0, 0, 1, 0xFFFFFFFF);
-        frame.additiveBeforeTranslucents().corner(101, 64, -19, 0xFFFFFFFF);
+        frame.beforeTranslucents().corner(101, 64, -19, 0xFFFFFFFF);
         assertEquals(0, frame.beforeTranslucents().size(), "three corners are no quad yet");
-        frame.additiveBeforeTranslucents().cornerFromCamera(1, 0, 0, 0xFFFFFFFF);
+        frame.beforeTranslucents().cornerFromCamera(1, 0, 0, 0xFFFFFFFF);
         assertEquals(1, frame.beforeTranslucents().size());
         LitFrame inWorld = new LitFrame(new Matrix4f(), 100, 64, -20, 0F);
         inWorld.beforeTranslucents().corner(100, 64, -20, 0xFFFFFFFF);
         inWorld.beforeTranslucents().corner(100, 64, -19, 0xFFFFFFFF);
-        inWorld.additiveBeforeTranslucents().corner(101, 64, -19, 0xFFFFFFFF);
-        inWorld.additiveBeforeTranslucents().corner(101, 64, -20, 0xFFFFFFFF);
+        inWorld.beforeTranslucents().corner(101, 64, -19, 0xFFFFFFFF);
+        inWorld.beforeTranslucents().corner(101, 64, -20, 0xFFFFFFFF);
         assertEquals(inWorld.beforeTranslucents().corners(), frame.beforeTranslucents().corners());
     }
 
@@ -117,19 +127,50 @@ class LitQuadsTest {
     }
 
     @Test
-    void bothViewsShareOneCountAndAQuadMayMixThem() {
+    void bothViewsShareOneCountButAQuadKeepsToOne() {
         quad(frame.beforeTranslucents(), 100, 0xFFFFFFFF);
-        frame.additiveBeforeTranslucents().corner(102, 64, -20, 0xFFFFFFFF);
-        frame.beforeTranslucents().corner(102, 64, -19, 0xFFFFFFFF);
-        frame.additiveBeforeTranslucents().corner(103, 64, -19, 0xFFFFFFFF);
-        assertEquals(1, frame.additiveBeforeTranslucents().size(), "three corners are no quad yet");
-        frame.beforeTranslucents().corner(103, 64, -20, 0xFFFFFFFF);
+        quad(frame.additiveBeforeTranslucents(), 102, 0xFFFFFFFF);
         assertEquals(2, frame.beforeTranslucents().size());
         assertEquals(2, frame.additiveBeforeTranslucents().size());
+        frame.additiveBeforeTranslucents().corner(104, 64, -20, 0xFFFFFFFF);
+        assertThrows(IllegalStateException.class, () -> frame.beforeTranslucents().corner(104, 64, -19, 0xFFFFFFFF),
+            "a quad begun added is finished added");
         ByteBuffer corners = frame.beforeTranslucents().corners();
         assertEquals(2 * QUAD_BYTES, corners.remaining());
+        assertEquals(255, color(corners, 0)[3]);
         assertEquals(0, color(corners, 4)[3]);
-        assertEquals(255, color(corners, 5)[3]);
+    }
+
+    @Test
+    void aQuadOfFourClearCornersIsDrawnAsAddedAndLoggedOnceForItsDrawingsClass() {
+        List<String> logged = new ArrayList<>();
+        Handler noting = new Handler() {
+            @Override
+            public void publish(LogRecord record) {
+                logged.add(record.getMessage());
+            }
+
+            @Override
+            public void flush() {
+            }
+
+            @Override
+            public void close() {
+            }
+        };
+        Consumer<LitFrame> clear = called -> quad(called.beforeTranslucents(), 1, 0x00FFAA33);
+        Logger log = Logger.getLogger("luminel");
+        log.addHandler(noting);
+        try {
+            frame.call(clear);
+            frame.call(clear);
+            frame.call(called -> quad(called.afterTranslucents(), 2, 0x01FFAA33));
+        } finally {
+            log.removeHandler(noting);
+        }
+        assertEquals(3, frame.beforeTranslucents().size(), "kept, as any quad is");
+        assertEquals(1, logged.size(), "once, and not for a quad with any alpha");
+        assertTrue(logged.get(0).startsWith(clear.getClass().getName()), logged.get(0));
     }
 
     @Test
@@ -197,13 +238,13 @@ class LitQuadsTest {
 
     /** A call finds room for every quad but the two the frame holds, the dropped quads' room given back. */
     private static void assertRoomForAllButTwo(LitFrame called) {
-        assertTrue(called.beforeTranslucents().room(LitQuads.max() - 2), "the dropped quads' room given back");
-        assertFalse(called.beforeTranslucents().room(LitQuads.max() - 1));
+        assertTrue(called.beforeTranslucents().room(LitQuads.MAX_QUADS - 2), "the dropped quads' room given back");
+        assertFalse(called.beforeTranslucents().room(LitQuads.MAX_QUADS - 1));
     }
 
     @Test
     void roomCountsEveryBatchAndAQuadBegun() {
-        for (int at = 0; at < LitQuads.max() - 3; at++) {
+        for (int at = 0; at < LitQuads.MAX_QUADS - 3; at++) {
             quad(frame.beforeTranslucents(), 100, 0xFFFFFFFF);
         }
         quad(frame.afterTranslucents(), 100, 0xFFFFFFFF);
@@ -212,25 +253,25 @@ class LitQuadsTest {
         frame.additiveBeforeTranslucents().corner(100, 64, -20, 0xFFFFFFFF);
         assertTrue(frame.afterTranslucents().room(1));
         assertFalse(frame.afterTranslucents().room(2), "the quad begun has taken its room");
-        assertFalse(frame.beforeTranslucents().room(LitQuads.max()));
+        assertFalse(frame.beforeTranslucents().room(LitQuads.MAX_QUADS));
     }
 
     @Test
     void roomForQuadsSaysWhetherAllOfThemGoIn() {
-        for (int at = 0; at < LitQuads.max() - 2; at++) {
+        for (int at = 0; at < LitQuads.MAX_QUADS - 2; at++) {
             quad(frame.beforeTranslucents(), 100, 0xFFFFFFFF);
         }
         assertFalse(frame.afterTranslucents().room(3));
         assertTrue(frame.afterTranslucents().room(2));
         quad(frame.afterTranslucents(), 100, 0xFFFFFFFF);
         quad(frame.afterTranslucents(), 100, 0xFFFFFFFF);
-        assertEquals(LitQuads.max(), frame.beforeTranslucents().size());
+        assertEquals(LitQuads.MAX_QUADS, frame.beforeTranslucents().size());
         assertFalse(frame.beforeTranslucents().room(1));
     }
 
     @Test
-    void roomIsAskedForNoneOrMoreAndOnlyWhereACornerMayBeAdded() throws InterruptedException {
-        assertThrows(IllegalArgumentException.class, () -> frame.beforeTranslucents().room(-1));
+    void roomHoldsFewerThanNoneAsNoneAndIsAskedOnlyWhereACornerMayBeAdded() throws InterruptedException {
+        assertTrue(frame.beforeTranslucents().room(-1));
         AtomicReference<LitQuads> kept = new AtomicReference<>();
         frame.call(called -> kept.set(called.beforeTranslucents()));
         assertThrows(IllegalStateException.class, () -> kept.get().room(1));
@@ -246,16 +287,16 @@ class LitQuadsTest {
     @Test
     void pastTheMostAFrameDrawsAQuadIsDroppedWhole() {
         LitQuads quads = frame.beforeTranslucents();
-        for (int at = 0; at < LitQuads.max(); at++) {
+        for (int at = 0; at < LitQuads.MAX_QUADS; at++) {
             quad(quads, 100, 0xFFFFFFFF);
         }
-        assertEquals(8192, LitQuads.max());
-        assertEquals(LitQuads.max(), quads.size());
+        assertEquals(8192, LitQuads.MAX_QUADS);
+        assertEquals(LitQuads.MAX_QUADS, quads.size());
         for (int corner = 0; corner < 4; corner++) {
             assertFalse(frame.additiveBeforeTranslucents().corner(100, 64, -20, 0xFFFFFFFF));
         }
-        assertEquals(LitQuads.max(), quads.size());
-        assertEquals(LitQuads.max() * QUAD_BYTES, quads.corners().remaining());
+        assertEquals(LitQuads.MAX_QUADS, quads.size());
+        assertEquals(LitQuads.MAX_QUADS * QUAD_BYTES, quads.corners().remaining());
     }
 
     @Test
@@ -287,37 +328,37 @@ class LitQuadsTest {
 
     @Test
     void theThreeBatchesShareOneCap() {
-        for (int at = 0; at < LitQuads.max() - 2; at++) {
+        for (int at = 0; at < LitQuads.MAX_QUADS - 2; at++) {
             quad(frame.beforeTranslucents(), 100, 0xFFFFFFFF);
         }
         quad(frame.additiveBeforeTranslucents(), 100, 0xFFFFFFFF);
         quad(frame.afterTranslucents(), 100, 0xFFFFFFFF);
-        assertEquals(LitQuads.max(), frame.afterTranslucents().size());
+        assertEquals(LitQuads.MAX_QUADS, frame.afterTranslucents().size());
         assertFalse(frame.afterTranslucents().corner(100, 64, -20, 0xFFFFFFFF));
-        assertFalse(frame.beforeTranslucents().corner(100, 64, -20, 0xFFFFFFFF));
+        quad(frame.beforeTranslucents(), 100, 0xFFFFFFFF);
         assertFalse(frame.additiveBeforeTranslucents().corner(100, 64, -20, 0xFFFFFFFF));
         assertEquals(QUAD_BYTES, frame.afterTranslucents().corners().remaining());
-        assertEquals((LitQuads.max() - 1) * QUAD_BYTES, frame.beforeTranslucents().corners().remaining());
+        assertEquals((LitQuads.MAX_QUADS - 1) * QUAD_BYTES, frame.beforeTranslucents().corners().remaining());
     }
 
     @Test
     void aQuadBegunTakesTheLastRoomFromTheOtherBatch() {
-        for (int at = 0; at < LitQuads.max() - 1; at++) {
+        for (int at = 0; at < LitQuads.MAX_QUADS - 1; at++) {
             quad(frame.afterTranslucents(), 100, 0xFFFFFFFF);
         }
         assertTrue(frame.beforeTranslucents().corner(100, 64, -20, 0xFFFFFFFF));
         assertFalse(frame.afterTranslucents().corner(100, 64, -20, 0xFFFFFFFF), "the last quad's room is taken");
-        assertEquals(LitQuads.max() - 1, frame.beforeTranslucents().size());
+        assertEquals(LitQuads.MAX_QUADS - 1, frame.beforeTranslucents().size());
     }
 
     @Test
     void anOverlayQuadACallLeavesShortGivesItsRoomBack() {
-        for (int at = 0; at < LitQuads.max() - 1; at++) {
+        for (int at = 0; at < LitQuads.MAX_QUADS - 1; at++) {
             quad(frame.beforeTranslucents(), 100, 0xFFFFFFFF);
         }
         frame.call(called -> called.afterTranslucents().corner(100, 64, -20, 0xFFFF0000));
         frame.call(called -> quad(called.afterTranslucents(), 110, 0xFF0000FF));
-        assertEquals(LitQuads.max(), frame.beforeTranslucents().size());
+        assertEquals(LitQuads.MAX_QUADS, frame.beforeTranslucents().size());
         ByteBuffer overlay = frame.afterTranslucents().corners();
         assertEquals(QUAD_BYTES, overlay.remaining());
         assertEquals(10F, overlay.getFloat(0), "the second mod's quad is its own");
@@ -325,14 +366,14 @@ class LitQuadsTest {
 
     @Test
     void pastTheMostAFrameDrawsAQuadFromTheCameraIsDroppedWhole() {
-        for (int at = 0; at < LitQuads.max(); at++) {
+        for (int at = 0; at < LitQuads.MAX_QUADS; at++) {
             quadFromCamera(frame.beforeTranslucents(), 0, 0xFFFFFFFF);
         }
-        assertEquals(LitQuads.max(), frame.beforeTranslucents().size());
+        assertEquals(LitQuads.MAX_QUADS, frame.beforeTranslucents().size());
         for (int corner = 0; corner < 4; corner++) {
             assertFalse(frame.afterTranslucents().cornerFromCamera(0, 0, 0, 0xFFFFFFFF));
         }
-        assertEquals(LitQuads.max(), frame.beforeTranslucents().size());
+        assertEquals(LitQuads.MAX_QUADS, frame.beforeTranslucents().size());
         assertEquals(0, frame.afterTranslucents().corners().remaining());
     }
 
@@ -399,5 +440,103 @@ class LitQuadsTest {
     void aFrameWithoutQuadsHoldsNoCorners() {
         assertEquals(0, frame.beforeTranslucents().size());
         assertEquals(0, frame.beforeTranslucents().corners().remaining());
+        assertEquals(List.of(), frame.beforeTranslucents().textures());
+    }
+
+    /** The same quad as {@link #quad}, sampling the whole texture, its top left at the first corner. */
+    private static void texturedQuad(TexturedQuads quads, double x, int argb) {
+        quads.corner(x, 64, -20, 0F, 0F, argb);
+        quads.corner(x, 64, -19, 0F, 1F, argb);
+        quads.corner(x + 1, 64, -19, 1F, 1F, argb);
+        quads.corner(x + 1, 64, -20, 1F, 0F, argb);
+    }
+
+    @Test
+    void aTexturedQuadKeepsItsTextureAndUvAmongTheOthersInTheOrderAdded() {
+        quad(frame.beforeTranslucents(), 100, 0xFFFFFFFF);
+        texturedQuad(frame.beforeTranslucents().textured("mod:sign"), 102, 0x80FF4000);
+        texturedQuad(frame.additiveBeforeTranslucents().textured("mod:glow"), 104, 0x80FF4000);
+        texturedQuad(frame.afterTranslucents().textured("mod:sign"), 106, 0xFFFFFFFF);
+        ByteBuffer corners = frame.beforeTranslucents().corners();
+        assertEquals(Arrays.asList(null, "mod:sign", "mod:glow"), frame.beforeTranslucents().textures());
+        assertEquals(List.of("mod:sign"), frame.afterTranslucents().textures(), "the overlay quads apart");
+        assertEquals(0F, corners.getFloat(UV_AT), "an untextured corner's uv is 0");
+        assertEquals(1F, corners.getFloat(6 * CORNER_BYTES + UV_AT));
+        assertEquals(1F, corners.getFloat(6 * CORNER_BYTES + UV_AT + Float.BYTES));
+        assertEquals(2F, corners.getFloat(4 * CORNER_BYTES), "in its place");
+        assertEquals(List.of(128, 32, 0, 128), List.of(color(corners, 4)[0], color(corners, 4)[1],
+            color(corners, 4)[2], color(corners, 4)[3]), "its color times its alpha");
+        assertEquals(0, color(corners, 8)[3], "an added textured quad's alpha 0");
+    }
+
+    @Test
+    void aQuadsCornersAreOfOneTextureAndSampleItAtAFiniteUv() {
+        LitQuads quads = frame.beforeTranslucents();
+        TexturedQuads sign = quads.textured("mod:sign");
+        sign.corner(100, 64, -20, 0F, 0F, 0xFFFFFFFF);
+        assertThrows(IllegalStateException.class, () -> quads.corner(100, 64, -19, 0xFFFFFFFF), "untextured");
+        assertThrows(IllegalStateException.class,
+            () -> quads.textured("mod:glow").corner(100, 64, -19, 0F, 1F, 0xFFFFFFFF), "another texture");
+        assertThrows(IllegalStateException.class,
+            () -> frame.additiveBeforeTranslucents().textured("mod:sign").corner(100, 64, -19, 0F, 1F, 0xFFFFFFFF),
+            "the same texture, added");
+        assertThrows(IllegalArgumentException.class, () -> sign.corner(100, 64, -19, Float.NaN, 1F, 0xFFFFFFFF));
+        assertThrows(IllegalArgumentException.class,
+            () -> sign.cornerFromCamera(0, 0, 1, 0F, Float.POSITIVE_INFINITY, 0xFFFFFFFF));
+        quads.textured("mod:sign").corner(100, 64, -19, 0F, 1F, 0xFFFFFFFF);
+        sign.corner(101, 64, -19, 1F, 1F, 0xFFFFFFFF);
+        sign.corner(101, 64, -20, 1F, 0F, 0xFFFFFFFF);
+        assertEquals(List.of("mod:sign"), quads.textures(), "the same texture asked again is the same kind");
+        assertTrue(quads.corner(102, 64, -20, 0xFFFFFFFF), "and the next quad may be of another");
+    }
+
+    @Test
+    void texturedQuadsShareTheCountTheRoomAndTheCap() {
+        TexturedQuads sign = frame.afterTranslucents().textured("mod:sign");
+        for (int at = 0; at < LitQuads.MAX_QUADS - 2; at++) {
+            quad(frame.beforeTranslucents(), 100, 0xFFFFFFFF);
+        }
+        texturedQuad(sign, 100, 0xFFFFFFFF);
+        assertEquals(LitQuads.MAX_QUADS - 1, frame.afterTranslucents().size());
+        assertTrue(frame.afterTranslucents().room(1));
+        assertFalse(frame.afterTranslucents().room(2));
+        quad(frame.additiveBeforeTranslucents(), 100, 0xFFFFFFFF);
+        assertFalse(sign.corner(100, 64, -20, 0F, 0F, 0xFFFFFFFF), "a textured quad past the cap is dropped");
+        assertFalse(frame.afterTranslucents().room(1));
+    }
+
+    @Test
+    void aTexturedQuadOfACallThatThrowsIsDroppedWithItsTexture() {
+        frame.call(called -> texturedQuad(called.beforeTranslucents().textured("mod:kept"), 100, 0xFFFFFFFF));
+        assertThrows(IllegalStateException.class, () -> frame.call(LitQuadsTest::texturedQuadThenMistake));
+        assertEquals(List.of("mod:kept"), frame.beforeTranslucents().textures());
+    }
+
+    /** A textured quad, then a mod's mistake. */
+    private static void texturedQuadThenMistake(LitFrame called) {
+        texturedQuad(called.beforeTranslucents().textured("mod:dropped"), 102, 0xFFFFFFFF);
+        throw new IllegalStateException("a mod's mistake");
+    }
+
+    @Test
+    void aTextureIsAskedForOnlyWhereACornerMayBeAdded() {
+        assertThrows(IllegalArgumentException.class,
+            () -> frame.beforeTranslucents().textured("mod:sign").corner(Double.NaN, 64, -20, 0F, 0F, 0xFFFFFFFF));
+        AtomicReference<TexturedQuads> kept = new AtomicReference<>();
+        frame.call(called -> kept.set(called.beforeTranslucents().textured("mod:sign")));
+        assertThrows(IllegalStateException.class, () -> frame.beforeTranslucents().textured("mod:sign"));
+        assertThrows(IllegalStateException.class, () -> kept.get().corner(100, 64, -20, 0F, 0F, 0xFFFFFFFF));
+    }
+
+    @Test
+    void aTexturesIdIsANamespaceAndAPathOfSegments() {
+        LitQuads quads = frame.beforeTranslucents();
+        for (String id : Arrays.asList(null, "", "sign", ":sign", "mod:", "Mod:sign", "mod:Sign", "mod:a b", "mod:a:b",
+            "mod:a//b", "mod:a/", "mod:/a", "mod:./a", "mod:a/../b", "mod:..")) {
+            assertThrows(IllegalArgumentException.class, () -> quads.textured(id), String.valueOf(id));
+        }
+        for (String id : List.of("mod:sign", "my_mod.x-y:textures/a.b/c-d_e.png", "m:...", "m:a/.b/..c")) {
+            assertDoesNotThrow(() -> quads.textured(id), id);
+        }
     }
 }

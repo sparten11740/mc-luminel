@@ -62,8 +62,8 @@ class MovingLightsTest {
         scan(Map.of("player", SOUL));
         assertEquals(1, lights.placed());
         assertEquals(1, registry.count());
-        registry.tick();
-        registry.tick();
+        registry.tick(true);
+        registry.tick(true);
         assertTrue(frame().stream().anyMatch(light -> light.color() == 0x57D9F2 && light.reach() == 10F));
         lights.clear();
         assertEquals(0, registry.count());

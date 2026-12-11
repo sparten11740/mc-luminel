@@ -1,5 +1,6 @@
 package dev.luminel.lights;
 
+import dev.luminel.api.BlockBox;
 import java.util.Collection;
 import java.util.Collections;
 import java.util.HashMap;
@@ -7,10 +8,10 @@ import java.util.Map;
 import java.util.TreeSet;
 
 /**
- * The blocks the placed lights stand in for ({@link dev.luminel.api.Light#standingIn}): those each light lies in or
- * touches, worked out as it is placed or moved and never by the frame's choice, so the cap, sight and fades change
- * nothing here; and all of them together, with a count of how often that set changed, so the game's light without
- * them is worked out again only then.
+ * The blocks the placed lights stand in for ({@link dev.luminel.api.Light#standsIn()}): those each light lies in or
+ * touches and its stand-in box's, worked out as it is placed or moved and never by the frame's choice, so the cap,
+ * sight and fades change nothing here; and all of them together, with a count of how often that set changed, so the
+ * game's light without them is worked out again only then.
  */
 final class StandInPlaces {
     /** How near a block a light must come to touch it, in blocks, so a light on a machine's face counts for it. */
@@ -25,8 +26,9 @@ final class StandInPlaces {
      */
     static final int SETTLE_TICKS = 20;
 
-    /** How many lights stand in for each block. */
+    /** How many lights stand in for each block, and for each stand-in box. */
     private final Map<Long, Integer> lights = new HashMap<>();
+    private final Map<BlockBox, Integer> boxes = new HashMap<>();
     private int version;
 
     /**
@@ -49,6 +51,60 @@ final class StandInPlaces {
             addBlocksOf(piece, blocks);
         }
         return blocks.stream().mapToLong(Long::longValue).toArray();
+    }
+
+    /**
+     * The box a light stands in for besides the blocks it lies in: the box given where it is within the limits and
+     * holds or touches one.
+     */
+    static BlockBox boxOf(long[] lying, BlockBox box) {
+        if (box == null || !withinLimits(box)) {
+            return null;
+        }
+        for (long block : lying) {
+            if (near(BlockCells.x(block), box.minX(), box.maxX()) && near(BlockCells.y(block), box.minY(), box.maxY())
+                && near(BlockCells.z(block), box.minZ(), box.maxZ())) {
+                return box;
+            }
+        }
+        return null;
+    }
+
+    /** Whether a box is no longer than {@link BlockBox#MAX_SIDE} a side and holds no more than its most blocks. */
+    static boolean withinLimits(BlockBox box) {
+        long across = (long) box.maxX() - box.minX() + 1;
+        long up = (long) box.maxY() - box.minY() + 1;
+        long along = (long) box.maxZ() - box.minZ() + 1;
+        return Math.max(across, Math.max(up, along)) <= BlockBox.MAX_SIDE && across * up * along <= BlockBox.MAX_BLOCKS;
+    }
+
+    /** Whether a coordinate lies within a block of the span from {@code least} to {@code most}, in longs. */
+    private static boolean near(int at, int least, int most) {
+        return at >= (long) least - 1 && at <= (long) most + 1;
+    }
+
+    /** The blocks a light lies in and every block of a box, or those alone for no box, ascending as packed. */
+    static long[] withBox(long[] lying, BlockBox box) {
+        if (box == null) {
+            return lying;
+        }
+        TreeSet<Long> blocks = new TreeSet<>();
+        for (long block : lying) {
+            blocks.add(block);
+        }
+        for (long x = box.minX(); x <= box.maxX(); x++) {
+            addColumn(box, (int) x, blocks);
+        }
+        return blocks.stream().mapToLong(Long::longValue).toArray();
+    }
+
+    /** Adds a box's blocks at that x. */
+    private static void addColumn(BlockBox box, int x, Collection<Long> blocks) {
+        for (long y = box.minY(); y <= box.maxY(); y++) {
+            for (long z = box.minZ(); z <= box.maxZ(); z++) {
+                blocks.add(BlockCells.of(x, (int) y, (int) z));
+            }
+        }
     }
 
     /**
@@ -119,22 +175,29 @@ final class StandInPlaces {
         return value * value;
     }
 
-    /** Counts a light standing in for those blocks. */
-    void hold(long[] blocks) {
+    /** Counts a light standing in for those blocks, among them its box's, or null. */
+    void hold(long[] blocks, BlockBox box) {
         for (long block : blocks) {
             if (lights.merge(block, 1, Integer::sum) == 1) {
                 version++;
             }
         }
+        if (box != null && boxes.merge(box, 1, Integer::sum) == 1) {
+            version++;
+        }
     }
 
-    /** Counts a light no longer standing in for those blocks. */
-    void release(long[] blocks) {
+    /** Counts a light no longer standing in for those blocks, among them its box's, or null. */
+    void release(long[] blocks, BlockBox box) {
         for (long block : blocks) {
             if (lights.merge(block, -1, Integer::sum) == 0) {
                 lights.remove(block);
                 version++;
             }
+        }
+        if (box != null && boxes.merge(box, -1, Integer::sum) == 0) {
+            boxes.remove(box);
+            version++;
         }
     }
 
@@ -143,7 +206,12 @@ final class StandInPlaces {
         return Collections.unmodifiableSet(lights.keySet());
     }
 
-    /** How often the set of blocks has changed: the same count means the same blocks. */
+    /** The boxes any light stands in for, each of whose blocks {@link #blocks} holds. */
+    Collection<BlockBox> boxes() {
+        return Collections.unmodifiableSet(boxes.keySet());
+    }
+
+    /** How often the set of blocks or boxes has changed: the same count means the same blocks and boxes. */
     int version() {
         return version;
     }

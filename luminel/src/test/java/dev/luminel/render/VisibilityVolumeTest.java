@@ -2,6 +2,7 @@ package dev.luminel.render;
 
 import static org.junit.jupiter.api.Assertions.assertArrayEquals;
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import com.google.gson.JsonArray;
@@ -62,6 +63,8 @@ class VisibilityVolumeTest {
     /** The shaders' stand-in math and lighting math, whose text the stand-in base's pin holds to. */
     private static final String STAND_IN = shaderSource("/assets/luminel/shaders/include/stand_in.glsl");
     private static final String LIGHTING = shaderSource("/assets/luminel/shaders/include/lighting.glsl");
+    /** The shaders' include of the frame's blocks, which reads a light's shadows. */
+    private static final String LIGHT_BLOCKS = shaderSource("/assets/luminel/shaders/include/light_blocks.glsl");
     /** The light shader's body, whose stand-in pass reads the volumes for what its lights recolor. */
     private static final String DEPTH_LIGHTS = shaderSource("/assets/luminel/shaders/include/depth_lights.glsl");
     /** The least light a surface counts as lit by, LUMINEL_SURFACE_LEAST_LIGHT, as pinned. */
@@ -1043,17 +1046,24 @@ class VisibilityVolumeTest {
             "    return clamp(first.w - sqrt(distanceSquared), 0.0, 1.0) * share",
             "        * luminelConeShare(position, first, second, facing);",
             "}"), function(STAND_IN, reached), "the shader's reach as standInReached here has it: change both");
-        String summed = "void luminelReachStandIn(inout LuminelStandInReach sum, vec4 color, vec3 hue, float reached, "
-            + "float provenance) {";
+        String summed = "void luminelReachStandIn(inout LuminelStandInReach sum, vec4 color, float part, vec3 hue, "
+            + "float reached,";
         assertEquals(String.join("\n", summed,
-            "    float weight = reached * provenance;",
-            "    float hueWeight = luminelStandInStrength(color) * weight;",
+            "    float provenance) {",
+            "    float weight = reached * provenance * part;",
+            "    float hueWeight = luminelStandInStrength(color, part) * weight;",
             "    sum.tint += hue * hueWeight;",
             "    sum.hueWeight += hueWeight;",
             "    sum.like += luminelLikeGameLight(hue) * hueWeight;",
             "    sum.weight += weight;",
-            "    sum.unrecolored *= 1.0 - reached;",
-            "}"), function(STAND_IN, summed), "the shader's reach sums as tintStrength here has them");
+            "    float unreached = 1.0 - reached;",
+            "    if (part <= 0.0) {",
+            "        unreached = 1.0;",
+            "    } else if (part != 1.0) {",
+            "        unreached = pow(unreached, part);",
+            "    }",
+            "    sum.unrecolored *= unreached;",
+            "}"), function(STAND_IN, summed), "the shader's reach sums as tintStrength and recolored here have them");
         for (String held : new String[] {
             "    float levels = clamp(reach - sqrt(distanceSquared), 0.0, LUMINEL_STAND_IN_MOST_LEVELS);",
             "    return exp2(LUMINEL_STAND_IN_PROVENANCE * (levels - (1.0 - seen) * LUMINEL_STAND_IN_HIDDEN_LEVELS));",
@@ -1078,6 +1088,82 @@ class VisibilityVolumeTest {
         assertEquals(dim, tintStrength(new double[][] {{dim, 1}, {1, 8}}, reach), 1e-3,
             "a block off a dim light, a bright one eight blocks off reaching too, what is left of the game's light"
                 + " there, the dim light's blocks' far the most, comes back at the dim light's strength");
+    }
+
+    @Test
+    void lightsPartingTheirBlocksLightTakeItOutAndGiveItBackAsOneLightDoes() {
+        double[] hue = {1, 0.2, 0.6};
+        int whole = LightBlocks.STAND_IN_FADE_STEPS;
+        double[] one = new double[3];
+        Arrays.setAll(one, c -> hue[c] * LightBlocks.BRIGHTNESS);
+        int tubes = 8;
+        double[] taken = new double[3];
+        for (int at = 0; at < tubes; at++) {
+            double steps = at == 0 ? 31 : 32;
+            double[] parted = new double[3];
+            Arrays.setAll(parted, c -> one[c] * steps / DrawnLight.PART_STEPS);
+            double[] each = undimmed(parted, whole, steps / DrawnLight.PART_STEPS);
+            Arrays.setAll(taken, c -> taken[c] + each[c]);
+        }
+        double[] alone = undimmed(one, whole, 1);
+        assertArrayEquals(alone, taken, 1e-9, "eight tubes parting their block's light take it out as one light does");
+        double part = 32.0 / DrawnLight.PART_STEPS;
+        double[] tube = new double[3];
+        Arrays.setAll(tube, c -> one[c] * part);
+        double strength = standInStrength(tube, whole, part);
+        double[][] parted = new double[tubes][];
+        Arrays.setAll(parted, at -> new double[] {strength, 1 + at * 0.1, part});
+        assertEquals(1, tintStrength(parted, 12), 1e-6,
+            "and give what is left of it back at their own strength, not an eighth of it");
+        double[][] divided = new double[tubes][];
+        Arrays.setAll(divided, at -> new double[] {standInStrength(tube, whole, 1), 1 + at * 0.1});
+        assertEquals(part, tintStrength(divided, 12), 1e-6, "where their intensity were divided, an eighth");
+        assertEquals(0.8, tintStrength(new double[][] {{1, 2, 0.75}, {0.2, 2, 0.25}}, 12), 1e-9,
+            "two lights parting it unevenly, each weighed by its part");
+        double[][] reachedHalf = new double[tubes][];
+        Arrays.setAll(reachedHalf, at -> new double[] {0.5, (at == 0 ? 31.0 : 32.0) / DrawnLight.PART_STEPS});
+        assertEquals(recolored(new double[][] {{0.5, 1}}), recolored(reachedHalf), 1e-9,
+            "and recolor it as far as one light does where each reaches half of it, not as eight lamps");
+        assertEquals(1, recolored(new double[][] {{1, 1}, {1, 0}}), 1e-9, "a light of no part recolors nothing");
+    }
+
+    @Test
+    void aLightCountingAsMoreTakesItsBlocksLightOutAndGivesItBackAsItsCopiesDo() {
+        double[] hue = {1, 0.2, 0.6};
+        int whole = LightBlocks.STAND_IN_FADE_STEPS;
+        for (double part : new double[] {1, 0.5, 0.25}) {
+            for (int copies : new int[] {2, 4, 6}) {
+                String as = copies + " copies at a share of " + part;
+                double[] copy = new double[3];
+                Arrays.setAll(copy, c -> hue[c] * LightBlocks.BRIGHTNESS * part);
+                double[] counted = new double[3];
+                Arrays.setAll(counted, c -> copy[c] * copies);
+                double[] each = undimmed(copy, whole, part);
+                double[] taken = new double[3];
+                Arrays.setAll(taken, c -> each[c] * copies);
+                assertArrayEquals(taken, undimmed(counted, whole, part * copies), 1e-9, as + " take out as one");
+                double strength = standInStrength(copy, whole, part);
+                assertEquals(strength, standInStrength(counted, whole, part * copies), 1e-9, as + ", as strong");
+                double[][] apart = new double[copies + 1][];
+                Arrays.fill(apart, new double[] {strength, 2, part});
+                apart[copies] = new double[] {0.2, 3};
+                assertEquals(tintStrength(apart, 12), tintStrength(new double[][] {{strength, 2, part * copies},
+                    {0.2, 3}}, 12), 1e-9, as + ", weighed alike beside another light");
+                double[][] reachedHalf = new double[copies][];
+                Arrays.fill(reachedHalf, new double[] {0.5, part});
+                assertEquals(recolored(reachedHalf), recolored(new double[][] {{0.5, part * copies}}), 1e-9,
+                    as + ", recoloring as far");
+            }
+        }
+    }
+
+    @Test
+    void lightsPartingABlocksLightAreShadowedAsTheOneLightTheyMake() {
+        String whole = "    vec3 whole = lit / max(luminelBlockPart(light), 1.0 / LUMINEL_PART_STEPS);\n";
+        String seen = "    vec3 seen = luminelVolumeVisibility(at, whole, shadowOf(light));";
+        assertTrue(LIGHT_BLOCKS.contains(whole + seen),
+            "each too faint alone to have its shadow read, they are read as one");
+        assertTrue(LIGHT_BLOCKS.contains("seen *= shipVisibility(at, whole, "), "a ship's shadow too");
     }
 
     @Test
@@ -1183,10 +1269,10 @@ class VisibilityVolumeTest {
         double[] color = new double[3];
         Arrays.setAll(color, c -> hue[c] * fade * LightBlocks.BRIGHTNESS);
         double delivers = share / LightBlocks.BRIGHTNESS;
-        double[] full = undimmed(color, fadeSteps);
+        double[] full = undimmed(color, fadeSteps, 1);
         double[] direct = new double[3];
         Arrays.setAll(direct, c -> full[c] * delivers);
-        double strength = standInStrength(color, fadeSteps);
+        double strength = standInStrength(color, fadeSteps, 1);
         double[] tint = {hue[0] * strength, hue[1] * strength, hue[2] * strength, 1};
         double[] left = standInBase(scene, whole, rest, 1, screenedReplaced(scene, whole, rest, 1, direct), tint);
         double fadeRead = Math.max(fadeSteps, 1) / (double) LightBlocks.STAND_IN_FADE_STEPS;
@@ -1200,9 +1286,9 @@ class VisibilityVolumeTest {
 
     @Test
     void theUndimmedColorThisTestReadsByIsTheShadersLineForLine() {
-        String undimmed = "vec3 luminelStandInUndimmed(vec4 color) {";
+        String undimmed = "vec3 luminelStandInUndimmed(vec4 color, float part) {";
         assertEquals(String.join("\n", undimmed,
-            "    return color.rgb / (max(luminelStandInStrength(color), LUMINEL_STAND_IN_LEAST_STRENGTH)",
+            "    return color.rgb / (max(luminelStandInStrength(color, part), LUMINEL_STAND_IN_LEAST_STRENGTH)",
             "        * luminelStandInFade(color));",
             "}"), function(STAND_IN, undimmed), "the shader's undimmed color as undimmed here has it: change both");
         String fade = "float luminelStandInFade(vec4 color) {";
@@ -1210,11 +1296,13 @@ class VisibilityVolumeTest {
             "    return max(float(luminelStandInMarks(color) / (LUMINEL_STAND_IN_STEPS + 1)), 1.0)",
             "        / float(LUMINEL_STAND_IN_FADE_STEPS);",
             "}"), function(LIGHTING, fade), "the shader's fade as undimmed here reads it");
-        String strength = "float luminelStandInStrength(vec4 color) {";
+        String strength = "float luminelStandInStrength(vec4 color, float part) {";
         assertEquals(String.join("\n", strength,
-            "    return min(max(max(color.r, color.g), color.b) / (luminelStandInFade(color) * "
-                + "LUMINEL_BRIGHTNESS), 1.0);",
+            "    return min(max(max(color.r, color.g), color.b)",
+            "        / (luminelStandInFade(color) * max(part, LUMINEL_LEAST_PART) * LUMINEL_BRIGHTNESS), 1.0);",
             "}"), function(LIGHTING, strength), "the shader's strength as standInStrength here has it");
+        assertTrue(LIGHTING.contains("const float LUMINEL_LEAST_PART = 1.0 / " + DrawnLight.PART_STEPS + ".0;"),
+            "the least part strength divides by, a step of a light's part as LightBlocks writes it");
         assertTrue(STAND_IN.contains("const float LUMINEL_STAND_IN_LEAST_STRENGTH = 1.0 / 255.0;"),
             "the least strength undimmed divides by, as LEAST_LIGHT here");
         assertTrue(LIGHTING.contains("const float LUMINEL_BRIGHTNESS = " + LightBlocks.BRIGHTNESS + ";"));
@@ -1222,31 +1310,50 @@ class VisibilityVolumeTest {
         assertEquals(String.join("\n", "vec3 luminelStandInWhole(vec4 color) {",
             "    return color.rgb / luminelStandInFade(color);",
             "}"), function(STAND_IN, "vec3 luminelStandInWhole(vec4 color) {"), "the color faded in whole as here");
-        for (String held : new String[] {"sum.direct += luminelStandInUndimmed(color) * delivers * "
-            + "luminelStandInTakenOver(color);", "point.direct += luminelStandInUndimmed(color) * delivered * "
-            + "luminelStandInShare(color);",
-            "    return luminelStandInTakenOver(color) * luminelStandInFade(color);"}) {
-            assertTrue(DEPTH_LIGHTS.contains(held) || particles.contains(held) || LIGHTING.contains(held), "what a"
-                + " light standing in replaces, its undimmed color times how far it stands in: " + held);
+        for (String held : new String[] {
+            "sum.direct += luminelStandInUndimmed(color, luminelCountedPart(light, count)) * delivers\n"
+                + "                * luminelStandInTakenOver(color);",
+            "sum.direct += luminelStandInUndimmed(color, luminelCountedPart(light, count)) * delivers\n"
+                + "                * luminelStandInShare(color);",
+            "    luminelReachStandIn(sum.reach, color, luminelCountedPart(light, count), hueAt(light, "
+                + "luminelHue(color.rgb), seen),\n        reached, provenance);"}) {
+            assertTrue(DEPTH_LIGHTS.contains(held), "what a light standing in replaces and how its blocks' light comes"
+                + " back, its part and count taken out of its strength: " + held);
         }
+        assertEquals(3, DEPTH_LIGHTS.split("luminelCountedPart\\(light, count\\)", -1).length - 1,
+            "the light shader reads a light's part only there");
+        assertFalse(DEPTH_LIGHTS.contains("luminelBlockPart("), "and never without its count");
+        for (String held : new String[] {"        float part = luminelCountedPart(light, count);\n"
+            + "        point.direct += luminelStandInUndimmed(color, part) * delivered * luminelStandInShare(color);",
+            "        luminelReachStandIn(reach, color, part, hueAt(light, luminelHue(color.rgb), seen), reached,"}) {
+            assertTrue(particles.contains(held), "and a particle or the hand likewise: " + held);
+        }
+        assertTrue(LIGHTING.contains("    return luminelStandInTakenOver(color) * luminelStandInFade(color);"),
+            "how far a light stands in now, its share");
     }
 
     /**
      * A pin of stand_in.glsl's luminelStandInUndimmed, held to the shader's text: a light's color as written, carrying
-     * its fade, taken to full strength and faded in whole, its fade read from its marks in {@code fadeSteps}.
+     * its fade and its part of its blocks' light, taken to full strength and faded in whole, its part kept, its fade
+     * read from its marks in {@code fadeSteps}.
      */
-    private static double[] undimmed(double[] color, int fadeSteps) {
+    private static double[] undimmed(double[] color, int fadeSteps, double part) {
         double fade = Math.max(fadeSteps, 1) / (double) LightBlocks.STAND_IN_FADE_STEPS;
-        double strength = Math.max(standInStrength(color, fadeSteps), LEAST_LIGHT);
+        double strength = Math.max(standInStrength(color, fadeSteps, part), LEAST_LIGHT);
         double[] full = new double[3];
         Arrays.setAll(full, c -> color[c] / (strength * fade));
         return full;
     }
 
-    /** A pin of lighting.glsl's luminelStandInStrength: a light's color as written over its fade, held to 1. */
-    private static double standInStrength(double[] color, int fadeSteps) {
+    /**
+     * A pin of lighting.glsl's luminelStandInStrength: a light's color as written over its fade and its part of its
+     * blocks' light, held to 1.
+     */
+    private static double standInStrength(double[] color, int fadeSteps, double part) {
         double fade = Math.max(fadeSteps, 1) / (double) LightBlocks.STAND_IN_FADE_STEPS;
-        return Math.min(Arrays.stream(color).max().orElseThrow() / (fade * LightBlocks.BRIGHTNESS), 1);
+        double least = 1.0 / DrawnLight.PART_STEPS;
+        return Math.min(Arrays.stream(color).max().orElseThrow() / (fade * Math.max(part, least)
+            * LightBlocks.BRIGHTNESS), 1);
     }
 
     @Test
@@ -1828,19 +1935,33 @@ class VisibilityVolumeTest {
 
     /**
      * The strength luminelStandInTint gives what is left of the blocks' light back at, from lights standing in, each
-     * {strength, distance} and seen whole, all of one reach: their strengths weighed by how far each reaches times how
-     * far the game's light there is its blocks' (luminelStandInProvenanceAt).
+     * {strength, distance} or {strength, distance, part} and seen whole, all of one reach: their strengths weighed by
+     * how far each reaches times how far the game's light there is its blocks' (luminelStandInProvenanceAt) times its
+     * part of its blocks' light, 1 unless given.
      */
     private static double tintStrength(double[][] lights, double reach) {
         double hueWeight = 0;
         double weight = 0;
         for (double[] light : lights) {
             double levels = Math.clamp(reach - light[1], 0, STAND_IN_MOST_LEVELS);
-            double one = standInReached(light[1], reach) * Math.pow(2, STAND_IN_PROVENANCE * levels);
+            double part = light.length > 2 ? light[2] : 1;
+            double one = standInReached(light[1], reach) * Math.pow(2, STAND_IN_PROVENANCE * levels) * part;
             hueWeight += light[0] * one;
             weight += one;
         }
         return hueWeight / weight;
+    }
+
+    /**
+     * How far luminelStandInTint recolors the blocks' light, from lights standing in, each {reached, part}, the part
+     * times any count: 1 less what every light leaves unreached, each to the power of its part.
+     */
+    private static double recolored(double[][] lights) {
+        double unrecolored = 1;
+        for (double[] light : lights) {
+            unrecolored *= light[1] <= 0 ? 1 : Math.pow(1 - light[0], light[1]);
+        }
+        return 1 - unrecolored;
     }
 
     /** A function's text in a shader source, from its first line, as given, to its closing brace. */

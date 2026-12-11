@@ -4,7 +4,7 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
-import dev.luminel.api.LightGroup;
+import dev.luminel.api.HandleLightGroup;
 import dev.luminel.api.LightHandle;
 import dev.luminel.api.LuminelApi;
 import dev.luminel.api.PointLight;
@@ -25,12 +25,12 @@ class LightKindsTest {
     private static final double CLOSE = 1e-6;
 
     private LightRegistry registry;
-    private LightGroup group;
+    private HandleLightGroup group;
 
     @BeforeEach
     void freshRegistry() {
         registry = TestEngine.freshRegistry();
-        group = LuminelApi.owner("mymod").group();
+        group = LuminelApi.owner("mymod").newHandleGroup();
     }
 
     @Test

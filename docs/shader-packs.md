@@ -37,8 +37,9 @@ nothing under a shader pack. This is version 3 of the contract.
 
 `luminelLight` returns the light Luminel's lights give the surface, by the same math as Luminel's own renderer:
 linear RGB with Rec. 709 (sRGB) primaries, where 1 is what a white light at full intensity gives a surface facing it,
-right at the light, as the game's brightest block light, level 15, does. Scale it as you scale level-15 block light,
-and convert it if your pack works in another space. Overlapping lights add up; tone mapping is up to the pack.
+right at the light, as the game's brightest block light, level 15, does; a light counting as more gives more. Scale it
+as you scale level-15 block light, and convert it if your pack works in another space. Overlapping lights add up; tone
+mapping is up to the pack.
 
 `luminelPresent()` says whether Luminel hands the pack lights this frame, and `luminelLightCount()` how many. Each
 pixel tests at most 32 lights; define `LUMINEL_MOST_LIGHTS_A_PIXEL` lower before the include for a lighter profile.
@@ -67,12 +68,13 @@ counts unsigned integers. Only the header sits at fixed places:
 | 26 | frame number |
 
 A light is 20 words, in Luminel's ranking order: one end (0 to 2), reach (3), the other end (4 to 6, the same as the
-first for a point or spot light), intensity (7, as Luminel draws it: the light's own times 0.6), linear color (8 to
-10), fade (11), the unit vector it faces, or zero (12 to 14), the cosines of a spot light's outer and inner
-half-angles (15, 16), -1 for any other light, and the linear color at the other end (17 to 19). A spot light shines
-from its first end along the way it faces. A segment's color may run from one end to the other: a position takes the
-color of the segment's point nearest it, mixed straight between the two ends' (the same for every other light).
-Positions are relative to the camera, in world axes and blocks.
+first for a point or spot light), intensity (7, as Luminel draws it: the light's own times 0.6, times its stand-in share
+for a light told to stand in, and times the lights it counts as), linear color (8 to 10), fade (11), the unit vector it
+faces, or zero (12 to 14), the cosines of a spot light's outer and inner half-angles (15, 16), -1 for any other light,
+and the linear color at the other end (17 to 19). A spot light shines from its first end along the way it faces. A
+segment's color may run from one end to the other: a position takes the color of the segment's point nearest it, mixed
+straight between the two ends' (the same for every other light). Positions are relative to the camera, in world axes and
+blocks.
 
 A tile is a count followed by up to 32 light indices, a byte each, four to a word, low byte first. To find a
 position's tile, transform `playerPos` by the header's view, divide `xy` by `max(-z, 1e-4)`, and place the result in

@@ -15,6 +15,7 @@ val treeDir = parent!!.projectDir
 apply(from = treeDir.resolve("common.gradle.kts"))
 @Suppress("UNCHECKED_CAST")
 val modMetadata = extra["modMetadata"] as Map<String, String>
+val modId = modMetadata.getValue("mod_id")
 
 // Veil, compiled against where the node's Minecraft has it, never bundled.
 extra["veilConfiguration"] = "modCompileOnly"
@@ -56,7 +57,7 @@ apply(from = treeDir.resolve("blockpilot.gradle.kts"))
 loom {
     // The library and the play tests' commands are one mod in development runs.
     mods {
-        register(modMetadata.getValue("mod_id")) {
+        register(modId) {
             sourceSet(sourceSets.main.get())
             sourceSet(playtest)
         }
@@ -82,9 +83,10 @@ val generateModMetadata = tasks.register<ProcessResources>("generateModMetadata"
     )
     inputs.properties(properties)
     expand(properties)
-    // The metadata and Fabric's mixin config, for what reaches no Fabric event.
+    // The metadata, Fabric's mixin config, for what reaches no Fabric event, and the version LuminelApi.version()
+    // reads.
     from(treeDir.resolve("src/main/templates")) {
-        include("fabric.mod.json", "${modMetadata.getValue("mod_id")}.fabric.mixins.json")
+        include("fabric.mod.json", "$modId.fabric.mixins.json", "dev/luminel/api/version.txt")
     }
     into(layout.buildDirectory.dir("generated/sources/modMetadata"))
 }

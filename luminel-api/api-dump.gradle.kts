@@ -198,8 +198,8 @@ abstract class CheckApiDump : ApiSignatures() {
         if (dumpSignatures(before) != was && (named == dumpVersion(before) || sinceHead && named != apiVersion.get())) {
             throw GradleException("${dumpName.get()} has changed since the dump committed before it, which names "
                 + "${dumpVersion(before)}, but it names $named and mod_version is ${apiVersion.get()}: raise "
-                + "mod_version in luminel/gradle.properties (the alpha number, while in alphas) and run `./gradlew "
-                + "${dumpTask.get()}`.")
+                + "mod_version in luminel/gradle.properties (the alpha number while in alphas, else a minor for an "
+                + "addition, a major for a break) and run `./gradlew ${dumpTask.get()}`.")
         }
     }
 
@@ -224,7 +224,8 @@ abstract class WriteApiDump : ApiSignatures() {
         val base = headDump(file) ?: was
         if (dumpVersion(base) == apiVersion.get() && dumpSignatures(base) != now) {
             throw GradleException("The signatures have changed but the version is still ${apiVersion.get()}: raise "
-                + "mod_version in luminel/gradle.properties (the alpha number, while in alphas) and run apiDump again.")
+                + "mod_version in luminel/gradle.properties (the alpha number while in alphas, else a minor for an "
+                + "addition, a major for a break) and run apiDump again.")
         }
         file.writeText("version " + apiVersion.get() + "\n" + now)
     }

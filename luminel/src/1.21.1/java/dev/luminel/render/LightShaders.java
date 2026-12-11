@@ -1,12 +1,15 @@
 package dev.luminel.render;
 
+import com.mojang.blaze3d.vertex.DefaultVertexFormat;
 import com.mojang.blaze3d.vertex.VertexFormat;
 import dev.luminel.Luminel;
 import dev.luminel.render.ShaderContract.Block;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.EnumSet;
 import java.util.List;
 import java.util.Set;
+import java.util.function.Consumer;
 import java.util.stream.Stream;
 import net.minecraft.client.renderer.ShaderInstance;
 import net.minecraft.resources.ResourceLocation;
@@ -15,15 +18,14 @@ import org.lwjgl.opengl.GL20;
 import org.lwjgl.opengl.GL31;
 
 /**
- * Luminel's core shaders on 1.21.1, all reading the lights' uniform blocks: each loader's wiring registers them as the
- * game loads its shaders, and each is used only if the blocks it reads fit what {@link LightBlocks} writes and it has
- * the projection uniform {@code ProjMat}, which the hand's lightmap draws without. The game gives them no defines, so
- * each variant of the light shader defines its own.
+ * Luminel's core shaders on 1.21.1, all but mods' quads' reading the lights' uniform blocks ({@link #programs}), loaded
+ * by {@link LightShaderLoader} but for the particles', loaded among the game's core shaders. Each is used only if the
+ * blocks it reads fit what {@link LightBlocks} writes and it has the projection uniform {@code ProjMat}, which the
+ * hand's lightmap draws without. The game gives them no defines, so each variant of the light shader defines its own.
  *
  * <p>The blocks are bound each time the renderer draws ({@link #bindBlocks}), not once: linking a program again sets
- * every block back to binding 0, and Veil compiles every core shader again after loading and as its buffers go on or
- * off, into a program of its own. The blocks' indices are asked of each program once, as the driver's answer makes
- * the CPU wait for it. Veil then warns of every block member that is not an array of a kind it knows, which
+ * every block back to binding 0. The blocks' indices are asked of each program once, as the driver's answer makes the
+ * CPU wait for it. Veil warns, as each loads, of every block member that is not an array of a kind it knows, which
  * {@link #logWhatVeilWarnsOf} logs for the play tests to fail on.
  */
 public final class LightShaders {
@@ -67,7 +69,7 @@ public final class LightShaders {
     /**
      * The second pass's shaders at half the resolution, by how they read the volumes, in {@link DepthGpu.VolumeRead}'s
      * order: keeping every other pixel of every other row, and putting them together, screened into the translucent
-     * geometry, shading whole the pixels that cannot give; and all of them, as the game loads them.
+     * geometry, shading whole the pixels that cannot give; and all of them, as they load.
      */
     private static final List<ResourceLocation> TRANSLUCENT_KEPT = translucentShaders(FORMS.get(KEEP_FORM));
     private static final List<ResourceLocation> TRANSLUCENT_COMPOSITES = translucentShaders("_composite");
@@ -77,6 +79,8 @@ public final class LightShaders {
     public static final ResourceLocation PARTICLES = ResourceLocation.fromNamespaceAndPath(Luminel.MOD_ID, "particle");
     /** The shader drawing the lightmap the first-person hand is drawn by ({@link HandLight}). */
     public static final ResourceLocation HAND = ResourceLocation.fromNamespaceAndPath(Luminel.MOD_ID, "hand_light");
+    /** The shader drawing mods' textured quads, which reads no block. */
+    public static final ResourceLocation QUADS = ResourceLocation.fromNamespaceAndPath(Luminel.MOD_ID, "lit_quads");
     /** The blocks the shaders lighting points read, the particles' and the hand's: every block but the quad's. */
     public static final Set<Block> LIT_POINT_BLOCKS = EnumSet.complementOf(EnumSet.of(Block.QUAD));
     /** The kinds of uniform Veil passes over in a block when they come as an array. */
@@ -95,6 +99,7 @@ public final class LightShaders {
     private static ShaderInstance wrappingTranslucent;
     private static ShaderInstance particles;
     private static ShaderInstance hand;
+    private static ShaderInstance quads;
     /** Each shader's blocks' indices in the program it draws with, asked again only as it names another. */
     private static final KeptPerProgram<int[]> BLOCK_INDICES = new KeptPerProgram<>();
     /** How many uniform buffer binding points the device has, found as the first shader loads; -1 until then. */
@@ -109,10 +114,45 @@ public final class LightShaders {
     }
 
     /**
-     * Takes a shader of the first pass as the game has loaded it under that name, if it passes the check; what Veil
-     * would warn of is only logged.
+     * A shader as it loads: its name, its vertex format, what takes it once loaded, and whether it loads among the
+     * game's core shaders, which Veil compiles again with its buffers' outputs, as particles draw into its buffers.
      */
-    public static void firstPassLoaded(ResourceLocation name, ShaderInstance shader) {
+    public record Program(ResourceLocation name, VertexFormat format, Consumer<ShaderInstance> loaded, boolean core) {
+    }
+
+    /** Every shader of Luminel's, as it loads. */
+    public static List<Program> programs() {
+        List<Program> programs = new ArrayList<>();
+        for (ResourceLocation name : FIRST_PASS) {
+            programs.add(new Program(name, FORMAT, shader -> firstPassLoaded(name, shader), false));
+        }
+        programs.add(new Program(COMPOSITE, FORMAT, LightShaders::compositeLoaded, false));
+        programs.add(new Program(TRANSLUCENT, FORMAT, LightShaders::translucentLoaded, false));
+        programs.add(new Program(PARTIAL_TRANSLUCENT, FORMAT, LightShaders::partialTranslucentLoaded, false));
+        programs.add(new Program(WRAPPING_TRANSLUCENT, FORMAT, LightShaders::wrappingTranslucentLoaded, false));
+        for (ResourceLocation name : TRANSLUCENT_HALF) {
+            programs.add(new Program(name, FORMAT, shader -> translucentHalfLoaded(name, shader), false));
+        }
+        programs.add(new Program(PARTICLES, DefaultVertexFormat.PARTICLE, LightShaders::particlesLoaded, true));
+        programs.add(new Program(HAND, FORMAT, LightShaders::handLoaded, false));
+        programs.add(new Program(QUADS, DefaultVertexFormat.POSITION_TEX_COLOR, shader -> quads = shader, false));
+        return programs;
+    }
+
+    /** Lets go of the shaders the loader loaded, as they are closed for the next load. */
+    static void forget() {
+        Arrays.fill(FIRST_PASS_LOADED, null);
+        Arrays.fill(TRANSLUCENT_HALF_LOADED, null);
+        composite = null;
+        translucent = null;
+        partialTranslucent = null;
+        wrappingTranslucent = null;
+        hand = null;
+        quads = null;
+    }
+
+    /** Takes a first-pass shader as loaded under that name if it passes the check; what Veil would warn of, logged. */
+    private static void firstPassLoaded(ResourceLocation name, ShaderInstance shader) {
         int index = FIRST_PASS.indexOf(name);
         boolean whole = index % FORMS.size() == 0;
         boolean readsPlainly = index / FORMS.size() % READS.size() == 0;
@@ -123,29 +163,29 @@ public final class LightShaders {
         }
     }
 
-    /** Takes the composite's shader as the game has loaded it, checked for the blocks it reads. */
-    public static void compositeLoaded(ShaderInstance shader) {
+    /** Takes the composite's shader as loaded, checked for the blocks it reads. */
+    private static void compositeLoaded(ShaderInstance shader) {
         composite = checked(shader, COMPOSITE_BLOCKS) ? shader : null;
     }
 
-    /** Takes a shader of the second pass at half the resolution as the game has loaded it under that name if fit. */
-    public static void translucentHalfLoaded(ResourceLocation name, ShaderInstance shader) {
+    /** Takes a shader of the second pass at half the resolution as loaded under that name if fit. */
+    private static void translucentHalfLoaded(ResourceLocation name, ShaderInstance shader) {
         TRANSLUCENT_HALF_LOADED[TRANSLUCENT_HALF.indexOf(name)] = checked(shader, EnumSet.allOf(Block.class)) ? shader
             : null;
     }
 
-    /** Takes the translucent pass's shader as the game has loaded it, checked as the first pass's are. */
-    public static void translucentLoaded(ShaderInstance shader) {
+    /** Takes the translucent pass's shader as loaded, checked as the first pass's are. */
+    private static void translucentLoaded(ShaderInstance shader) {
         translucent = checked(shader, EnumSet.allOf(Block.class)) ? shader : null;
     }
 
-    /** Takes the translucent pass's shader reading partial volumes as the game has loaded it, checked likewise. */
-    public static void partialTranslucentLoaded(ShaderInstance shader) {
+    /** Takes the translucent pass's shader reading partial volumes as loaded, checked likewise. */
+    private static void partialTranslucentLoaded(ShaderInstance shader) {
         partialTranslucent = checkedPartial(shader);
     }
 
-    /** Takes the translucent pass's shader reading side shares as the game has loaded it, checked likewise. */
-    public static void wrappingTranslucentLoaded(ShaderInstance shader) {
+    /** Takes the translucent pass's shader reading side shares as loaded, checked likewise. */
+    private static void wrappingTranslucentLoaded(ShaderInstance shader) {
         wrappingTranslucent = checkedPartial(shader);
     }
 
@@ -201,13 +241,13 @@ public final class LightShaders {
         };
     }
 
-    /** Takes the particle shader as the game has loaded it, checked for the blocks it reads. */
-    public static void particlesLoaded(ShaderInstance shader) {
+    /** Takes the particle shader as loaded, checked for the blocks it reads. */
+    private static void particlesLoaded(ShaderInstance shader) {
         particles = checked(shader, LIT_POINT_BLOCKS) ? shader : null;
     }
 
-    /** Takes the hand's shader as the game has loaded it, checked for the blocks it reads; it has no projection. */
-    public static void handLoaded(ShaderInstance shader) {
+    /** Takes the hand's shader as loaded, checked for the blocks it reads; it has no projection. */
+    private static void handLoaded(ShaderInstance shader) {
         hand = fits(shader, LIT_POINT_BLOCKS) ? shader : null;
     }
 
@@ -219,6 +259,11 @@ public final class LightShaders {
     /** The particle shader, or null while it has not loaded. */
     public static ShaderInstance particles() {
         return particles;
+    }
+
+    /** The shader of mods' textured quads, or null while it has not loaded. */
+    public static ShaderInstance quads() {
+        return quads;
     }
 
     /**
@@ -310,7 +355,7 @@ public final class LightShaders {
     }
 
     /**
-     * Logs every block member Veil would warn of at each link: anything but an array of two or more of a kind it knows,
+     * Logs every block member Veil warns of as a shader loads: anything but an array of two or more of a kind it knows,
      * so a lone value or an array of structs, which is why the 1.21.1 blocks hold rows of ints or floats alone.
      */
     private static void logWhatVeilWarnsOf(ShaderInstance shader) {
@@ -322,7 +367,7 @@ public final class LightShaders {
                 continue;
             }
             Luminel.LOGGER.error("The light shader {} has {} in a uniform block, which is not an array of ints, floats,"
-                + " their vectors or float matrices; Veil warns of it each time it links the shader",
+                + " their vectors or float matrices; Veil warns of it as the shader loads",
                 shader.getName(), GL31.glGetActiveUniformName(program, uniform));
         }
     }

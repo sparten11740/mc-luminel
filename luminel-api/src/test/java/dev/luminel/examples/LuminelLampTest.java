@@ -2,9 +2,7 @@ package dev.luminel.examples;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 
-import dev.luminel.api.Light;
 import dev.luminel.api.LightOwner;
-import dev.luminel.api.LightStatus;
 import dev.luminel.api.LuminelApi;
 import dev.luminel.api.PointLight;
 import dev.luminel.testkit.TestLuminel;
@@ -26,20 +24,21 @@ class LuminelLampTest {
 
     @Test
     void theLampLightsItsBlockUntilItStopsTicking() {
+        luminel.status(TestLuminel.Status.ownRenderer());
         LuminelLamp lamp = new LuminelLamp();
         lamp.tick(new BlockPos(4, 64, -2));
-        assertEquals(List.of(PointLight.at(4.5, 64.5, -1.5).color(0xFFAA33).standingInFor(14)),
+        assertEquals(List.of(PointLight.at(4.5, 64.5, -1.5).color(0xFFAA33).standsInFor(14)),
             luminel.lights(mymod));
-        assertEquals(1F, lamp.shown());
+        luminel.frame();
+        assertEquals(1F, lamp.visibility());
         luminel.tick(20);
         assertEquals(List.of(), luminel.lights(mymod), "gone a second after the last tick");
     }
 
     @Test
     void theLampKnowsWhenNothingIsDrawn() {
-        luminel.status(LightStatus.none());
         LuminelLamp lamp = new LuminelLamp();
         lamp.tick(new BlockPos(4, 64, -2));
-        assertEquals(0F, lamp.shown());
+        assertEquals(0F, lamp.visibility());
     }
 }

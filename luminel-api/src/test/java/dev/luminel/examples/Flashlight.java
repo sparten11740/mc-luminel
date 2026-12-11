@@ -15,7 +15,7 @@ final class Flashlight implements PoseSource {
     private static final List<Light> BEAM = List.of(SpotLight.at(0, 0, 0).aim(0, 0, 1).cone(12, 25)
         .color(0xFFF4E0).reach(24));
 
-    private final LightGroup beam = LuminelApi.owner("mymod").group().priority(LightPriority.HIGH).lease(10);
+    private final LightGroup beam = LuminelApi.owner("mymod").newGroup().priority(LightPriority.HIGH).lease(10);
 
     Flashlight() {
         beam.follow(this);

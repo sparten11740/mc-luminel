@@ -1,10 +1,8 @@
 package dev.luminel.lights;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
-import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import dev.luminel.api.Light;
 import dev.luminel.api.LightGroup;
@@ -20,8 +18,8 @@ import org.junit.jupiter.api.Test;
 
 /**
  * A group's lights given all at once, matched by index: a light recolored keeps its place and fade, only indices
- * added or dropped fade in or out; a handle at a kept index stays live, one past the end is removed; an empty list
- * clears the group; and the deprecated set matches a collection in its order.
+ * added or dropped fade in or out; one light set alone is the list of it; an empty list clears the group; and a
+ * handle gives back its light.
  */
 class GroupSetTest {
     /** How close two fades must be to count as the same. */
@@ -35,7 +33,7 @@ class GroupSetTest {
     @BeforeEach
     void freshRegistry() {
         registry = TestEngine.freshRegistry();
-        strip = LuminelApi.owner("mymod").group();
+        strip = LuminelApi.owner("mymod").newGroup();
     }
 
     @Test
@@ -75,15 +73,14 @@ class GroupSetTest {
     }
 
     @Test
-    void aHandleAtAPositionKeptStaysLiveWithTheNewLightAndOnePastTheEndIsRemoved() {
-        LightHandle first = strip.add(PointLight.at(1, 0, 0));
-        LightHandle second = strip.add(PointLight.at(2, 0, 0));
-        Light moved = PointLight.at(5, 0, 0).color(0xFFAA33);
-        strip.set(List.of(moved));
-        assertFalse(first.removed());
-        assertEquals(moved, first.light());
-        assertTrue(second.removed());
-        assertNull(second.light());
+    void oneLightSetAloneIsTheListOfIt() {
+        strip.set(List.of(PointLight.at(1, 0, 0), PointLight.at(2, 0, 0)));
+        settle();
+        strip.set(PointLight.at(1, 0, 0).color(0x3366FF));
+        Map<Double, Float> fades = fadesByX(TestEngine.tickAndFrame(registry, 8));
+        assertEquals(1F, fades.get(1.0), CLOSE, "kept at index 0");
+        assertEquals(2F / 3, fades.get(2.0), CLOSE, "dropped, fading out");
+        assertThrows(NullPointerException.class, () -> strip.set((Light) null));
     }
 
     @Test
@@ -95,15 +92,15 @@ class GroupSetTest {
 
     @Test
     void aGroupClearedByItsLeaseTakesTheLightsAgainAsNewWithAWholeLease() {
-        LightGroup leased = LuminelApi.owner("mymod").group().lease(2);
+        LightGroup leased = LuminelApi.owner("mymod").newGroup().lease(2);
         List<Light> lights = List.of(PointLight.at(1, 0, 0), PointLight.at(2, 0, 0));
         leased.set(lights);
-        registry.tick();
-        registry.tick();
+        registry.tick(true);
+        registry.tick(true);
         assertEquals(0, registry.count());
         leased.set(lights);
         assertEquals(2, registry.count());
-        registry.tick();
+        registry.tick(true);
         assertEquals(2, registry.count(), "the lease started over");
     }
 
@@ -117,7 +114,7 @@ class GroupSetTest {
 
     @Test
     void aHandleGivesBackTheLightItDrawsAndNothingOnceRemoved() {
-        LightHandle lamp = strip.add(PointLight.at(1, 0, 0));
+        LightHandle lamp = LuminelApi.owner("mymod").newHandleGroup().add(PointLight.at(1, 0, 0));
         Light dimmed = PointLight.at(1, 0, 0).intensity(0.25F);
         lamp.set(dimmed);
         assertEquals(dimmed, lamp.light());

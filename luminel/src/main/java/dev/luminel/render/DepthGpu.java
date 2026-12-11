@@ -177,13 +177,13 @@ public interface DepthGpu {
     }
 
     /**
-     * Draws mods' quads over the lit picture, {@code quads} of them, each four corners of 16 bytes as
-     * {@code LitQuads.corners} gives them: blended ONE, ONE_MINUS_SRC_ALPHA, tested against the scene's depth without
-     * writing it, seen from both sides, and faded by the game's fog if {@code fogged}. Overlay quads are tested
-     * against the depth of the translucent geometry too, which is its own target's, kept by
-     * {@link #keepTranslucentDepth}, where {@link #translucentsComposited}.
+     * Draws mods' quads over the lit picture, each four corners laid out as {@code EngineSide.corners} gives them, run
+     * by run, each run's quads sampling its texture or a white texel, filtered premultiplied, times the corners' color:
+     * blended ONE, ONE_MINUS_SRC_ALPHA, tested against the scene's depth without writing it, seen from both sides, and
+     * faded by the game's fog if {@code fogged}. Overlay quads are tested against the depth of the translucent geometry
+     * too, which is its own target's, kept by {@link #keepTranslucentDepth}, where {@link #translucentsComposited}.
      */
-    void drawQuads(Frame frame, ByteBuffer corners, int quads, boolean fogged, boolean overlay);
+    void drawQuads(Frame frame, ByteBuffer corners, List<QuadRun> runs, boolean fogged, boolean overlay);
 
     /**
      * Whether translucent geometry is drawn into a target of its own that the game composites onto the main one once

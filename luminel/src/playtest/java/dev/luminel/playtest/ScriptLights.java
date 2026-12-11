@@ -1,10 +1,15 @@
 package dev.luminel.playtest;
 
+import dev.luminel.api.AbstractLightGroup;
+import dev.luminel.api.HandleLightGroup;
+import dev.luminel.api.KeyedLightGroup;
 import dev.luminel.api.Light;
 import dev.luminel.api.LightGroup;
 import dev.luminel.api.LightHandle;
+import dev.luminel.api.LightKey;
 import dev.luminel.api.LuminelApi;
 import dev.luminel.api.PoseSource;
+import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -23,9 +28,13 @@ final class ScriptLights {
     /** The lights' handles by name, in the order first placed; a removed handle's name is forgotten when next asked. */
     private final Map<String, LightHandle> placed = new LinkedHashMap<>();
     /** The test owner's group of lights placed one by one, made on the client's main thread with its first light. */
-    private LightGroup group;
-    /** The two groups given their lights at once, by name, both sharing keys, with the lights each holds by name. */
-    private final Map<String, LightGroup> setGroups = new LinkedHashMap<>();
+    private HandleLightGroup group;
+    /**
+     * The two groups given their lights at once, by name, each as a keyed group sharing keys and a group by index, with
+     * the lights each holds by name.
+     */
+    private final Map<String, KeyedLightGroup<Object>> keyedSets = new LinkedHashMap<>();
+    private final Map<String, LightGroup> listSets = new LinkedHashMap<>();
     private final Map<String, TreeMap<String, Light>> setLights = new LinkedHashMap<>();
     /** How the two give their lights: by key, the light's name, as lists in the order of the names, or by place. */
     private Way way = Way.KEY;
@@ -37,7 +46,8 @@ final class ScriptLights {
 
     ScriptLights() {
         for (String name : SET_GROUPS) {
-            setGroups.put(name, LuminelApi.owner(OWNER).group().shareKeys(true));
+            keyedSets.put(name, LuminelApi.owner(OWNER).newKeyedGroup().shareKeys(true));
+            listSets.put(name, LuminelApi.owner(OWNER).newGroup());
             setLights.put(name, new TreeMap<>());
         }
     }
@@ -73,13 +83,20 @@ final class ScriptLights {
     }
 
     /**
-     * Has the two groups given their lights at once give them that way, each cleared first, so that no group is given
-     * its lights two ways.
+     * Has the two groups given their lights at once give them that way, each cleared first, so that lights given one
+     * way never linger beside those given another.
      */
     void way(Way given) {
         way = given;
         setLights.values().forEach(Map::clear);
-        setGroups.values().forEach(LightGroup::clear);
+        setGroups().forEach(AbstractLightGroup::clear);
+    }
+
+    /** The groups given their lights at once, of both kinds. */
+    private List<AbstractLightGroup> setGroups() {
+        List<AbstractLightGroup> all = new ArrayList<>(keyedSets.values());
+        all.addAll(listSets.values());
+        return all;
     }
 
     /** The light placed by that name, or null when there is none: leaving a level takes every light away. */
@@ -117,7 +134,7 @@ final class ScriptLights {
         }
         placed.clear();
         setLights.values().forEach(Map::clear);
-        setGroups.values().forEach(LightGroup::clear);
+        setGroups().forEach(AbstractLightGroup::clear);
         return count;
     }
 
@@ -125,20 +142,21 @@ final class ScriptLights {
     int clear(String setGroup) {
         int count = setLights.get(setGroup).size();
         setLights.get(setGroup).clear();
-        setGroups.get(setGroup).clear();
+        keyedSets.get(setGroup).clear();
+        listSets.get(setGroup).clear();
         return count;
     }
 
     /** Eases the color and intensity of the lights between ticks, as groups do unless told not to, or not. */
     void smooth(boolean on) {
         group().smooth(on);
-        setGroups.values().forEach(setGroup -> setGroup.smooth(on));
+        setGroups().forEach(setGroup -> setGroup.smooth(on));
     }
 
     /** Has the lights move with the pose given, read as its own coordinates, or stay in the world's for null. */
     void follow(PoseSource pose) {
         group().follow(pose);
-        setGroups.values().forEach(setGroup -> setGroup.follow(pose));
+        setGroups().forEach(setGroup -> setGroup.follow(pose));
     }
 
     /** The lights still placed, by name, those placed one by one first, in the order first placed, then the groups'. */
@@ -170,9 +188,9 @@ final class ScriptLights {
     private void give(String setGroup) {
         TreeMap<String, Light> lights = setLights.get(setGroup);
         switch (way) {
-            case KEY -> setGroups.get(setGroup).set(Map.copyOf(lights));
-            case ORDER -> setGroups.get(setGroup).set(List.copyOf(lights.values()));
-            case PLACE -> setGroups.get(setGroup).setByPlace(List.copyOf(lights.values()));
+            case KEY -> keyedSets.get(setGroup).set(Map.copyOf(lights));
+            case ORDER -> listSets.get(setGroup).set(List.copyOf(lights.values()));
+            case PLACE -> keyedSets.get(setGroup).set(LightKey.byPlace(List.copyOf(lights.values())));
         }
     }
 
@@ -186,9 +204,9 @@ final class ScriptLights {
         return handle;
     }
 
-    private LightGroup group() {
+    private HandleLightGroup group() {
         if (group == null) {
-            group = LuminelApi.owner(OWNER).group();
+            group = LuminelApi.owner(OWNER).newHandleGroup();
         }
         return group;
     }

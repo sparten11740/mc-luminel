@@ -48,7 +48,7 @@ class LevelGroupTest {
 
     @BeforeEach
     void startLuminelAndNoteTheLog() {
-        luminel = TestLuminel.start();
+        luminel = TestLuminel.start().status(TestLuminel.Status.ownRenderer());
         LOG.addHandler(noting);
     }
 
@@ -61,8 +61,8 @@ class LevelGroupTest {
     void aGroupMadeForTheClientsLevelPlacesLightsInIt() {
         Object level = new Object();
         luminel.enterLevel(level);
-        LightGroup lamp = LuminelApi.owner("level-mod").group(level);
-        LightGroup strip = LuminelApi.owner("level-mod").group(level);
+        LightGroup lamp = LuminelApi.owner("level-mod").newGroup(level);
+        HandleLightGroup strip = LuminelApi.owner("level-mod").newHandleGroup(level);
         lamp.set(List.of(PointLight.at(0, 0, 0)));
         LightHandle added = strip.add(PointLight.at(1, 0, 0));
         assertEquals(1, luminel.lights(lamp).size());
@@ -75,9 +75,9 @@ class LevelGroupTest {
     void leavingItsLevelClearsTheGroupWhichPlacesNothingAfter() {
         Object level = new Object();
         luminel.enterLevel(level);
-        LightGroup lamp = LuminelApi.owner("level-mod").group(level);
-        LightGroup anywhere = LuminelApi.owner("level-mod").group();
-        LightGroup strip = LuminelApi.owner("level-mod").group(level);
+        LightGroup lamp = LuminelApi.owner("level-mod").newGroup(level);
+        LightGroup anywhere = LuminelApi.owner("level-mod").newGroup();
+        HandleLightGroup strip = LuminelApi.owner("level-mod").newHandleGroup(level);
         lamp.set(List.of(PointLight.at(0, 0, 0)));
         strip.add(PointLight.at(1, 0, 0));
         luminel.leaveLevel();
@@ -101,7 +101,7 @@ class LevelGroupTest {
     void aGroupLeftStaysLeftThoughTheClientComeBackToTheSameObject() {
         Object level = new Object();
         luminel.enterLevel(level);
-        LightGroup lamp = LuminelApi.owner("level-mod").group(level);
+        LightGroup lamp = LuminelApi.owner("level-mod").newGroup(level);
         lamp.set(List.of(PointLight.at(0, 0, 0)));
         luminel.enterLevel(new Object());
         lamp.set(List.of(PointLight.at(0, 0, 0)));
@@ -114,9 +114,9 @@ class LevelGroupTest {
     void aGroupForAnotherLevelPlacesNothingAndIsLoggedOnceForTheMod() {
         luminel.enterLevel(new Object());
         LightOwner owner = LuminelApi.owner("other-level-mod");
-        LightGroup copy = owner.group(new StringBuilder("a copy of the world"));
+        LightGroup copy = owner.newGroup(new StringBuilder("a copy of the world"));
         copy.set(List.of(PointLight.at(0, 0, 0)));
-        owner.group(new Object()).set(List.of(PointLight.at(1, 0, 0)));
+        owner.newGroup(new Object()).set(List.of(PointLight.at(1, 0, 0)));
         assertEquals(List.of(), luminel.lights(copy));
         assertEquals(List.of(), luminel.lights(owner));
         assertEquals(1, logged.size(), "once for the mod: " + logged);
@@ -126,13 +126,13 @@ class LevelGroupTest {
 
     @Test
     void aGroupForALevelNeedsOne() {
-        assertThrows(NullPointerException.class, () -> LuminelApi.owner("level-mod").group(null));
+        assertThrows(NullPointerException.class, () -> LuminelApi.owner("level-mod").newGroup(null));
     }
 
     @Test
     void aGroupMadeBetweenLevelsPlacesNothingUntilItsLevelIsTheClients() {
         Object level = new Object();
-        LightGroup lamp = LuminelApi.owner("between-levels-mod").group(level);
+        LightGroup lamp = LuminelApi.owner("between-levels-mod").newGroup(level);
         lamp.set(List.of(PointLight.at(0, 0, 0)));
         assertEquals(List.of(), luminel.lights(lamp), "no level yet");
         luminel.enterLevel(level);
@@ -143,7 +143,7 @@ class LevelGroupTest {
 
     @Test
     void aGroupMadeBetweenLevelsForAnotherIsLoggedOnceTheClientIsInItsOwn() {
-        LightGroup copy = LuminelApi.owner("between-copy-mod").group(new StringBuilder("a server's level"));
+        LightGroup copy = LuminelApi.owner("between-copy-mod").newGroup(new StringBuilder("a server's level"));
         copy.set(List.of(PointLight.at(0, 0, 0)));
         assertEquals(List.of(), logged, "the client in no level, nothing yet to tell");
         luminel.enterLevel(new Object());

@@ -1,6 +1,6 @@
 package dev.luminel.render;
 
-import dev.luminel.api.LightGroup;
+import dev.luminel.api.HandleLightGroup;
 import dev.luminel.api.LightHandle;
 import dev.luminel.api.LightOwner;
 import dev.luminel.api.LightPriority;
@@ -117,7 +117,7 @@ public final class BlockLightSections extends SectionSlots {
         long[] blocks = BlockCells.NONE;
         Run[] runs = NO_RUNS;
         int blockCount;
-        LightGroup group;
+        HandleLightGroup group;
         final Long2ObjectMap<Placed> placed = new Long2ObjectOpenHashMap<>(0);
         /** How many of its blocks' lights are to be placed, the nearest, and whether they are. */
         int wanted;
@@ -353,7 +353,7 @@ public final class BlockLightSections extends SectionSlots {
     /** Places the lights wanted of a section that are not yet; whether it was done before the deadline. */
     private boolean add(Section section, long deadline, LongSupplier clock) {
         if (section.group == null) {
-            section.group = owner.group().priority(LightPriority.LOW);
+            section.group = owner.newHandleGroup().priority(LightPriority.LOW);
         }
         int sinceClock = 0;
         for (Long2ObjectMap.Entry<Run> light : section.toPlace.long2ObjectEntrySet()) {

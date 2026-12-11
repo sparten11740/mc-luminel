@@ -101,6 +101,7 @@ public final class DepthLights implements Backend {
     private final QuadDepthPull quadPull = new QuadDepthPull();
     /** Whether mods' quads are pulled toward the camera so; the play tests hold it off. */
     private boolean quadPullOn = true;
+    private final QuadTextures quadTextures = new QuadTextures();
     /** Whether the game's particle shaders are its own, which Luminel's takes the place of. */
     private final ParticleShaders particleShaders = new ParticleShaders();
     /** The volumes' texture, made at the size they ask; null until first drawn, as the other textures are. */
@@ -145,6 +146,8 @@ public final class DepthLights implements Backend {
     private boolean gameFogOn = true;
     /** Whether translucent geometry is lit by a second pass where the version has one: the setting, or a command's. */
     private boolean translucentsOn = true;
+    /** Whether the pass leaves pixels a mod marked full-bright as drawn: the setting, or a command's. */
+    private boolean fullBrightOn = true;
     /** The frame whose second pass is to come, from the first until it is drawn, and what it reads; null for none. */
     private Frame translucentFrame;
     private DepthGpu.Pass translucentPass;
@@ -235,7 +238,8 @@ public final class DepthLights implements Backend {
 
     @Override
     public Capabilities capabilities() {
-        return Capabilities.PLAIN.andShadows().andShipShadows(gpu.shipShadows()).andStandIns().andOntoPicture();
+        return Capabilities.PLAIN.andShadows().andShipShadows(gpu.shipShadows()).andStandIns().andOntoPicture()
+            .andKeepsFullBright(fullBrightOn);
     }
 
     /** A light with shadows waiting for its first visibility volume shows nothing yet. */
@@ -273,7 +277,7 @@ public final class DepthLights implements Backend {
             LevelGameLight.READ_BUDGET_NANOS - (System.nanoTime() - readFrom));
         standInsDrawn = !frame.shaderPack();
         standIns = gameLight.standIns(lightGrid != null && standInsDrawn, registry.standInBlocks(),
-            registry.standInVersion(), camera);
+            registry.standInBoxes(), registry.standInVersion(), camera);
         if (lights.isEmpty()) {
             forgetTimes();
             return;
@@ -467,15 +471,15 @@ public final class DepthLights implements Backend {
     }
 
     /**
-     * Back to front, then pulled toward the camera (QuadDepthPull), fogged as the lights are: by the game's fog, unless
-     * a shader pack draws the world.
+     * Back to front, then pulled toward the camera (QuadDepthPull), in runs sharing a texture, fogged as the lights
+     * are: by the game's fog, unless a shader pack draws the world.
      */
     @Override
-    public void drawQuads(Frame frame, ByteBuffer corners, int quads, boolean overlay) {
+    public void drawQuads(Frame frame, ByteBuffer corners, List<String> textures, boolean overlay) {
         if (gpu.ready(frame)) {
-            ByteBuffer ordered = quadOrder.backToFront(corners, quads);
-            gpu.drawQuads(frame, quadPullOn ? quadPull.pulled(ordered, quads) : ordered, quads,
-                gameFogOn && !frame.shaderPack(), overlay);
+            QuadOrder.Ordered ordered = quadOrder.backToFront(corners, textures);
+            gpu.drawQuads(frame, quadPullOn ? quadPull.pulled(ordered.corners(), textures.size()) : ordered.corners(),
+                quadTextures.runs(ordered.textures()), gameFogOn && !frame.shaderPack(), overlay);
         }
     }
 
@@ -535,7 +539,8 @@ public final class DepthLights implements Backend {
             | (markedParticles ? LightBlocks.SCENE_MARKED : 0) | (faceNormalsOn ? 0 : LightBlocks.NORMALS_REBUILT)
             | (coarseDepth ? LightBlocks.DEPTH_COARSE : 0) | (moonYields ? LightBlocks.MOON_YIELD : 0)
             | (moonYieldOn ? 0 : LightBlocks.SKY_KEPT) | (texelsShared ? 0 : LightBlocks.EVERY_TEXEL)
-            | (split ? LightBlocks.SURFACES_SPLIT : 0) | volumes.entryBits();
+            | (split ? LightBlocks.SURFACES_SPLIT : 0) | (honoursFullBright(frame) ? LightBlocks.SCENE_FULL_BRIGHT : 0)
+            | volumes.entryBits();
         blocks.writeFrame(frameBlock.clear(), frame.target().width, frame.target().height, count,
             gpu.depthZeroToOne(), gpu.farDepth(), frame.shadows(), scene, frame.modelView(), frame.cameraPos(),
             faceShade(false), faceShade(true), tiled, volumes, gpu.facts().planeSnap(), ownBlocks);
@@ -840,6 +845,21 @@ public final class DepthLights implements Backend {
         translucentsOn = on;
     }
 
+    /** Leaves pixels marked full-bright as drawn from the next frame, once a mod marks, or lights them as any. */
+    public void fullBright(boolean on) {
+        fullBrightOn = on;
+    }
+
+    /** Whether pixels marked full-bright are to be left as drawn: the player's setting, or a command's. */
+    public boolean fullBright() {
+        return fullBrightOn;
+    }
+
+    /** Whether the frame leaves marked pixels as drawn: it can, a mod marks, and no shader pack drew the picture. */
+    private boolean honoursFullBright(Frame frame) {
+        return fullBrightOn && !frame.shaderPack() && registry.marksFullBright();
+    }
+
     /** Pulls mods' quads toward the camera from the next frame, or draws them where they lie. */
     public void quadPull(boolean on) {
         quadPullOn = on;
@@ -1134,7 +1154,7 @@ public final class DepthLights implements Backend {
 
     /** What the lights told to stand in do now, for the status ({@link StandIns#summary}). */
     public String standInsSummary() {
-        return StandIns.summary(standInsNow(), registry.standInLights());
+        return StandIns.summary(standInsNow(), registry.standInLights(), registry.standInBoxes());
     }
 
     /**

@@ -35,7 +35,7 @@ class FadesTest {
 
     @Test
     void aNewLightFadesInOverThreeTicks() {
-        owner.group().add(PointLight.at(1, 0, 0));
+        owner.newHandleGroup().add(PointLight.at(1, 0, 0));
         assertEquals(0F, TestEngine.frame(registry, 8, 0F).get(0).fade(), CLOSE);
         assertEquals(1F / 6, TestEngine.frame(registry, 8, 0.5F).get(0).fade(), CLOSE);
         assertEquals(1F / 3, TestEngine.tickAndFrame(registry, 8).get(0).fade(), CLOSE);
@@ -45,7 +45,7 @@ class FadesTest {
 
     @Test
     void aRemovedLightFadesOutWhereItWasThenGoes() {
-        LightHandle lamp = owner.group().add(PointLight.at(1, 0, 0));
+        LightHandle lamp = owner.newHandleGroup().add(PointLight.at(1, 0, 0));
         for (int tick = 0; tick < 4; tick++) {
             TestEngine.tickAndFrame(registry, 8);
         }
@@ -59,33 +59,33 @@ class FadesTest {
 
     @Test
     void aLightPlacedJustAsOneTakenAwayTakesOverItsPlaceAndFade() {
-        LightHandle lamp = owner.group().add(PointLight.at(1, 0, 0).reach(8).standingIn(true));
+        LightHandle lamp = owner.newHandleGroup().add(PointLight.at(1, 0, 0).reach(8).standsIn(true));
         TestEngine.tickAndFrame(registry, 8);
         DrawnLight before = TestEngine.tickAndFrame(registry, 8).get(0);
         int blocks = registry.standInVersion();
         lamp.remove();
-        LightHandle again = owner.group().add(PointLight.at(1, 0, 0).reach(8).standingIn(true).color(0xFF0000));
+        LightHandle again = owner.newHandleGroup().add(PointLight.at(1, 0, 0).reach(8).standsIn(true).color(0xFF0000));
         List<? extends DrawnLight> drawn = TestEngine.frame(registry, 8, 0.5F);
         assertEquals(1, drawn.size(), "drawn as one");
         assertTrue(before.fade() < 1F, "the first fading in still");
         assertEquals(before.fade() + 1F / 6, drawn.get(0).fade(), CLOSE, "fading in on from where the first was");
         assertSame(before, drawn.get(0).tookOver());
         assertEquals(0xFFFFFF, drawn.get(0).color(), "in the first's color until the tick eases it to its own");
-        assertEquals(drawn.get(0).fade(), again.shown(), CLOSE, "shown as far as the first was");
+        assertEquals(drawn.get(0).fade(), again.visibility(), CLOSE, "shown as far as the first was");
         assertNull(TestEngine.tickAndFrame(registry, 8).get(0).tookOver(), "for that frame alone");
         assertEquals(blocks, registry.standInVersion(), "the same block stood in for throughout");
     }
 
     @Test
     void aLightPlacedElsewhereOrAsAnotherKindFadesInAsTheOneTakenAwayFadesOut() {
-        LightHandle lamp = owner.group().add(PointLight.at(1, 0, 0).reach(8));
+        LightHandle lamp = owner.newHandleGroup().add(PointLight.at(1, 0, 0).reach(8));
         for (int tick = 0; tick < 4; tick++) {
             TestEngine.tickAndFrame(registry, 8);
         }
         lamp.remove();
-        owner.group().add(PointLight.at(1, 0, 0).reach(6));
-        owner.group().add(PointLight.at(1.01, 0, 0).reach(8));
-        owner.group().add(PointLight.at(1, 0, 0).reach(8).facing(0, 1, 0));
+        owner.newHandleGroup().add(PointLight.at(1, 0, 0).reach(6));
+        owner.newHandleGroup().add(PointLight.at(1.01, 0, 0).reach(8));
+        owner.newHandleGroup().add(PointLight.at(1, 0, 0).reach(8).facing(0, 1, 0));
         List<Float> fades = TestEngine.tickAndFrame(registry, 8).stream().map(DrawnLight::fade).sorted().toList();
         assertEquals(4, fades.size());
         for (int at = 0; at < fades.size(); at++) {
@@ -95,12 +95,12 @@ class FadesTest {
 
     @Test
     void atTheCapABetterLightWaitsForAPlaceAndNoLightPops() {
-        owner.group().add(PointLight.at(20, 0, 0).reach(8));
+        owner.newHandleGroup().add(PointLight.at(20, 0, 0).reach(8));
         Map<Double, Float> fades = new HashMap<>();
         for (int tick = 0; tick < 4; tick++) {
             fades = checkedFrame(fades, 1);
         }
-        owner.group().add(PointLight.at(2, 0, 0).reach(8));
+        owner.newHandleGroup().add(PointLight.at(2, 0, 0).reach(8));
         for (int tick = 0; tick < 3; tick++) {
             fades = checkedFrame(fades, 1);
         }
@@ -115,7 +115,7 @@ class FadesTest {
     void neverMoreLightsAreDrawnThanTheBackendTakes() {
         Map<Double, Float> fades = new HashMap<>();
         for (int light = 0; light < 12; light++) {
-            owner.group().add(PointLight.at(30 - light * 2, 0, 0).reach(8));
+            owner.newHandleGroup().add(PointLight.at(30 - light * 2, 0, 0).reach(8));
             fades = checkedFrame(fades, 4);
         }
         for (int tick = 0; tick < 12; tick++) {

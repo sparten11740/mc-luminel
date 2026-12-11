@@ -7,21 +7,25 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import dev.luminel.api.LitFrame;
 import dev.luminel.api.LitQuads;
+import dev.luminel.api.TexturedQuads;
+import dev.luminel.api.engine.EngineSide;
 import java.nio.ByteBuffer;
 import java.nio.ByteOrder;
+import java.util.Arrays;
+import java.util.List;
 import java.util.Random;
 import org.joml.Matrix4f;
 import org.junit.jupiter.api.Test;
 
 /**
- * Mods' quads as the renderer draws them: back to front, a quad's corners together and in their order, quads as far off
- * in the order added, and the cap still keeping the first added.
+ * Mods' quads as the renderer draws them: back to front, a quad's corners and texture together and in their order,
+ * quads as far off in the order added, and the cap still keeping the first added.
  */
 class QuadOrderTest {
-    private static final int CORNER_BYTES = 16;
+    private static final int CORNER_BYTES = 24;
     private static final int QUAD_BYTES = 4 * CORNER_BYTES;
-    /** Where a corner's red byte lies, after its three floats. */
-    private static final int RED_AT = 12;
+    /** Where a corner's red byte lies, after its five floats. */
+    private static final int RED_AT = 20;
 
     private final LitFrame frame = new LitFrame(new Matrix4f(), 0, 0, 0, 0F);
     private final QuadOrder order = new QuadOrder();
@@ -39,8 +43,13 @@ class QuadOrderTest {
         return corners.get(corner * CORNER_BYTES + RED_AT) & 0xFF;
     }
 
+    private QuadOrder.Ordered ordered() {
+        return order.backToFront(EngineSide.corners(frame.beforeTranslucents()),
+            EngineSide.textures(frame.beforeTranslucents()));
+    }
+
     private ByteBuffer sorted() {
-        return order.backToFront(frame.beforeTranslucents().corners(), frame.beforeTranslucents().size());
+        return ordered().corners();
     }
 
     @Test
@@ -53,7 +62,7 @@ class QuadOrderTest {
         assertEquals(2, tag(drawn, 0), "the farther first");
         assertEquals(-5F, drawn.getFloat(Float.BYTES));
         assertEquals(1, tag(drawn, 4), "the nearer over it");
-        assertEquals(1, tag(frame.beforeTranslucents().corners(), 0), "the frame keeps them as added");
+        assertEquals(1, tag(EngineSide.corners(frame.beforeTranslucents()), 0), "the frame keeps them as added");
     }
 
     @Test
@@ -62,8 +71,8 @@ class QuadOrderTest {
         square(frame.beforeTranslucents(), 9, 7);
         square(frame.afterTranslucents(), 6, 2);
         square(frame.afterTranslucents(), 4, 3);
-        ByteBuffer overlay = frame.afterTranslucents().corners();
-        ByteBuffer drawn = order.backToFront(overlay, overlay.remaining() / QUAD_BYTES);
+        ByteBuffer drawn = order.backToFront(EngineSide.corners(frame.afterTranslucents()),
+            EngineSide.textures(frame.afterTranslucents())).corners();
         assertEquals(3 * QUAD_BYTES, drawn.remaining());
         assertEquals(2, tag(drawn, 0), "the farthest first");
         assertEquals(3, tag(drawn, 4));
@@ -134,10 +143,11 @@ class QuadOrderTest {
                 frame.beforeTranslucents().corner(corner % 2 - 0.5, -down, corner / 2 - 0.5, 0xFF000000 | quad);
             }
         }
-        ByteBuffer corners = frame.beforeTranslucents().corners();
-        ByteBuffer asWritten = order.backToFront(corners, frame.beforeTranslucents().size());
+        ByteBuffer corners = EngineSide.corners(frame.beforeTranslucents());
+        List<String> textures = EngineSide.textures(frame.beforeTranslucents());
+        ByteBuffer asWritten = order.backToFront(corners, textures).corners();
         ByteBuffer bigEndian = corners.duplicate().order(ByteOrder.BIG_ENDIAN);
-        assertEquals(asWritten, new QuadOrder().backToFront(bigEndian, frame.beforeTranslucents().size()),
+        assertEquals(asWritten, new QuadOrder().backToFront(bigEndian, textures).corners(),
             "a view reading in another order sorts the same, byte for byte");
     }
 
@@ -149,17 +159,17 @@ class QuadOrderTest {
 
     @Test
     void theCapStillKeepsTheFirstAdded() {
-        for (int quad = 0; quad < LitQuads.max(); quad++) {
+        for (int quad = 0; quad < LitQuads.MAX_QUADS; quad++) {
             square(frame.beforeTranslucents(), 1 + quad % 50, 1);
         }
         frame.beforeTranslucents().corner(0, -100, 0, 0xFFFF0000);
         assertFalse(frame.beforeTranslucents().corner(0, -100, 1, 0xFFFF0000), "a quad past the cap is dropped");
         ByteBuffer drawn = sorted();
-        assertEquals(LitQuads.max() * QUAD_BYTES, drawn.remaining());
+        assertEquals(LitQuads.MAX_QUADS * QUAD_BYTES, drawn.remaining());
         float farthest = drawn.getFloat(Float.BYTES);
         assertEquals(-50F, farthest, "the farthest kept first, not the far one dropped");
-        assertEquals(-1F, drawn.getFloat((LitQuads.max() - 1) * QUAD_BYTES + Float.BYTES));
-        for (int corner = 0; corner < LitQuads.max() * 4; corner++) {
+        assertEquals(-1F, drawn.getFloat((LitQuads.MAX_QUADS - 1) * QUAD_BYTES + Float.BYTES));
+        for (int corner = 0; corner < LitQuads.MAX_QUADS * 4; corner++) {
             assertEquals(1, tag(drawn, corner));
         }
     }
@@ -167,8 +177,30 @@ class QuadOrderTest {
     @Test
     void aLoneQuadIsDrawnAsAdded() {
         square(frame.beforeTranslucents(), 1, 1);
-        ByteBuffer corners = frame.beforeTranslucents().corners();
-        assertSame(corners, order.backToFront(corners, 1));
+        ByteBuffer corners = EngineSide.corners(frame.beforeTranslucents());
+        QuadOrder.Ordered alone = order.backToFront(corners, EngineSide.textures(frame.beforeTranslucents()));
+        assertSame(corners, alone.corners());
         assertTrue(corners.isReadOnly());
+        assertEquals(Arrays.asList((String) null), alone.textures());
+    }
+
+    @Test
+    void aQuadsTextureAndItsUvGoWithIt() {
+        LitQuads quads = frame.beforeTranslucents();
+        square(quads, 1, 1);
+        TexturedQuads glow = quads.textured("mod:glow/far");
+        glow.corner(0, -9, 0, 0.25F, 0.75F, 0xFF020000);
+        glow.corner(0, -9, 1, 0.25F, 0.75F, 0xFF020000);
+        glow.corner(1, -9, 1, 0.5F, 0.75F, 0xFF020000);
+        glow.corner(1, -9, 0, 0.5F, 0.75F, 0xFF020000);
+        square(quads, 5, 3);
+        QuadOrder.Ordered ordered = ordered();
+        ByteBuffer drawn = ordered.corners();
+        assertEquals(Arrays.asList("mod:glow/far", null, null), ordered.textures(), "its texture follows the quad");
+        assertEquals(List.of(2, 3, 1), List.of(tag(drawn, 0), tag(drawn, 4), tag(drawn, 8)));
+        assertEquals(0.25F, drawn.getFloat(QuadOrder.UV_AT));
+        assertEquals(0.75F, drawn.getFloat(QuadOrder.UV_AT + Float.BYTES));
+        assertEquals(0.5F, drawn.getFloat(2 * CORNER_BYTES + QuadOrder.UV_AT));
+        assertEquals(0F, drawn.getFloat(QUAD_BYTES + QuadOrder.UV_AT), "an untextured corner holds 0");
     }
 }

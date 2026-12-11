@@ -28,10 +28,9 @@ public final class StateLight {
         if (blocks == 1 || !(atOrigin instanceof PointLight point)) {
             return in(x, y, z);
         }
-        Light run = SegmentLight.between(x + point.x(), y + point.y(), z + point.z(), x + blocks - 1 + point.x(),
+        return SegmentLight.between(x + point.x(), y + point.y(), z + point.z(), x + blocks - 1 + point.x(),
             y + point.y(), z + point.z()).color(point.color()).intensity(point.intensity()).reach(point.reach())
-            .standingIn(point.standsIn());
-        return point.hasFacing() ? run.facing(point.facingX(), point.facingY(), point.facingZ()) : run;
+            .standsIn(point.standsIn()).facing(point.facingX(), point.facingY(), point.facingZ());
     }
 
     /** The light of the block at that place in the level. */

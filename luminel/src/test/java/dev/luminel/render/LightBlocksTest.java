@@ -7,6 +7,7 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import dev.luminel.api.BlockBox;
 import dev.luminel.lights.DrawnLight;
 import dev.luminel.lights.Ship;
 import java.io.IOException;
@@ -37,6 +38,8 @@ import org.junit.jupiter.api.Test;
  * from frame to frame writes as a fresh one would.
  */
 class LightBlocksTest {
+    /** A row of the frame's block in bytes: an ivec4. */
+    private static final int ROW_BYTES = 16;
     /** How closely a float read back must match, in blocks or color. */
     private static final float CLOSE = 1e-5F;
     /** A camera far out, as a Sable plot lies, where a float alone could not place a light to the block. */
@@ -47,6 +50,8 @@ class LightBlocksTest {
     private static final int ENTRY_REST = VisibilityVolumes.ENTRY_BYTES - Integer.BYTES;
     /** The game's light the lights hang in unless a test says otherwise: open sky, no block light. */
     private static final int OPEN_SKY = GameLight.LEVELS - 1;
+    /** The most a light counts as, in the 255ths its count is written in. */
+    private static final int MOST_COUNT_STEPS = Math.round(dev.luminel.api.Light.MAX_COUNT * DrawnLight.PART_STEPS);
     /**
      * A row of far lights along the world's z, the axis two boxes are judged apart by last: how far ahead and how far
      * apart, in blocks.
@@ -67,8 +72,10 @@ class LightBlocksTest {
 
     @Test
     void theBlocksAreTheSizesTheShaderDeclares() {
-        assertEquals(192 + 16 + 32 * 32 + 32 + 16, LightBlocks.FRAME_BYTES,
-            "with the bins, the lights standing in and the plane bound's row");
+        assertEquals(192 + 16 + 32 * 32 + 32 + 16 + 256 + 2048 + 512, LightBlocks.FRAME_BYTES,
+            "with the bins, the lights standing in, the plane bound's row, a byte for each light's part, two ints"
+                + " for each light's stand-in box and 16 bits for each light's count");
+        assertEquals(4096, LightBlocks.FRAME_BYTES, "a quarter of the 16 KB every target allows a block");
         assertEquals(64, LightBlocks.LIGHT_BYTES);
         assertEquals(16 * 1024, LightBlocks.LIGHTS_BYTES);
         assertEquals(32, LightBlocks.QUAD_BYTES);
@@ -98,7 +105,8 @@ class LightBlocksTest {
         assertEquals(1F, block.getFloat(16));
         assertEquals(0, block.getInt(20), "none has");
         assertEquals(0, block.getInt(24), "a shader pack fogs it its own way, and no particle is marked");
-        assertEquals(SNAP, block.getFloat(LightBlocks.FRAME_BYTES - 16), "the plane bound's row, last");
+        assertEquals(SNAP, block.getFloat(LightBlocks.FRAME_BYTES - LightBlocks.COUNTS_BYTES - LightBlocks.BOXES_BYTES
+            - LightBlocks.PARTS_BYTES - 16), "the plane bound's row, before the lights' parts");
     }
 
     @Test
@@ -504,8 +512,13 @@ class LightBlocksTest {
 
     /** The shader's lighting math as the jar holds it. */
     private String lightingGlsl() throws IOException {
-        try (InputStream in = getClass().getResourceAsStream("/assets/luminel/shaders/include/lighting.glsl")) {
-            assertNotNull(in, "lighting.glsl is in the jar");
+        return shaderInclude("lighting.glsl");
+    }
+
+    /** One of the shader's includes as the jar holds it. */
+    private String shaderInclude(String name) throws IOException {
+        try (InputStream in = getClass().getResourceAsStream("/assets/luminel/shaders/include/" + name)) {
+            assertNotNull(in, name + " is in the jar");
             return new String(in.readAllBytes(), StandardCharsets.UTF_8);
         }
     }
@@ -521,6 +534,8 @@ class LightBlocksTest {
             "the bits saying a colored volume or a ship entry is written are the shader's");
         assertTrue(blocks.contains("#define LUMINEL_SURFACES_SPLIT " + LightBlocks.SURFACES_SPLIT + "\n"),
             "the bit splitting a frame by distance is the shader's");
+        assertTrue(blocks.contains("#define LUMINEL_SCENE_FULL_BRIGHT " + LightBlocks.SCENE_FULL_BRIGHT + "\n"),
+            "and the bit leaving pixels marked full-bright as drawn");
     }
 
     @Test
@@ -678,6 +693,239 @@ class LightBlocksTest {
         assertEquals(2, frame.getInt(168), "how many lights reach round the camera");
     }
 
+    @Test
+    void theFrameBlockEndsWithEachLightsPartAByteEachInTheOrderTheLightsAreWritten() {
+        Light ahead = point(20, 0, 0).parted(64 / 255F);
+        Light above = point(0, 1, 0);
+        Light before = point(1, 0, 0).parted(0.5F);
+        ByteBuffer lights = buffer(LightBlocks.LIGHTS_BYTES);
+        TiledLights tiled = new TiledLights();
+        assertEquals(3, writeWith(blocks, lights, tiled, List.of(ahead, above, before)));
+        ByteBuffer frame = buffer(LightBlocks.FRAME_BYTES);
+        blocks.writeFrame(frame, 1920, 1080, 3, false, 1F, false, 0, VIEW, CAMERA, 0.5F, 1F, tiled, NO_MASK,
+            SNAP, new OwnBlocks());
+        assertEquals(LightBlocks.FRAME_BYTES, frame.position());
+        assertEquals(255, partRead(frame, 0), "the light round the camera, written first, all of its blocks' light");
+        assertEquals(128, partRead(frame, 1), "the light a block off, half, to a byte's step");
+        assertEquals(64, partRead(frame, 2), "the light farthest off, written last");
+    }
+
+    @Test
+    void theMostALightCountsAsFitsTheSixteenBitsItsCountIsWrittenIn() {
+        assertTrue(MOST_COUNT_STEPS <= 0xFFFF, "Light.MAX_COUNT in 255ths: " + MOST_COUNT_STEPS);
+    }
+
+    @Test
+    void theFrameBlockEndsWithEachLightsCountSixteenBitsEachToA255thUpToTheMost() {
+        for (int from = DrawnLight.PART_STEPS; from <= MOST_COUNT_STEPS; from += LightBlocks.MAX_LIGHTS) {
+            List<Light> counted = new ArrayList<>();
+            for (int step = from; step < from + LightBlocks.MAX_LIGHTS; step++) {
+                counted.add(point(0, 1, 0).counted(Math.min(step, MOST_COUNT_STEPS) / (float) DrawnLight.PART_STEPS));
+            }
+            TiledLights tiled = new TiledLights();
+            assertEquals(LightBlocks.MAX_LIGHTS, writeWith(blocks, buffer(LightBlocks.LIGHTS_BYTES), tiled, counted));
+            ByteBuffer frame = buffer(LightBlocks.FRAME_BYTES);
+            blocks.writeFrame(frame, 1920, 1080, LightBlocks.MAX_LIGHTS, false, 1F, false, 0, VIEW, CAMERA, 0.5F, 1F,
+                tiled, NO_MASK, SNAP, new OwnBlocks());
+            assertEquals(LightBlocks.FRAME_BYTES, frame.position());
+            for (int light = 0; light < LightBlocks.MAX_LIGHTS; light++) {
+                assertEquals(Math.min(from + light, MOST_COUNT_STEPS), countRead(frame, light),
+                    "light " + light + " from " + from);
+            }
+        }
+    }
+
+    @Test
+    void aFrameIsMarkedCountedOnlyWhereALightWrittenCountsAsMoreThanOne() {
+        ByteBuffer frame = buffer(LightBlocks.FRAME_BYTES);
+        int scene = LightBlocks.SCENE_FOGGED;
+        assertEquals(scene, sceneBits(frame, scene, point(0, 1, 0), point(1, 0, 0).parted(0.5F)),
+            "every count 1, a share apart");
+        assertEquals(scene | LightBlocks.COUNTED, sceneBits(frame, scene, point(0, 1, 0),
+            point(1, 0, 0).counted(1F + 1F / DrawnLight.PART_STEPS)), "one counting as a 255th more");
+        assertEquals(scene, sceneBits(frame, scene, point(0, 1, 0), point(1, 0, 0).counted(1F + 0.4F
+            / DrawnLight.PART_STEPS)), "less than half a step, written as 1");
+        assertEquals(scene, sceneBits(frame, scene, point(0, 1, 0), point(-20, 0, 0).counted(4F)),
+            "one counting as four behind the camera, not written");
+        assertEquals(0, sceneBits(frame, 0, point(0, 1, 0)), "the next frame's lights all count as 1 again");
+    }
+
+    @Test
+    void theCountIsReadAsTheShaderReadsItAndOnlyInAFrameMarkedCounted() throws IOException {
+        String blocksGlsl = shaderInclude("light_blocks.glsl");
+        assertTrue(blocksGlsl.contains("#define LUMINEL_COUNTS_ROW "
+            + (LightBlocks.FRAME_BYTES - LightBlocks.COUNTS_BYTES) / ROW_BYTES + "\n"));
+        assertTrue(blocksGlsl.contains("#define LUMINEL_COUNTED " + LightBlocks.COUNTED + "\n"));
+        assertTrue(blocksGlsl.contains(String.join("\n",
+            "bool luminelCounted() {",
+            "    return (Frame[1].z & LUMINEL_COUNTED) != 0;",
+            "}")), "a frame is counted as COUNTED marks it");
+        assertTrue(blocksGlsl.contains(String.join("\n",
+            "float luminelCountsAs(int light, bool counted) {",
+            "    if (!counted) {",
+            "        return 1.0;",
+            "    }",
+            "    int word = light / 2;",
+            "    int bits = Frame[LUMINEL_COUNTS_ROW + word / 4][word - word / 4 * 4];",
+            "    return float((bits >> (light - word * 2) * 16) & 65535) / LUMINEL_PART_STEPS;",
+            "}")), "the shader reads the count as countRead here does: change both");
+        String depthLights = shaderInclude("depth_lights.glsl");
+        for (String loop : new String[] {"addEachDelivered(lit, lights, first", "sumEachSky(lit, shown, lights, first",
+            "sumEachStandIn(lit, sum, lights, first"}) {
+            assertTrue(depthLights.contains("if (luminelCounted()) {\n        " + loop + ", true);\n    } else {\n"
+                + "        " + loop + ", false);\n    }"), "each path's first loop compiled for each answer: " + loop);
+        }
+    }
+
+    /**
+     * Writes the lights from the test's view and the frame's block after them, scene its bits as asked; the bits it
+     * holds for the scene as written.
+     */
+    private int sceneBits(ByteBuffer frame, int scene, Light... written) {
+        TiledLights tiled = new TiledLights();
+        int count = writeWith(blocks, buffer(LightBlocks.LIGHTS_BYTES), tiled, List.of(written));
+        blocks.writeFrame(frame.clear(), 1920, 1080, count, false, 1F, false, scene, VIEW, CAMERA, 0.5F, 1F, tiled,
+            NO_MASK, SNAP, new OwnBlocks());
+        return frame.getInt(24);
+    }
+
+    @Test
+    void theFrameBlockEndsWithEachLightsStandInBoxWhereItStandsInNowAndItsBoxLiesInTheBits() {
+        Light standing = point(1, 0, 0).boxed(-2, 0, 0, 3, 1, 0);
+        Light notStanding = point(2, 0, 0).boxed(0, 0, 0, 2, 0, 0);
+        Light farOut = point(3, 0, 0).boxed(LightBlocks.BOX_BIAS, 0, 0, LightBlocks.BOX_BIAS, 0, 0);
+        List<Light> written = List.of(standing, notStanding, farOut, point(4, 0, 0));
+        ByteBuffer lights = buffer(LightBlocks.LIGHTS_BYTES);
+        TiledLights tiled = new TiledLights();
+        assertEquals(4, blocks.writeLights(lights, buffer(VisibilityVolumes.BLOCK_BYTES),
+            (into, light) -> into.position(into.position() + VisibilityVolumes.ENTRY_BYTES), VIEW, CAMERA, written,
+            AS_SET, light -> OPEN_SKY, light -> light == notStanding ? -1 : 0, tiled, new ScreenBounds()));
+        ByteBuffer frame = buffer(LightBlocks.FRAME_BYTES);
+        blocks.writeFrame(frame, 1920, 1080, 4, false, 1F, false, 0, VIEW, CAMERA, 0.5F, 1F, tiled, NO_MASK,
+            SNAP, new OwnBlocks());
+        assertEquals(LightBlocks.FRAME_BYTES, frame.position());
+        assertArrayEquals(new int[] {-2, 0, 0, 3, 1, 0}, boxRead(frame, 0), "from the camera's block, both corners");
+        assertArrayEquals(null, boxRead(frame, 1), "a light not placed standing in");
+        assertArrayEquals(null, boxRead(frame, 2), "a box past what ten bits an axis hold");
+        assertArrayEquals(null, boxRead(frame, 3), "no box");
+        assertEquals(4F, nearerBox(frame, 0, new float[] {6F, 0.5F, 0.5F}, 100F), CLOSE,
+            "two blocks past the box's east face");
+        assertEquals(0F, nearerBox(frame, 0, new float[] {0.5F, 0.5F, 0.5F}, 100F), "within it");
+        assertEquals(1F, nearerBox(frame, 0, new float[] {6F, 0.5F, 0.5F}, 1F), "the light nearer");
+        assertEquals(9F, nearerBox(frame, 3, new float[] {0.5F, 0.5F, 0.5F}, 9F), "the light alone, no box");
+    }
+
+    @Test
+    void theStandInBoxIsReadAsTheShaderReadsIt() throws IOException {
+        String blocksGlsl = shaderInclude("light_blocks.glsl");
+        assertTrue(blocksGlsl.contains("#define LUMINEL_BOXES_ROW "
+            + (LightBlocks.FRAME_BYTES - LightBlocks.COUNTS_BYTES - LightBlocks.BOXES_BYTES) / ROW_BYTES + "\n"));
+        assertTrue(blocksGlsl.contains("#define LUMINEL_BOX_HELD " + LightBlocks.BOX_HELD + "\n"));
+        assertTrue(blocksGlsl.contains("const int LUMINEL_BOX_BIAS = " + LightBlocks.BOX_BIAS + ";"));
+        assertTrue(blocksGlsl.contains(String.join("\n",
+            "float luminelNearerBox(int light, vec3 place, float distanceSquared) {",
+            "    ivec2 box = luminelStandInBox(light);",
+            "    if ((box.x & LUMINEL_BOX_HELD) == 0) {",
+            "        return distanceSquared;",
+            "    }",
+            "    vec3 least = vec3(((ivec3(box.x) >> ivec3(0, 10, 20)) & 1023) - LUMINEL_BOX_BIAS);",
+            "    vec3 most = vec3(((ivec3(box.y) >> ivec3(0, 10, 20)) & 1023) - LUMINEL_BOX_BIAS) + 1.0;",
+            "    vec3 outside = max(max(least - place, place - most), 0.0);",
+            "    return min(distanceSquared, dot(outside, outside));",
+            "}")), "the shader reads the box as nearerBox here does: change both");
+        assertTrue(blocksGlsl.contains(String.join("\n",
+            "    ivec4 row = Frame[LUMINEL_BOXES_ROW + light / 2];",
+            "    return light % 2 == 0 ? row.xy : row.zw;")), "two ints a light, two lights a row");
+        String depthLights = shaderInclude("depth_lights.glsl");
+        assertTrue(depthLights.contains("Lights[light * 4 + 3])\n            || reachesFromBox(light, position);"),
+            "a pixel past a light's reach but in its box's is lit");
+        assertTrue(depthLights.contains(String.join("\n",
+            "    if (pastReach(light, lit, distanceSquared)) {",
+            "        vec4 color = colorAt(light, lit.position);",
+            "        if (luminelHasStandInBox(light) && luminelStandsIn(color)) {",
+            "            reachStandIn(light, count, lit, color, distanceSquared, vec3(-1.0), sum);")),
+            "and recolored by that light there, though it delivers nothing");
+        assertTrue(depthLights.contains("luminelNearerBox(light, lit.volumePlace.place, distanceSquared)")
+            && shaderInclude("particle_light.glsl").contains("luminelNearerBox(light, at.place, distanceSquared)"),
+            "surfaces and particles recolor as far from the box as from the light");
+    }
+
+    @Test
+    void aLightStandingInIsDrawnWhereItsBoxIsInReachThoughItsOwnReachIsNot() {
+        Light behind = point(-20, 0, 0);
+        assertEquals(0, write(buffer(LightBlocks.LIGHTS_BYTES), new TiledLights(), List.of(behind),
+            light -> OPEN_SKY), "behind the camera, out of reach of the screen");
+        assertEquals(1, write(buffer(LightBlocks.LIGHTS_BYTES), new TiledLights(),
+            List.of(behind.boxed(-20, 0, 0, -5, 0, 0)), light -> OPEN_SKY),
+            "its box reaching to five blocks behind the camera, and its reach past it");
+    }
+
+    @Test
+    void aBoxsCornerTakesTenBitsAnAxisFromTheCamerasBlock() {
+        assertEquals(LightBlocks.BOX_BIAS | LightBlocks.BOX_BIAS << 10 | LightBlocks.BOX_BIAS << 20,
+            LightBlocks.boxCorner(0, 0, 0));
+        assertEquals(0, LightBlocks.boxCorner(-LightBlocks.BOX_BIAS, -LightBlocks.BOX_BIAS, -LightBlocks.BOX_BIAS));
+        assertEquals(-1, LightBlocks.boxCorner(-LightBlocks.BOX_BIAS - 1, 0, 0));
+        assertEquals(-1, LightBlocks.boxCorner(0, 0, LightBlocks.BOX_BIAS));
+        assertEquals(1023 << 20, LightBlocks.boxCorner(-LightBlocks.BOX_BIAS, -LightBlocks.BOX_BIAS,
+            LightBlocks.BOX_BIAS - 1));
+    }
+
+    /**
+     * A light's stand-in box as the shader reads it from the frame's block (light_blocks.glsl's luminelNearerBox): its
+     * least and most block from the camera's block, or null for none.
+     */
+    private static int[] boxRead(ByteBuffer frame, int light) {
+        int at = LightBlocks.FRAME_BYTES - LightBlocks.COUNTS_BYTES - LightBlocks.BOXES_BYTES
+            + 2 * light * Integer.BYTES;
+        int least = frame.getInt(at);
+        int most = frame.getInt(at + Integer.BYTES);
+        if ((least & LightBlocks.BOX_HELD) == 0) {
+            return null;
+        }
+        int[] box = new int[6];
+        for (int axis = 0; axis < 3; axis++) {
+            box[axis] = (least >> 10 * axis & 1023) - LightBlocks.BOX_BIAS;
+            box[axis + 3] = (most >> 10 * axis & 1023) - LightBlocks.BOX_BIAS;
+        }
+        return box;
+    }
+
+    /** luminelNearerBox: the lesser of a square distance and a place's square distance from the light's box. */
+    private static float nearerBox(ByteBuffer frame, int light, float[] place, float distanceSquared) {
+        int[] box = boxRead(frame, light);
+        if (box == null) {
+            return distanceSquared;
+        }
+        float outside = 0F;
+        for (int axis = 0; axis < 3; axis++) {
+            float past = Math.max(Math.max(box[axis] - place[axis], place[axis] - (box[axis + 3] + 1F)), 0F);
+            outside += past * past;
+        }
+        return Math.min(distanceSquared, outside);
+    }
+
+    /**
+     * A light's part of its blocks' light as the shader reads it from the frame's block, its place in the lights'
+     * block given (light_blocks.glsl's luminelBlockPart), in 255ths.
+     */
+    private static int partRead(ByteBuffer frame, int light) {
+        int word = light / 4;
+        int bits = frame.getInt(LightBlocks.FRAME_BYTES - LightBlocks.COUNTS_BYTES - LightBlocks.BOXES_BYTES
+            - LightBlocks.PARTS_BYTES + word * Integer.BYTES);
+        return bits >> (light - word * 4) * Byte.SIZE & 0xFF;
+    }
+
+    /**
+     * A light's count as the shader reads it from the frame's block, its place in the lights' block given
+     * (light_blocks.glsl's luminelCountsAs), in 255ths.
+     */
+    private static int countRead(ByteBuffer frame, int light) {
+        int word = light / 2;
+        int bits = frame.getInt(LightBlocks.FRAME_BYTES - LightBlocks.COUNTS_BYTES + word * Integer.BYTES);
+        return bits >> (light - word * 2) * Short.SIZE & 0xFFFF;
+    }
+
     /** A channel, by its shift, of a run's color that far along it, from 0 to 1. */
     private static float mixed(int[] run, int shift, float along) {
         float start = (run[0] >> shift & 0xFF) / 255F;
@@ -783,7 +1031,7 @@ class LightBlocksTest {
      */
     private record Light(double x1, double y1, double z1, double x2, double y2, double z2, int color,
         float intensity, float reach, Vector3f facing, float fade, boolean shadows, float coneInner, float coneOuter,
-        Ship ship, int endColor) implements DrawnLight {
+        Ship ship, int endColor, float blockPart, BlockBox standInBox, float countsAs) implements DrawnLight {
         /** A light without shadows or a cone, in the world. */
         Light(double x1, double y1, double z1, double x2, double y2, double z2, int color, float intensity,
             float reach, Vector3f facing, float fade) {
@@ -794,19 +1042,41 @@ class LightBlocksTest {
         Light(double x1, double y1, double z1, double x2, double y2, double z2, int color, float intensity,
             float reach, Vector3f facing, float fade, boolean shadows, float coneInner, float coneOuter) {
             this(x1, y1, z1, x2, y2, z2, color, intensity, reach, facing, fade, shadows, coneInner, coneOuter, null,
-                color);
+                color, 1F, null, 1F);
         }
 
         /** The same light aboard a ship. */
         Light aboard(Ship aboard) {
             return new Light(x1, y1, z1, x2, y2, z2, color, intensity, reach, facing, fade, shadows, coneInner,
-                coneOuter, aboard, endColor);
+                coneOuter, aboard, endColor, blockPart, standInBox, countsAs);
         }
 
         /** The same light, its color running to that at its second end. */
         Light runningTo(int end) {
             return new Light(x1, y1, z1, x2, y2, z2, color, intensity, reach, facing, fade, shadows, coneInner,
-                coneOuter, ship, end);
+                coneOuter, ship, end, blockPart, standInBox, countsAs);
+        }
+
+        /** The same light standing in for that part of its blocks' light. */
+        Light parted(float part) {
+            return new Light(x1, y1, z1, x2, y2, z2, color, intensity, reach, facing, fade, shadows, coneInner,
+                coneOuter, ship, endColor, part, standInBox, countsAs);
+        }
+
+        /** The same light counting as that many lights. */
+        Light counted(float lights) {
+            return new Light(x1, y1, z1, x2, y2, z2, color, intensity, reach, facing, fade, shadows, coneInner,
+                coneOuter, ship, endColor, blockPart, standInBox, lights);
+        }
+
+        /** The same light standing in for that box, its blocks taken from the camera's block. */
+        Light boxed(int x1, int y1, int z1, int x2, int y2, int z2) {
+            int x = (int) Math.floor(CAMERA.x);
+            int y = (int) Math.floor(CAMERA.y);
+            int z = (int) Math.floor(CAMERA.z);
+            return new Light(this.x1, this.y1, this.z1, this.x2, this.y2, this.z2, color, intensity, reach, facing,
+                fade, shadows, coneInner, coneOuter, ship, endColor, blockPart,
+                BlockBox.of(x + x1, y + y1, z + z1, x + x2, y + y2, z + z2), countsAs);
         }
 
         @Override

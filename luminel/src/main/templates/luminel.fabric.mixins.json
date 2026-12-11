@@ -7,7 +7,8 @@
     "ClientChunkCacheMixin",
     "ClientLevelMixin",
     "DebugScreenMixin",
-    "GameRendererMixin"${tree_mixins}
+    "GameRendererMixin",
+    "TextureManagerMixin"${tree_mixins}
   ],
   "injectors": {
     "defaultRequire": 0

@@ -22,9 +22,9 @@ import java.util.EnumMap;
 import java.util.List;
 import java.util.Map;
 import java.util.OptionalDouble;
-import java.util.Set;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.renderer.MappableRingBuffer;
+import net.minecraft.client.renderer.texture.AbstractTexture;
 import org.joml.Matrix4f;
 import org.joml.Matrix4fc;
 //? if <26.2 {
@@ -88,6 +88,8 @@ public final class DepthLightRenderer implements DepthGpu {
     private static final int FIRST_QUADS_BYTES = 1 << 14;
     /** A quad's indices in the game's index buffer for quads: two triangles. */
     private static final int QUAD_INDICES = 6;
+    /** A texel of white, opaque, in any byte order. */
+    private static final int WHITE = 0xFFFFFFFF;
     /** The game's uniform block of the model-view matrix, as its shaders name it. */
     private static final String TRANSFORMS_UNIFORM = "DynamicTransforms";
     /** The name the game gives its OpenGL device from 26.2, which may be Vulkan's instead. */
@@ -134,8 +136,11 @@ public final class DepthLightRenderer implements DepthGpu {
     private final HalfFillMarks fillMarks = new HalfFillMarks();
     /** Whether the device refused that target, so the first pass shades at full for the rest of the session. */
     private boolean halfRefused;
-    /** One texel every sampler a pass declares unread is bound to, so none points at a live target; null until made. */
-    private Rgba8 unreadTexture;
+    /**
+     * One white texel, which untextured quads sample and every sampler a pass declares unread is bound to, so none
+     * points at a live target; null until made.
+     */
+    private Rgba8 whiteTexture;
     /** The GPU's facts ({@link DeviceFacts}), read as the first frame is readied; null until then. */
     private GpuFacts facts;
     /** The driver's texture barrier ({@link TextureBarrier}), looked up as the scene is first readied, or null. */
@@ -714,18 +719,17 @@ public final class DepthLightRenderer implements DepthGpu {
         bind(drawn, pipeline, ShaderContract.GAME_LIGHT_WITHOUT_SAMPLER, pass.gameLightWithout());
     }
 
-    /** Makes the texture unread samplers are bound to, before the pass opens, where the pipeline declares any. */
+    /** Makes the white texel unread samplers are bound to, before the pass opens, where the pipeline declares any. */
     private void readyUnread(RenderPipeline pipeline) {
-        if (unreadTexture == null && !LightPipelines.unread(pipeline).isEmpty()) {
-            unreadTexture = new Rgba8("Luminel unread sampler", 1, 1, false);
-            unreadTexture.write(0, 0, 1, 1, ByteBuffer.allocateDirect(4));
+        if (!LightPipelines.unread(pipeline).isEmpty()) {
+            whiteTexel();
         }
     }
 
-    /** Binds that texture to each sampler the pipeline declares unread. */
+    /** Binds the white texel to each sampler the pipeline declares unread. */
     private void bindUnread(RenderPass drawn, RenderPipeline pipeline) {
         for (String sampler : LightPipelines.unread(pipeline)) {
-            bindTexture(drawn, sampler, unreadTexture.view, unreadTexture.sampler());
+            bindTexture(drawn, sampler, whiteTexture.view, whiteTexture.sampler());
         }
     }
 
@@ -857,12 +861,13 @@ public final class DepthLightRenderer implements DepthGpu {
 
     /**
      * Drawn in a pass of their own onto the target's color against its depth, through the game's projection, fog
-     * and its block for the model-view matrix, as the game draws its own colored quads; overlay quads against the
-     * depth kept of the translucents' own target where they have one.
+     * and its block for the model-view matrix, as the game draws its own colored quads; run by run, each sampling its
+     * texture, or one white texel where untextured, the shader filtering it. Overlay quads go against the depth kept
+     * of the translucents' own target where they have one.
      */
     @Override
-    public void drawQuads(Frame frame, ByteBuffer corners, int quads, boolean fogged, boolean overlay) {
-        int indexCount = quads * QUAD_INDICES;
+    public void drawQuads(Frame frame, ByteBuffer corners, List<QuadRun> runs, boolean fogged, boolean overlay) {
+        int indexCount = corners.remaining() / QuadOrder.QUAD_BYTES * QUAD_INDICES;
         MappableRingBuffer ring = quadVertices(overlay ? overlayVertices : quadVertices, corners);
         if (overlay) {
             overlayVertices = ring;
@@ -885,6 +890,8 @@ public final class DepthLightRenderer implements DepthGpu {
         GpuBuffer indexBuffer = indices.getBuffer(indexCount);
         GpuTextureView color = depth == depthCopyView ? overlayColor(frame.target())
             : frame.target().getColorTextureView();
+        GpuSampler sampler = RenderSystem.getSamplerCache().getClampToEdge(FilterMode.NEAREST);
+        GpuTextureView white = whiteTexel();
         try (RenderPass drawn = quadsPass(color, depth)) {
             setPipeline(drawn, LightPipelines.quads(fogged));
             RenderSystem.bindDefaultUniforms(drawn);
@@ -892,13 +899,50 @@ public final class DepthLightRenderer implements DepthGpu {
             drawn.setIndexBuffer(indexBuffer, indices.type());
             //? if <26.2 {
             drawn.setVertexBuffer(0, vertices);
-            drawn.drawIndexed(0, 0, indexCount, 1);
-            //?} else {
-            /*drawn.setVertexBuffer(0, vertices.slice());
-            drawn.drawIndexed(indexCount, 1, 0, 0, 0);
-            *///?}
+            //?} else
+            /*drawn.setVertexBuffer(0, vertices.slice());*/
+            for (QuadRun run : runs) {
+                drawRun(drawn, run, white, sampler);
+            }
         }
         ring.rotate();
+    }
+
+    /**
+     * Draws a run of quads from the buffer bound, sampling its texture, or the white texel where untextured; none for a
+     * texture the game has not made yet, has closed, or made not to be sampled.
+     */
+    private static void drawRun(RenderPass drawn, QuadRun run, GpuTextureView white, GpuSampler sampler) {
+        GpuTextureView texture = run.texture() == null ? white : sampledView(run.texture());
+        if (texture == null) {
+            return;
+        }
+        bindTexture(drawn, LightPipelines.QUADS_SAMPLER, texture, sampler);
+        //? if <26.2 {
+        drawn.drawIndexed(run.first() * QuadOrder.QUAD_CORNERS, 0, run.quads() * QUAD_INDICES, 1);
+        //?} else
+        /*drawn.drawIndexed(run.quads() * QUAD_INDICES, 1, 0, run.first() * QuadOrder.QUAD_CORNERS, 0);*/
+    }
+
+    /** A texture's view, or null while the game has not made it, once it has closed it, or where it can't be read. */
+    private static GpuTextureView sampledView(AbstractTexture texture) {
+        GpuTextureView view;
+        try {
+            view = texture.getTextureView();
+        } catch (IllegalStateException notMade) {
+            return null;
+        }
+        boolean sampled = !view.isClosed() && (view.texture().usage() & GpuTexture.USAGE_TEXTURE_BINDING) != 0;
+        return sampled ? view : null;
+    }
+
+    /** The white texel, made as first asked, outside any pass, as writing a texture must be. */
+    private GpuTextureView whiteTexel() {
+        if (whiteTexture == null) {
+            whiteTexture = new Rgba8("Luminel white texel", 1, 1, false);
+            whiteTexture.write(0, 0, 1, 1, ByteBuffer.allocateDirect(Integer.BYTES).putInt(0, WHITE));
+        }
+        return whiteTexture.view;
     }
 
     private static boolean sameSize(RenderTarget one, RenderTarget other) {
@@ -1025,9 +1069,9 @@ public final class DepthLightRenderer implements DepthGpu {
         releaseCopies();
         closeQuads();
         closeHandLightmap();
-        if (unreadTexture != null) {
-            unreadTexture.close();
-            unreadTexture = null;
+        if (whiteTexture != null) {
+            whiteTexture.close();
+            whiteTexture = null;
         }
         if (particleCamera != null) {
             particleCamera.close();

@@ -35,16 +35,13 @@ record BlockLightRule(Map<String, Set<String>> when, int color, float intensity,
         }
         String turned = rotateBy == null ? null : property.apply(rotateBy);
         double[] from = about(turn(fromMiddle(at), turned));
-        Light light = to == null ? PointLight.at(from[0], from[1], from[2]) : segment(from, turned);
-        light = light.color(color).intensity(intensity).reach(reaches).standingIn(standIn);
-        if (facing != null) {
-            double[] way = turn(facing, turned);
-            light = light.facing(way[0], way[1], way[2]);
-        }
-        return new StateLight(light);
+        double[] way = facing == null ? new double[3] : turn(facing, turned);
+        Light light = to == null ? PointLight.at(from[0], from[1], from[2]).facing(way[0], way[1], way[2])
+            : segment(from, turned).facing(way[0], way[1], way[2]);
+        return new StateLight(light.color(color).intensity(intensity).reach(reaches).standsIn(standIn));
     }
 
-    private Light segment(double[] from, String turned) {
+    private SegmentLight segment(double[] from, String turned) {
         double[] end = about(turn(fromMiddle(to), turned));
         return SegmentLight.between(from[0], from[1], from[2], end[0], end[1], end[2]);
     }

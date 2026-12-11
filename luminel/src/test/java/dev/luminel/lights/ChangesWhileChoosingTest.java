@@ -4,7 +4,7 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
-import dev.luminel.api.LightGroup;
+import dev.luminel.api.HandleLightGroup;
 import dev.luminel.api.LightHandle;
 import dev.luminel.api.LuminelApi;
 import dev.luminel.api.PointLight;
@@ -24,9 +24,10 @@ class ChangesWhileChoosingTest {
 
     private LightRegistry registry;
     /** The group whose pose asks for the changes, lit first, so the groups after it are still to be placed. */
-    private LightGroup posed;
+    private HandleLightGroup posed;
     /** A group lit after it. */
-    private LightGroup lamps;
+    private HandleLightGroup lamps;
+    private LightHandle lamp;
     /** What the pose does each time it is asked, besides showing its group where it is put. */
     private Runnable duringPose = () -> { };
     /** The light a pose added, and whether its handle read removed while the frame was chosen. */
@@ -36,11 +37,11 @@ class ChangesWhileChoosingTest {
     @BeforeEach
     void freshRegistry() {
         registry = TestEngine.freshRegistry();
-        posed = LuminelApi.owner("mymod").group();
+        posed = LuminelApi.owner("mymod").newHandleGroup();
         posed.follow(this::showsAndChanges);
         posed.add(PointLight.at(1, 0, 0));
-        lamps = LuminelApi.owner("lamps").group();
-        lamps.add(PointLight.at(2, 0, 0));
+        lamps = LuminelApi.owner("lamps").newHandleGroup();
+        lamp = lamps.add(PointLight.at(2, 0, 0));
     }
 
     @Test
@@ -49,12 +50,12 @@ class ChangesWhileChoosingTest {
         assertEquals(List.of(1.0, 2.0), xs(TestEngine.frame(registry, 8, 0F)));
         duringPose = () -> { };
         assertEquals(1, registry.count(), "the lamps cleared once the frame was chosen");
-        assertFalse(lamps.drawn(0));
+        assertFalse(lamp.drawn());
     }
 
     @Test
     void aPoseLightingAGroupStopsNoFrameAndTheLightIsDrawnFromTheNextFrame() {
-        LightGroup sparks = LuminelApi.owner("sparks").group();
+        HandleLightGroup sparks = LuminelApi.owner("sparks").newHandleGroup();
         duringPose = () -> sparks.add(PointLight.at(3, 0, 0));
         assertEquals(List.of(1.0, 2.0), xs(TestEngine.frame(registry, 8, 0F)));
         duringPose = () -> { };
@@ -63,7 +64,7 @@ class ChangesWhileChoosingTest {
 
     @Test
     void aPoseRemovingTheLastLightOfAGroupStopsNoFrame() {
-        LightHandle lamp = LuminelApi.owner("lamp").group().add(PointLight.at(4, 0, 0));
+        LightHandle lamp = LuminelApi.owner("lamp").newHandleGroup().add(PointLight.at(4, 0, 0));
         duringPose = lamp::remove;
         assertEquals(List.of(1.0, 2.0, 4.0), xs(TestEngine.frame(registry, 8, 0F)));
         assertTrue(lamp.removed());

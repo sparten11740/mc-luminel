@@ -74,7 +74,7 @@ public final class LightPipelines {
     *///?}
     /** The samplers each pipeline drawing Luminel's shaders reads, which its pass binds. */
     private static final Map<RenderPipeline, Set<String>> SAMPLERS = new IdentityHashMap<>();
-    /** The samplers each such pipeline declares unread from 26.2, which its pass binds a fixed texture. */
+    /** The samplers each such pipeline declares unread from 26.2, which its pass binds the white texel. */
     private static final Map<RenderPipeline, Set<String>> UNREAD = new IdentityHashMap<>();
     /** The shaders, the vertex and the fragment shader under the same name. */
     private static final Identifier SHADER = Identifier.fromNamespaceAndPath(Luminel.MOD_ID, "core/depth_lights");
@@ -82,6 +82,12 @@ public final class LightPipelines {
     private static final Identifier PARTICLE_SHADER = Identifier.fromNamespaceAndPath(Luminel.MOD_ID, "core/particle");
     /** The fragment shader drawing the hand's lightmap from the game's. */
     private static final Identifier HAND_SHADER = Identifier.fromNamespaceAndPath(Luminel.MOD_ID, "core/hand_light");
+    /** The shaders of mods' quads, the vertex and the fragment shader under the same name. */
+    private static final Identifier QUADS_SHADER = Identifier.fromNamespaceAndPath(Luminel.MOD_ID, "core/lit_quads");
+    /** The texture mods' quads sample, named as the game's shaders name theirs. */
+    public static final String QUADS_SAMPLER = "Sampler0";
+    /** The define of mods' quads drawn unfogged. */
+    private static final String UNFOGGED_DEFINE = "UNFOGGED";
 
     /**
      * The pipelines of the light shader's first pass, by the frame's shader ({@link DepthGpu.Shading}), each with a
@@ -141,10 +147,7 @@ public final class LightPipelines {
     private static final Map<DepthGpu.Shading, Variants> ITEMS = byShading("_items",
         List.of(ShaderContract.ITEMS_DEFINE));
     //?}
-    /**
-     * The pipelines drawing mods' quads, faded by the game's fog as its lightning is, by that shader, or unfogged by
-     * its position-color shader.
-     */
+    /** The pipelines drawing mods' quads, faded by the game's fog as its lightning is, or unfogged. */
     private static final RenderPipeline FOGGED_QUADS = makeQuads(true);
     private static final RenderPipeline PLAIN_QUADS = makeQuads(false);
     /**
@@ -294,7 +297,7 @@ public final class LightPipelines {
     }
 
     /**
-     * The samplers such a pipeline declares without reading them, from 26.2, which its pass binds a fixed texture, so
+     * The samplers such a pipeline declares without reading them, from 26.2, which its pass binds the white texel, so
      * that none points at a live target, the one drawn into among them.
      */
     public static Set<String> unread(RenderPipeline pipeline) {
@@ -355,12 +358,27 @@ public final class LightPipelines {
         return fogged ? FOGGED_QUADS : PLAIN_QUADS;
     }
 
-    /** Depth tested as the level's is and never written, both sides drawn, alpha left as the picture has it. */
+    /**
+     * Luminel's quad shader through the game's projection, model-view matrix and fog, sampling a texture: depth tested
+     * as the level's is and never written, both sides drawn, alpha left as the picture has it.
+     */
     private static RenderPipeline makeQuads(boolean fogged) {
-        RenderPipeline.Builder builder = fogged ? foggedQuads()
-            : RenderPipeline.builder(RenderPipelines.DEBUG_FILLED_SNIPPET);
-        builder.withLocation(Identifier.fromNamespaceAndPath(Luminel.MOD_ID,
-            "pipeline/lit_quads" + (fogged ? "" : "_unfogged"))).withCull(false);
+        RenderPipeline.Builder builder = RenderPipeline.builder(RenderPipelines.MATRICES_FOG_SNIPPET)
+            .withLocation(Identifier.fromNamespaceAndPath(Luminel.MOD_ID,
+                "pipeline/lit_quads" + (fogged ? "" : "_unfogged")))
+            .withVertexShader(QUADS_SHADER)
+            .withFragmentShader(QUADS_SHADER)
+            .withCull(false);
+        if (!fogged) {
+            builder.withShaderDefine(UNFOGGED_DEFINE);
+        }
+        read(builder, List.of(), List.of(QUADS_SAMPLER));
+        //? if <26.2 {
+        builder.withVertexFormat(DefaultVertexFormat.POSITION_TEX_COLOR, VertexFormat.Mode.QUADS);
+        //?} else {
+        /*builder.withVertexBinding(0, DefaultVertexFormat.POSITION_TEX_COLOR)
+            .withPrimitiveTopology(PrimitiveTopology.QUADS);
+        *///?}
         //? if >=26.2 {
         /*builder.withColorTargetState(new ColorTargetState(Optional.of(PREMULTIPLIED), TARGET_FORMAT,
                 ColorTargetState.WRITE_COLOR))
@@ -571,20 +589,6 @@ public final class LightPipelines {
         }
         *///?}
         return named(builder.build(), samplers);
-    }
-
-    /** Colored quads through the game's lightning shader, which fades a color by the fog. */
-    private static RenderPipeline.Builder foggedQuads() {
-        Identifier shader = Identifier.withDefaultNamespace("core/rendertype_lightning");
-        RenderPipeline.Builder builder = RenderPipeline.builder(RenderPipelines.MATRICES_FOG_SNIPPET)
-            .withVertexShader(shader)
-            .withFragmentShader(shader);
-        //? if <26.2 {
-        return builder.withVertexFormat(DefaultVertexFormat.POSITION_COLOR, VertexFormat.Mode.QUADS);
-        //?} else {
-        /*return builder.withVertexBinding(0, DefaultVertexFormat.POSITION_COLOR)
-            .withPrimitiveTopology(PrimitiveTopology.QUADS);
-        *///?}
     }
 
     /** Names what a pipeline binds: the game's projection and fog, then the uniform blocks and its samplers. */

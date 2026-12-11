@@ -15,15 +15,16 @@ import javax.lang.model.element.Modifier;
 
 /**
  * What a Java file's declarations must be where they stand: a mixin in a platform's mixin package, and in the API its
- * public classes final or sealed, PoseSource with one abstract method and each deprecation naming its replacement.
+ * public classes final or sealed, its interfaces PoseSource or Luminel's own side's, PoseSource with one abstract
+ * method and each deprecation naming its replacement.
  */
 final class DeclarationScanner extends TreePathScanner<Void, Void> {
     /** The API's sources, which mods compile against. */
     private static final String API = "luminel/src/main/java/dev/luminel/api/";
+    /** Luminel's own side of the API, which mods never touch, so its interfaces may be open. */
+    private static final String ENGINE = API + "engine/";
     /** The interface mods implement, which never gains an abstract method. */
     private static final String POSE_SOURCE = "PoseSource";
-    /** The API's interfaces: the one mods implement, and Luminel's own side, which mods never touch. */
-    private static final Set<String> API_INTERFACES = Set.of(POSE_SOURCE, "LightEngine");
     /** Where a mixin lives: a loader's half of the platform package. */
     private static final Pattern MIXIN_PLACE = Pattern.compile("/dev/luminel/platform/[^/]+/mixin/[^/]+\\.java$");
     /** A deprecation's javadoc tag followed by a link to what replaces it. */
@@ -31,10 +32,12 @@ final class DeclarationScanner extends TreePathScanner<Void, Void> {
 
     private final JavaChecks.JavaFile file;
     private final boolean api;
+    private final boolean engine;
 
     DeclarationScanner(JavaChecks.JavaFile file) {
         this.file = file;
         this.api = file.path().startsWith(API);
+        this.engine = file.path().startsWith(ENGINE);
     }
 
     @Override
@@ -66,7 +69,10 @@ final class DeclarationScanner extends TreePathScanner<Void, Void> {
         return super.visitVariable(node, unused);
     }
 
-    /** Holds a public API type final or sealed, and PoseSource to one abstract method. */
+    /**
+     * Holds a public API type final or sealed, an interface to PoseSource or the engine's, and PoseSource to one
+     * abstract method.
+     */
     private void apiType(ClassTree node) {
         Set<Modifier> modifiers = node.getModifiers().getFlags();
         boolean exposed = modifiers.contains(Modifier.PUBLIC) || modifiers.contains(Modifier.PROTECTED);
@@ -74,7 +80,7 @@ final class DeclarationScanner extends TreePathScanner<Void, Void> {
         String name = node.getSimpleName().toString();
         boolean open = switch (node.getKind()) {
             case CLASS -> !closed;
-            case INTERFACE -> !closed && !API_INTERFACES.contains(name);
+            case INTERFACE -> !closed && !name.equals(POSE_SOURCE) && !engine;
             default -> false;
         };
         if (exposed && open) {

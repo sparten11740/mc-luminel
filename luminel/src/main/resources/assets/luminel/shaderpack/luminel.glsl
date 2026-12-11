@@ -13,9 +13,9 @@
 //     blockLight += luminelLight(playerPos, worldNormal) * MY_BLOCKLIGHT_SCALE;
 // playerPos is the surface's position relative to the camera in world axes and blocks, worldNormal its unit normal in
 // world axes. The light is linear RGB, Rec. 709 primaries; 1 is what a white light of intensity 1 gives a surface
-// facing it at the light, the game's brightest block light, so scale it as the pack's block light at level 15.
-// Without Luminel it is 0; luminelPresent() says whether Luminel hands the pack its lights this frame. The texture
-// holds at most 256 lights, and a tile lists at most 32.
+// facing it at the light, the game's brightest block light, so scale it as the pack's block light at level 15; a light
+// counting as more gives more. Without Luminel it is 0; luminelPresent() says whether Luminel hands the pack its
+// lights this frame. The texture holds at most 256 lights, and a tile lists at most 32.
 //
 // Needs GLSL 3.30 or newer. The marked parts are Luminel's own lighting math, copied from its renderer
 // (assets/luminel/shaders/include/lighting.glsl) by tools/include.mjs: change them there, not here.

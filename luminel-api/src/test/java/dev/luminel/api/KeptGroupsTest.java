@@ -10,6 +10,8 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import dev.luminel.testkit.TestLuminel;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
+import java.util.UUID;
 import java.util.concurrent.atomic.AtomicReference;
 import java.util.function.Consumer;
 import java.util.function.Supplier;
@@ -19,12 +21,13 @@ import org.junit.jupiter.api.Test;
 
 /**
  * Groups kept for keys: the same group for the same key by identity while it lives, never by equals and never across
- * owners, looked up without making one; a key let go has its group cleared by a later call of any of the three, a
- * forgotten one at once; another level's group cleared for a new one; a lease given every tick renews it, keeping the
- * other settings; any thread may ask, but only the client's main thread clears a lit group.
+ * owners, looked up without making one, a value refused as a key; a key let go has its group cleared by a later call
+ * of any of the three, a forgotten one at once; another level's group cleared for a new one; a key holds one group of
+ * each kind side by side; a group whose lease ran out or whose level was left is let go; a lease given every tick
+ * renews it, keeping the other settings; any thread may ask, but only the client's main thread clears a lit group.
  */
 @Tag("startsApi")
-class KeyedGroupTest {
+class KeptGroupsTest {
     /** The consumer's lease, renewed every tick, in client ticks. */
     private static final int LEASE_TICKS = 10;
     /** How often a test asks the garbage collector to let a key go, and how long it waits each time, in ms. */
@@ -38,7 +41,7 @@ class KeyedGroupTest {
 
     @BeforeEach
     void startLuminelInALevel() {
-        luminel = TestLuminel.start();
+        luminel = TestLuminel.start().status(TestLuminel.Status.ownRenderer());
         luminel.enterLevel(level);
     }
 
@@ -50,6 +53,89 @@ class KeyedGroupTest {
         assertNotSame(group, owner.groupFor(new Object(), level), "another key, another group");
         group.set(List.of(LAMP));
         assertEquals(List.of(LAMP), luminel.lights(owner.groupFor(key, level)));
+    }
+
+    @Test
+    void aKeyHasTheSameKeyedGroupWhileItLives() {
+        Object key = new Object();
+        KeyedLightGroup<Object> group = owner.keyedGroupFor(key, level);
+        assertSame(group, owner.keyedGroupFor(key, level));
+        assertNotSame(group, owner.keyedGroupFor(new Object(), level), "another key, another group");
+        group.set(Map.of("lamp", LAMP));
+        assertEquals(Map.of("lamp", LAMP), luminel.keyedLights(owner.keyedGroupFor(key, level)));
+    }
+
+    @Test
+    void aKeyHoldsOneGroupOfEachKindSideBySideAndForgettingItClearsBoth() {
+        Object key = new Object();
+        KeyedLightGroup<String> keyed = owner.keyedGroupFor(key, level);
+        keyed.set(Map.of("lamp", LAMP));
+        assertNull(owner.existingGroup(key), "no group by list yet");
+        LightGroup listed = owner.groupFor(key, level);
+        listed.set(List.of(LAMP));
+        assertSame(keyed, owner.keyedGroupFor(key, level), "the keyed group kept beside it");
+        assertSame(keyed, owner.existingKeyedGroup(key));
+        assertSame(listed, owner.existingGroup(key));
+        assertEquals(Map.of("lamp", LAMP), luminel.keyedLights(keyed));
+        assertEquals(List.of(LAMP), luminel.lights(listed));
+        owner.forget(key);
+        assertEquals(Map.of(), luminel.keyedLights(keyed), "both cleared");
+        assertEquals(List.of(), luminel.lights(listed));
+        assertNull(owner.existingGroup(key));
+        assertNull(owner.existingKeyedGroup(key));
+    }
+
+    @Test
+    void aValueIsRefusedAsAKeyWithWhatToPassInstead() {
+        /** A block's position, a value. */
+        record Pos(int x, int y, int z) { }
+        Object[] values = {42, 7L, "lamp", new StringBuilder("lamp"), true, 'x', LightPriority.HIGH, new Pos(1, 2, 3),
+            UUID.randomUUID(), LightKey.at(LAMP)};
+        for (Object value : values) {
+            String which = value.getClass().getSimpleName();
+            IllegalArgumentException refused = assertThrows(IllegalArgumentException.class,
+                () -> owner.groupFor(value, level), which);
+            assertTrue(refused.getMessage().contains("block entity"), refused.getMessage());
+            assertThrows(IllegalArgumentException.class, () -> owner.keyedGroupFor(value, level), which);
+            assertThrows(IllegalArgumentException.class, () -> owner.existingGroup(value), which);
+            assertThrows(IllegalArgumentException.class, () -> owner.existingKeyedGroup(value), which);
+            assertThrows(IllegalArgumentException.class, () -> owner.forget(value), which);
+        }
+    }
+
+    @Test
+    void aKeptGroupWhoseLeaseRanOutIsLetGoAndTheNextCallMakesANewOne() {
+        Object key = new Object();
+        LightGroup group = owner.groupFor(key, level).lease(2);
+        group.set(List.of(LAMP));
+        KeyedLightGroup<String> keyed = owner.keyedGroupFor(key, level);
+        keyed.set(Map.of("lamp", LAMP));
+        luminel.tick(2);
+        assertEquals(List.of(), luminel.lights(group));
+        assertNull(owner.existingGroup(key), "let go as its lease ran out");
+        assertSame(keyed, owner.existingKeyedGroup(key), "the other kind, unleased, kept");
+        assertNotSame(group, owner.groupFor(key, level));
+    }
+
+    @Test
+    void leavingTheLevelLetsGoOfItsKeptGroups() {
+        Object key = new Object();
+        owner.groupFor(key, level).set(List.of(LAMP));
+        owner.keyedGroupFor(key, level).set(Map.of("lamp", LAMP));
+        luminel.leaveLevel();
+        assertNull(owner.existingGroup(key));
+        assertNull(owner.existingKeyedGroup(key));
+    }
+
+    @Test
+    void aForgottenKeysKeyedLightsGoAtOnceAndItsNextKeyedGroupIsNew() {
+        Object key = new Object();
+        KeyedLightGroup<Object> group = owner.keyedGroupFor(key, level);
+        group.set(Map.of("lamp", LAMP));
+        owner.forget(key);
+        assertEquals(Map.of(), luminel.keyedLights(group), "gone at once");
+        assertNull(owner.existingKeyedGroup(key));
+        assertNotSame(group, owner.keyedGroupFor(key, level));
     }
 
     @Test
@@ -76,7 +162,7 @@ class KeyedGroupTest {
 
     @Test
     void aKeyLetGoHasItsGroupClearedByALaterLookUp() throws InterruptedException {
-        assertClearedOnceCollected(owner::keptGroup);
+        assertClearedOnceCollected(owner::existingGroup);
     }
 
     @Test
@@ -107,17 +193,17 @@ class KeyedGroupTest {
     @Test
     void aLookUpGivesTheKeysGroupAndNeverMakesOne() throws InterruptedException {
         Object key = new Object();
-        assertNull(owner.keptGroup(key), "none before groupFor");
-        assertNull(owner.keptGroup(key), "nor made by asking");
+        assertNull(owner.existingGroup(key), "none before groupFor");
+        assertNull(owner.existingGroup(key), "nor made by asking");
         LightGroup group = owner.groupFor(key, level);
-        assertSame(group, owner.keptGroup(key));
-        assertSame(group, onAnotherThread(() -> owner.keptGroup(key)), "any thread may ask");
-        assertNull(owner.keptGroup(new Object()), "another key has none");
+        assertSame(group, owner.existingGroup(key));
+        assertSame(group, onAnotherThread(() -> owner.existingGroup(key)), "any thread may ask");
+        assertNull(owner.existingGroup(new Object()), "another key has none");
         owner.groupFor(new ArrayList<String>(), level);
-        assertNull(owner.keptGroup(new ArrayList<String>()), "nor has an equal one");
+        assertNull(owner.existingGroup(new ArrayList<String>()), "nor has an equal one");
         owner.forget(key);
-        assertNull(owner.keptGroup(key), "none once forgotten");
-        assertNull(owner.keptGroup(key), "and none made since");
+        assertNull(owner.existingGroup(key), "none once forgotten");
+        assertNull(owner.existingGroup(key), "and none made since");
     }
 
     @Test
@@ -157,7 +243,7 @@ class KeyedGroupTest {
             luminel.tick();
         }
         LightGroup group = owner.groupFor(key, level);
-        assertEquals(new TestLuminel.Settings(LightPriority.HIGH, null, LEASE_TICKS, false, true),
+        assertEquals(TestLuminel.Settings.defaults().priority(LightPriority.HIGH).lease(LEASE_TICKS).shadows(false),
             luminel.settings(group), "the lease as given, the others kept");
         owner.groupFor(key, level).lease(LEASE_TICKS).lease(LEASE_TICKS);
         luminel.tick(LEASE_TICKS - 1);
@@ -186,6 +272,9 @@ class KeyedGroupTest {
     void aKeyAndALevelAreNeeded() {
         assertThrows(NullPointerException.class, () -> owner.groupFor(null, level));
         assertThrows(NullPointerException.class, () -> owner.groupFor(new Object(), null));
+        assertThrows(NullPointerException.class, () -> owner.keyedGroupFor(null, level));
+        assertThrows(NullPointerException.class, () -> owner.keyedGroupFor(new Object(), null));
+        assertThrows(NullPointerException.class, () -> owner.existingKeyedGroup(null));
         assertThrows(NullPointerException.class, () -> owner.forget(null));
     }
 

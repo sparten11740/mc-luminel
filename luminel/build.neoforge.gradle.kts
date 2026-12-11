@@ -73,9 +73,10 @@ val generateModMetadata = tasks.register<ProcessResources>("generateModMetadata"
     )
     inputs.properties(properties)
     expand(properties)
-    // The metadata and NeoForge's mixin config, for the client level's changes no NeoForge event gives.
+    // The metadata, NeoForge's mixin config, for the client level's changes no NeoForge event gives, and the version
+    // LuminelApi.version() reads.
     from(treeDir.resolve("src/main/templates")) {
-        include("META-INF/neoforge.mods.toml", "$modId.neoforge.mixins.json")
+        include("META-INF/neoforge.mods.toml", "$modId.neoforge.mixins.json", "dev/luminel/api/version.txt")
     }
     into(layout.buildDirectory.dir("generated/sources/modMetadata"))
 }

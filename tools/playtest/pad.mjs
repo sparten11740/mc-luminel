@@ -136,6 +136,20 @@ export function readSteady(node, steps, spots) {
   return readPointsSteady(node, steps, lifted, SPOT);
 }
 
+/**
+ * How far apart two readings lie at most in a channel, 0-255: of one spot, or of the same spots, the most of any.
+ */
+export function apart(first, second) {
+  if (typeof first.r === "number") {
+    return Math.max(...["r", "g", "b"].map((channel) => Math.abs(first[channel] - second[channel])));
+  }
+  const spots = Object.keys(first).filter((name) => typeof first[name]?.r === "number");
+  return Math.max(...spots.map((name) => apart(first[name], second[name])));
+}
+
+/** A reading's channels, rounded, as a message shows them. */
+export const shownRgb = (seen) => ["r", "g", "b"].map((channel) => Math.round(seen[channel])).join(" ");
+
 /** A hex color's channels, 0-255. */
 export function channels(hex) {
   const value = parseInt(hex, 16);

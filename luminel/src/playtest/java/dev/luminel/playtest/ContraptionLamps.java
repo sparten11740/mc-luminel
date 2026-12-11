@@ -90,7 +90,7 @@ final class ContraptionLamps implements InvocationHandler {
             clear(before);
             return;
         }
-        LightGroup light = before instanceof LightGroup group ? group : LuminelApi.owner(ScriptLights.OWNER).group()
+        LightGroup light = before instanceof LightGroup group ? group : LuminelApi.owner(ScriptLights.OWNER).newGroup()
             .lease(LEASE_TICKS).follow(new ContraptionPose((Entity) entity.get(contraption.get(context))));
         kept.set(context, light);
         BlockPos pos = (BlockPos) localPos.get(context);

@@ -10,6 +10,8 @@ import dev.luminel.api.LightStatus;
 import dev.luminel.api.LitDrawing;
 import dev.luminel.api.LitFrame;
 import dev.luminel.api.LuminelApi;
+import dev.luminel.api.engine.EngineSide;
+import dev.luminel.api.engine.StatusBuilder;
 import java.util.ArrayList;
 import java.util.List;
 import org.joml.Matrix4f;
@@ -23,7 +25,8 @@ import org.junit.jupiter.api.Test;
  */
 class AfterLightsTest {
     /** The status of a frame whose backend lays the light on the picture itself, as Luminel's own renderer does. */
-    private static final LightStatus ONTO_PICTURE = LightStatus.none().backend("depth").drawing(true).afterLights(true);
+    private static final LightStatus ONTO_PICTURE = new StatusBuilder().backend("depth").drawing(true).afterLights(true)
+        .build();
 
     private LightRegistry registry;
     private final List<String> called = new ArrayList<>();
@@ -67,7 +70,7 @@ class AfterLightsTest {
         registry.announce(frame);
         registry.announce(frame);
         assertEquals(List.of("draws", "draws"), called);
-        assertFalse(throwing.called());
+        assertFalse(throwing.calledThisFrame());
     }
 
     @Test
@@ -89,22 +92,23 @@ class AfterLightsTest {
             throw new NoSuchMethodError("a method of a later API");
         });
         LitDrawing drawing = LuminelApi.drawAfterLights(frame -> called.add("draws"));
-        assertTrue(throwing.called() && linking.called() && drawing.called(), "each called until it throws");
+        assertTrue(throwing.calledThisFrame() && linking.calledThisFrame() && drawing.calledThisFrame(),
+            "each called until it throws");
         registry.announce(new LitFrame(new Matrix4f(), 0, 0, 0, 0F));
-        assertFalse(throwing.called(), "dropped, so its mod draws in its own pass");
-        assertFalse(linking.called());
-        assertTrue(drawing.called());
+        assertFalse(throwing.calledThisFrame(), "dropped, so its mod draws in its own pass");
+        assertFalse(linking.calledThisFrame());
+        assertTrue(drawing.calledThisFrame());
     }
 
     @Test
     void aHandleIsCalledOnlyWhileTheFramesBackendLaysTheLightOnThePicture() {
         LitDrawing drawing = LuminelApi.drawAfterLights(frame -> called.add("draws"));
-        registry.publish(ONTO_PICTURE.backend("veil").afterLights(false));
-        assertFalse(drawing.called(), "Veil draws the lights at a moment of its own");
-        registry.publish(LightStatus.none());
-        assertFalse(drawing.called(), "nothing draws");
+        registry.publish(new StatusBuilder().backend("veil").drawing(true).build());
+        assertFalse(drawing.calledThisFrame(), "Veil draws the lights at a moment of its own");
+        registry.publish(new StatusBuilder().build());
+        assertFalse(drawing.calledThisFrame(), "nothing draws");
         registry.publish(ONTO_PICTURE);
-        assertTrue(drawing.called());
+        assertTrue(drawing.calledThisFrame());
     }
 
     @Test
@@ -115,8 +119,8 @@ class AfterLightsTest {
         removed.remove();
         registry.announce(new LitFrame(new Matrix4f(), 0, 0, 0, 0F));
         assertEquals(List.of("kept"), called);
-        assertFalse(removed.called());
-        assertTrue(kept.called());
+        assertFalse(removed.calledThisFrame());
+        assertTrue(kept.calledThisFrame());
         kept.remove();
         assertFalse(registry.announces(), "no frame is made for drawings once none is left");
     }
@@ -129,7 +133,8 @@ class AfterLightsTest {
         LitFrame frame = new LitFrame(new Matrix4f(), 0, 0, 0, 0F);
         registry.announce(frame);
         assertEquals(1, frame.beforeTranslucents().size());
-        assertEquals(5F, frame.beforeTranslucents().corners().getFloat(0), "the whole quad is the third mod's own");
+        assertEquals(5F, EngineSide.corners(frame.beforeTranslucents()).getFloat(0),
+            "the whole quad is the third mod's own");
         assertThrows(IllegalStateException.class, () -> blueQuad(frame), "the calls over, the frame takes no more");
     }
 
@@ -140,8 +145,8 @@ class AfterLightsTest {
         LitFrame frame = new LitFrame(new Matrix4f(), 0, 0, 0, 0F);
         registry.announce(frame);
         assertEquals(1, frame.beforeTranslucents().size(), "the first mod's quad alone");
-        assertEquals(5F, frame.beforeTranslucents().corners().getFloat(0));
-        assertEquals(0, frame.afterTranslucents().corners().remaining());
+        assertEquals(5F, EngineSide.corners(frame.beforeTranslucents()).getFloat(0));
+        assertEquals(0, EngineSide.corners(frame.afterTranslucents()).remaining());
     }
 
     /** A drawing that notes its call, then fails as a mod's mistake would. */
@@ -182,8 +187,8 @@ class AfterLightsTest {
     private static void blueQuad(LitFrame frame) {
         frame.beforeTranslucents().corner(5, 0, 0, 0xFF0000FF);
         frame.beforeTranslucents().corner(5, 0, 1, 0xFF0000FF);
-        frame.additiveBeforeTranslucents().corner(6, 0, 1, 0xFF0000FF);
-        frame.additiveBeforeTranslucents().corner(6, 0, 0, 0xFF0000FF);
+        frame.beforeTranslucents().corner(6, 0, 1, 0xFF0000FF);
+        frame.beforeTranslucents().corner(6, 0, 0, 0xFF0000FF);
     }
 
     @Test

@@ -27,6 +27,8 @@ const BESIDE_EAST = 40;
 const BESIDE_REACH = 6;
 // The owner the script's lights are placed as.
 const SCRIPT_OWNER = "luminel-test";
+// How many places /luminel lights cap lists each side of the backend's cap.
+const AROUND_CAP = 10;
 // The bins check: points of this reach in a grid so many across and deep, so many blocks apart, so far south of the
 // pad's center at most and at the lights' height, seen from so high over the pad's south edge looking down at the pad
 // so far north, so they lie at every depth before the camera and no sky shows, whose clouds move; with them a white
@@ -128,21 +130,53 @@ function checkDebug(node, start) {
     + `reach=${DIM_REACH}; wait ${SETTLE}`);
   const nearest = chat(node, `luminel lights ${SCRIPT_OWNER}`).find((line) => line.startsWith(`${SCRIPT_OWNER} #`));
   const owner = chat(node, "luminel owners").find((line) => line.startsWith(`${SCRIPT_OWNER}:`));
+  const capped = new RegExp(`not drawn, (out of sight, )?ranked below the backend's cap of ${max}$`);
+  const atCap = capWindow(chat(node, "luminel lights cap"), max, capped);
+  const ownAtCap = capWindow(chat(node, `luminel lights ${SCRIPT_OWNER} cap`), max, capped);
   const on = chat(node, "luminel debug on");
   photograph(node, "debug-capped");
   photographOverlay(node, center);
   const off = chat(node, "luminel debug off");
   const placed = max + CAP_EXTRA + 1;
-  const capped = new RegExp(`not drawn, (out of sight, )?ranked below the backend's cap of ${max}$`);
   expect(Boolean(nearest?.includes(DIM) && capped.test(nearest)),
     "/luminel lights lists the light nearest the camera first and says it is ranked below the backend's cap",
     nearest ?? "no light listed");
+  expect(atCap.marked && runs(atCap.inside, max - AROUND_CAP, max) && runs(atCap.past, max + 1, max + AROUND_CAP)
+    && atCap.drawn && atCap.capped, "/luminel lights cap lists the places from ten below the backend's cap to ten past"
+    + " it, the cap marked between the lights drawn and those ranked below it", atCap.said);
+  expect(ownAtCap.marked && ownAtCap.owners.join() === SCRIPT_OWNER
+    && runs(ownAtCap.inside, max - AROUND_CAP + 1, max) && runs(ownAtCap.past, max + 1, max + AROUND_CAP),
+    "/luminel lights <owner> cap lists that owner's lights nearest the cap, ten each side, by their places among"
+      + " all", ownAtCap.said);
   expect(Boolean(owner?.startsWith(`${SCRIPT_OWNER}: ${placed} placed, ${max} drawn,`)),
     "/luminel owners counts the script's lights placed and drawn", owner ?? "no owner listed");
   expect(Boolean(on[0]?.startsWith("Debug overlay on") && off[0]?.startsWith("Debug overlay off")),
     "/luminel debug turns the overlay on and off", `${on[0]}; ${off[0]}`);
   checkHalfResolution(node, backend);
 }
+
+/**
+ * What /luminel lights cap answered: the places listed before the cap's line and after it, whether each light before
+ * it was drawn and each after it says it is capped, the owners named, and the answer in short.
+ */
+function capWindow(lines, max, capped) {
+  const cap = lines.indexOf(`--- the backend's cap of ${max} ---`);
+  const listed = (part) => part.filter((line) => /^\d+\. /.test(line));
+  const [inside, past] = cap < 0 ? [[], []] : [listed(lines.slice(0, cap)), listed(lines.slice(cap + 1))];
+  const placeOf = (line) => Number(line.slice(0, line.indexOf(".")));
+  const span = (part) => (part.length ? `${placeOf(part[0])} to ${placeOf(part.at(-1))}` : "none");
+  return {
+    marked: cap >= 0, inside: inside.map(placeOf), past: past.map(placeOf),
+    drawn: inside.every((line) => /: drawn(, fading in at [0-9.]+)?$/.test(line)),
+    capped: past.every((line) => capped.test(line)),
+    owners: [...new Set([...inside, ...past].map((line) => line.split(" ")[1]))],
+    said: `${lines[0] ?? "nothing said"} places ${span(inside)} drawn, ${span(past)} past the cap`,
+  };
+}
+
+/** Whether the places run one by one from first to last. */
+const runs = (places, first, last) => places.length === last - first + 1
+  && places.every((place, at) => place === first + at);
 
 /**
  * /luminel halfres holds half the resolution on, and /luminel status says it is in use while lights are lit at half and
@@ -295,6 +329,6 @@ export const CHECKS = [
     about: "a scene of lights at every depth, drawn by each pixel's depth bin, reads as every light its tile lists"
       + " drew, pixel by pixel, under the moon and in the dark, with and without a light standing in" },
   { name: "debug", needs: ["drawing"], run: checkDebug,
-    about: "the debugging commands name a light past the backend's cap, count an owner's lights, toggle the overlay,"
-      + " hold half the resolution and say whether it is in use" },
+    about: "the debugging commands name a light past the backend's cap, list the ranking around the cap, count an"
+      + " owner's lights, toggle the overlay, hold half the resolution and say whether it is in use" },
 ];

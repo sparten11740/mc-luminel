@@ -12,6 +12,7 @@ import dev.blockpilot.api.Result;
 import dev.blockpilot.api.Row;
 import dev.luminel.Luminel;
 import dev.luminel.LuminelClient;
+import dev.luminel.api.BlockBox;
 import dev.luminel.api.Light;
 import dev.luminel.api.LightStatus;
 import dev.luminel.api.LitDrawing;
@@ -31,6 +32,7 @@ import dev.luminel.render.ShadingCounts;
 import dev.luminel.render.ShapeCensus;
 import dev.luminel.render.StandIns;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
@@ -71,8 +73,10 @@ public final class PlayTestCommands {
     /** The words that draw the lights under a shader pack, or leave them out under one. */
     private static final String DRAW = "draw";
     private static final String SKIP = "skip";
-    /** What parts a spot light's two cone angles in the light command's cone option. */
-    private static final String CONE_SEPARATOR = ",";
+    /** What parts the numbers of an option holding several: a spot light's two cone angles, a box's six corners. */
+    private static final String LIST_SEPARATOR = ",";
+    /** The numbers of a box option: its two corners' x, y and z. */
+    private static final int BOX_NUMBERS = 6;
     /** The words that turn shadows on and off. */
     private static final String ON = "on";
     private static final String OFF = "off";
@@ -86,6 +90,9 @@ public final class PlayTestCommands {
     private static final String OVERLAY = "overlay";
     /** The facing of a glow standing upright. */
     private static final String WEST = "west";
+    /** The texture words for the play tests' own two texels ({@link TexelPair}): green and blue, white and clear. */
+    private static final String PAIR = "pair";
+    private static final String CLEAR = "clear";
     /** The word that has the game load its resources again. */
     private static final String RELOAD = "reload";
     /** The words that have the script's lights follow a ship's pose, or none. */
@@ -130,6 +137,7 @@ public final class PlayTestCommands {
     /** Gives Blockpilot the commands, while the mod loads (see {@code dev.luminel.PlayTests}). */
     public static void register(LuminelClient client) {
         PlayTestCommands commands = new PlayTestCommands(client);
+        MarkedPanel.register();
         BlockpilotApi.register(Luminel.MOD_ID, CommandSpec.query("status", (context, args) -> commands.status())
             .group(HELP_GROUP)
             .help("which backend draws and how: the one drawing, whether it draws, the one that would draw were the"
@@ -161,6 +169,9 @@ public final class PlayTestCommands {
                 + " mods: only under Luminel's own renderer")
             .field("after_lights", "whether mods are told once each frame's light is on the picture, as the API tells"
                 + " mods: only while Luminel's own renderer draws")
+            .field("keeps_full_bright", "whether pixels marked full-bright are left as drawn once a mod marks, as the"
+                + " API tells mods")
+            .field("marks_full_bright", "whether any mod marks pixels full-bright, the test owner by luminel:marks")
             .field("standing_in", "the lights told to stand in, the blocks they stand in for, how many of them are"
                 + " out of range and how many stand in for none")
             .field("worked_out", "how often the game's light without a cluster of such blocks has been worked out")
@@ -243,10 +254,16 @@ public final class PlayTestCommands {
             .option("facing", "the way it faces, nx,ny,nz, lighting nothing behind it", ArgType.POSITION)
             .option("standin", "on to have it stand in for the game light of the blocks it lies in, off not to; off"
                 + " unless given")
+            .option("share", "its share of its blocks' game light standing in, from 0 to 1; 1 unless given",
+                ArgType.NUMBER)
+            .option("count", "how many lights it counts as, from 1 to " + (int) Light.MAX_COUNT + "; 1 unless given",
+                ArgType.NUMBER)
+            .option("box", "the blocks it also stands in for, two corner blocks x1,y1,z1,x2,y2,z2, or none; none"
+                + " unless given")
             .option("aim", "a spot light's aim, dx,dy,dz, the same as its facing; makes the light at <at> a spot",
                 ArgType.POSITION)
             .option("cone", "a spot light's inner and outer cones, degrees from its aim, inner,outer; makes the light"
-                + " at <at> a spot, " + SpotLight.DEFAULT_INNER_ANGLE + CONE_SEPARATOR + SpotLight.DEFAULT_OUTER_ANGLE
+                + " at <at> a spot, " + SpotLight.DEFAULT_INNER_ANGLE + LIST_SEPARATOR + SpotLight.DEFAULT_OUTER_ANGLE
                 + " unless given")
             .option("group", "a or b: places it in that one of the script's two groups given their lights at once, as"
                 + " luminel:groups says, passing it from the other in the same tick, which sets its lights first; one"
@@ -296,8 +313,9 @@ public final class PlayTestCommands {
             .example("luminel:groups order"));
         BlockpilotApi.register(Luminel.MOD_ID, CommandSpec.query("lights", (context, args) -> commands.lights())
             .group(HELP_GROUP)
-            .help("the script's lights placed, a row each by name: kind, ends, color, reach, intensity, facing, and"
-                + " for a light told to stand in how many blocks' game light it stands in for")
+            .help("the script's lights placed, a row each by name: kind, ends, color, reach, intensity, the lights it"
+                + " counts as where not 1, facing, and for a light told to stand in how many blocks' game light it"
+                + " stands in for")
             .field("count", "the script's lights placed now"));
         BlockpilotApi.register(Luminel.MOD_ID, CommandSpec.query("shapes", (context, args) -> commands.shapes())
             .group(HELP_GROUP)
@@ -500,6 +518,25 @@ public final class PlayTestCommands {
                 + " only past two million pixels, as players have it")
             .field("setting", "on, off or auto, as asked")
             .example("luminel:halfres on"));
+        BlockpilotApi.register(Luminel.MOD_ID, CommandSpec.query("marks", commands::marks)
+            .group(HELP_GROUP)
+            .keyword("setting", ON, OFF)
+            .help("has the test owner say through the API that its mod marks pixels full-bright, so the frames leave"
+                + " those at the mark's alpha as drawn where the status keeps them, or that it marks none")
+            .field("setting", "on or off, as asked")
+            .field("marking", "whether any mod marks pixels full-bright now")
+            .example("luminel:marks on"));
+        BlockpilotApi.register(Luminel.MOD_ID, CommandSpec.query("panel", commands::panel)
+            .group(HELP_GROUP)
+            .option("color", "the panel's color, a name or rrggbb; f0e0c0 unless given")
+            .option("alpha", "its vertices' alpha, 0 to 255; the full-bright mark's unless given", ArgType.NUMBER)
+            .help("from the next frame draws the full-bright panel every jukebox shows on its west face, a block"
+                + " entity renderer's entityCutout square of the game's white texture at full brightness, as a sign"
+                + " mod draws its faces, in that color and vertex alpha")
+            .field("color", "the panel's color, rrggbb")
+            .field("alpha", "its vertices' alpha")
+            .field("joined", "whether the game made the panel's renderer, at a resource reload after it joined")
+            .example("luminel:panel alpha=255"));
         BlockpilotApi.register(Luminel.MOD_ID, CommandSpec.query("coarsedepth", commands::coarseDepth)
             .group(HELP_GROUP)
             .keyword("setting", ON, OFF)
@@ -616,6 +653,10 @@ public final class PlayTestCommands {
             .option("color", "the glow's color, a name or rrggbb; red unless given")
             .option("above", "the color, a name or rrggbb, of a square a block above each, nearer a camera looking"
                 + " down and added first, as a mod adds its nearest first; none unless given")
+            .option("texture", "the id of a texture each square shows whole, tinted by its color, its top to the"
+                + " north or, standing, up; the squares above stay untextured; pair for the play tests' own, a green"
+                + " texel left of a blue one, clear for a white texel left of a clear black one, each registered as"
+                + " first asked for; none unless given")
             .help("from the next frame draws a red translucent square two blocks wide flat at <at>, as a mod draws"
                 + " its own glow: over Luminel's light, as quads of the frame the API announces; off"
                 + " draws it no longer")
@@ -637,7 +678,7 @@ public final class PlayTestCommands {
             .put("kinds", status.kinds().stream().map(Class::getSimpleName).sorted().toList())
             .put("available", client.selector().best().id())
             .put("held", heldName())
-            .put("max", status.maxLights())
+            .put("max", status.maxLights().orElse(0))
             .put("lights", client.registry().count())
             .put("test", lights.lights().size())
             .put("drawn", client.drawnLights())
@@ -652,6 +693,8 @@ public final class PlayTestCommands {
             .put("shadows", status.shadows())
             .put("stand_ins", status.standIns())
             .put("after_lights", status.afterLights())
+            .put("keeps_full_bright", status.keepsFullBright())
+            .put("marks_full_bright", client.registry().marksFullBright())
             .put("standing_in", client.depthLights().standInsSummary())
             .put("worked_out", kept == null ? 0 : kept.workedOut())
             .put("terrain", client.depthLights().terrainSummary())
@@ -803,7 +846,10 @@ public final class PlayTestCommands {
                 .intensity((float) args.numberOption("intensity",
                     before == null ? Light.DEFAULT_INTENSITY : before.intensity()));
             String standsIn = args.option("standin");
-            light = light.standingIn(standsIn == null ? before != null && before.standsIn() : standsIn.equals(ON));
+            light = light.standsIn(standsIn == null ? before != null && before.standsIn() : standsIn.equals(ON))
+                .standInShare((float) args.numberOption("share", before == null ? 1 : before.standInShare()))
+                .countsAs((float) args.numberOption("count", before == null ? 1 : before.countsAs()))
+                .standInBox(boxOf(args.option("box"), before));
             return facing(light, args, before);
         } catch (IllegalArgumentException e) {
             throw new CommandException("bad_light", e.getMessage());
@@ -826,9 +872,29 @@ public final class PlayTestCommands {
         return before instanceof SpotLight earlier ? spot.cone(earlier.innerAngle(), earlier.outerAngle()) : spot;
     }
 
+    /** The box a call gives, x1,y1,z1,x2,y2,z2 or none, or {@code before}'s if it gives none. */
+    private static BlockBox boxOf(String given, Light before) throws CommandException {
+        if (given == null) {
+            return before == null ? null : before.standInBox();
+        }
+        if (given.equals(NONE)) {
+            return null;
+        }
+        String[] corners = given.split(LIST_SEPARATOR);
+        try {
+            int[] at = Arrays.stream(corners).mapToInt(Integer::parseInt).toArray();
+            if (at.length != BOX_NUMBERS) {
+                throw new CommandException("bad_box", given);
+            }
+            return BlockBox.of(at[0], at[1], at[2], at[3], at[4], at[5]);
+        } catch (NumberFormatException e) {
+            throw new CommandException("bad_box", given);
+        }
+    }
+
     /** One of the two angles of a cone option, inner,outer, in degrees, by its place: 0 inner, 1 outer. */
     private static float angle(String cone, int place) throws CommandException {
-        String[] angles = cone.split(CONE_SEPARATOR);
+        String[] angles = cone.split(LIST_SEPARATOR);
         try {
             return Float.parseFloat(angles[place]);
         } catch (NumberFormatException | ArrayIndexOutOfBoundsException e) {
@@ -878,12 +944,30 @@ public final class PlayTestCommands {
         String given = args.option("aim") == null ? args.option("facing") : args.option("aim");
         Position facing = given == null ? null : Position.parse(given);
         if (facing != null) {
-            return light.facing(facing.x(), facing.y(), facing.z());
+            return facedTo(light, facing.x(), facing.y(), facing.z());
         }
-        if (before != null && before.hasFacing()) {
-            return light.facing(before.facingX(), before.facingY(), before.facingZ());
-        }
-        return light;
+        double[] faced = before == null ? null : facingOf(before);
+        return faced == null ? light : facedTo(light, faced[0], faced[1], faced[2]);
+    }
+
+    /** The light facing that way, a spot aimed there. */
+    private static Light facedTo(Light light, double x, double y, double z) {
+        return switch (light) {
+            case PointLight point -> point.facing(x, y, z);
+            case SegmentLight segment -> segment.facing(x, y, z);
+            case SpotLight spot -> spot.aim(x, y, z);
+        };
+    }
+
+    /** A light's facing, a spot's aim, as x, y and z, or null where it faces every way. */
+    private static double[] facingOf(Light light) {
+        return switch (light) {
+            case PointLight point -> point.hasFacing() ? new double[] {point.facingX(), point.facingY(),
+                point.facingZ()} : null;
+            case SegmentLight segment -> segment.hasFacing() ? new double[] {segment.facingX(), segment.facingY(),
+                segment.facingZ()} : null;
+            case SpotLight spot -> new double[] {spot.aimX(), spot.aimY(), spot.aimZ()};
+        };
     }
 
     /** The light placed by that name, or a failure naming it when there is none. */
@@ -1184,6 +1268,27 @@ public final class PlayTestCommands {
         return Result.ok(new Fields().put("setting", asked));
     }
 
+    /** What luminel:marks answers: the test owner marks pixels full-bright, or marks none. */
+    private Result marks(CommandContext context, Args args) {
+        boolean on = args.word("setting").equals(ON);
+        LuminelApi.owner(ScriptLights.OWNER).marksFullBright(on);
+        return Result.ok(new Fields().put("setting", on ? ON : OFF)
+            .put("marking", client.registry().marksFullBright()));
+    }
+
+    /**
+     * What luminel:panel answers: the full-bright panel's color and vertex alpha from the next frame, and whether its
+     * renderer is in the game's.
+     */
+    private Result panel(CommandContext context, Args args) throws CommandException {
+        String color = args.option("color");
+        int rgb = color == null ? MarkedPanel.CREAM : parsedColor(color);
+        int alpha = (int) args.numberOption("alpha", LuminelApi.FULL_BRIGHT_ALPHA);
+        MarkedPanel.look(rgb, alpha);
+        return Result.ok(new Fields().put("color", String.format(Locale.ROOT, "%06x", rgb)).put("alpha", alpha)
+            .put("joined", MarkedPanel.joined()));
+    }
+
     /** What luminel:coarsedepth answers: the pass reads the depth as a 24-bit buffer's at 3840 by 2054, or as it is. */
     private Result coarseDepth(CommandContext context, Args args) {
         boolean on = args.word("setting").equals(ON);
@@ -1307,7 +1412,7 @@ public final class PlayTestCommands {
             glow.show(at.x(), at.y(), at.z(), args.option("light"), quads, glowLook(args),
                 glowColor(args, "color", Glow.RED), glowColor(args, "above", null));
         }
-        return Result.ok(new Fields().put("where", where).put("announced", glowDrawing.called()));
+        return Result.ok(new Fields().put("where", where).put("announced", glowDrawing.calledThisFrame()));
     }
 
     /** How a glow is drawn, as its options ask. */
@@ -1316,7 +1421,10 @@ public final class PlayTestCommands {
         Glow.Blend drawnAs = ADD.equals(blend) ? Glow.Blend.ADD
             : OVERLAY.equals(blend) ? Glow.Blend.OVERLAY : Glow.Blend.ALPHA;
         float strength = (float) Math.clamp(args.numberOption("strength", Glow.STRENGTH), 0, 1);
-        return new Glow.Look(drawnAs, strength, WEST.equals(args.option("facing")));
+        String texture = args.option("texture");
+        return new Glow.Look(drawnAs, strength, WEST.equals(args.option("facing")),
+            PAIR.equals(texture) ? TexelPair.GREEN_BLUE.id() : CLEAR.equals(texture) ? TexelPair.WHITE_CLEAR.id()
+                : texture);
     }
 
     /** The color, rrggbb, a glow's option asks for, or {@code otherwise}. */
@@ -1366,13 +1474,17 @@ public final class PlayTestCommands {
                 .put("cone", List.of((double) spot.innerAngle(), (double) spot.outerAngle()));
         }
         fields.put("color", String.format("%06x", light.color()));
-        if (light instanceof SegmentLight segment && segment.endColor() != segment.startColor()) {
+        if (light instanceof SegmentLight segment && segment.endColor() != segment.color()) {
             fields.put("end_color", String.format("%06x", segment.endColor()));
         }
         fields.put("reach", (double) light.reach())
             .put("intensity", (double) light.intensity());
-        if (light.hasFacing()) {
-            fields.put("facing", List.of(light.facingX(), light.facingY(), light.facingZ()));
+        if (light.countsAs() != 1F) {
+            fields.put("counts_as", (double) light.countsAs());
+        }
+        double[] facing = facingOf(light);
+        if (facing != null) {
+            fields.put("facing", List.of(facing[0], facing[1], facing[2]));
         }
         return fields;
     }

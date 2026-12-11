@@ -3,7 +3,7 @@ package dev.luminel.lights;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
-import dev.luminel.api.LightGroup;
+import dev.luminel.api.HandleLightGroup;
 import dev.luminel.api.LightOwner;
 import dev.luminel.api.LuminelApi;
 import dev.luminel.api.PointLight;
@@ -15,7 +15,8 @@ import org.junit.jupiter.api.Test;
 
 /**
  * Groups the mod lets go are let go by the registry too, though the pose a group follows holds the group, once cleared
- * by the mod, its lease or leaving the level; a group the mod keeps follows its pose again once lit after a clear.
+ * by the mod, its lease or leaving the level; a group the mod keeps follows its pose again once lit after a clear; and
+ * a kept group whose lease ran out or whose level was left lets go of its key, though its pose holds the key.
  */
 class GroupsLetGoTest {
     /** How many times the collector is asked to run before a group still there counts as held. */
@@ -50,8 +51,21 @@ class GroupsLetGoTest {
     }
 
     @Test
+    void aKeptGroupWhoseLeaseRanOutLetsGoOfItsKey() throws InterruptedException {
+        TestEngine.enterLevel("overworld");
+        assertTrue(collected(keyPastItsLease()), "the owner kept the group, its pose holding the key");
+    }
+
+    @Test
+    void aKeptGroupOfALevelLeftLetsGoOfItsKey() throws InterruptedException {
+        TestEngine.enterLevel("overworld");
+        WeakReference<Object> key = keyInALevelLeft();
+        assertTrue(collected(key), "the owner kept the group, its pose holding the key");
+    }
+
+    @Test
     void aGroupKeptFollowsItsPoseAgainOnceLitAfterAClear() throws InterruptedException {
-        LightGroup lamps = owner.group().follow(new TenBlocksEast());
+        HandleLightGroup lamps = owner.newHandleGroup().follow(new TenBlocksEast());
         lamps.add(PointLight.at(1, 0, 0));
         lamps.clear();
         collected(new WeakReference<>(new Object()));
@@ -60,7 +74,7 @@ class GroupsLetGoTest {
     }
 
     /** A lamp's group, drawn, then cleared by the lamp's mod, which lets go of the lamp: weakly. */
-    private WeakReference<LightGroup> lampClearedByItsMod() {
+    private WeakReference<HandleLightGroup> lampClearedByItsMod() {
         Lamp lamp = new Lamp(owner);
         TestEngine.frame(registry, 8, 0F);
         lamp.light.clear();
@@ -68,7 +82,7 @@ class GroupsLetGoTest {
     }
 
     /** A lamp's group, drawn till its lease ran out, the lamp let go by its mod: weakly. */
-    private WeakReference<LightGroup> lampPastItsLease() {
+    private WeakReference<HandleLightGroup> lampPastItsLease() {
         Lamp lamp = new Lamp(owner);
         lamp.light.lease(LEASE);
         TestEngine.tickAndFrame(registry, 8);
@@ -77,11 +91,30 @@ class GroupsLetGoTest {
     }
 
     /** A lamp's group, drawn in a level the player then left, the lamp let go by its mod: weakly. */
-    private WeakReference<LightGroup> lampInALevelLeft() {
+    private WeakReference<HandleLightGroup> lampInALevelLeft() {
         Lamp lamp = new Lamp(owner);
         TestEngine.frame(registry, 8, 0F);
         registry.leaveLevel();
         return new WeakReference<>(lamp.light);
+    }
+
+    /** A block entity's key, its kept group lit with a pose holding it till its lease ran out, then let go: weakly. */
+    private WeakReference<Object> keyPastItsLease() {
+        Object block = new Object();
+        owner.groupFor(block, "overworld").lease(LEASE).follow(new HeldBy(block)).set(PointLight.at(0, 1, 0));
+        TestEngine.tickAndFrame(registry, 8);
+        assertEquals(0, registry.count(), "the lease ran out");
+        return new WeakReference<>(block);
+    }
+
+    /** A block entity's key, its kept group lit with a pose holding it in a level the player then left: weakly. */
+    private WeakReference<Object> keyInALevelLeft() {
+        Object block = new Object();
+        owner.groupFor(block, "overworld").follow(new HeldBy(block)).set(PointLight.at(0, 1, 0));
+        TestEngine.frame(registry, 8, 0F);
+        TestEngine.enterLevel("nether");
+        registry.leaveLevel();
+        return new WeakReference<>(block);
     }
 
     /** Runs the collector until the referent is gone or {@link #COLLECTIONS} runs pass; whether it went. */
@@ -93,12 +126,20 @@ class GroupsLetGoTest {
         return reference.get() == null;
     }
 
+    /** A pose holding the block entity it shows, as a renderer's lambda capturing it would. */
+    private record HeldBy(Object block) implements PoseSource {
+        @Override
+        public boolean pose(float partialTick, Matrix4d localToWorld) {
+            return block != null;
+        }
+    }
+
     /** A block entity's stand-in, with a light: it holds its group, and is the pose the group follows. */
     private static final class Lamp implements PoseSource {
-        final LightGroup light;
+        final HandleLightGroup light;
 
         Lamp(LightOwner owner) {
-            light = owner.group().follow(this);
+            light = owner.newHandleGroup().follow(this);
             light.add(PointLight.at(0, 1, 0));
         }
 

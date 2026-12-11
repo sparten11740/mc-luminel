@@ -4,10 +4,10 @@ import org.joml.Matrix4d;
 
 /**
  * Where a moving thing is this frame, for a group whose lights are given in its own coordinates
- * ({@link LightGroup#follow}): a contraption, a ship, an entity. It is asked once a frame, just before the lights are
- * drawn, so they keep up with the thing between ticks even while its own renderer is culled; the lights themselves are
- * still set and renewed from the thing's client tick. It is the one type mods implement, and it never gains a method
- * they must write.
+ * ({@link AbstractLightGroup#follow}): a contraption, a ship, an entity. It is asked once a frame, just before the
+ * lights are drawn, so they keep up with the thing between ticks even while its own renderer is culled; the lights
+ * themselves are still set and renewed from the thing's client tick. It is the one type mods implement, and it never
+ * gains a method they must write.
  *
  * <p>A pose following an entity, hiding its lights once it is gone:
  *

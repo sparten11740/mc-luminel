@@ -3,15 +3,17 @@ package dev.luminel.api;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotEquals;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import org.junit.jupiter.api.Test;
 
 /**
- * Lights as values: built fluently, each step a new light, bad positions, reaches, facings and cones refused, reach
- * cut at 32 blocks, intensity clamped and alpha dropped; a spot light aimed down in its default cone until told; a
- * segment's color running from one end to the other; standing in for blocks of a light level.
+ * Lights as values: built fluently, each step a new light; every finite number held to its range and only NaN and
+ * infinity refused; alpha dropped; a spot light aimed down in its default cone until told; a segment's color running
+ * from one end to the other; standing in for blocks of a light level, at a share of their light, for a box of blocks;
+ * smooth until told not; counting as more lights, held to a count from 1 to the most.
  */
 class LightValuesTest {
     /** How close two numbers must be to count as the same. */
@@ -45,25 +47,28 @@ class LightValuesTest {
     }
 
     @Test
-    void aReachNotAboveZeroIsRefused() {
+    void aReachOfZeroOrBelowIsHeldAtZeroAndOnlyNaNAndInfinityAreRefused() {
         PointLight light = PointLight.at(0, 0, 0);
-        assertThrows(IllegalArgumentException.class, () -> light.reach(0));
-        assertThrows(IllegalArgumentException.class, () -> light.reach(-1));
+        assertEquals(0F, light.reach(0).reach());
+        assertEquals(0F, light.reach(-1).reach());
         assertThrows(IllegalArgumentException.class, () -> light.reach(Float.NaN));
+        assertThrows(IllegalArgumentException.class, () -> light.reach(Float.NEGATIVE_INFINITY));
     }
 
     @Test
     void aReachBeyondThirtyTwoBlocksIsCutToIt() {
         assertEquals(Light.MAX_REACH, PointLight.at(0, 0, 0).reach(100).reach());
-        assertEquals(32F, SegmentLight.between(0, 0, 0, 1, 0, 0).reach(Float.POSITIVE_INFINITY).reach());
+        assertEquals(32F, SegmentLight.between(0, 0, 0, 1, 0, 0).reach(Float.MAX_VALUE).reach());
+        assertThrows(IllegalArgumentException.class, () -> PointLight.at(0, 0, 0).reach(Float.POSITIVE_INFINITY));
     }
 
     @Test
-    void anIntensityIsHeldFromZeroToOneAndNaNIsRefused() {
+    void anIntensityIsHeldFromZeroToOneAndOnlyNaNAndInfinityAreRefused() {
         PointLight light = PointLight.at(0, 0, 0);
         assertEquals(1F, light.intensity(2).intensity());
         assertEquals(0F, light.intensity(-1).intensity());
         assertThrows(IllegalArgumentException.class, () -> light.intensity(Float.NaN));
+        assertThrows(IllegalArgumentException.class, () -> light.intensity(Float.POSITIVE_INFINITY));
     }
 
     @Test
@@ -82,11 +87,15 @@ class LightValuesTest {
     }
 
     @Test
-    void aFacingOfNoDirectionIsRefused() {
-        PointLight light = PointLight.at(0, 0, 0);
-        assertThrows(IllegalArgumentException.class, () -> light.facing(0, 0, 0));
-        assertThrows(IllegalArgumentException.class, () -> light.facing(Double.NaN, 1, 0));
-        assertThrows(IllegalArgumentException.class, () -> light.facing(Double.POSITIVE_INFINITY, 0, 0));
+    void aFacingOfNoLengthFacesEveryWayAgainAndOnlyNaNAndInfinityAreRefused() {
+        PointLight facing = PointLight.at(0, 0, 0).facing(0, 1, 0);
+        assertEquals(PointLight.at(0, 0, 0), facing.facing(0, 0, 0));
+        assertFalse(facing.facing(0, 0, 0).hasFacing());
+        assertFalse(SegmentLight.between(0, 0, 0, 1, 0, 0).facing(0, 1, 0).facing(0, -0.0, 0).hasFacing());
+        assertEquals(1, PointLight.at(0, 0, 0).facing(1e-300, 0, 0).facingX(), CLOSE, "a tiny facing still faces");
+        assertEquals(1, PointLight.at(0, 0, 0).facing(1e300, 1e300, 0).facingX() * Math.sqrt(2), 1e-9, "a huge too");
+        assertThrows(IllegalArgumentException.class, () -> facing.facing(Double.NaN, 1, 0));
+        assertThrows(IllegalArgumentException.class, () -> facing.facing(Double.POSITIVE_INFINITY, 0, 0));
     }
 
     @Test
@@ -102,8 +111,7 @@ class LightValuesTest {
     @Test
     void aSpotLightIsAimedStraightDownInItsDefaultConeUntilToldOtherwise() {
         SpotLight spot = SpotLight.at(1, 2, 3);
-        assertTrue(spot.hasFacing());
-        assertEquals(-1, spot.facingY(), CLOSE);
+        assertEquals(-1, spot.aimY(), CLOSE);
         assertEquals(SpotLight.DEFAULT_INNER_ANGLE, spot.innerAngle());
         assertEquals(SpotLight.DEFAULT_OUTER_ANGLE, spot.outerAngle());
         assertEquals(Light.DEFAULT_COLOR, spot.color());
@@ -111,37 +119,39 @@ class LightValuesTest {
     }
 
     @Test
-    void aSpotLightIsBuiltFluentlyItsAimMadeUnitLengthAndReadBackAsItsFacing() {
+    void aSpotLightIsBuiltFluentlyItsAimMadeUnitLength() {
         SpotLight searchlight = SpotLight.at(1, 2, 3).aim(3, 0, 4).cone(5, 12.5F).color(0xFFF4E0).reach(24);
-        assertEquals(0.6, searchlight.facingX(), CLOSE);
-        assertEquals(0.8, searchlight.facingZ(), CLOSE);
+        assertEquals(0.6, searchlight.aimX(), CLOSE);
+        assertEquals(0.8, searchlight.aimZ(), CLOSE);
         assertEquals(5F, searchlight.innerAngle());
         assertEquals(12.5F, searchlight.outerAngle());
         assertEquals(24F, searchlight.reach());
         SpotLight moved = searchlight.movedTo(4, 5, 6).intensity(0.5F);
         assertEquals(5, moved.y());
         assertEquals(12.5F, moved.outerAngle(), "moving and dimming keep the cone");
-        assertEquals(0.8, moved.facingZ(), CLOSE, "and the aim");
-        assertEquals(searchlight.aim(0, 1, 0), searchlight.facing(0, 2, 0), "aiming is facing");
+        assertEquals(0.8, moved.aimZ(), CLOSE, "and the aim");
+        assertEquals(searchlight.aim(0, 1, 0), searchlight.aim(0, 2, 0), "only the aim's way counts");
     }
 
     @Test
-    void aSpotLightsAimOfNoDirectionIsRefused() {
-        SpotLight spot = SpotLight.at(0, 0, 0);
-        assertThrows(IllegalArgumentException.class, () -> spot.aim(0, 0, 0));
+    void aSpotLightsAimOfNoLengthKeepsItsAimAndOnlyNaNAndInfinityAreRefused() {
+        SpotLight spot = SpotLight.at(0, 0, 0).aim(1, 0, 0);
+        assertEquals(spot, spot.aim(0, 0, 0));
         assertThrows(IllegalArgumentException.class, () -> spot.aim(Double.NaN, -1, 0));
+        assertThrows(IllegalArgumentException.class, () -> spot.aim(0, Double.NEGATIVE_INFINITY, 0));
         assertThrows(IllegalArgumentException.class, () -> SpotLight.at(Double.NaN, 0, 0));
     }
 
     @Test
-    void aConeOutOfRangeOrWiderWithinThanWithoutIsRefused() {
+    void aConesAnglesAreHeldToTheirRangeAndOnlyNaNAndInfinityAreRefused() {
         SpotLight spot = SpotLight.at(0, 0, 0);
-        assertThrows(IllegalArgumentException.class, () -> spot.cone(0, 0), "an outer cone of nothing");
-        assertThrows(IllegalArgumentException.class, () -> spot.cone(10, 91), "past a right angle");
-        assertThrows(IllegalArgumentException.class, () -> spot.cone(-1, 30), "an inner cone below nothing");
-        assertThrows(IllegalArgumentException.class, () -> spot.cone(40, 30), "wider within than without");
+        assertEquals(0F, spot.cone(0, 0).outerAngle(), "an outer cone of nothing");
+        assertEquals(SpotLight.MAX_ANGLE, spot.cone(10, 91).outerAngle(), "past a right angle");
+        assertEquals(0F, spot.cone(-1, 30).innerAngle(), "an inner cone below nothing");
+        assertEquals(30F, spot.cone(40, 30).innerAngle(), "wider within than without, held to the outer");
+        assertEquals(30F, spot.cone(40, 30).outerAngle());
         assertThrows(IllegalArgumentException.class, () -> spot.cone(Float.NaN, 30));
-        assertThrows(IllegalArgumentException.class, () -> spot.cone(10, Float.NaN));
+        assertThrows(IllegalArgumentException.class, () -> spot.cone(10, Float.POSITIVE_INFINITY));
         assertEquals(30F, spot.cone(30, 30).innerAngle(), "a hard edge");
         assertEquals(SpotLight.MAX_ANGLE, spot.cone(0, 90).outerAngle(), "all that lies before it");
     }
@@ -155,57 +165,206 @@ class LightValuesTest {
     }
 
     @Test
-    void aBlockLightLevelReachesOneBlockALevel() {
-        assertEquals(1F, Light.reachOfLevel(1));
-        assertEquals(14F, Light.reachOfLevel(14));
-        assertEquals(15F, Light.reachOfLevel(15));
-    }
-
-    @Test
-    void aBlockLightLevelOutsideOneToFifteenIsRefusedSayingHowALampIsSwitchedOff() {
-        IllegalArgumentException off = assertThrows(IllegalArgumentException.class, () -> Light.reachOfLevel(0));
-        assertTrue(off.getMessage().contains("set(List.of())"), off.getMessage());
-        assertThrows(IllegalArgumentException.class, () -> Light.reachOfLevel(16));
-    }
-
-    @Test
     void aLightStandsInForItsBlocksGameLightOnlyOnceTold() {
         PointLight lamp = PointLight.at(1.5, 2.5, 3.5).color(0x60C8FF);
         assertFalse(lamp.standsIn(), "a new light");
-        PointLight standing = lamp.standingIn(true);
+        PointLight standing = lamp.standsIn(true);
         assertTrue(standing.standsIn());
         assertFalse(lamp.standsIn(), "the light it was made from");
         assertNotEquals(lamp, standing, "standing in is part of the light's value");
-        assertEquals(standing, lamp.reach(8).standingIn(true), "and of nothing else");
-        assertEquals(lamp, standing.standingIn(false));
+        assertEquals(standing, lamp.reach(8).standsIn(true), "and of nothing else");
+        assertEquals(lamp, standing.standsIn(false));
         assertTrue(standing.color(0xFF0000).intensity(0.5F).reach(3).facing(0, 1, 0).movedTo(4, 5, 6).standsIn(),
             "kept through every other step");
         assertTrue(standing.toString().contains("standing in"), standing.toString());
-        assertTrue(SegmentLight.between(0, 0, 0, 4, 0, 0).standingIn(true).standsIn());
-        assertTrue(SpotLight.at(0, 0, 0).standingIn(true).cone(10, 20).aim(1, 0, 0).standsIn());
+        assertTrue(SegmentLight.between(0, 0, 0, 4, 0, 0).standsIn(true).standsIn());
+        assertTrue(SpotLight.at(0, 0, 0).standsIn(true).cone(10, 20).aim(1, 0, 0).standsIn());
+    }
+
+    @Test
+    void aLightIsSmoothUntilToldNotAndKeepsItThroughEveryStep() {
+        PointLight lamp = PointLight.at(1.5, 2.5, 3.5);
+        SegmentLight run = SegmentLight.between(0, 0, 0, 4, 0, 0);
+        SpotLight spot = SpotLight.at(0, 0, 0);
+        assertTrue(lamp.smooth(), "a new light");
+        assertTrue(run.smooth());
+        assertTrue(spot.smooth());
+        PointLight stepped = lamp.smooth(false);
+        assertFalse(stepped.smooth());
+        assertTrue(lamp.smooth(), "the light it was made from");
+        assertFalse(stepped.color(0xFF0000).intensity(0.5F).reach(3).facing(0, 1, 0).standsIn(true).movedTo(4, 5, 6)
+            .standsInFor(7).smooth(), "kept through every other step");
+        SegmentLight steppedRun = run.colors(0xFF0000, 0x0000FF).smooth(false);
+        assertTrue(run.smooth(), "the run it was made from");
+        SegmentLight moved = steppedRun.intensity(0.5F).reach(3).facing(0, 1, 0).standsInFor(7)
+            .movedTo(1, 1, 1, 2, 2, 2);
+        assertFalse(moved.smooth(), "kept through every other step");
+        assertEquals(0x0000FF, moved.endColor(), "with the run's colors");
+        assertFalse(steppedRun.colors(0x00FF00, 0xFF00FF).color(0x123456).smooth());
+        SpotLight steppedSpot = spot.smooth(false);
+        assertTrue(spot.smooth(), "the spot it was made from");
+        assertFalse(steppedSpot.cone(10, 20).aim(1, 0, 0).movedTo(1, 2, 3).standsInFor(7).smooth());
+    }
+
+    @Test
+    void lightsApartOnlyInSmoothingAreUnequal() {
+        PointLight lamp = PointLight.at(1, 2, 3).color(0xFF0000);
+        assertNotEquals(lamp, lamp.smooth(false), "smoothing is part of the light's value");
+        assertNotEquals(lamp.hashCode(), lamp.smooth(false).hashCode());
+        assertEquals(lamp, lamp.smooth(false).smooth(true));
+        assertEquals(lamp.smooth(false), PointLight.at(1, 2, 3).smooth(false).color(0xFF0000));
+        assertEquals(lamp.smooth(false).hashCode(), PointLight.at(1, 2, 3).smooth(false).color(0xFF0000).hashCode());
+        SegmentLight run = SegmentLight.between(0, 0, 0, 4, 0, 0);
+        assertNotEquals(run, run.smooth(false));
+        assertNotEquals(SpotLight.at(0, 0, 0), SpotLight.at(0, 0, 0).smooth(false));
+    }
+
+    @Test
+    void aLightSaysNotSmoothOnlyWhenItIsNot() {
+        PointLight lamp = PointLight.at(1, 2, 3);
+        assertEquals("PointLight[1.0 2.0 3.0, #FFFFFF, intensity 1.0, reach 8.0]", lamp.toString(), "a new light");
+        assertEquals("PointLight[1.0 2.0 3.0, #FFFFFF, intensity 1.0, reach 8.0, not smooth]",
+            lamp.smooth(false).toString());
+        assertFalse(lamp.smooth(false).smooth(true).toString().contains("smooth"));
+    }
+
+    @Test
+    void aLightHasAllOfItsBlocksLightUntilToldAShareHeldFrom0To1() {
+        PointLight lamp = PointLight.at(1.5, 2.5, 3.5).standsInFor(10);
+        assertEquals(1F, lamp.standInShare(), "a new light");
+        assertEquals(1F, SegmentLight.between(0, 0, 0, 4, 0, 0).standInShare());
+        assertEquals(1F, SpotLight.at(0, 0, 0).standInShare());
+        PointLight parted = lamp.standInShare(0.125F);
+        assertEquals(0.125F, parted.standInShare());
+        assertEquals(1F, lamp.standInShare(), "the light it was made from");
+        assertEquals(0F, lamp.standInShare(-1F).standInShare(), "held to 0");
+        assertEquals(1F, lamp.standInShare(2F).standInShare(), "and to 1");
+        assertThrows(IllegalArgumentException.class, () -> lamp.standInShare(Float.NaN));
+        assertEquals(0.125F, parted.color(0xFF0000).intensity(0.5F).reach(3).facing(0, 1, 0).standsIn(false)
+            .movedTo(4, 5, 6).standsInFor(7).smooth(false).standInShare(), "kept through every other step");
+        SegmentLight run = SegmentLight.between(0, 0, 0, 4, 0, 0).colors(0xFF0000, 0x0000FF).standInShare(0.5F);
+        assertEquals(0.5F, run.movedTo(1, 1, 1, 2, 2, 2).colors(0x00FF00, 0xFF00FF).standInShare());
+        assertEquals(0xFF00FF, run.colors(0x00FF00, 0xFF00FF).standInShare(0.25F).endColor(), "with the run's colors");
+        assertEquals(0.5F, SpotLight.at(0, 0, 0).standInShare(0.5F).cone(10, 20).aim(1, 0, 0).standInShare());
+    }
+
+    @Test
+    void aBoxRunsBetweenTwoCornerBlocksGivenInEitherOrderAndIsMadePastItsLimitsToo() {
+        BlockBox box = BlockBox.of(5, 2, -1, 0, 3, -1);
+        assertEquals(BlockBox.of(0, 2, -1, 5, 3, -1), box);
+        assertEquals(BlockBox.of(0, 2, -1, 5, 3, -1).hashCode(), box.hashCode());
+        assertEquals(0, box.minX());
+        assertEquals(5, box.maxX());
+        assertEquals("0 2 -1 to 5 3 -1", box.toString());
+        assertEquals(BlockBox.MAX_SIDE, BlockBox.of(0, 0, 0, BlockBox.MAX_SIDE, 0, 0).maxX(), "a light stands in for"
+            + " none of it, which the engine's tests hold");
+        assertEquals(Integer.MIN_VALUE, BlockBox.of(Integer.MAX_VALUE, 0, 0, Integer.MIN_VALUE, 0, 0).minX());
+    }
+
+    @Test
+    void aLightHasNoStandInBoxUntilGivenOneAndKeepsItThroughEveryOtherStep() {
+        BlockBox sign = BlockBox.of(0, 0, 0, 3, 1, 0);
+        PointLight lamp = PointLight.at(1.5, 0.5, 0.5);
+        assertNull(lamp.standInBox());
+        PointLight boxed = lamp.standInBox(sign);
+        assertEquals(sign, boxed.standInBox());
+        assertNotEquals(lamp, boxed);
+        assertEquals(boxed, PointLight.at(1.5, 0.5, 0.5).standInBox(BlockBox.of(3, 1, 0, 0, 0, 0)));
+        assertEquals(lamp, boxed.standInBox(null));
+        assertTrue(boxed.toString().contains("box 0 0 0 to 3 1 0"), boxed.toString());
+        assertEquals(sign, boxed.color(0xFF0000).intensity(0.5F).reach(3).standsInFor(7).standInShare(0.5F)
+            .smooth(false).movedTo(2.5, 0.5, 0.5).standInBox(), "kept through every other step");
+        assertEquals(sign, SegmentLight.between(0, 0, 0, 4, 0, 0).standInBox(sign).colors(0xFF0000, 0x0000FF)
+            .standInBox());
+        assertEquals(sign, SpotLight.at(0, 0, 0).standInBox(sign).cone(10, 20).aim(1, 0, 0).standInBox());
+    }
+
+    @Test
+    void lightsApartOnlyInTheirShareAreUnequalAndSaySo() {
+        PointLight lamp = PointLight.at(1, 2, 3).standsInFor(10);
+        assertNotEquals(lamp, lamp.standInShare(0.5F), "the share is part of the light's value");
+        assertNotEquals(lamp.hashCode(), lamp.standInShare(0.5F).hashCode());
+        assertEquals(lamp, lamp.standInShare(0.5F).standInShare(1F));
+        assertEquals(lamp.standInShare(0.5F).hashCode(), PointLight.at(1, 2, 3).standInShare(0.5F).standsInFor(10)
+            .hashCode());
+        SegmentLight run = SegmentLight.between(0, 0, 0, 4, 0, 0);
+        assertNotEquals(run, run.standInShare(0.5F));
+        assertNotEquals(SpotLight.at(0, 0, 0), SpotLight.at(0, 0, 0).standInShare(0.5F));
+        assertFalse(lamp.toString().contains("share"), "a whole share goes unsaid");
+        assertTrue(lamp.standInShare(0.5F).toString().endsWith(", standing in, share 0.5]"));
+    }
+
+    @Test
+    void aLightCountsAsOneUntilToldMoreHeldFromOneToTheMost() {
+        PointLight lamp = PointLight.at(1.5, 2.5, 3.5);
+        assertEquals(1F, lamp.countsAs(), "a new light");
+        assertEquals(1F, SegmentLight.between(0, 0, 0, 4, 0, 0).countsAs());
+        assertEquals(1F, SpotLight.at(0, 0, 0).countsAs());
+        PointLight merged = lamp.countsAs(4F);
+        assertEquals(4F, merged.countsAs());
+        assertEquals(1F, lamp.countsAs(), "the light it was made from");
+        assertEquals(1F, lamp.countsAs(0.5F).countsAs(), "held to 1");
+        assertEquals(1F, lamp.countsAs(-1e9F).countsAs());
+        assertEquals(Light.MAX_COUNT, lamp.countsAs(1e9F).countsAs(), "and to the most");
+        assertThrows(IllegalArgumentException.class, () -> lamp.countsAs(Float.NaN));
+        assertThrows(IllegalArgumentException.class, () -> lamp.countsAs(Float.POSITIVE_INFINITY));
+    }
+
+    @Test
+    void eachKindCountsAsMoreAsItsOwnKindKeepingEveryOtherValue() {
+        BlockBox sign = BlockBox.of(0, 0, 0, 3, 1, 0);
+        PointLight lamp = PointLight.at(1, 2, 3).color(0xFF0000).intensity(0.5F).reach(3).facing(0, 1, 0)
+            .standsInFor(7).standInShare(0.5F).standInBox(sign).smooth(false);
+        PointLight countedLamp = lamp.countsAs(4F);
+        assertEquals(lamp, countedLamp.countsAs(1F), "every other value kept");
+        assertEquals(4F, countedLamp.color(0x00FF00).intensity(0.25F).reach(5).facing(1, 0, 0).standsIn(false)
+            .movedTo(4, 5, 6).standsInFor(9).standInShare(0.25F).standInBox(null).smooth(true).countsAs(),
+            "kept through every other step");
+        SegmentLight run = SegmentLight.between(0, 0, 0, 4, 0, 0).colors(0xFF0000, 0x0000FF).standInShare(0.5F);
+        SegmentLight countedRun = run.countsAs(4F);
+        assertEquals(run, countedRun.countsAs(1F));
+        assertEquals(4F, countedRun.movedTo(1, 1, 1, 2, 2, 2).colors(0x00FF00, 0xFF00FF).countsAs());
+        SpotLight spot = SpotLight.at(0, 0, 0).cone(10, 20).aim(1, 0, 0).intensity(0.5F);
+        SpotLight countedSpot = spot.countsAs(4F);
+        assertEquals(spot, countedSpot.countsAs(1F));
+        assertEquals(4F, countedSpot.cone(5, 15).aim(0, 1, 0).countsAs());
+    }
+
+    @Test
+    void lightsApartOnlyInTheirCountAreUnequalAndSaySo() {
+        PointLight lamp = PointLight.at(1, 2, 3);
+        assertNotEquals(lamp, lamp.countsAs(4F), "the count is part of the light's value");
+        assertNotEquals(lamp.hashCode(), lamp.countsAs(4F).hashCode());
+        assertEquals(lamp, lamp.countsAs(4F).countsAs(1F));
+        assertEquals(lamp.countsAs(4F).hashCode(), PointLight.at(1, 2, 3).countsAs(4F).hashCode());
+        SegmentLight run = SegmentLight.between(0, 0, 0, 4, 0, 0);
+        assertNotEquals(run, run.countsAs(2F));
+        assertNotEquals(SpotLight.at(0, 0, 0), SpotLight.at(0, 0, 0).countsAs(2F));
+        assertFalse(lamp.toString().contains("counts as"), "a count of 1 goes unsaid");
+        assertTrue(lamp.countsAs(4F).toString().endsWith(", counts as 4.0]"), lamp.countsAs(4F).toString());
     }
 
     @Test
     void aSegmentsColorRunsFromOneEndToTheOtherOnlyOnceTold() {
         SegmentLight run = SegmentLight.between(0, 0, 0, 4, 0, 0);
-        assertEquals(0xFFFFFF, run.startColor());
+        assertEquals(0xFFFFFF, run.color());
         assertEquals(0xFFFFFF, run.endColor(), "white at both ends to start");
         SegmentLight running = run.colors(0xFF0000, 0x0000FF);
-        assertEquals(0xFF0000, running.startColor());
+        assertEquals(0xFF0000, running.color());
         assertEquals(0x0000FF, running.endColor());
         assertEquals(0xFF0000, running.color(), "its one color, for code reading one, is its first end's");
         assertEquals(0xFFFFFF, run.endColor(), "the light it was made from");
         SegmentLight one = running.color(0x00FF00);
-        assertEquals(0x00FF00, one.startColor());
+        assertEquals(0x00FF00, one.color());
         assertEquals(0x00FF00, one.endColor(), "one color sets both ends");
-        assertEquals(0x0000FF, running.intensity(0.5F).reach(3).facing(0, 1, 0).standingIn(true)
+        assertEquals(0x0000FF, running.intensity(0.5F).reach(3).facing(0, 1, 0).standsIn(true)
             .movedTo(1, 1, 1, 2, 2, 2).endColor(), "kept through every other step");
     }
 
     @Test
     void aRunningColorsAlphasAreDropped() {
         SegmentLight running = SegmentLight.between(0, 0, 0, 4, 0, 0).colors(0x80FF0000, 0xFF0000FF);
-        assertEquals(0xFF0000, running.startColor());
+        assertEquals(0xFF0000, running.color());
         assertEquals(0x0000FF, running.endColor());
         assertEquals(0x00FF00, SegmentLight.between(0, 0, 0, 4, 0, 0).color(0xFF00FF00).endColor());
     }
@@ -233,22 +392,28 @@ class LightValuesTest {
     @Test
     void aLightStandsInForBlocksOfALightLevelReachingAsFarAsTheirLight() {
         PointLight lamp = PointLight.at(1.5, 2.5, 3.5).color(0x60C8FF);
-        assertEquals(lamp.reach(Light.reachOfLevel(14)).standingIn(true), lamp.standingInFor(14));
-        assertEquals(1F, lamp.standingInFor(1).reach());
-        assertEquals(15F, lamp.standingInFor(15).reach());
+        assertEquals(lamp.reach(14).standsIn(true), lamp.standsInFor(14));
+        assertEquals(1F, lamp.standsInFor(1).reach());
+        assertEquals(15F, lamp.standsInFor(15).reach());
         SegmentLight strip = SegmentLight.between(0, 0, 0, 4, 0, 0).colors(0xFF0000, 0x0000FF);
-        assertEquals(strip.reach(12).standingIn(true), strip.standingInFor(12), "keeping its colors");
+        assertEquals(strip.reach(12).standsIn(true), strip.standsInFor(12), "keeping its colors");
         SpotLight spot = SpotLight.at(0, 0, 0).cone(10, 20);
-        assertEquals(spot.reach(9).standingIn(true), spot.standingInFor(9), "keeping its cone");
+        assertEquals(spot.reach(9).standsIn(true), spot.standsInFor(9), "keeping its cone");
     }
 
     @Test
-    void aLightStandsInForNoLevelOutsideOneToFifteen() {
+    void aLevelAboveFifteenIsHeldAtItAndNoneOrBelowReachesNowhere() {
         PointLight lamp = PointLight.at(0, 0, 0);
-        IllegalArgumentException off = assertThrows(IllegalArgumentException.class, () -> lamp.standingInFor(0));
-        assertTrue(off.getMessage().contains("set(List.of())"), off.getMessage());
-        assertThrows(IllegalArgumentException.class, () -> lamp.standingInFor(16));
-        assertThrows(IllegalArgumentException.class, () -> SegmentLight.between(0, 0, 0, 1, 0, 0).standingInFor(-1));
-        assertThrows(IllegalArgumentException.class, () -> SpotLight.at(0, 0, 0).standingInFor(16));
+        assertEquals(lamp.standsInFor(15), lamp.standsInFor(16));
+        assertEquals(lamp.reach(0).standsIn(true), lamp.standsInFor(0));
+        assertEquals(0F, SegmentLight.between(0, 0, 0, 1, 0, 0).standsInFor(-1).reach());
+        assertEquals(15F, SpotLight.at(0, 0, 0).standsInFor(Integer.MAX_VALUE).reach());
+    }
+
+    @Test
+    void theLastOfReachAndStandsInForWins() {
+        PointLight lamp = PointLight.at(0, 0, 0);
+        assertEquals(6F, lamp.standsInFor(14).reach(6).reach(), "reach after it changes the level's reach");
+        assertEquals(14F, lamp.reach(6).standsInFor(14).reach(), "and the level's replaces a reach before it");
     }
 }

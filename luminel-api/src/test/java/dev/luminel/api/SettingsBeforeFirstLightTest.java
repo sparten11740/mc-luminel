@@ -25,12 +25,12 @@ class SettingsBeforeFirstLightTest {
 
     @BeforeEach
     void startLuminel() {
-        luminel = TestLuminel.start();
+        luminel = TestLuminel.start().status(TestLuminel.Status.ownRenderer());
     }
 
     @Test
     void settingsGivenOffTheMainThreadBeforeTheFirstLightAreHandedOverWithIt() throws InterruptedException {
-        LightGroup lamp = offTheMainThread(() -> LuminelApi.owner("mymod").group().priority(LightPriority.HIGH)
+        LightGroup lamp = offTheMainThread(() -> LuminelApi.owner("mymod").newGroup().priority(LightPriority.HIGH)
             .follow(STILL).lease(20).shadows(false).smooth(false));
         assertEquals(List.of(), luminel.calls(), "nothing handed before the first light");
         lamp.set(List.of(PointLight.at(1, 2, 3)));
@@ -42,21 +42,21 @@ class SettingsBeforeFirstLightTest {
 
     @Test
     void onlyTheSettingsGivenAreHandedOver() {
-        LightGroup lamp = LuminelApi.owner("mymod").group().lease(5);
+        HandleLightGroup lamp = LuminelApi.owner("mymod").newHandleGroup().lease(5);
         lamp.add(PointLight.at(0, 0, 0));
         assertEquals(List.of("lease 5", "add " + PointLight.at(0, 0, 0)), luminel.calls());
     }
 
     @Test
     void clearingOrRenewingAGroupBeforeItsFirstLightDoesNothingOnAnyThread() throws InterruptedException {
-        LightGroup copy = offTheMainThread(() -> LuminelApi.owner("mymod").group().lease(20));
+        LightGroup copy = offTheMainThread(() -> LuminelApi.owner("mymod").newGroup().lease(20));
         offTheMainThread(() -> clearAndRenew(copy));
         assertEquals(List.of(), luminel.calls());
     }
 
     @Test
     void onceTheGroupHasHadALightItsSettingsAreTheMainThreadsAlone() throws InterruptedException {
-        LightGroup lamp = LuminelApi.owner("mymod").group();
+        HandleLightGroup lamp = LuminelApi.owner("mymod").newHandleGroup();
         lamp.flash(PointLight.at(0, 0, 0), 2);
         AtomicReference<Throwable> thrown = new AtomicReference<>();
         Thread other = new Thread(() -> settingLeaseCatching(lamp, thrown));
@@ -100,7 +100,7 @@ class SettingsBeforeFirstLightTest {
         }
     }
 
-    private static void settingLeaseCatching(LightGroup lamp, AtomicReference<Throwable> thrown) {
+    private static void settingLeaseCatching(HandleLightGroup lamp, AtomicReference<Throwable> thrown) {
         try {
             lamp.lease(5);
         } catch (RuntimeException e) {

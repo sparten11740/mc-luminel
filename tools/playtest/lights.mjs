@@ -1,11 +1,11 @@
-// The checks of a light's life on the picture: moved, faded, crossed with a mod's glow, eased between ticks, a segment
-// set the other way round, and the shapes of segment and spot lights.
+// The checks of a light's life on the picture: moved, faded, crossed with a mod's glow, a mod's textured glow over it,
+// eased between ticks, a segment set the other way round, and the shapes of segment and spot lights.
 import { must, send } from "../blockpilot.mjs";
 import {
-  addLight, change, EASED_WITHIN, FADE_BETWEEN, FADE_GONE_BY, FADE_SAMPLES, layPad, LIGHT_HEIGHT, LIT, onPad, over,
-  PART_WAY, photograph, pos, read, sampledTints, SETTLE, SPOT, STILL, SURFACE, tint,
+  addLight, apart, CAMERA_HEIGHT, change, EASED_WITHIN, FADE_BETWEEN, FADE_GONE_BY, FADE_SAMPLES, layPad, LIGHT_HEIGHT,
+  LIT, onPad, over, PART_WAY, photograph, pos, read, sampledTints, SETTLE, SPOT, STILL, SURFACE, tint,
 } from "./pad.mjs";
-import { expect, INSIDE_PACK, packBlooms } from "./run.mjs";
+import { expect, INSIDE_PACK, loggedSince, logMark, packBlooms } from "./run.mjs";
 
 // How far each side of the pad's center the moved light hangs first and then, beyond each other's reach, in blocks.
 const MOVE_OFF = 3;
@@ -18,6 +18,28 @@ const GLOW_OVER = 6;
 // each added nearest first: drawn back to front, the alpha squared of the 510 between them (+62), and as much redder
 // drawn in the order added.
 const GLOW_NEARER_ON_TOP = 40;
+// A textured glow, the play tests' green and blue texels on a square two blocks wide: how far west and east of its
+// middle each texel is read, in blocks; the least a texel's channel must show over the other two; the most any channel
+// of the blue texel tinted yellow may read; and the least the texel added to the pad must raise its channel.
+const TEXEL_OFF = 0.6;
+const TEXEL_SEEN = 120;
+const TINTED_DARK = 20;
+const TEXEL_ADDED = 60;
+// The slab of stone over it, its height over the pad and half width, in blocks; the camera's height through
+// blindness's fog, near enough to see the glow, and the least green it must show from there; an id nothing holds.
+const SLAB_HEIGHT = 2;
+const SLAB_HALF = 1;
+const BLIND_NEAR = 2;
+const BLIND_SEEN = 40;
+const MISSING_TEXTURE = "luminel:playtest/missing";
+// A texture of the game's own resource pack, shown tinted green.
+const PACK_TEXTURE = "minecraft:textures/block/white_concrete.png";
+// The play tests' white texel beside a clear black one, tinted grey as bright as the pad: where their border is read,
+// in blocks east of the square's middle, from the white texel's middle at -0.5 to the clear one's at 0.5; and how far
+// under the darker of the pad and the texel a channel may read there, where filtering straight alpha would darken the
+// pad's brightest channel by up to a quarter.
+const BORDER_AT = [-0.4, -0.2, 0, 0.2, 0.4];
+const BORDER_SLACK = 8;
 // How long frames are watched once a light is recolored: the keyframe, the tick eased over and a frame after it.
 const WATCH = "5t";
 // The most rounds from red to blue and back until a part-way frame is seen, over how many ticks their changes spread:
@@ -142,6 +164,162 @@ function glowsOverlapping(node, center) {
   const bluer = (blueAbove.b - blueAbove.r) - (redAbove.b - redAbove.r);
   expect(bluer >= GLOW_NEARER_ON_TOP, "of two glows overlapping, the nearer covers the farther, though added first",
     `blue above red ${rgb(blueAbove)}, red above blue ${rgb(redAbove)}: bluer by ${Math.round(bluer)}`);
+}
+
+/**
+ * A mod's textured glow over a red light, at full strength, the play tests' two texels across it: each shows its own
+ * color and none of the red, tinted by its corners' color, as overlay quads and added too; a texture of the game's
+ * resource pack shows too; an untextured square nearer the camera covers it, a slab of stone nearer still hides it,
+ * blindness's fog fades it as for its untextured quads where the game's fog applies; a clear texel darkens nothing
+ * beside an opaque one; and a texture nothing holds draws nothing, said once in the log. Under a shader pack, only
+ * that each kind shows (texturedGlowUnderPack).
+ */
+function checkTexturedGlow(node, start, status) {
+  const center = layPad(node, start);
+  const spots = { west: onPad(center, -TEXEL_OFF), east: onPad(center, TEXEL_OFF) };
+  const glow = (options) => `luminel:glow over ${pos(over(center, GLOW_HEIGHT))} strength=1 ${options}`;
+  const shownGlow = glow("texture=pair color=ffffff");
+  try {
+    const bare = read(node, addLight("under", over(center, LIGHT_HEIGHT), "red"), spots);
+    if (status.shader_pack) {
+      texturedGlowUnderPack(node, spots, glow);
+      return;
+    }
+    const shown = read(node, shownGlow, spots);
+    photograph(node, "textured-glow");
+    const tinted = read(node, glow("texture=pair color=ffff00"), spots);
+    const overlay = read(node, glow("texture=pair color=ffffff blend=overlay"), spots);
+    const added = read(node, glow("texture=pair color=ffffff blend=add"), spots);
+    const covered = read(node, glow("texture=pair color=ffffff above=ff0000"), spots);
+    const packed = read(node, glow(`texture=${PACK_TEXTURE} color=00ff00`), spots);
+    const seen = (read) => `${rgb(read.west)} | ${rgb(read.east)}`;
+    expect(tint(bare.west, "r") >= LIT && tint(shown.west, "g") >= TEXEL_SEEN && tint(shown.east, "b") >= TEXEL_SEEN,
+      "a textured glow over a red light shows its texture's green texel west and its blue one east, none of the red",
+      `pad ${seen(bare)}, glow ${seen(shown)}`);
+    expect(tint(tinted.west, "g") >= TEXEL_SEEN && Math.max(tinted.east.r, tinted.east.g, tinted.east.b) <= TINTED_DARK,
+      "tinted yellow, its green texel stays green and its blue one turns black, the texture times its color",
+      `tinted ${seen(tinted)}`);
+    expect(tint(overlay.west, "g") >= TEXEL_SEEN && tint(overlay.east, "b") >= TEXEL_SEEN
+      && added.west.g >= bare.west.g + TEXEL_ADDED && added.east.b >= bare.east.b + TEXEL_ADDED
+      && ["r", "g", "b"].every((channel) => added.west[channel] >= bare.west[channel] - 1),
+      "drawn after translucents it shows the same, and added it adds each texel's color, dimming none of the pad's",
+      `overlay ${seen(overlay)}, added ${seen(added)}`);
+    expect(tint(covered.west, "r") >= TEXEL_SEEN && tint(covered.east, "r") >= TEXEL_SEEN,
+      "an untextured square a block nearer the camera, added first, covers it: drawn back to front across textures",
+      `covered ${seen(covered)}`);
+    expect(tint(packed.west, "g") >= TEXEL_SEEN && tint(packed.east, "g") >= TEXEL_SEEN,
+      "a texture of the game's own resource pack shows, tinted green", `${PACK_TEXTURE} ${seen(packed)}`);
+    texturedGlowBorder(node, center, glow);
+    texturedGlowHidden(node, center, spots, shownGlow);
+    texturedGlowFogged(node, center, spots, shownGlow);
+    texturedGlowMissing(node, spots, glow, bare);
+  } finally {
+    send(node, "?luminel:glow off; ?luminel:light remove under");
+  }
+}
+
+/**
+ * Under a shader pack, which grades colors its own way and under which mods' quads are drawn unfogged: an untextured
+ * glow and the play tests' two texels, each blended and added, and a resource pack's texture each move both spots from
+ * a read without them taken just before, by more than the pad drifts between such reads; the two texels move their
+ * spots apart; blended, a texel dims a channel of the pad, and added, none. No color is judged.
+ */
+function texturedGlowUnderPack(node, spots, glow) {
+  const looks = {
+    untextured: "color=ffffff", "untextured added": "color=ffffff blend=add",
+    "pack texture": `texture=${PACK_TEXTURE} color=00ff00`, "textured added": "texture=pair color=ffffff blend=add",
+    textured: "texture=pair color=ffffff",
+  };
+  const offs = [];
+  const seen = {};
+  for (const [name, options] of Object.entries(looks)) {
+    offs.push(read(node, "luminel:glow off", spots));
+    seen[name] = { off: offs.at(-1), on: read(node, glow(options), spots) };
+  }
+  photograph(node, "textured-glow-pack");
+  offs.push(read(node, "luminel:glow off", spots));
+  const names = Object.keys(spots);
+  const channels = ["r", "g", "b"];
+  const drift = Math.max(...offs.slice(1).flatMap((off, at) => names.map((spot) => apart(off[spot], offs[at][spot]))));
+  const shows = drift + GLOW_SEEN;
+  const unseen = Object.keys(looks).filter((name) => names.some((spot) =>
+    apart(seen[name].on[spot], seen[name].off[spot]) < shows));
+  const change = ({ off, on }, spot) => Object.fromEntries(channels.map((channel) => [channel,
+    on[spot][channel] - off[spot][channel]]));
+  const texels = apart(change(seen.textured, "west"), change(seen.textured, "east"));
+  const dims = ({ off, on }) => Math.max(...names.flatMap((spot) => channels.map((channel) =>
+    off[spot][channel] - on[spot][channel])));
+  expect(unseen.length === 0 && texels >= shows && dims(seen.textured) >= shows
+    && dims(seen["textured added"]) <= drift + STILL,
+    "under a shader pack every kind of quad shows, untextured and textured, its two texels apart, blended covering the"
+      + " pad and added dimming none of it",
+    `drift ${Math.round(drift)}; ${Object.entries(seen).map(([name, { off, on }]) => `${name} `
+      + names.map((spot) => `${rgb(off[spot])} to ${rgb(on[spot])}`).join(" | ")).join("; ")}`
+      + `${unseen.length ? `; unseen: ${unseen.join(", ")}` : ""}`);
+}
+
+/**
+ * A white texel beside a clear black one, magnified across the square, tinted as bright as the pad: filtered
+ * premultiplied, their border reads, in every channel, at least as bright as the darker of the pad and the texel, the
+ * clear one adding no black.
+ */
+function texturedGlowBorder(node, center, glow) {
+  const spots = Object.fromEntries(BORDER_AT.map((east, at) => [`border${at}`, onPad(center, east)]));
+  const pad = read(node, "luminel:glow off", spots);
+  const middle = pad[`border${BORDER_AT.indexOf(0)}`];
+  const grey = Math.round(Math.max(middle.r, middle.g, middle.b)).toString(16).padStart(2, "0").repeat(3);
+  const shown = read(node, glow(`texture=clear color=${grey}`), { ...spots, texel: onPad(center, -TEXEL_OFF) });
+  const dark = Object.keys(spots).flatMap((name) => ["r", "g", "b"]
+    .filter((channel) => shown[name][channel] < Math.min(pad[name][channel], shown.texel[channel]) - BORDER_SLACK)
+    .map((channel) => `${name}.${channel}`));
+  expect(dark.length === 0, "a clear texel stored black darkens nothing beside an opaque one, filtered premultiplied",
+    `texel ${rgb(shown.texel)}; pad ${Object.keys(spots).map((name) => rgb(pad[name])).join(" | ")}; border `
+      + `${Object.keys(spots).map((name) => rgb(shown[name])).join(" | ")}${dark.length ? `; darker ${dark}` : ""}`);
+}
+
+/** The textured glow under a slab of stone over the pad: the pad's spots read as the slab does without it. */
+function texturedGlowHidden(node, center, spots, shownGlow) {
+  const [x, y, z] = center.map(Math.floor);
+  const slab = `${x - SLAB_HALF} ${y + SLAB_HEIGHT} ${z - SLAB_HALF} ${x + SLAB_HALF} ${y + SLAB_HEIGHT} `
+    + `${z + SLAB_HALF}`;
+  try {
+    const without = read(node, `luminel:glow off; server fill ${slab} minecraft:stone`, spots);
+    const behind = read(node, shownGlow, spots);
+    expect(apart(behind, without) < STILL, "a textured glow behind a nearer block is hidden by it",
+      `slab ${rgb(without.west)} | ${rgb(without.east)}, with the glow behind it ${rgb(behind.west)} | `
+        + `${rgb(behind.east)}`);
+  } finally {
+    send(node, `?server fill ${slab} minecraft:air`);
+  }
+}
+
+/** The textured glow through blindness's fog: its green texel shows from near, and nothing of it from ten blocks. */
+function texturedGlowFogged(node, center, spots, shownGlow) {
+  must(node, "server effect give @p minecraft:blindness infinite 0 true; wait 40t");
+  try {
+    const [near, far] = [BLIND_NEAR, CAMERA_HEIGHT].map((height) => {
+      const before = read(node, `luminel:glow off; camera at ${pos(over(center, height))} look ${pos(center)}`, spots);
+      return change(before, read(node, shownGlow, spots), "west", "g");
+    });
+    expect(near >= BLIND_SEEN && Math.abs(far) < STILL, "a textured glow fades in blindness's fog as the game's does",
+      `its green from ${BLIND_NEAR} blocks +${near}, from ${CAMERA_HEIGHT} ${far}`);
+  } finally {
+    send(node, `?server effect clear @p; ?camera at ${pos(over(center, CAMERA_HEIGHT))} look ${pos(center)}`);
+  }
+}
+
+/**
+ * A glow naming a texture nothing holds: the pad reads as without it, and the log says so once for its id, new each run
+ * as a client logs an id once.
+ */
+function texturedGlowMissing(node, spots, glow, bare) {
+  const id = `${MISSING_TEXTURE}_${Date.now().toString(36)}`;
+  const mark = logMark(node);
+  const missing = read(node, glow(`texture=${id} color=ffffff`), spots);
+  const told = loggedSince(node, mark).filter((line) => line.includes(id));
+  expect(apart(missing.west, bare.west) < STILL && told.length === 1,
+    "a glow naming a texture nothing holds draws nothing, said once in the log",
+    `pad ${rgb(bare.west)}, with the glow ${rgb(missing.west)}; ${told.length} lines name it`);
 }
 
 /** How far a color, rrggbb, lies from red to blue: its blue over its red and blue together, 0 red to 1 blue. */
@@ -275,6 +453,10 @@ export const CHECKS = [
   { name: "glow", needs: ["drawing", "after-lights"], run: checkGlow,
     about: "a mod's glow drawn as quads from the announced moment crosses with its light without a flash, and the "
       + "nearer of two covers the farther" },
+  { name: "textured-glow", needs: ["drawing", "after-lights"], run: checkTexturedGlow,
+    about: "a mod's textured glow over a red light shows its texels tinted by its color, as every kind of quad, a"
+      + " resource pack's texture too, covered by a nearer square, hidden by a nearer block, faded by fog, a clear"
+      + " texel darkening nothing, and nothing for a texture nothing holds" },
   { name: "smooth", needs: ["drawing"], run: checkSmooth,
     about: "a light recolored is eased over the tick, frame by frame, unless its group is not smooth" },
   { name: "segment-turned", needs: ["drawing"], run: checkSegmentTurned,

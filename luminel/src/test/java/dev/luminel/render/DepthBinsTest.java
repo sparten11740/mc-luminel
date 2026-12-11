@@ -4,6 +4,7 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import dev.luminel.lights.DrawnLight;
 import java.io.IOException;
 import java.io.InputStream;
 import java.nio.ByteBuffer;
@@ -106,6 +107,17 @@ class DepthBinsTest {
         assertTrue(blocks.contains("#define LUMINEL_BINS_ROW " + binsRow + "\n"), "after the mask's row");
         assertTrue(blocks.contains("#define LUMINEL_STANDING_IN_ROW " + standingInRow + "\n"), "after the bins");
         assertTrue(blocks.contains("#define FRAME_ROWS " + LightBlocks.FRAME_BYTES / ROW_BYTES + "\n"));
+        int partsRow = (LightBlocks.FRAME_BYTES - LightBlocks.COUNTS_BYTES - LightBlocks.BOXES_BYTES
+            - LightBlocks.PARTS_BYTES) / ROW_BYTES;
+        int boxesRow = partsRow + LightBlocks.PARTS_BYTES / ROW_BYTES;
+        assertTrue(blocks.contains("#define LUMINEL_PARTS_ROW " + partsRow + "\n"), "the lights' parts");
+        assertTrue(blocks.contains("#define LUMINEL_BOXES_ROW " + boxesRow + "\n"), "the lights' stand-in boxes");
+        assertTrue(blocks.contains("#define LUMINEL_COUNTS_ROW " + (boxesRow + LightBlocks.BOXES_BYTES / ROW_BYTES)
+            + "\n"), "the lights' counts, last");
+        assertTrue(blocks.contains("const float LUMINEL_PART_STEPS = " + DrawnLight.PART_STEPS + ".0;"));
+        assertTrue(blocks.contains("    int bits = Frame[LUMINEL_PARTS_ROW + word / 4][word - word / 4 * 4];\n"
+            + "    return float((bits >> (light - word * 4) * 8) & 255) / LUMINEL_PART_STEPS;\n"),
+            "a light's part read as LightBlocksTest.partRead reads it");
         assertTrue(blocks.contains("const int LUMINEL_WORD_BITS = " + DepthBins.WORD_BITS + ";"));
         assertTrue(blocks.contains("#define LUMINEL_SET_ROWS " + DepthBins.WORDS / 4 + "\n"), "a set's rows of four");
         assertTrue(shader("lighting.glsl").contains("const int LUMINEL_TILE_ROW = " + TiledLights.WIDTH + ";"));

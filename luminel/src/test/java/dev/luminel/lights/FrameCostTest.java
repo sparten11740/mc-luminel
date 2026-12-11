@@ -63,7 +63,7 @@ class FrameCostTest {
         long[] nanos = new long[CHOICES];
         for (int choice = 0; choice < WARM_UP_CHOICES + CHOICES; choice++) {
             for (int tick = 0; tick < InPlay.CHOSEN_AGAIN_TICKS; tick++) {
-                registry.tick();
+                registry.tick(true);
             }
             double cameraX = InPlay.CHOSEN_AGAIN_BLOCKS * (choice % 50) - 100;
             Viewpoint view = new Viewpoint(cameraX, 1.5, 0, 0F, VIEW_DISTANCE, EAST);
@@ -116,7 +116,7 @@ class FrameCostTest {
     /** Ticks the registry, and how long that took the thread, in nanoseconds. */
     private static long timedTick(LightRegistry registry) {
         long start = THREADS.getCurrentThreadCpuTime();
-        registry.tick();
+        registry.tick(true);
         return THREADS.getCurrentThreadCpuTime() - start;
     }
 
@@ -131,7 +131,7 @@ class FrameCostTest {
             double x = (lamp % side - side / 2) * SPACING + 0.5;
             double z = (lamp / side - side / 2) * SPACING + 0.5;
             int color = 0x404040 | (lamp * 0x9E3779B1 & 0xBFBFBF);
-            mods[lamp % owners].group().add(PointLight.at(x, 1.5, z).color(color).reach(8));
+            mods[lamp % owners].newHandleGroup().add(PointLight.at(x, 1.5, z).color(color).reach(8));
         }
     }
 }

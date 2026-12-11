@@ -17,7 +17,7 @@ enum Rule {
     MIXIN_PLACE("mixin-place", "A mixin lives in platform/<loader>/mixin."),
     MIXIN_CONFIG("mixin-config", "No mixin config is required."),
     API_TYPES("api-types", "The API's public classes are final or sealed; its interfaces are PoseSource, which mods "
-        + "implement, and LightEngine, Luminel's own side."),
+        + "implement, and those of dev.luminel.api.engine, Luminel's own side."),
     API_POSE_SOURCE("api-pose-source", "PoseSource declares one abstract method; any other comes with a default."),
     API_DEPRECATION("api-deprecation", "A deprecation in the API says since when and links its replacement."),
     STONECUTTER_ACTIVE("stonecutter-active", "The active node checked in is the one settings.gradle.kts names "

@@ -3,6 +3,8 @@ package dev.luminel.lights;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import dev.luminel.api.BlockBox;
+import dev.luminel.api.HandleLightGroup;
 import dev.luminel.api.Light;
 import dev.luminel.api.LightGroup;
 import dev.luminel.api.LightHandle;
@@ -32,7 +34,7 @@ class InspectionTest {
 
     @Test
     void aLightFadesInThenIsDrawn() {
-        owner.group().add(PointLight.at(1, 0, 0));
+        owner.newHandleGroup().add(PointLight.at(1, 0, 0));
         TestEngine.tickAndFrame(registry, 8);
         assertEquals(LightReason.FADING_IN, only().state());
         settle(8);
@@ -41,7 +43,7 @@ class InspectionTest {
 
     @Test
     void theLightsBelowTheCapSayItWhetherInSightOrNot() {
-        LightGroup group = owner.group();
+        HandleLightGroup group = owner.newHandleGroup();
         group.add(PointLight.at(1, 0, 0));
         group.add(PointLight.at(2, 0, 0));
         group.add(PointLight.at(30, 0, 0).color(0x010101));
@@ -53,7 +55,7 @@ class InspectionTest {
 
     @Test
     void aLightHeldBackForItsShadowsIsWaiting() {
-        owner.group().add(PointLight.at(1, 0, 0));
+        owner.newHandleGroup().add(PointLight.at(1, 0, 0));
         registry.frame(new Viewpoint(0, 0, 0, 0F, TestEngine.VIEW_DISTANCE, Sight.EVERYTHING), 8, LightKind.all());
         registry.noteShown(light -> false);
         assertEquals(LightReason.WAITING_FOR_SHADOWS, only().state());
@@ -61,28 +63,36 @@ class InspectionTest {
 
     @Test
     void aSpotLightUnderABackendDrawingNoConesIsAKindNotDrawn() {
-        owner.group().add(SpotLight.at(1, 0, 0));
+        owner.newHandleGroup().add(SpotLight.at(1, 0, 0));
         TestEngine.frame(registry, 8, TestEngine.STRETCHES);
         assertEquals(LightReason.KIND_NOT_DRAWN, only().state());
     }
 
     @Test
     void aLightBeyondTheViewDistanceAndItsReachIsOutOfReach() {
-        owner.group().add(PointLight.at(TestEngine.VIEW_DISTANCE + 10, 0, 0).reach(4));
+        owner.newHandleGroup().add(PointLight.at(TestEngine.VIEW_DISTANCE + 10, 0, 0).reach(4));
         settle(8);
         assertEquals(LightReason.OUT_OF_REACH, only().state());
     }
 
     @Test
+    void aLightWithinTheViewDistanceAndItsReachOutFromItsBoxIsWeighed() {
+        BlockBox wall = BlockBox.of(60, 0, 0, 75, 15, 0);
+        owner.newHandleGroup().add(PointLight.at(75.5, 0.5, 0.5).standsIn(true).standInBox(wall));
+        settle(8);
+        assertEquals(LightReason.DRAWN, only().state(), "within the view distance plus its reach out from its box");
+    }
+
+    @Test
     void underNoBackendNothingDraws() {
-        owner.group().add(PointLight.at(1, 0, 0));
+        owner.newHandleGroup().add(PointLight.at(1, 0, 0));
         settle(0);
         assertEquals(LightReason.NOTHING_DRAWS, only().state());
     }
 
     @Test
     void aLightTakenAwayWhileDrawnFadesOutListed() {
-        LightHandle handle = owner.group().add(PointLight.at(1, 0, 0));
+        LightHandle handle = owner.newHandleGroup().add(PointLight.at(1, 0, 0));
         settle(8);
         handle.remove();
         TestEngine.tickAndFrame(registry, 8);
@@ -94,11 +104,11 @@ class InspectionTest {
 
     @Test
     void theNearestComeFirstAndTheListingCountsThemAll() {
-        LightGroup group = owner.group();
+        HandleLightGroup group = owner.newHandleGroup();
         group.add(PointLight.at(5, 0, 0));
         group.add(PointLight.at(-2, 0, 0));
         group.add(PointLight.at(0, 3, 0));
-        LuminelApi.owner("another-mod").group().add(PointLight.at(1, 0, 0));
+        LuminelApi.owner("another-mod").newHandleGroup().add(PointLight.at(1, 0, 0));
         settle(8);
         Inspection.Listing nearest = Inspection.lights(registry, "mymod", 2);
         assertEquals(3, nearest.total());
@@ -108,9 +118,9 @@ class InspectionTest {
 
     @Test
     void anOwnerCountsItsLightsPlacedDrawnSetAsideAndLeasedOutAndNumbersItsGroups() {
-        LightGroup leased = owner.group().lease(2);
+        HandleLightGroup leased = owner.newHandleGroup().lease(2);
         leased.add(PointLight.at(LightRegistry.MOST_LIGHTS_PER_OWNER + 10, 0, 0));
-        LightGroup many = owner.group();
+        LightGroup many = owner.newGroup();
         List<Light> lights = new ArrayList<>();
         for (int light = 0; light < LightRegistry.MOST_LIGHTS_PER_OWNER + 3; light++) {
             lights.add(PointLight.at(light + 2, 0, 0));

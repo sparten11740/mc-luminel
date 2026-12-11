@@ -11,7 +11,7 @@ final class LuminelHalos {
     /** Luminel's call of the halos, or null where Luminel is not in use. */
     private static volatile LitDrawing drawing;
 
-    /** The mod's halos: each adds its quads, at 1 - shown(). */
+    /** The mod's halos: each adds its quads, at 1 - visibility(). */
     interface Halos {
         void draw(LitQuads quads);
     }
@@ -23,15 +23,15 @@ final class LuminelHalos {
 
     /** Whether the mod's own render hook draws the halos this frame: whenever Luminel will not call. */
     static boolean drawnInOwnPass() {
-        return drawing == null || !drawing.called();
+        return drawing == null || !drawing.calledThisFrame();
     }
 
     /** A soft halo on the floor round a lamp: four strips, each at full color by the lamp and gone at the edge. */
     static void floor(LitQuads quads, double x, double y, double z, int rgb, float strength) {
-        if (!quads.room(4)) {
+        int near = Math.round(96 * strength) << 24 | rgb;
+        if (near >>> 24 == 0 || !quads.room(4)) {
             return;
         }
-        int near = Math.round(96 * strength) << 24 | rgb;
         for (int side = 0; side < 4; side++) {
             double ax = side < 2 ? -1 : 1;
             double az = side == 1 || side == 2 ? 1 : -1;

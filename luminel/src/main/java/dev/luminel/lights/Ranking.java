@@ -38,6 +38,16 @@ final class Ranking {
         return best;
     }
 
+    /** The best the last call found, best first, kept until the next call or {@link #forget}. */
+    List<PlacedLight> lastBest() {
+        return best;
+    }
+
+    /** Forgets the best found, as the level they lit is left. */
+    void forget() {
+        best.clear();
+    }
+
     /** Below 0 when {@code a} ranks above {@code b}, above 0 when below; 0 only for the same light. */
     static int compare(PlacedLight a, PlacedLight b) {
         if (a.inSight != b.inSight) {

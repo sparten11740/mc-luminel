@@ -1,17 +1,17 @@
 package dev.luminel.api;
 
+import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
-import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import org.junit.jupiter.api.Test;
 
 /**
- * The API's version as a mod asks it: the Luminel running carries the version the build gives the library, its
- * major.minor, and so at least every version before it and none after; a version below 0 is refused.
+ * The API's version as a mod asks it: the Luminel running carries the version the build gives the library, in full
+ * and as its major.minor, and so at least every version before it, those below 0 too, and none after.
  */
 class VersionTest {
-    /** The library's version as the build gives it, such as 0.1.0-alpha.0. */
+    /** The library's version as the build gives it, such as 1.0.0-alpha.1. */
     private static final String VERSION = System.getProperty("luminel.version");
 
     @Test
@@ -27,8 +27,14 @@ class VersionTest {
     }
 
     @Test
-    void aVersionBelowZeroIsRefused() {
-        assertThrows(IllegalArgumentException.class, () -> LuminelApi.atLeast(-1, 0));
-        assertThrows(IllegalArgumentException.class, () -> LuminelApi.atLeast(0, -1));
+    void everyVersionIsAtLeastOneBelowZero() {
+        assertTrue(LuminelApi.atLeast(-1, 0));
+        assertTrue(LuminelApi.atLeast(0, -1));
+        assertTrue(LuminelApi.atLeast(Integer.MIN_VALUE, Integer.MAX_VALUE));
+    }
+
+    @Test
+    void theFullVersionIsTheLibrarys() {
+        assertEquals(VERSION, LuminelApi.version());
     }
 }

@@ -1,5 +1,6 @@
 package dev.luminel.api;
 
+import dev.luminel.api.engine.LightEngine;
 import java.util.function.Consumer;
 
 /**
@@ -24,7 +25,7 @@ public final class LitDrawing {
      * it; each may change with the next frame. False for good once the drawing throws, losing that frame's quads, or
      * is removed. Any thread may ask, cheaply, every frame.
      */
-    public boolean called() {
+    public boolean calledThisFrame() {
         LightEngine engine = LuminelApi.anyThread();
         return engine.status().afterLights() && engine.callsAfterLights(call);
     }

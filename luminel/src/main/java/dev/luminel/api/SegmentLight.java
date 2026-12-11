@@ -8,6 +8,7 @@ package dev.luminel.api;
  * {@link Light} says. Both ends may be the same point, which lights as a point light does. Its color may run from
  * one end to the other ({@link #colors}).
  */
+@CheckReturnValue
 public final class SegmentLight extends Light {
     /** The color at the second end, 0xRRGGBB; the first end's is the shine's. */
     private final int endColor;
@@ -68,14 +69,9 @@ public final class SegmentLight extends Light {
             coordinate(z2), shine(), endColor);
     }
 
-    /** The color at the first end, 0xRRGGBB, as {@link #startColor()}: the light's one color unless it runs. */
+    /** The color at the first end, 0xRRGGBB: the light's one color unless it runs ({@link #colors}). */
     @Override
     public int color() {
-        return super.color();
-    }
-
-    /** The color at the first end, 0xRRGGBB. */
-    public int startColor() {
         return super.color();
     }
 
@@ -94,8 +90,8 @@ public final class SegmentLight extends Light {
      * The same light with its color running from {@code startRgb} at the first end to {@code endRgb} at the second,
      * 0xRRGGBB each (whatever is above those bits is dropped): each place takes the color of the stretch's point
      * nearest it, and standing in, takes its blocks' light over in that color and as strongly. Each end eases on its
-     * own in a smooth group, and the brighter ranks the light. Veil's light for a strip facing one way draws the
-     * middle's color throughout.
+     * own while the light is eased, and the brighter ranks the light. Veil's light for a strip facing one way draws
+     * the middle's color throughout.
      */
     public SegmentLight colors(int startRgb, int endRgb) {
         return new SegmentLight(x1, y1, z1, x2, y2, z2, shine().color(startRgb), Shine.rgb(endRgb));
@@ -111,19 +107,61 @@ public final class SegmentLight extends Light {
         return new SegmentLight(x1, y1, z1, x2, y2, z2, shine().reach(blocks), endColor);
     }
 
-    @Override
+    /**
+     * The same light facing the direction given, of any length: it lights only what is before it, as a strip on a wall
+     * lights the room and not the wall behind. A direction of no length faces every way again; one not finite is
+     * refused.
+     */
     public SegmentLight facing(double nx, double ny, double nz) {
         return new SegmentLight(x1, y1, z1, x2, y2, z2, shine().facing(nx, ny, nz), endColor);
     }
 
-    @Override
-    public SegmentLight standingIn(boolean standsIn) {
-        return new SegmentLight(x1, y1, z1, x2, y2, z2, shine().standingIn(standsIn), endColor);
+    /** Whether the light faces one way and lights only what is before it. */
+    public boolean hasFacing() {
+        return shine().faces();
+    }
+
+    /** The facing normal, of unit length, or zero when the light faces every way. */
+    public double facingX() {
+        return shine().facingX;
+    }
+
+    public double facingY() {
+        return shine().facingY;
+    }
+
+    public double facingZ() {
+        return shine().facingZ;
     }
 
     @Override
-    public SegmentLight standingInFor(int level) {
-        return reach(reachOfLevel(level)).standingIn(true);
+    public SegmentLight standsIn(boolean standsIn) {
+        return new SegmentLight(x1, y1, z1, x2, y2, z2, shine().standsIn(standsIn), endColor);
+    }
+
+    @Override
+    public SegmentLight standsInFor(int level) {
+        return reach(levelReach(level)).standsIn(true);
+    }
+
+    @Override
+    public SegmentLight standInShare(float share) {
+        return new SegmentLight(x1, y1, z1, x2, y2, z2, shine().share(share), endColor);
+    }
+
+    @Override
+    public SegmentLight standInBox(BlockBox box) {
+        return new SegmentLight(x1, y1, z1, x2, y2, z2, shine().box(box), endColor);
+    }
+
+    @Override
+    public SegmentLight countsAs(float lights) {
+        return new SegmentLight(x1, y1, z1, x2, y2, z2, shine().count(lights), endColor);
+    }
+
+    @Override
+    public SegmentLight smooth(boolean on) {
+        return new SegmentLight(x1, y1, z1, x2, y2, z2, shine().smooth(on), endColor);
     }
 
     @Override

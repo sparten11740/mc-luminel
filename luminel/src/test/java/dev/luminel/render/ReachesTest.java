@@ -5,13 +5,14 @@ import static org.junit.jupiter.api.Assertions.assertArrayEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import dev.luminel.api.BlockBox;
 import dev.luminel.lights.DrawnLight;
 import java.util.List;
 import org.junit.jupiter.api.Test;
 
 /**
  * The boxes a frame's lights reach through, which the second pass is left out by: a box meets them where it meets one
- * light's stretch grown by that light's reach, touching counting, and no other.
+ * light's stretch, with its stand-in box, grown by that light's reach, touching counting, and no other.
  */
 class ReachesTest {
     @Test
@@ -42,13 +43,26 @@ class ReachesTest {
     }
 
     @Test
+    void aLightsStandInBoxReachesAsFarAsItself() {
+        Reaches reaches = Reaches.of(List.of(new TestLight(0.5, 64.5, 0.5, 0.5, 64.5, 0.5, 2,
+            BlockBox.of(0, 64, 0, 9, 64, 0))), AS_SET);
+        assertTrue(reaches.meet(11.5, 64, 0, 12, 65, 1), "past the box's far end, within reach of it");
+        assertFalse(reaches.meet(12.01, 64, 0, 13, 65, 1), "past that reach");
+    }
+
+    @Test
     void noLightMeetsNothing() {
         assertFalse(Reaches.of(List.of(), AS_SET).meet(-1e9, -1e9, -1e9, 1e9, 1e9, 1e9));
     }
 
     /** A light as a backend is handed it, facing every way. */
-    private record TestLight(double x1, double y1, double z1, double x2, double y2, double z2, float reach)
-        implements DrawnLight {
+    private record TestLight(double x1, double y1, double z1, double x2, double y2, double z2, float reach,
+        BlockBox standInBox) implements DrawnLight {
+        /** A light standing in for no box. */
+        TestLight(double x1, double y1, double z1, double x2, double y2, double z2, float reach) {
+            this(x1, y1, z1, x2, y2, z2, reach, null);
+        }
+
         @Override
         public int color() {
             return 0xFFFFFF;

@@ -16,8 +16,8 @@ import org.junit.jupiter.api.io.TempDir;
 /**
  * The player's settings in config/luminel.json: defaults written where there is no file; the backend named put first,
  * "auto" or anything unreadable leaving the version's order; lights under shader packs only if true, shadows and lit
- * translucents unless false, fewer lights only if given, half the resolution as auto, on or off; and an older file,
- * with settings since dropped or added, loading as if current.
+ * translucents unless false, fewer lights only if given, half the resolution as auto, on or off, full-bright marks
+ * kept unless false; and an older file, with settings since dropped or added, loading as if current.
  */
 class ClientConfigTest {
     @TempDir
@@ -34,13 +34,14 @@ class ClientConfigTest {
         assertTrue(written.contains("\"translucents\": true"));
         assertTrue(written.contains("\"maxLights\": \"auto\""));
         assertTrue(written.contains("\"halfResolution\": \"auto\""));
+        assertTrue(written.contains("\"fullBright\": true"));
         assertFalse(written.contains("surfaceColor"), "the surface term is no longer a setting");
     }
 
     @Test
     void aFileStillHoldingTheSurfaceTermLoadsAsIfItDidNot() throws IOException {
         Files.writeString(folder.resolve("luminel.json"), "{\"backend\": \"veil\", \"surfaceColor\": true}");
-        assertEquals(new ClientConfig("veil", false, true, true, ClientConfig.BACKENDS_CAP, HalfResolution.AUTO),
+        assertEquals(new ClientConfig("veil", false, true, true, ClientConfig.BACKENDS_CAP, HalfResolution.AUTO, true),
             ClientConfig.load(folder));
         Files.writeString(folder.resolve("luminel.json"), "{\"backend\": \"auto\", \"surfaceColor\": false}");
         assertEquals(ClientConfig.DEFAULTS, ClientConfig.load(folder));
@@ -84,6 +85,14 @@ class ClientConfigTest {
         assertTrue(read("{\"shadows\": false}").translucents());
         assertTrue(read("{\"translucents\": \"off\"}").translucents());
         assertTrue(read("{\"translucents\": 0}").translucents());
+    }
+
+    @Test
+    void marksFullBrightAreKeptUnlessTheFileSaysFalse() {
+        assertFalse(read("{\"fullBright\": false}").fullBright());
+        assertTrue(read("{\"fullBright\": true}").fullBright());
+        assertTrue(read("{\"backend\": \"auto\"}").fullBright(), "a file from before the setting");
+        assertTrue(read("{\"fullBright\": \"off\"}").fullBright());
     }
 
     @Test

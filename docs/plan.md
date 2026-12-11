@@ -18,9 +18,10 @@ what was done. When an open item lands, delete it.
 
 - `dev.luminel.api` is its own artifact, used `compileOnly` and never bundled. It holds no Minecraft or loader types,
   compiles for Java 17 and is the same on every node.
-- The version is major.minor by semver. During 0.x a minor may break the API; from 1.0 nothing public is removed or
-  changed within a major, and a real break goes to `dev.luminel.api.v2` with v1 kept as a shim. 1.0 waits until a
-  second consumer has proved the API.
+- Until 1.0.0 ships, versions are `1.0.0-alpha.N`, and any API or kit change raises N. An alpha may break anything,
+  so consumers pin the exact alpha. From 1.0.0 the version is semver: within a major nothing public is removed or
+  changed, and a minor only adds. A break comes only with a new major, in
+  `dev.luminel.api.v2`, with v1 kept as a shim.
 - Every API change raises the version, and so does a new public symbol in the test kit. `checkApiDump` fails on an
   API change missing from the dump, a changed signature under the same version, or a compile-time constant;
   `./gradlew apiDump` writes the dump.
@@ -30,9 +31,10 @@ what was done. When an open item lands, delete it.
   `PoseSource` never gains abstract methods. A deprecation names its replacement and stays at least one minor.
 - Lights are placed, changed, read back and removed on the main thread only; owners, groups and the status work on
   any thread, and so do a group's settings until its first light. Mods set and renew lights from the client tick.
-- No events before 1.0. A new status field adds a wither, never an overload. The defaults (shadows on, smooth on) are
-  frozen with the API and held by no public constant. Standing in stays off unless a light asks.
-- Consumers depend optionally and pin a range below the next minor's first alpha (the next major's from 1.0).
+- No events yet. A new status field adds a wither, never an overload. The defaults (shadows on, smooth on for groups and
+  lights, a stand-in share of 1, a count of 1) are frozen with the API and held by no public constant. Standing in stays
+  off unless a light asks.
+- Consumers depend optionally and pin the exact alpha, from 1.0.0 a range below the next major.
 - The test kit depends on the API alone, with no test framework, and has its own dump. `KitContractTest` plays one
   script against the kit and the real engine on every node. The README's and guide's Java examples are compiled and
   run in luminel-api's tests.
@@ -74,7 +76,7 @@ what was done. When an open item lands, delete it.
 
 ### API
 
-- Area lights, once a backend draws them well. Flicker and pulse on a light.
+- Area lights, once a backend draws them well.
 - A japicmp check against the last published jar, once one is published. Attaching the API jar to releases.
 
 ### Lights
@@ -86,6 +88,9 @@ what was done. When an open item lands, delete it.
 - Create contraptions: shadows from their blocks, and pack block lights on them.
 - Ships: no shadows from overlapping ships, at Sable's scale, under Veil or a shader pack; a light aboard reads the
   game light at its plot position.
+- Flicker and pulse for pack light files (candles, torches), which no mod ticks.
+- A light that dips at the cap, as a flicker's drop-out, can fade out and pump with a rival: rank a drawn light by the
+  brightest it was set over its last fade (FADE_TICKS + 1 ticks), still as set.
 
 ### Rendering
 
@@ -96,7 +101,7 @@ what was done. When an open item lands, delete it.
   in 3 of 5 plays), and the first pass doesn't skip pixels the items' target covers, so they get light twice.
 - Not built: per-tile depth bounds; cutting the scene and depth copies to the lights' quad (needs the game's
   projection, bobbing included).
-- Gaps: full-bright items are relit (needs a mark from the game's pipelines); particles with a mod's own render type
+- Gaps: the game's own full-bright art is relit (mods mark theirs at alpha 253); particles with a mod's own render type
   aren't lit; only the nearest translucent layer is lit, stained glass adds no color of its own, clouds and weather
   stay unlit; where the surface grid has no color (ships, contraptions, block entities, plants, past 48 blocks) a strip
   still flattens a face's texture.

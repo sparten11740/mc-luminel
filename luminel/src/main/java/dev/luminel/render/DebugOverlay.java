@@ -1,5 +1,6 @@
 package dev.luminel.render;
 
+import dev.luminel.api.BlockBox;
 import dev.luminel.lights.DrawnLight;
 import dev.luminel.lights.Inspection;
 import dev.luminel.lights.LightRegistry;
@@ -7,8 +8,8 @@ import dev.luminel.lights.LightRegistry;
 /**
  * The debug overlay {@code /luminel debug on} shows until turned off or the game restarts: each placed light near the
  * camera drawn in the world as lines, its point or stretch, its reach (a circle round a point, a box round a stretch),
- * its facing and a spot light's cone, colored by how it stood in the last frame. Each version draws the lines with
- * what the game offers ({@code DebugLines}); nothing is asked of the registry while it is off.
+ * its facing, a spot light's cone and its stand-in box, colored by how it stood in the last frame. Each version draws
+ * the lines with what the game offers ({@code DebugLines}); nothing is asked of the registry while it is off.
  */
 public final class DebugOverlay {
     /** How far from the camera lights are drawn, in blocks, and how many at most, the nearest. */
@@ -78,6 +79,11 @@ public final class DebugOverlay {
         if (light.hasCone()) {
             cone(lines, light, argb);
         }
+        BlockBox standIn = light.standInBox();
+        if (standIn != null) {
+            box(lines, new double[] {standIn.minX(), standIn.minY(), standIn.minZ()},
+                new double[] {standIn.maxX() + 1, standIn.maxY() + 1, standIn.maxZ() + 1}, argb);
+        }
     }
 
     /** A small cross along the three axes at a place. */
@@ -94,6 +100,11 @@ public final class DebugOverlay {
             Math.min(light.z1(), light.z2()) - reach};
         double[] high = {Math.max(light.x1(), light.x2()) + reach, Math.max(light.y1(), light.y2()) + reach,
             Math.max(light.z1(), light.z2()) + reach};
+        box(lines, low, high, argb);
+    }
+
+    /** A box's twelve edges, from its least corner to its most. */
+    private static void box(Lines lines, double[] low, double[] high, int argb) {
         for (int edge = 0; edge < BOX_EDGES; edge++) {
             int axis = edge / EDGES_ALONG_AXIS;
             int others = edge % EDGES_ALONG_AXIS;

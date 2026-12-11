@@ -16,7 +16,7 @@ final class LuminelStrip {
 
     /** The strip's lights belong to its level: Luminel clears them as the player leaves it, for good. */
     LuminelStrip(Level level) {
-        strip = LuminelApi.owner("mymod").group(level).lease(20);
+        strip = LuminelApi.owner("mymod").newGroup(level).lease(20);
     }
 
     /** One straight run: its ends, its color at each end at full brightness, and its brightness from 0 to 1. */

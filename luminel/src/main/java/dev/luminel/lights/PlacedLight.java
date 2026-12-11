@@ -1,9 +1,11 @@
 package dev.luminel.lights;
 
+import dev.luminel.api.BlockBox;
 import dev.luminel.api.Light;
 import dev.luminel.api.LightHandle;
 import java.util.Arrays;
 import java.util.Map;
+import java.util.Objects;
 import org.joml.Matrix4dc;
 import org.joml.Vector3d;
 
@@ -12,10 +14,10 @@ import org.joml.Vector3d;
  * its group's coordinates and in the world this frame, the ship it lies aboard, and how it stands in the frame's
  * choice. It goes on being drawn where it was last placed while it fades out.
  *
- * <p>In a smooth group its color (each end's, for a segment whose color runs) and intensity ease between the last two
- * ticks' keyframes, so at most a tick behind;
- * its ends, cone, facing and reach are never eased, so a light moved is never swept across. Out of a smooth group all
- * of it is drawn as last set from the next frame.
+ * <p>While it eases (its group and itself smooth) its color (each end's, for a segment whose color runs), intensity,
+ * share of its blocks' light and count ease between the last two ticks' keyframes, so at most a tick behind; its ends,
+ * cone, facing and reach are never eased, so a light moved is never swept across. Otherwise all of it is drawn as last
+ * set from the next frame.
  */
 final class PlacedLight implements DrawnLight {
     /**
@@ -34,8 +36,12 @@ final class PlacedLight implements DrawnLight {
     final LightHandle handle;
     /** Its group: the one it was placed in, or the one that took it from those waiting under its key. */
     Group group;
-    /** The key its group's set by key gave it by, or null for a light placed by handle, by index or as a flash. */
+    /**
+     * The key its group's set by key gave it by, or null for a light placed by handle, by index or as a flash, and the
+     * key's hash then, by which a key changed since is told.
+     */
     Object key;
+    int keyHash;
     /** Its group's set by key that last gave it, and the one that took it from those waiting, by the group's count. */
     int keyedSet;
     int continuedAt;
@@ -52,7 +58,7 @@ final class PlacedLight implements DrawnLight {
     boolean waitListed;
     private Light light;
     /**
-     * The keyframe before and the latest, eased between each frame; out of a smooth group, both as last set. The
+     * The keyframe before and the latest, eased between each frame; while it doesn't ease, both as last set. The
      * colors are the first end's and the second's.
      */
     private int fromColor;
@@ -61,6 +67,14 @@ final class PlacedLight implements DrawnLight {
     private int toColor;
     private int toEndColor;
     private float toIntensity;
+    /** Its share of its blocks' light at each keyframe and drawn, which its intensity holds, eased alike. */
+    private float fromPart;
+    private float toPart;
+    private float part;
+    /** The lights it counts as at each keyframe and drawn, which its intensity holds too, eased alike. */
+    private float fromCount;
+    private float toCount;
+    private float count;
     /** The colors and intensity drawn this frame, eased from the keyframe before to the latest. */
     private int color;
     private int endColor;
@@ -75,6 +89,9 @@ final class PlacedLight implements DrawnLight {
     /** The cone round its facing: inner and outer angles, in radians. */
     private float coneInner;
     private float coneOuter;
+    /** Its facing as last set, in the group's coordinates, of unit length or zero, and whether it is not zero. */
+    private final double[] givenFacing = new double[3];
+    private boolean faces;
     /** The two ends and the facing in the world, as last placed; the ends in the same order. */
     private final double[] world = new double[6];
     private final Vector3d facing = new Vector3d();
@@ -125,10 +142,16 @@ final class PlacedLight implements DrawnLight {
      */
     private long[] standsFor = BlockCells.NONE;
     private long[] standingFor = BlockCells.NONE;
+    /** The stand-in box among the blocks it is to stand in for and among those it stands in for now, or null. */
+    private BlockBox standsForBox;
+    private BlockBox standingForBox;
     /** Whether it was last placed to stand in, which it stays as it fades out. */
     boolean placedStandingIn;
-    /** The ends its blocks were last worked out for, so that a light set where it was works nothing out. */
+    /** The ends and box its blocks were last worked out for, so that a light set where it was works nothing out. */
     private final double[] stoodAt = new double[6];
+    private BlockBox stoodBox;
+    /** Room for what {@link #look} reads its box from ({@link #spanned}). */
+    private final double[] spanned = new double[6];
     /** The client tick its blocks last changed at, once placed; far back before that. */
     private long blocksChangedAt = Long.MIN_VALUE / 2;
 
@@ -150,12 +173,12 @@ final class PlacedLight implements DrawnLight {
     }
 
     /**
-     * Takes a new value, drawn from the next frame; in a smooth group its color and intensity wait for the next
+     * Takes a new value, drawn from the next frame; while it eases, its color and intensity wait for the next
      * {@link #keyframe}. Whether they are on their way.
      */
     boolean set(Light light) {
         take(light);
-        if (!group.smooth) {
+        if (!eases()) {
             snap();
         }
         return !steady();
@@ -179,6 +202,8 @@ final class PlacedLight implements DrawnLight {
         plotGridAsked &= wasX == middleX() && wasZ == middleZ();
         coneInner = kind.coneInner(set);
         coneOuter = kind.coneOuter(set);
+        kind.facing(set, givenFacing);
+        faces = givenFacing[0] != 0 || givenFacing[1] != 0 || givenFacing[2] != 0;
     }
 
     /** Whether two ends lie nearer two others swapped than in order, by the sum of the square distances. */
@@ -205,51 +230,97 @@ final class PlacedLight implements DrawnLight {
         return turned ? light.color() : kind.endColor(light);
     }
 
-    /** A client tick in a smooth group: the latest keyframe becomes the one before, the light as set the latest. */
+    /** A client tick while it eases: the latest keyframe becomes the one before, the light as set the latest. */
     void keyframe() {
         fromColor = toColor;
         fromEndColor = toEndColor;
         fromIntensity = toIntensity;
+        fromPart = toPart;
+        fromCount = toCount;
         toColor = firstColor();
         toEndColor = secondColor();
-        toIntensity = light.intensity();
+        toIntensity = drawnIntensity(light);
+        toPart = blockPart(light);
+        toCount = drawnCount(light);
     }
 
-    /** Whether its keyframes are both the colors and intensity as last set, so a keyframe would change nothing. */
-    boolean steady() {
-        return fromColor == toColor && toColor == firstColor() && fromEndColor == toEndColor
-            && toEndColor == secondColor() && fromIntensity == toIntensity && toIntensity == light.intensity();
+    /** Whether its color and intensity ease between ticks: its group smooth and its light too. */
+    boolean eases() {
+        return group.smooth && light.smooth();
     }
 
     /**
-     * In a smooth group, takes on the keyframes of the light whose place it took over, so that its color and intensity
+     * Whether its keyframes are both the colors, intensity, share and count as set, so a keyframe would change nothing.
+     */
+    boolean steady() {
+        return fromColor == toColor && toColor == firstColor() && fromEndColor == toEndColor
+            && toEndColor == secondColor() && fromIntensity == toIntensity && toIntensity == drawnIntensity(light)
+            && fromPart == toPart && toPart == blockPart(light) && fromCount == toCount
+            && toCount == drawnCount(light);
+    }
+
+    /**
+     * While it eases, takes on the keyframes of the light whose place it took over, so that its color and intensity
      * ease from that one's to its own as a set on that one would have them, drawn this frame {@code partialTick} of the
-     * way; whether they are on their way. Out of a smooth group it is drawn as set, as a set would have it.
+     * way; whether they are on their way. Otherwise it is drawn as set, as a set would have it.
      */
     boolean easeOnFrom(PlacedLight gone, float partialTick) {
-        if (!group.smooth) {
+        if (!eases()) {
             return false;
         }
         fromColor = gone.fromColor;
         fromEndColor = gone.fromEndColor;
         fromIntensity = gone.fromIntensity;
+        fromPart = gone.fromPart;
+        fromCount = gone.fromCount;
         toColor = gone.toColor;
         toEndColor = gone.toEndColor;
         toIntensity = gone.toIntensity;
+        toPart = gone.toPart;
+        toCount = gone.toCount;
         ease(partialTick);
         return !steady();
     }
 
-    /** Draws the colors and intensity as last set from now on, with nothing to ease from, as out of a smooth group. */
+    /** Draws the colors and intensity as last set from now on, with nothing to ease from, as one that doesn't ease. */
     void snap() {
         fromColor = toColor = color = firstColor();
         fromEndColor = toEndColor = endColor = secondColor();
-        fromIntensity = toIntensity = intensity = light.intensity();
+        fromIntensity = toIntensity = intensity = drawnIntensity(light);
+        fromPart = toPart = part = blockPart(light);
+        fromCount = toCount = count = drawnCount(light);
+    }
+
+    /**
+     * A light's intensity as drawn: as set, times its share of its blocks' light ({@link #blockPart(Light)}) and the
+     * lights it counts as ({@link #drawnCount(Light)}).
+     */
+    static float drawnIntensity(Light light) {
+        return light.intensity() * blockPart(light) * drawnCount(light);
+    }
+
+    /**
+     * A light's share of its blocks' game light as drawn ({@link Light#standInShare(float)}), in
+     * {@link DrawnLight#PART_STEPS}, any above 0 at least one: 1 for one not told to stand in.
+     */
+    static float blockPart(Light light) {
+        if (!light.standsIn()) {
+            return 1F;
+        }
+        float share = light.standInShare();
+        return share > 0F ? Math.max(1, Math.round(share * PART_STEPS)) / (float) PART_STEPS : 0F;
+    }
+
+    /** The lights a light counts as, as drawn ({@link Light#countsAs(float)}), in {@link DrawnLight#PART_STEPS}. */
+    static float drawnCount(Light light) {
+        return Math.round(light.countsAs() * PART_STEPS) / (float) PART_STEPS;
     }
 
     /** Eases the colors and intensity drawn this frame {@code progress} of the way from the keyframe before. */
     private void ease(float progress) {
         intensity = fromIntensity + (toIntensity - fromIntensity) * progress;
+        part = fromPart + (toPart - fromPart) * progress;
+        count = fromCount + (toCount - fromCount) * progress;
         color = eased(fromColor, toColor, progress);
         endColor = eased(fromEndColor, toEndColor, progress);
     }
@@ -282,26 +353,32 @@ final class PlacedLight implements DrawnLight {
     }
 
     /**
-     * Has the light stand in for the blocks it lies in, or for none. Its blocks changing again within
+     * Has the light stand in for the blocks it lies in and its box's, or for none. Its blocks changing again within
      * {@link StandInPlaces#SETTLE_TICKS} leave it standing in for nothing until {@link #settle}; whether it is left so.
      */
     boolean standIn(boolean stands, long tick, StandInPlaces places) {
         boolean stood = standsFor.length > 0;
-        if (stands == stood && (!stands || Arrays.equals(local, stoodAt))) {
+        BlockBox box = light.standInBox();
+        if (stands == stood && (!stands || Arrays.equals(local, stoodAt) && Objects.equals(box, stoodBox))) {
             return standingFor != standsFor;
         }
         System.arraycopy(local, 0, stoodAt, 0, local.length);
-        long[] blocks = stands ? StandInPlaces.blocksOf(local) : BlockCells.NONE;
-        if (Arrays.equals(blocks, standsFor)) {
+        stoodBox = box;
+        long[] lying = stands ? StandInPlaces.blocksOf(local) : BlockCells.NONE;
+        BlockBox taken = StandInPlaces.boxOf(lying, box);
+        long[] blocks = StandInPlaces.withBox(lying, taken);
+        if (Arrays.equals(blocks, standsFor) && Objects.equals(taken, standsForBox)) {
             return standingFor != standsFor;
         }
         boolean moved = standsFor.length > 0 && blocks.length > 0;
         boolean restless = moved && tick - blocksChangedAt < StandInPlaces.SETTLE_TICKS;
         blocksChangedAt = moved ? tick : blocksChangedAt;
         standsFor = blocks;
-        places.release(standingFor);
+        standsForBox = taken;
+        places.release(standingFor, standingForBox);
         standingFor = restless ? BlockCells.NONE : blocks;
-        places.hold(standingFor);
+        standingForBox = restless ? null : taken;
+        places.hold(standingFor, standingForBox);
         return restless;
     }
 
@@ -311,7 +388,8 @@ final class PlacedLight implements DrawnLight {
             return false;
         }
         standingFor = standsFor;
-        places.hold(standingFor);
+        standingForBox = standsForBox;
+        places.hold(standingFor, standingForBox);
         return true;
     }
 
@@ -329,16 +407,16 @@ final class PlacedLight implements DrawnLight {
     }
 
     /**
-     * Its fade this frame, for the API's {@code shown}, asked before the frame's lights are chosen: last frame's fade
-     * taken on by {@code step} as the choice would take it; 0 unless the backend showed it last frame.
+     * Its fade this frame, for the API's {@code visibility}, asked before the frame's lights are chosen: last frame's
+     * fade taken on by {@code step} as the choice would take it; 0 unless the backend showed it last frame.
      */
     float shownThisFrame(float step) {
-        return drawn && shown ? Selection.faded(fade, chosen, step) : 0F;
+        return drawn && shown && Selection.reaches(light()) ? Selection.faded(fade, chosen, step) : 0F;
     }
 
     /** Its fade this frame, as {@link #shownThisFrame} gives it, for a light taken away the choice will not choose. */
     float fadingThisFrame(float step) {
-        return drawn && shown ? Selection.faded(fade, false, step) : 0F;
+        return drawn && shown && Selection.reaches(light()) ? Selection.faded(fade, false, step) : 0F;
     }
 
     /**
@@ -364,9 +442,12 @@ final class PlacedLight implements DrawnLight {
         }
     }
 
-    /** Puts the ends and the facing in the world through a transform, or as they are given when there is none. */
+    /**
+     * Puts the ends and the facing in the world through a transform, or as they are given when there is none. A
+     * transform squashing the facing to nothing keeps it as given, so no backend takes a facing of no length.
+     */
     private void transform(Matrix4dc localToWorld) {
-        facing.set(light.facingX(), light.facingY(), light.facingZ());
+        facing.set(givenFacing[0], givenFacing[1], givenFacing[2]);
         if (localToWorld == null) {
             System.arraycopy(local, 0, world, 0, local.length);
             return;
@@ -377,8 +458,13 @@ final class PlacedLight implements DrawnLight {
             world[at + 1] = end.y;
             world[at + 2] = end.z;
         }
-        if (light.hasFacing()) {
-            localToWorld.transformDirection(facing).normalize();
+        if (faces) {
+            double length = localToWorld.transformDirection(facing).length();
+            if (length > 0 && Double.isFinite(length)) {
+                facing.div(length);
+            } else {
+                facing.set(givenFacing[0], givenFacing[1], givenFacing[2]);
+            }
         }
     }
 
@@ -397,12 +483,12 @@ final class PlacedLight implements DrawnLight {
             view.y(), view.z());
     }
 
-    /** Notes whether the box round the light's reach may be in sight from the camera. */
+    /** Notes whether the box round the light's reach, and its stand-in box's, may be in sight from the camera. */
     void look(Viewpoint view) {
         float reach = light.reach();
-        inSight = view.sight().sees(Math.min(world[0], world[3]) - reach, Math.min(world[1], world[4]) - reach,
-            Math.min(world[2], world[5]) - reach, Math.max(world[0], world[3]) + reach,
-            Math.max(world[1], world[4]) + reach, Math.max(world[2], world[5]) + reach);
+        spanned(world, spanned);
+        inSight = view.sight().sees(spanned[0] - reach, spanned[1] - reach, spanned[2] - reach, spanned[3] + reach,
+            spanned[4] + reach, spanned[5] + reach);
     }
 
     @Override
@@ -451,13 +537,35 @@ final class PlacedLight implements DrawnLight {
     }
 
     @Override
+    public float blockPart() {
+        return part;
+    }
+
+    @Override
+    public float countsAs() {
+        return count;
+    }
+
+    @Override
     public float reach() {
         return light.reach();
     }
 
+    /** How far it lights for ranking: its reach, plus half the diagonal of a box it stands in for, as it recolors. */
+    double rankedReach() {
+        BlockBox box = standingForBox;
+        if (box == null) {
+            return light.reach();
+        }
+        double width = box.maxX() - box.minX() + 1;
+        double height = box.maxY() - box.minY() + 1;
+        double depth = box.maxZ() - box.minZ() + 1;
+        return light.reach() + Math.sqrt(width * width + height * height + depth * depth) / 2;
+    }
+
     @Override
     public boolean hasFacing() {
-        return light.hasFacing();
+        return faces;
     }
 
     @Override
@@ -518,6 +626,11 @@ final class PlacedLight implements DrawnLight {
     }
 
     @Override
+    public BlockBox standInBox() {
+        return standingForBox;
+    }
+
+    @Override
     public boolean placedStandingIn() {
         return placedStandingIn;
     }
@@ -535,6 +648,6 @@ final class PlacedLight implements DrawnLight {
         if (asGiven == null) {
             asGiven = new MovedLight();
         }
-        return asGiven.to(this, local, light.facingX(), light.facingY(), light.facingZ());
+        return asGiven.to(this, local, givenFacing[0], givenFacing[1], givenFacing[2]);
     }
 }
