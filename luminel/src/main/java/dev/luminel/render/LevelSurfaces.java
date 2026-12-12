@@ -78,6 +78,7 @@ public final class LevelSurfaces implements GameLightGrid.Sections {
         }
         if (kept != null) {
             kept.follow(camera.x, camera.y, camera.z);
+            layers.retainIn(kept);
             kept.update(this, budgetNanos, System::nanoTime);
             readAgain(kept);
             cost.add(System.nanoTime() - now);

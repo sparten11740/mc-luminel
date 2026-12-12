@@ -19,6 +19,23 @@ class SurfaceLayersTest {
     }
 
     @Test
+    void movingAwayAndBackWithoutReadingDiscardsTheBlankedPrefix() {
+        GameLightGrid grid = new GameLightGrid();
+        grid.follow(0, 0, 0);
+        layers.resume(0, 0, 0);
+        layers.pause(4, false, true);
+        grid.follow(16, 0, 0);
+        layers.retainIn(grid);
+        assertEquals(5, layers.resume(0, 0, 0));
+        layers.pause(5, false, true);
+        grid.follow(GameLightGrid.WINDOW_BLOCKS, 0, 0);
+        layers.retainIn(grid);
+        grid.follow(0, 0, 0);
+        layers.retainIn(grid);
+        assertEquals(0, layers.resume(0, 0, 0));
+    }
+
+    @Test
     void unfinishedStatesRetryTheirLayerAndChangesDiscardThePrefix() {
         layers.resume(1, 2, 3);
         assertTrue(layers.pause(5, true, true));

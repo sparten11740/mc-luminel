@@ -7,6 +7,13 @@ final class SurfaceLayers {
     private int z;
     private int next;
 
+    /** A slot loses its prefix as soon as the window moves past it, even if no other section is read. */
+    void retainIn(GameLightGrid grid) {
+        if (next != 0 && !grid.holds(x, y, z)) {
+            reset();
+        }
+    }
+
     /** Only the same section can reuse a prefix, even when the window reuses its slot. */
     int resume(int sectionX, int sectionY, int sectionZ) {
         int start = x == sectionX && y == sectionY && z == sectionZ ? next : 0;
