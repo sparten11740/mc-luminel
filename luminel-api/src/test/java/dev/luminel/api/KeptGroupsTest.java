@@ -46,6 +46,15 @@ class KeptGroupsTest {
     }
 
     @Test
+    void aLeaseAlsoReleasesAnEmptyKeptGroup() {
+        Object key = new Object();
+        LightGroup group = owner.groupFor(key, level).lease(2);
+        group.set(List.of());
+        luminel.tick(2);
+        assertNull(owner.existingGroup(key));
+    }
+
+    @Test
     void aKeyHasTheSameGroupWhileItLives() {
         Object key = new Object();
         LightGroup group = owner.groupFor(key, level);

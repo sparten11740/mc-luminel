@@ -2,12 +2,14 @@ package dev.luminel.lights;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import dev.luminel.api.HandleLightGroup;
 import dev.luminel.api.KeyedLightGroup;
 import dev.luminel.api.LightGroup;
 import dev.luminel.api.LightHandle;
+import dev.luminel.api.LightOwner;
 import dev.luminel.api.LuminelApi;
 import dev.luminel.api.PointLight;
 import java.util.List;
@@ -32,6 +34,21 @@ class LeasesTest {
     void freshRegistry() {
         registry = TestEngine.freshRegistry();
         panel = LuminelApi.owner("mymod").newHandleGroup().lease(LEASE);
+    }
+
+    @Test
+    void emptyingAKeptGroupStillLetsItsLeaseReleaseTheKey() {
+        Object key = new Object();
+        Object level = new Object();
+        TestEngine.enterLevel(level);
+        LightOwner owner = LuminelApi.owner("mymod");
+        LightGroup group = owner.groupFor(key, level).lease(2).follow((tick, pose) -> key != null);
+        group.set(List.of(PointLight.at(1, 2, 3)));
+        group.set(List.of());
+        registry.tick(true);
+        assertEquals(group, owner.existingGroup(key));
+        registry.tick(true);
+        assertNull(owner.existingGroup(key));
     }
 
     @Test

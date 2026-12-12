@@ -64,9 +64,10 @@ public final class LightRegistry implements LightEngine {
     private final Map<AbstractLightGroup, Group> groups = new WeakHashMap<>();
     /** The API's groups the mods let go, each noted with its record ({@link Group.ApiGroup}). */
     private final ReferenceQueue<AbstractLightGroup> letGo = new ReferenceQueue<>();
-    /** The groups with lights placed, in the order they were first lit, and those of them with flashes or a lease. */
+    /** The groups with lights placed, in the order they were first lit, and those with flashes. */
     private final Set<Group> lit = new LinkedHashSet<>();
     private final Set<Group> flashing = new LinkedHashSet<>();
+    /** Active leases include empty groups whose owners still keep them for keys. */
     private final Set<Group> leased = new LinkedHashSet<>();
     /** The lights placed with a handle, by it; those a group's {@code set} placed have none. */
     private final Map<LightHandle, PlacedLight> byHandle = new HashMap<>();
@@ -649,9 +650,9 @@ public final class LightRegistry implements LightEngine {
         }
         Group kept = group(group);
         kept.take(given);
-        if (kept.leased() && lit.contains(kept)) {
+        if (kept.leased()) {
             leased.add(kept);
-        } else if (!kept.leased()) {
+        } else {
             leased.remove(kept);
         }
         if (given.givesPose()) {
@@ -747,6 +748,7 @@ public final class LightRegistry implements LightEngine {
             }
         }
         runOut.forEach(group -> tallies.get(group.owner).leasedOut += group.lights.size() + group.flashes.size());
+        runOut.forEach(leased::remove);
         runOut.forEach(this::clear);
         runOut.forEach(LightRegistry::tellLeaseRanOut);
         restless.removeIf(placed -> placed.settle(ticks, standIns));
@@ -765,6 +767,9 @@ public final class LightRegistry implements LightEngine {
     private void noteGroupsLetGo() {
         for (Reference<? extends AbstractLightGroup> gone = letGo.poll(); gone != null; gone = letGo.poll()) {
             Group record = ((Group.ApiGroup) gone).record;
+            if (record.empty()) {
+                leased.remove(record);
+            }
             Tally tally = tally(record.owner);
             if (record.lights.isEmpty() || record.leased() || tally.litLetGoLogged) {
                 continue;
@@ -1091,7 +1096,6 @@ public final class LightRegistry implements LightEngine {
     private void darken(Group group) {
         lit.remove(group);
         flashing.remove(group);
-        leased.remove(group);
         group.letPoseGo();
     }
 

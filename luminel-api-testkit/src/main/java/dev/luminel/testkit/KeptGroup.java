@@ -156,9 +156,9 @@ final class KeptGroup {
         ticksLeft = leaseTicks;
     }
 
-    /** Runs the lease down a tick; whether it ran out with lights or flashes placed. */
+    /** Runs the lease down a tick; an empty group kept for a key must also expire. */
     boolean leaseRunsOut() {
-        return leaseTicks > 0 && !empty() && --ticksLeft <= 0;
+        return ticksLeft > 0 && --ticksLeft == 0;
     }
 
     boolean empty() {
