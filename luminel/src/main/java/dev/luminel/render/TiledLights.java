@@ -6,7 +6,7 @@ import java.util.Arrays;
 
 /**
  * A frame's lights laid out for a renderer that draws them all with one quad: the lights reaching round the camera
- * come first in the lights' block, and the others are listed tile by tile ({@link LightTiles}), and every light in the
+ * come first in the lights' block, and the others are listed tile by tile ({@link TileGrid}), and every light in the
  * bins of depth its reach meets ({@link DepthBins}), so a pixel tests only the lights both its tile and its depth's bin
  * hold. Each is a set of the lights, a bit a light by its place in the lights' block, in words of 32: a tile's in a
  * texture, RGBA8, a texel a word, low byte in red, a tile's {@link DepthBins#WORDS} words side by side and a row of
@@ -30,7 +30,11 @@ public final class TiledLights {
      */
     public static final int BINS_BYTES = DepthBins.BYTES + DepthBins.WORDS * Integer.BYTES;
 
-    private final LightTiles tiles = new LightTiles(COLUMNS, ROWS, LightBlocks.MAX_LIGHTS, LightBlocks.MAX_LIGHTS);
+    private final TileGrid tiles = new TileGrid(COLUMNS, ROWS, LightBlocks.MAX_LIGHTS);
+    private final TileGrid.Coverage coverage = this::cover;
+    /** A light covers a single rectangle, so a tile holds its bit exactly where its row and column both do. */
+    private final int[] columns = new int[COLUMNS * DepthBins.WORDS];
+    private final int[] rows = new int[ROWS * DepthBins.WORDS];
     private final DepthBins bins = new DepthBins();
     /** The lights placed standing in, a bit a light, as {@code luminelStandsIn} tells them by their color. */
     private final int[] standingIn = new int[DepthBins.WORDS];
@@ -101,7 +105,21 @@ public final class TiledLights {
 
     /** Lists each light in the tiles it reaches, once every light is added, over the screen where it is known. */
     public void lay(ScreenBounds screen) {
-        tiles.lay(screen);
+        Arrays.fill(columns, 0);
+        Arrays.fill(rows, 0);
+        tiles.lay(screen, coverage);
+    }
+
+    private void cover(int listedIndex, int left, int right, int bottom, int top) {
+        int light = roundCamera + listedIndex;
+        int word = light / DepthBins.WORD_BITS;
+        int bit = 1 << (light % DepthBins.WORD_BITS);
+        for (int x = left; x <= right; x++) {
+            columns[x * DepthBins.WORDS + word] |= bit;
+        }
+        for (int y = bottom; y <= top; y++) {
+            rows[y * DepthBins.WORDS + word] |= bit;
+        }
     }
 
     /** How many of the lights added reach round the camera, the only ones that may reach the eye. */
@@ -157,16 +175,22 @@ public final class TiledLights {
         for (int word = 0; word < DepthBins.WORDS; word++) {
             roundCameraWords[word] = DepthBins.firstLights(roundCamera, word);
         }
-        for (int tile = 0; tile < COLUMNS * ROWS; tile++) {
-            int first = tile * DepthBins.WORDS;
-            System.arraycopy(roundCameraWords, 0, tileWords, first, DepthBins.WORDS);
-            for (int at = 0; at < tiles.count(tile); at++) {
-                int light = roundCamera + tiles.light(tile, at);
-                tileWords[first + light / DepthBins.WORD_BITS] |= 1 << (light % DepthBins.WORD_BITS);
-            }
+        for (int row = 0; row < ROWS; row++) {
+            writeRow(row);
         }
         into.slice().order(ByteOrder.LITTLE_ENDIAN).asIntBuffer().put(tileWords);
         into.position(into.position() + BYTES);
         return HEIGHT;
+    }
+
+    private void writeRow(int row) {
+        int rowStart = row * DepthBins.WORDS;
+        int at = row * WIDTH;
+        for (int column = 0; column < COLUMNS; column++) {
+            int start = column * DepthBins.WORDS;
+            for (int word = 0; word < DepthBins.WORDS; word++) {
+                tileWords[at++] = roundCameraWords[word] | (rows[rowStart + word] & columns[start + word]);
+            }
+        }
     }
 }
