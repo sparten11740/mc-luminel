@@ -651,7 +651,7 @@ public final class DepthLights implements Backend {
         }
         if (grid != uploadedSurfaces || surfacesStale) {
             if (grid == null) {
-                GameLightGrid.blank(surfaceTexture::write);
+                GridBlanks.whole(surfaceTexture::write);
             }
             surfacesStale = false;
             uploadedSurfaces = grid;

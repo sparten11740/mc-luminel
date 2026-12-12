@@ -64,7 +64,7 @@ public final class GameLightGrid extends SectionSlots {
     private final int[] slotSection = new int[3];
     /** Slots whose old contents belong to another section, even if the new one has already been read. */
     private final BitSet recycled = new BitSet(SectionWindow.SLOTS);
-    private static final ByteBuffer DARK = ByteBuffer.allocateDirect(TEXTURE_WIDTH * TEXTURE_HEIGHT * TEXEL_BYTES);
+    private final GridBlanks blanks = new GridBlanks();
 
     /**
      * Reads a section's light for the grid, each block's byte ({@link #packed}) in the game's order of a section's
@@ -146,34 +146,13 @@ public final class GameLightGrid extends SectionSlots {
         if (recycled.isEmpty()) {
             return;
         }
-        if (recycled.cardinality() == SectionWindow.SLOTS) {
-            blank(texture);
-            if (mirror != null) {
-                blank(mirror);
-            }
-            Arrays.fill(skyShown, false);
-            skySlots = 0;
-        } else {
-            for (int slot = recycled.nextSetBit(0); slot >= 0; slot = recycled.nextSetBit(slot + 1)) {
-                blankSlot(slot, texture, mirror);
-            }
+        for (int slot = recycled.nextSetBit(0); slot >= 0; slot = recycled.nextSetBit(slot + 1)) {
+            window.sectionInSlot(slot, slotSection);
+            blanks.add(slotSection[0], slotSection[1], slotSection[2]);
+            noteSky(slot, false);
         }
+        blanks.write(texture, mirror);
         recycled.clear();
-    }
-
-    static void blank(Upload texture) {
-        texture.rectangle(0, 0, TEXTURE_WIDTH, TEXTURE_HEIGHT, DARK.duplicate());
-    }
-
-    private void blankSlot(int slot, Upload texture, Upload mirror) {
-        window.sectionInSlot(slot, slotSection);
-        int x = textureX(slotSection[0]);
-        int y = textureY(slotSection[1], slotSection[2]);
-        texture.rectangle(x, y, SECTION_TEXELS_WIDE, SECTION_TEXELS_HIGH, DARK.slice(0, SECTION_BYTES));
-        if (mirror != null) {
-            mirror.rectangle(x, y, SECTION_TEXELS_WIDE, SECTION_TEXELS_HIGH, DARK.slice(0, SECTION_BYTES));
-        }
-        noteSky(slot, false);
     }
 
     /** Whether the window holds that section, by its section coordinates. */

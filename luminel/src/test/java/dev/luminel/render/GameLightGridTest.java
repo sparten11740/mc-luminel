@@ -37,6 +37,27 @@ class GameLightGridTest {
     private ByteBuffer lastTexels;
 
     @Test
+    void clearingADiagonalMoveKeepsEveryOverlappingSection() {
+        GameLightGrid grid = new GameLightGrid();
+        grid.follow(0, 0, 0);
+        grid.blankRecycled(this::keep, null);
+        uploaded.clear();
+        grid.follow(48, -32, 80);
+        grid.blankRecycled(this::keep, null);
+        int[] section = new int[3];
+        SectionWindow window = new SectionWindow();
+        window.follow(0, 0, 0, slot -> { });
+        for (int slot = 0; slot < SectionWindow.SLOTS; slot++) {
+            window.sectionInSlot(slot, section);
+            int x = GameLightGrid.textureX(section[0]);
+            int y = GameLightGrid.textureY(section[1], section[2]);
+            boolean blank = uploaded.stream().anyMatch(rect -> x >= rect.get(0) && x < rect.get(0) + rect.get(2)
+                && y >= rect.get(1) && y < rect.get(1) + rect.get(3));
+            assertEquals(!grid.holds(section[0], section[1], section[2]), blank);
+        }
+    }
+
+    @Test
     void recycledTextureSlotsAreDarkInBothTexturesEvenBeforeTheNextRead() {
         GameLightGrid grid = new GameLightGrid();
         grid.follow(0, 0, 0);
@@ -48,9 +69,10 @@ class GameLightGridTest {
         uploaded.clear();
         grid.follow(16, 0, 0);
         grid.blankRecycled(this::keep, this::keep);
-        assertEquals(128, uploaded.size());
-        assertTrue(uploaded.stream().allMatch(rect -> rect.get(0) == GameLightGrid.textureX(4)));
-        assertEquals(ByteBuffer.allocate(GameLightGrid.SECTION_BYTES), lastTexels);
+        List<Integer> strip = List.of(GameLightGrid.textureX(4), 0, GameLightGrid.SECTION_TEXELS_WIDE,
+            GameLightGrid.TEXTURE_HEIGHT);
+        assertEquals(List.of(strip, strip), uploaded);
+        assertEquals(ByteBuffer.allocate(64 * GameLightGrid.SECTION_BYTES), lastTexels);
         uploaded.clear();
         grid.follow(16 + GameLightGrid.WINDOW_BLOCKS, 0, 0);
         grid.blankRecycled(this::keep, this::keep);
