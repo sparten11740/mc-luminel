@@ -9,6 +9,8 @@
 //     [--surface-grid off] [--face-normals off] [--half-res on|off|auto] [--moon-yield off]
 //     [--shots <folder>] [--blockpilot-jar <jar>] [--list] [check...]
 //
+//   node tools/playtest.mjs --depth-run <new-folder> [--node <node>] [--samples <count>]
+//
 // --node plays one node (by default the checked-in one), --nodes all every node Blockpilot has a jar for; --smoke
 // plays only the smoke checks and naming checks only those; --list names every check and what it plays. A client is
 // started (with Blockpilot's release, or the jar --blockpilot-jar names) unless one answers, and quit at the end unless
@@ -38,6 +40,7 @@ import {
 } from "./renderers.mjs";
 import * as colors from "./playtest/colors.mjs";
 import * as counts from "./playtest/counts.mjs";
+import { depthRun } from "./playtest/depth.mjs";
 import * as diagnostics from "./playtest/diagnostics.mjs";
 import * as fullBright from "./playtest/full-bright.mjs";
 import * as hand from "./playtest/hand.mjs";
@@ -130,6 +133,8 @@ const OPTIONS = {
   "face-normals": { type: "string", default: "on" },
   "moon-yield": { type: "string", default: "on" },
   shots: { type: "string" },
+  "depth-run": { type: "string" },
+  samples: { type: "string" },
   "blockpilot-jar": { type: "string" },
   list: { type: "boolean" },
 };
@@ -187,11 +192,11 @@ function pause(seconds) {
 }
 
 /** Waits until a client started answers Blockpilot, at most START_SECONDS, noting that it was reached. */
-async function awaitClient(client) {
+async function awaitClient(client, measuring) {
   const { node, gradle } = client;
   const deadline = Date.now() + START_SECONDS * 1000;
   while (Date.now() < deadline) {
-    await pause(5);
+    await pause(measuring ? 0.25 : 5);
     if (!alive(gradle.pid)) {
       throw new GameGone(`${node}'s dev client closed as it started: `
         + `run ./gradlew :luminel:${node}:runClient to see why`);
@@ -370,7 +375,7 @@ function leaveWorld(node, held) {
  * Plays a check from where every check starts, unless a need of its is unmet: one that throws has failed, but the
  * others still play; only losing the game ends the node.
  */
-function runCheck(check, node, startedAt, backend) {
+function runCheck(check, node, startedAt, backend, startup) {
   try {
     backToStart(node, startedAt, backend, check.moonWhole);
     const status = must(node, "luminel:status");
@@ -379,7 +384,7 @@ function runCheck(check, node, startedAt, backend) {
       NEEDS[unmet].missed(check.name, status);
       return;
     }
-    check.run(node, startedAt, status);
+    check.run(node, startedAt, status, startup);
   } catch (error) {
     if (error instanceof GameGone) {
       throw error;
@@ -413,8 +418,11 @@ function plainRun() {
  * Readies a node's run folder: takes out what an earlier run left and puts this run's options, renderer and mods in;
  * whether it did. A client already running is played on only when it was started under just what the run brings.
  */
-async function prepareRun(node) {
+async function prepareRun(node, fresh) {
   if (answers(node)) {
+    if (fresh) {
+      throw new GameGone("close the client before measuring a fresh launch");
+    }
     if ((rendererLeft(node) || PLAIN) !== runSetup()) {
       throw new GameGone(`${node}'s dev client runs already, under ${rendererLeft(node) || "no renderer"}: close it, `
         + `so that the run starts one under ${runSetup()}`);
@@ -425,6 +433,9 @@ async function prepareRun(node) {
   let prepared;
   try {
     prepared = await prepareRenderer(node, RUN.setup === PLAIN ? null : RUN.setup, RUN.mods, RUN.graphics);
+    if (fresh && prepared.beside.length) {
+      throw new Error(`the plain benchmark needs an empty run/mods, found ${prepared.beside.join(", ")}`);
+    }
   } catch (error) {
     clearRenderer(node);
     throw new GameGone(`${runSetup()} could not be put into ${node}'s run folder: ${error.message}`);
@@ -474,17 +485,23 @@ async function playNode(node, chosen, clientProperties, keep, backend) {
   };
   STOPPING_SIGNALS.forEach((signal) => process.on(signal, stopOnSignal));
   try {
-    prepared = await prepareRun(node);
+    const fresh = chosen.some((check) => check.fresh);
+    prepared = await prepareRun(node, fresh);
+    let startup = null;
     if (!answers(node)) {
+      const launch = performance.now();
       started = startClient(node, clientProperties);
-      await awaitClient(started);
+      await awaitClient(started, fresh);
+      startup = Math.round(performance.now() - launch);
+    } else if (fresh) {
+      throw new GameGone("a client started before the measured launch");
     }
     const startedAt = freshWorld(node);
     graphicsOn(node);
     awaitHeld(node, backend);
     for (const check of chosen) {
       await pause(0);
-      runCheck(check, node, startedAt, backend);
+      runCheck(check, node, startedAt, backend, startup);
     }
     await pause(0);
     leaveWorld(node, failures.length === failedBefore);
@@ -597,7 +614,22 @@ async function main() {
     console.error(`No such check: ${unknown.join(", ")}. See --list.`);
     return 2;
   }
-  const chosen = CHECKS.filter((check) => (named.length ? named.includes(check.name) : !options.smoke || check.smoke));
+  let chosen = CHECKS.filter((check) => (named.length ? named.includes(check.name) : !options.smoke || check.smoke));
+  if (options["depth-run"] !== undefined) {
+    try {
+      if (settings.includes("off") || RUN.halfRes !== "auto") {
+        throw new Error("--depth-run sets its own rendering controls");
+      }
+      chosen = [depthRun(options, named, nodesPlayed[0])];
+      options.backend = OWN_RENDERER;
+    } catch (error) {
+      console.error(error.message);
+      return 2;
+    }
+  } else if (options.samples !== undefined) {
+    console.error("--samples needs --depth-run");
+    return 2;
+  }
   const clientProperties = [blockpilotJar ? `-Pluminel.blockpilotJar=${blockpilotJar}`
     : `-Pluminel.blockpilot=${BLOCKPILOT_VERSION}`];
   const unreached = [];

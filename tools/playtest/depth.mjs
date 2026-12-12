@@ -1,0 +1,164 @@
+// The opt-in depth benchmark. Only the harness owns launching, world creation, options and shutdown.
+import { spawnSync } from "node:child_process";
+import { copyFileSync, mkdirSync, writeFileSync } from "node:fs";
+import { dirname, join, resolve } from "node:path";
+import { must, mustAll, send } from "../blockpilot.mjs";
+import { checkSample, GRIDS, MODES, SCENES, SECONDS } from "../depth-suite.mjs";
+import { minecraftAtLeast, ROOT, treeProperties } from "../nodes.mjs";
+import { withStripRoom } from "./diagnostics.mjs";
+import { fillBlocks, pos, volumesAtWork } from "./pad.mjs";
+import { logLines, OWN_RENDERER } from "./run.mjs";
+import { withFarSurfaces } from "./shading.mjs";
+
+const SWITCH = { full: "off", half: "on" };
+const SETTLE = "wait 65t";
+const BUFFER = "wait 10t";
+
+/** Refuse to mix a dedicated measurement with other checks, or write over a previous result. */
+export function depthRun(options, named, node) {
+  const folder = resolve(options["depth-run"]);
+  const samples = Number(options.samples ?? 1);
+  if (!options["depth-run"] || !Number.isSafeInteger(samples) || samples < 0 || !/^\d+$/.test(options.samples ?? "1")) {
+    throw new Error("--depth-run needs a new folder and --samples a non-negative integer");
+  }
+  if (options.nodes || options.keep || options.smoke || options.shots || named.length
+      || !["auto", OWN_RENDERER].includes(options.backend) || options.renderer || options.mods || options.graphics
+      || options["blockpilot-jar"]) {
+    throw new Error("--depth-run plays alone on one plain client with its own checks and screenshots");
+  }
+  if (!minecraftAtLeast(node, "1.21.11")) {
+    throw new Error("--depth-run requires the split pipelines from Minecraft 1.21.11 onwards");
+  }
+  mkdirSync(dirname(folder), { recursive: true });
+  mkdirSync(folder);
+  return { name: "depth-run", fresh: true, run: (client, start, status, startup) =>
+    capture(client, start, { folder, samples, startup }) };
+}
+
+/** A launch marker can include Gradle work. Only a driver reporting its warm-up supplies a shader time. */
+function launch(node, startup) {
+  const line = logLines(node).find((text) => text.includes("Luminel compiled its "));
+  const match = /compiled its (\d+) shaders ahead in ([\d.]+) s/.exec(line ?? "");
+  return { readyMs: startup, warmUp: match ? { programs: Number(match[1]), seconds: Number(match[2]) } : null };
+}
+
+function capture(node, start, { folder, samples, startup }) {
+  const origin = [0.5, start[1], 0.5];
+  mustAll(node, "option enableVsync off; option maxFps 260");
+  must(node, `server tp @p ${origin.join(" ")} 0 0; luminel:window 960 540; wait 30t`);
+  const display = must(node, "luminel:display");
+  const revision = spawnSync("git", ["rev-parse", "HEAD"], { cwd: ROOT, encoding: "utf8" }).stdout?.trim();
+  const report = { format: 1, node, revision, display, origin, samples, startup: launch(node, startup),
+    blockpilot: treeProperties().blockpilot_release, timings: {}, pictures: {} };
+  console.log(`  ${display.renderer}, ${display.width} x ${display.height}, ready in ${startup} ms`);
+  if (samples) {
+    grids(node, origin, report);
+  }
+  withFarSurfaces(node, origin, () => photograph(node, folder, report, "split"));
+  withStripRoom(node, origin, (room) => measureRoom(node, folder, report, room));
+  writeFileSync(join(folder, "run.json"), JSON.stringify(report, null, 2) + "\n", { flag: "wx" });
+  console.log(`  saved ${folder}`);
+}
+
+/** Fail on a different pass or workload instead of timing a silent fallback. */
+function check(node, report, mode, lights, shader) {
+  const status = must(node, "luminel:status");
+  const { width, height } = must(node, "luminel:display");
+  const expected = SWITCH[mode] + (lights && mode === "half" ? ", drawn" : ", not drawn");
+  if (status.backend !== OWN_RENDERER || !status.drawing || status.shader_pack || status.drawn !== lights
+      || (lights && !status.shadows) || status.half_res !== expected || (shader && status.shader !== shader)
+      || volumesAtWork(status.pass)
+      || width !== report.display.width || height !== report.display.height) {
+    throw new Error(`expected depth, ${lights} lights at ${mode} resolution (${shader ?? "grid"}), got `
+      + `${status.backend}, ${status.drawn}, ${status.half_res}, ${status.shader}, ${width} x ${height}, `
+      + status.pass);
+  }
+  return status;
+}
+
+function time(node, report, scene, mode, lights, shader) {
+  const key = `${scene}-${mode}`;
+  must(node, `luminel:halfres ${SWITCH[mode]}; ${SETTLE}`);
+  const status = check(node, report, mode, lights, shader);
+  const runs = [];
+  for (let i = 0; i < report.samples; i++) {
+    const { summary } = must(node, `perf ${SECONDS}s lum${Date.now()}`, 120);
+    const { frames, fps, frame_ms: frame } = summary.client;
+    const sample = { frames, fps, frame, seconds: summary.duration_s };
+    checkSample(sample, key);
+    runs.push(sample);
+    console.log(`  ${key}  ${frames} frames  ${frame.avg} ms avg  ${frame.p95} ms p95  ${fps.avg} fps`);
+  }
+  check(node, report, mode, lights, shader);
+  report.timings[key] = { lights, shader: status.shader, shadows: status.shadows, runs };
+}
+
+function grids(node, [x, y, z], report) {
+  try {
+    must(node, `camera at ${pos([x, y + 49.62, z])} look ${pos([x, y, z + 0.001])}; wait 40t`);
+    time(node, report, "idle", "full", 0);
+    for (const count of GRIDS) {
+      must(node, `luminel:light clear; ${BUFFER}; luminel:grid ${count} 4 8`);
+      for (const mode of MODES) {
+        time(node, report, `grid${count}`, mode, count);
+      }
+    }
+  } finally {
+    send(node, "?luminel:light clear; ?camera reset; ?luminel:halfres auto; wait 20t");
+  }
+}
+
+function measureRoom(node, folder, report, { center, strips, place }) {
+  const [x, y, z] = center.map(Math.floor);
+  const room = (scene) => {
+    must(node, SETTLE);
+    if (report.samples && SCENES[scene].timed) {
+      for (const mode of MODES) {
+        time(node, report, scene, mode, strips.length, SCENES[scene].shader);
+      }
+    }
+    try {
+      must(node, "luminel:pause on");
+      photograph(node, folder, report, scene);
+    } finally {
+      send(node, "?luminel:pause off");
+    }
+  };
+  try {
+    room("unlit");
+    must(node, "luminel:shadows on; " + place("off"));
+    room("sky");
+    must(node, place("on") + "; luminel:surfaces once");
+    room("strips");
+    must(node, "luminel:surfaces each");
+    room("each");
+    must(node, "luminel:surfaces once");
+    fillBlocks(node, `${x - 1} ${y} ${z} ${x + 1} ${y} ${z}`, "stone_slab");
+    room("slab");
+    fillBlocks(node, `${x} ${y + 1} ${z} ${x} ${y + 1} ${z}`, "lectern");
+    room("lectern");
+    fillBlocks(node, `${x - 1} ${y + 1} ${z} ${x - 1} ${y + 1} ${z}`, "blue_stained_glass");
+    room("glass");
+  } finally {
+    send(node, "?luminel:shadows on; ?luminel:surfaces once; ?luminel:halfres auto; ?camera reset");
+  }
+}
+
+/** Server ticks stop during pause. Let the client redraw between switches and capture two independent frames. */
+function photograph(node, folder, report, scene) {
+  const { lights, shader } = SCENES[scene];
+  spawnSync("sleep", ["0.5"]);
+  must(node, "luminel:steady");
+  for (const mode of MODES) {
+    const key = `${scene}-${mode}`;
+    must(node, `luminel:halfres ${SWITCH[mode]}`);
+    spawnSync("sleep", ["0.5"]);
+    check(node, report, mode, lights, shader);
+    for (const n of [1, 2]) {
+      const { file } = must(node, "screenshot 1280 hud=off");
+      copyFileSync(file, join(folder, `${key}-${n}.png`));
+    }
+    report.pictures[key] = { lights, shader };
+    console.log(`  captured ${key}`);
+  }
+}
