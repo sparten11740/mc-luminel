@@ -17,8 +17,9 @@ const BUFFER = "wait 10t";
 /** Refuse to mix a dedicated measurement with other checks, or write over a previous result. */
 export function depthRun(options, named, node) {
   const folder = resolve(options["depth-run"]);
-  const samples = Number(options.samples ?? 1);
-  if (!options["depth-run"] || !Number.isSafeInteger(samples) || samples < 0 || !/^\d+$/.test(options.samples ?? "1")) {
+  const count = options.samples ?? "3";
+  const samples = Number(count);
+  if (!options["depth-run"] || !Number.isSafeInteger(samples) || !/^\d+$/.test(count)) {
     throw new Error("--depth-run needs a new folder and --samples a non-negative integer");
   }
   if (options.nodes || options.keep || options.smoke || options.shots || named.length

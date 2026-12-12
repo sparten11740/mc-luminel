@@ -1,0 +1,95 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Luminel · Depth comparison</title>
+<style>
+* { box-sizing: border-box }
+body { margin: 3vw auto; width: min(94vw, 1280px); background: #101419; color: #eef4fa; font: 16px/1.5 system-ui }
+h1, h2 { margin: 18px 0 0; letter-spacing: -.03em }
+p { color: #c1ccda; margin: 6px 0 15px }
+button, select { font: inherit; margin: 0 6px 10px 0; padding: 8px; background: #202b38; color: inherit;
+  border: 1px solid #607188; border-radius: 6px; cursor: pointer }
+output { color: #7fe6bd }
+.failed { color: #ffad95 }
+#stage { position: relative; overflow: hidden }
+img { width: 100%; display: block }
+#after { position: absolute; inset: 0 }
+#line { position: absolute; top: 0; bottom: 0; width: 1px; background: white; opacity: .7 }
+input { accent-color: #7fe6bd; width: 100%; margin: 16px 0 }
+section { overflow-x: auto }
+table { width: 100%; text-align: right; border-collapse: collapse; font-variant-numeric: tabular-nums }
+td, th { padding: 8px; border-bottom: 1px solid #354455; white-space: nowrap }
+td:first-child, th:first-child { text-align: left }
+</style>
+<h1>Luminel · Depth comparison</h1>
+<p id="setup"></p>
+<select aria-label="Scene and lighting resolution" id="scene"></select>
+<button id="left">Before</button><button id="middle">Split</button><button id="right">After</button>
+<output id="summary"></output>
+<div id="stage">
+  <img id="before" alt="Reference capture"><img id="after" alt="Candidate capture"><div id="line"></div>
+</div>
+<input type="range" id="slide" aria-label="Reveal reference from the left" value="50">
+<p>Move the slider to compare the reference on the left with the candidate on the right.</p>
+<h2>Startup</h2>
+<p id="startup"></p>
+<section id="performance">
+  <h2>Frame time</h2>
+  <p id="policy"></p>
+  <table>
+    <thead><tr>
+      <th>Scene</th><th>Average (ms)</th><th>95th percentile (ms)</th><th>Change</th><th>Result</th>
+    </tr></thead>
+    <tbody id="rows"></tbody>
+  </table>
+</section>
+<script type="application/json" id="data">{}</script>
+<script>
+const el = (id) => document.getElementById(id);
+const { results, images } = JSON.parse(el("data").textContent);
+const { node, display, revisions, startup, pictures, timings, samples, limit } = results;
+const arrow = (values) => values.join(" → ");
+el("setup").textContent = [node, display.renderer, display.width + " × " + display.height,
+  arrow(revisions.map((id) => id?.slice(0, 8) || "unknown"))].join(" · ");
+el("startup").textContent = "Launch to Blockpilot ready (ms) " + arrow(startup.map((s) => s.readyMs))
+  + " · Driver warm-up (s) " + arrow(startup.map((s) => s.warmUp?.seconds ?? "unavailable"));
+const selector = el("scene");
+for (const [key, row] of Object.entries(pictures)) {
+  selector.add(new Option((row.passed ? "" : "FAIL · ") + key, key));
+}
+function show() {
+  const key = selector.value;
+  const row = pictures[key];
+  el("before").src = images[key][0];
+  el("after").src = images[key][1];
+  el("summary").className = row.passed ? "" : "failed";
+  el("summary").textContent = (row.passed ? "Pass" : "Fail") + " · " + row.changed
+    + " pixels changed · max " + row.max + "/255" + (row.first ? " · " + row.sky + " above the scene" : "");
+}
+function slide(value) {
+  el("slide").value = value;
+  el("line").style.left = value + "%";
+  el("after").style.clipPath = "inset(0 0 0 " + value + "%)";
+}
+selector.value = Object.keys(pictures).find((key) => !pictures[key].passed) ?? "strips-half";
+selector.onchange = show;
+el("slide").oninput = (e) => slide(e.target.value);
+el("left").onclick = () => slide(100);
+el("middle").onclick = () => slide(50);
+el("right").onclick = () => slide(0);
+show();
+slide(50);
+el("performance").hidden = !Object.keys(timings).length;
+el("policy").textContent = (samples === 1 ? "Single sample per scene. Repeat before drawing conclusions."
+  : "Medians across " + samples + " samples per scene.") + " Average frame time may rise by " + limit
+  + "%. Lower is faster.";
+for (const [key, row] of Object.entries(timings)) {
+  const tr = el("rows").insertRow();
+  if (!row.passed) tr.className = "failed";
+  for (const text of [key, arrow(row.avg), arrow(row.p95), row.change.toFixed(1) + "%", row.passed ? "Pass" : "Fail"]) {
+    tr.insertCell().textContent = text;
+  }
+}
+</script>
+</html>

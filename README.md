@@ -129,6 +129,8 @@ hooks in `.githooks`, so every commit gets checked and every push builds first. 
 the commit you've checked out and record it, so pushing it afterwards doesn't redo any of that.
 The tests compile every shader with glslang (`brew install glslang`); without it they skip those, and CI installs it.
 
+To check a renderer change in a live client, [compare depth frame times and screenshots](docs/depth-benchmarks.md).
+
 ## License
 
 Apache License 2.0 or MIT License, your pick: see `LICENSE-APACHE` and `LICENSE-MIT`.

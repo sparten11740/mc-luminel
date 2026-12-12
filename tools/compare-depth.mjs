@@ -111,9 +111,15 @@ function compare(folders, limit, visualOnly) {
   compatible(before, after, visualOnly);
   folders.forEach(checkContrast);
   const startup = [before.startup, after.startup];
-  const results = { revisions: [before.revision, after.revision], startup, limit, timings: {}, pictures: {} };
+  const { node, display } = before;
+  const samples = visualOnly ? null : before.samples;
+  const results = { node, display, samples, revisions: [before.revision, after.revision], startup, limit,
+    timings: {}, pictures: {} };
   console.log(`Launch to Blockpilot ready (ms)  ${startup.map((s) => s.readyMs).join(" → ")}`);
   console.log(`Driver warm-up (s)  ${startup.map((s) => s.warmUp?.seconds ?? "unavailable").join(" → ")}`);
+  if (samples === 1) {
+    console.warn("Single sample per workload. Repeat with --samples 3 before drawing performance conclusions.");
+  }
   for (const key of visualOnly ? [] : TIMINGS) {
     const row = timing(before.timings[key], after.timings[key], limit);
     results.timings[key] = row;
@@ -130,17 +136,34 @@ function compare(folders, limit, visualOnly) {
   return results;
 }
 
+/** Embed the first of each checked pair so the report works away from both clients and capture folders. */
+function html(results, folders) {
+  const template = readFileSync(new URL("./depth-report.html", import.meta.url), "utf8");
+  const images = {};
+  for (const key of PICTURES) {
+    images[key] = folders.map((folder) =>
+      "data:image/png;base64," + readFileSync(join(folder, `${key}-1.png`)).toString("base64"));
+  }
+  const data = JSON.stringify({ results, images }).replaceAll("<", "\\u003c");
+  return template.replace('id="data">{}', () => 'id="data">' + data);
+}
+
 function main() {
   const { values, positionals } = parseArgs({ allowPositionals: true, options: {
-    "max-slowdown": { type: "string", default: "10" }, "visual-only": { type: "boolean" }, json: { type: "string" },
+    "max-slowdown": { type: "string", default: "10" }, "visual-only": { type: "boolean" },
+    json: { type: "string" }, html: { type: "string" },
   } });
   const limit = Number(values["max-slowdown"]);
   if (positionals.length !== 2 || !Number.isFinite(limit) || limit < 0 || !values["max-slowdown"].trim()) {
-    throw new Error("node tools/compare-depth.mjs BEFORE AFTER [--visual-only] [--max-slowdown PERCENT] [--json FILE]");
+    throw new Error("node tools/compare-depth.mjs BEFORE AFTER [--visual-only] [--max-slowdown PERCENT]"
+      + " [--json FILE] [--html FILE]");
   }
   const results = compare(positionals, limit, values["visual-only"]);
   if (values.json) {
     writeFileSync(values.json, JSON.stringify(results, null, 2) + "\n", { flag: "wx" });
+  }
+  if (values.html) {
+    writeFileSync(values.html, html(results, positionals), { flag: "wx" });
   }
   return [...Object.values(results.timings), ...Object.values(results.pictures)].every((row) => row.passed) ? 0 : 1;
 }
