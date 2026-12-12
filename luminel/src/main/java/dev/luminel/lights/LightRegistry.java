@@ -650,10 +650,12 @@ public final class LightRegistry implements LightEngine {
         }
         Group kept = group(group);
         kept.take(given);
-        if (kept.leased()) {
-            leased.add(kept);
-        } else {
-            leased.remove(kept);
+        if (given.leaseTicks() != null) {
+            if (kept.leased()) {
+                leased.add(kept);
+            } else {
+                leased.remove(kept);
+            }
         }
         if (given.givesPose()) {
             kept.lights.forEach(this::standIn);
