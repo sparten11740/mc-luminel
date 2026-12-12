@@ -46,10 +46,6 @@ public final class DepthLights implements Backend {
      * standing in lie in ({@link OwnBlocks}), made anew for a larger one.
      */
     private static final int TILE_ROWS = TiledLights.HEIGHT + 16;
-    /** The bytes of a grid's texture. */
-    private static final int GRID_TEXTURE_BYTES =
-        GameLightGrid.TEXTURE_WIDTH * GameLightGrid.TEXTURE_HEIGHT * GameLightGrid.TEXEL_BYTES;
-
     private final DepthGpu gpu;
     /**
      * What handing each lit frame to the GPU cost the processor: the uploads, the copies and the passes' calls, where a
@@ -612,6 +608,7 @@ public final class DepthLights implements Backend {
             grid.uploadAllAgain();
             uploadedGameLight = grid;
         }
+        grid.blankRecycled(gameLightTexture::write, withoutTexture == null ? null : withoutTexture::write);
         StandIns kept = gameLight.standIns();
         if (kept == null || !kept.follows(grid)) {
             grid.upload(gameLightTexture::write);
@@ -641,8 +638,9 @@ public final class DepthLights implements Backend {
             surfacesStale = true;
         }
         if (grid != uploadedSurfaces || surfacesStale) {
-            surfaceTexture.write(0, 0, GameLightGrid.TEXTURE_WIDTH, GameLightGrid.TEXTURE_HEIGHT,
-                ByteBuffer.allocateDirect(GRID_TEXTURE_BYTES));
+            if (grid == null) {
+                GameLightGrid.blank(surfaceTexture::write);
+            }
             surfacesStale = false;
             uploadedSurfaces = grid;
             if (grid != null) {
@@ -651,6 +649,7 @@ public final class DepthLights implements Backend {
         }
         surfaces.palette().upload(paletteTexture::write);
         if (grid != null) {
+            grid.blankRecycled(surfaceTexture::write, null);
             grid.upload(surfaceTexture::write);
         }
     }

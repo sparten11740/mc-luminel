@@ -37,6 +37,29 @@ class GameLightGridTest {
     private ByteBuffer lastTexels;
 
     @Test
+    void recycledTextureSlotsAreDarkInBothTexturesEvenBeforeTheNextRead() {
+        GameLightGrid grid = new GameLightGrid();
+        grid.follow(0, 0, 0);
+        grid.uploadAllAgain();
+        grid.blankRecycled(this::keep, null);
+        assertEquals(List.of(List.of(0, 0, GameLightGrid.TEXTURE_WIDTH, GameLightGrid.TEXTURE_HEIGHT)), uploaded);
+        grid.update(this::readLevel, UNSPENT, () -> now);
+        uploadAll(grid);
+        uploaded.clear();
+        grid.follow(16, 0, 0);
+        grid.blankRecycled(this::keep, this::keep);
+        assertEquals(128, uploaded.size());
+        assertTrue(uploaded.stream().allMatch(rect -> rect.get(0) == GameLightGrid.textureX(4)));
+        assertEquals(ByteBuffer.allocate(GameLightGrid.SECTION_BYTES), lastTexels);
+        uploaded.clear();
+        grid.follow(16 + GameLightGrid.WINDOW_BLOCKS, 0, 0);
+        grid.blankRecycled(this::keep, this::keep);
+        assertEquals(2, uploaded.size());
+        assertFalse(grid.showsSky());
+        assertEquals(0, grid.sectionsShown());
+    }
+
+    @Test
     void aBlocksBytePacksItsBlockLightAboveItsSkyLight() {
         assertEquals(0, GameLightGrid.packed(0, 0), "a block giving no light, which the shader leaves out");
         assertEquals(15, GameLightGrid.packed(0, 15));

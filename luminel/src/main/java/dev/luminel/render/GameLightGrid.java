@@ -4,6 +4,7 @@ import dev.luminel.lights.BlockCells;
 import dev.luminel.lights.RecentCost;
 import java.nio.ByteBuffer;
 import java.util.Arrays;
+import java.util.BitSet;
 import java.util.Locale;
 import java.util.function.IntConsumer;
 import java.util.function.LongSupplier;
@@ -17,9 +18,8 @@ import java.util.function.LongSupplier;
  *
  * <p>Each section's 4096 bytes, in the game's order ({@code (y * 16 + z) * 16 + x}), go to the GPU as a rectangle of 64
  * by 16 RGBA8 texels ({@link #textureX}, {@link #textureY}), a row a layer along y, as the trees' GPU APIs make no 3D
- * textures; a slot is uploaded once read whenever its bytes have changed. So a section coming into the window as the
- * camera moves is held at zero here until read, while the texture keeps the section its slot held before (and a
- * texture made anew whatever it was made with) until the section is read and uploaded. A section whose light the game
+ * textures. The renderer blanks recycled slots before uploading sections, so a section coming into the window
+ * gives zero light until its bytes reach the texture. A section whose light the game
  * changes is read again once the game's terrain shows the change ({@link #lightChanged}, {@link TerrainShown}).
  */
 public final class GameLightGrid extends SectionSlots {
@@ -62,6 +62,9 @@ public final class GameLightGrid extends SectionSlots {
     private final TerrainShown terrain;
     private final TerrainShown.Changes lightChanges;
     private final int[] slotSection = new int[3];
+    /** Slots whose old contents belong to another section, even if the new one has already been read. */
+    private final BitSet recycled = new BitSet(SectionWindow.SLOTS);
+    private static final ByteBuffer DARK = ByteBuffer.allocateDirect(TEXTURE_WIDTH * TEXTURE_HEIGHT * TEXEL_BYTES);
 
     /**
      * Reads a section's light for the grid, each block's byte ({@link #packed}) in the game's order of a section's
@@ -130,7 +133,47 @@ public final class GameLightGrid extends SectionSlots {
 
     /** Moves the window with the camera, at that place in world blocks, clearing each slot coming in until read. */
     public void follow(double x, double y, double z) {
-        window.follow(x, y, z, slot -> clear(slot, false));
+        window.follow(x, y, z, this::entered);
+    }
+
+    private void entered(int slot) {
+        clear(slot, false);
+        recycled.set(slot);
+    }
+
+    /** Blanks a newly bound texture, or just the slots reused by a moving window, including any mirror. */
+    void blankRecycled(Upload texture, Upload mirror) {
+        if (recycled.isEmpty()) {
+            return;
+        }
+        if (recycled.cardinality() == SectionWindow.SLOTS) {
+            blank(texture);
+            if (mirror != null) {
+                blank(mirror);
+            }
+            Arrays.fill(skyShown, false);
+            skySlots = 0;
+        } else {
+            for (int slot = recycled.nextSetBit(0); slot >= 0; slot = recycled.nextSetBit(slot + 1)) {
+                blankSlot(slot, texture, mirror);
+            }
+        }
+        recycled.clear();
+    }
+
+    static void blank(Upload texture) {
+        texture.rectangle(0, 0, TEXTURE_WIDTH, TEXTURE_HEIGHT, DARK.duplicate());
+    }
+
+    private void blankSlot(int slot, Upload texture, Upload mirror) {
+        window.sectionInSlot(slot, slotSection);
+        int x = textureX(slotSection[0]);
+        int y = textureY(slotSection[1], slotSection[2]);
+        texture.rectangle(x, y, SECTION_TEXELS_WIDE, SECTION_TEXELS_HIGH, DARK.slice(0, SECTION_BYTES));
+        if (mirror != null) {
+            mirror.rectangle(x, y, SECTION_TEXELS_WIDE, SECTION_TEXELS_HIGH, DARK.slice(0, SECTION_BYTES));
+        }
+        noteSky(slot, false);
     }
 
     /** Whether the window holds that section, by its section coordinates. */
@@ -238,6 +281,7 @@ public final class GameLightGrid extends SectionSlots {
      */
     public void uploadAllAgain() {
         Arrays.fill(sentAt, -1L);
+        recycled.set(0, SectionWindow.SLOTS);
         skyUnknown();
     }
 
@@ -304,7 +348,10 @@ public final class GameLightGrid extends SectionSlots {
         int sectionY = slot / (SectionWindow.SECTIONS * SectionWindow.SECTIONS);
         upload.rectangle(textureX(sectionX), textureY(sectionY, sectionZ), SECTION_TEXELS_WIDE, SECTION_TEXELS_HIGH,
             bytes.slice(slot * SECTION_BYTES, SECTION_BYTES));
-        boolean sky = holdsSky(slot);
+        noteSky(slot, holdsSky(slot));
+    }
+
+    private void noteSky(int slot, boolean sky) {
         if (skyShown[slot] != sky) {
             skyShown[slot] = sky;
             skySlots += sky ? 1 : -1;
