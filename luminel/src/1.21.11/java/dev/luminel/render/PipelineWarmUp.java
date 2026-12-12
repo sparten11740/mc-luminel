@@ -71,7 +71,8 @@ public final class PipelineWarmUp implements PreparableReloadListener {
                 text(resources, pipeline.getVertexShader(), ShaderType.VERTEX, defines),
                 text(resources, pipeline.getFragmentShader(), ShaderType.FRAGMENT, defines), attributes(pipeline)));
         }
-        return programs;
+        // Depth state can differ (split, fill) while both stages and all attribute bindings are identical.
+        return programs.stream().distinct().toList();
     }
 
     /** The vertex attributes by location as the game binds them as it links a pipeline's program. */

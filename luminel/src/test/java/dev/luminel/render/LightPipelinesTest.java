@@ -136,6 +136,7 @@ class LightPipelinesTest {
                 assertTrue(LightPipelines.keepsHalf(kept) && !blended(kept) && writesAlpha(kept)
                     && !LightPipelines.drawsAgainstMarks(kept), name);
                 name = fill.getLocation().toString();
+                assertFillShader(LightPipelines.firstPass(shading, reads), fill);
                 assertTrue(LightPipelines.fillsHalf(fill) && !blended(fill) && !writesAlpha(fill)
                     && depthTest(fill).equals("greater, unwritten"), name);
                 //? if >=26.2 {
@@ -159,6 +160,15 @@ class LightPipelinesTest {
             if (pipeline.getLocation().getPath().startsWith(VARIANTS) && !LightPipelines.drawsAgainstMarks(pipeline)) {
                 assertEquals("none", depthTest(pipeline), pipeline.getLocation().toString());
             }
+        }
+    }
+
+    /** A fill needs its own shader only where it must do the blend itself. */
+    private static void assertFillShader(RenderPipeline whole, RenderPipeline fill) {
+        String name = fill.getLocation().toString();
+        assertEquals(blended(whole), defines(fill).contains(ShaderContract.HALF_FILL_DEFINE), name);
+        if (!blended(whole)) {
+            assertEquals(whole.getShaderDefines(), fill.getShaderDefines(), name);
         }
     }
 

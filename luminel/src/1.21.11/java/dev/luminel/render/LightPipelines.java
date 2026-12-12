@@ -198,6 +198,11 @@ public final class LightPipelines {
     private static Variants inForm(DepthGpu.Shading shading, String form, List<String> formDefines, Marks marks) {
         List<String> defines = new ArrayList<>(shading.defines);
         defines.addAll(formDefines);
+        // The sky and stand-ins already write the finished color, so their fill can share the whole shader.
+        // Only a screened shader must do the blend itself when filling behind the marks.
+        if (shading != DepthGpu.Shading.PLAIN) {
+            defines.remove(ShaderContract.HALF_FILL_DEFINE);
+        }
         return variants(shading.program + form, defines, samplers(ShaderContract.samplers(shading.standsIn())), marks);
     }
 
