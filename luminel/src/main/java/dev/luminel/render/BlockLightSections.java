@@ -331,8 +331,9 @@ public final class BlockLightSections extends SectionSlots {
                 takeAwayUnwanted(section);
             }
         }
+        int before = lightsPlaced;
         for (Section section : nearestFirst) {
-            if (!section.placedAsWanted && !add(section, deadline, clock)) {
+            if (!section.placedAsWanted && !add(section, before, deadline, clock)) {
                 return;
             }
         }
@@ -351,17 +352,16 @@ public final class BlockLightSections extends SectionSlots {
     }
 
     /** Places the lights wanted of a section that are not yet; whether it was done before the deadline. */
-    private boolean add(Section section, long deadline, LongSupplier clock) {
+    private boolean add(Section section, int before, long deadline, LongSupplier clock) {
         if (section.group == null) {
             section.group = owner.newHandleGroup().priority(LightPriority.LOW);
         }
-        int sinceClock = 0;
         for (Long2ObjectMap.Entry<Run> light : section.toPlace.long2ObjectEntrySet()) {
             long block = light.getLongKey();
             if (section.placed.containsKey(block)) {
                 continue;
             }
-            if (++sinceClock % CLOCK_EVERY == 0 && clock.getAsLong() >= deadline) {
+            if ((lightsPlaced - before + 1) % CLOCK_EVERY == 0 && clock.getAsLong() >= deadline) {
                 return false;
             }
             Run run = light.getValue();

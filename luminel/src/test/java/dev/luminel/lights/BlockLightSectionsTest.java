@@ -39,6 +39,19 @@ class BlockLightSectionsTest {
     }
 
     @Test
+    void sparseSectionsShareOnePlacementBudget() {
+        for (int x = -2; x < 2; x++) {
+            for (int z = -2; z < 2; z++) {
+                put(x * SECTION, 64, z * SECTION);
+            }
+        }
+        sections.frame(this::read, 0, 64, 0, () -> sections.lightsPlaced() == 0 ? 0L : BUDGET);
+        assertEquals(15, sections.lightsPlaced());
+        frame(0, 64, 0);
+        assertEquals(16, sections.lightsPlaced());
+    }
+
+    @Test
     void eachBlockFoundIsGivenItsLightWhereItStands() {
         put(3, 64, 5);
         put(-20, 70, 40);
