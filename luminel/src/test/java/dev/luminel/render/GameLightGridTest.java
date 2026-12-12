@@ -37,6 +37,23 @@ class GameLightGridTest {
     private ByteBuffer lastTexels;
 
     @Test
+    void freshAndRecycledSlotsStartDarkAndStillCountAsChanged() {
+        GameLightGrid grid = new GameLightGrid();
+        grid.follow(0, 0, 0);
+        assertEquals(SectionWindow.SLOTS, grid.changes());
+        assertEquals(0, grid.packedAt(0, 0, 0));
+        grid.update(this::readLevel, UNSPENT, () -> now);
+        assertTrue(grid.packedAt(0, 0, 0) > 0);
+        long mark = grid.changes();
+        int width = GameLightGrid.WINDOW_BLOCKS;
+        grid.follow(width, 0, 0);
+        assertEquals(mark + SectionWindow.SLOTS, grid.changes());
+        assertEquals(0, grid.packedAt(width, 0, 0));
+        assertEquals(0, grid.packedAt(width + 15, 15, 15));
+        assertEquals(0, grid.sectionsRead());
+    }
+
+    @Test
     void clearingAFullRowConsumesEvenTheSignBit() {
         assertEquals(0, GridBlanks.withoutFirstRun(-1));
         assertEquals(0, GridBlanks.withoutFirstRun(Integer.MIN_VALUE));

@@ -23,6 +23,9 @@ abstract class SectionSlots {
     /** The blocks of a section. */
     static final int SECTION_VOLUME = SECTION_BLOCKS * SECTION_BLOCKS * SECTION_BLOCKS;
 
+    /** Enough zeros to clear any recycled slot, including a full byte per block for the light grids. */
+    private static final byte[] BLANK = new byte[SECTION_VOLUME];
+
     /** Where a grid's sections lie in its slots, and the order it reads them in. */
     interface Layout {
         /** The slot holding the section at those section coordinates, or -1 when the grid holds no such section. */
@@ -139,9 +142,9 @@ abstract class SectionSlots {
 
     /** Clears a slot, counted read (nothing there to read) or waiting to be read. */
     final void clear(int slot, boolean countRead) {
-        int base = slot * slotBytes;
-        for (int at = 0; at < slotBytes; at += Long.BYTES) {
-            bytes.putLong(base + at, 0L);
+        // A new buffer is already zeroed. Its first clear must still invalidate the old texture contents.
+        if (changedAt[slot] != 0) {
+            bytes.put(slot * slotBytes, BLANK, 0, slotBytes);
         }
         markChanged(slot);
         markRead(slot, countRead);
