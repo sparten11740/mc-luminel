@@ -277,7 +277,7 @@ public final class DepthLights implements Backend {
         if (uploadedGameLight != gameLight.kept()) {
             uploadedGameLight = null;
         }
-        if (uploadedSurfaces != surfaces.kept()) {
+        if (uploadedSurfaces != null && uploadedSurfaces != surfaces.kept()) {
             uploadedSurfaces = null;
             surfacesStale = true;
         }
