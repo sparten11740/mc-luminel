@@ -9,6 +9,8 @@ import java.util.Map;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.Executor;
 import java.util.concurrent.TimeUnit;
+import java.util.function.BooleanSupplier;
+import java.util.function.Supplier;
 import org.lwjgl.opengl.ARBParallelShaderCompile;
 import org.lwjgl.opengl.GL;
 import org.lwjgl.opengl.GL11;
@@ -51,15 +53,30 @@ public final class ShaderWarmUp {
     }
 
     /**
-     * Starts compiling the programs on the render thread, each shader's text once as the game shares shaders, the
-     * fragment shader attached first where the game does so; null, compiling nothing, without the parallel compile.
+     * Checks the device on the render thread before reading or expanding any sources for the optional warm-up.
+     * Only the source work runs in the background. The game's own load follows even when warming up fails.
      */
-    public static ShaderWarmUp start(List<Program> programs, boolean fragmentFirst) {
+    static CompletableFuture<ShaderWarmUp> prepare(BooleanSupplier openGl, Supplier<List<Program>> programs,
+        boolean fragmentFirst, Executor background, Executor renderThread) {
+        return CompletableFuture.supplyAsync(() -> openGl.getAsBoolean() && supported(), renderThread)
+            .thenCompose(enabled -> enabled ? CompletableFuture.supplyAsync(programs, background)
+                .thenApplyAsync(sources -> start(sources, fragmentFirst), renderThread)
+                : CompletableFuture.completedFuture(null))
+            .exceptionally(ShaderWarmUp::skipped);
+    }
+
+    private static boolean supported() {
         GLCapabilities gl = GL.getCapabilities();
-        if (!gl.GL_KHR_parallel_shader_compile && !gl.GL_ARB_parallel_shader_compile) {
-            Luminel.LOGGER.info("Luminel's shaders are not compiled ahead: the driver has no parallel shader compile");
-            return null;
+        if (gl.GL_KHR_parallel_shader_compile || gl.GL_ARB_parallel_shader_compile) {
+            return true;
         }
+        Luminel.LOGGER.info("Luminel's shaders are not compiled ahead: the driver has no parallel shader compile");
+        return false;
+    }
+
+    /** Starts each shader once on the render thread, attaching the fragment first where the game does so. */
+    private static ShaderWarmUp start(List<Program> programs, boolean fragmentFirst) {
+        GLCapabilities gl = GL.getCapabilities();
         askForThreads(gl);
         ShaderWarmUp warmUp = new ShaderWarmUp();
         Map<String, Integer> made = new HashMap<>();

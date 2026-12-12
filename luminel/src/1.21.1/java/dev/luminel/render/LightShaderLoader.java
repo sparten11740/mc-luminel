@@ -51,9 +51,7 @@ public final class LightShaderLoader implements PreparableReloadListener {
     @Override
     public CompletableFuture<Void> reload(PreparationBarrier barrier, ResourceManager resources,
         ProfilerFiller preparing, ProfilerFiller applying, Executor background, Executor renderThread) {
-        return CompletableFuture.supplyAsync(() -> programs(resources), background)
-            .thenApplyAsync(programs -> ShaderWarmUp.start(programs, true), renderThread)
-            .exceptionally(ShaderWarmUp::skipped)
+        return ShaderWarmUp.prepare(() -> true, () -> programs(resources), true, background, renderThread)
             .thenCompose(barrier::wait)
             .thenCompose(warmUp -> ShaderWarmUp.whenDone(warmUp, Minecraft.getInstance()))
             .thenAcceptAsync(warmUp -> load(resources, warmUp), renderThread);

@@ -9,11 +9,14 @@ import java.io.IOException;
 import java.io.Reader;
 import java.io.UncheckedIOException;
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.Executor;
+import java.util.function.Function;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.renderer.ShaderDefines;
 import net.minecraft.resources.Identifier;
@@ -40,20 +43,17 @@ public final class PipelineWarmUp implements PreparableReloadListener {
     public CompletableFuture<Void> reload(SharedState state, Executor background, PreparationBarrier barrier,
         Executor renderThread) {
         ResourceManager resources = state.resourceManager();
-        return CompletableFuture.supplyAsync(() -> programs(resources), background)
-            .thenComposeAsync(PipelineWarmUp::warmUp, renderThread)
-            .exceptionally(ShaderWarmUp::skipped)
+        return ShaderWarmUp.prepare(PipelineWarmUp::openGl, () -> programs(resources), false, background, renderThread)
+            .thenComposeAsync(warmUp -> ShaderWarmUp.whenDone(warmUp, Minecraft.getInstance()), renderThread)
             .thenCompose(barrier::wait)
             .thenAccept(PipelineWarmUp::log);
     }
 
-    private static CompletableFuture<ShaderWarmUp> warmUp(List<ShaderWarmUp.Program> programs) {
-        //? if >=26.2 {
-        /*if (!DepthLightRenderer.OPEN_GL.equals(RenderSystem.getDevice().getDeviceInfo().backendName())) {
-            return CompletableFuture.completedFuture(null);
-        }
-        *///?}
-        return ShaderWarmUp.whenDone(ShaderWarmUp.start(programs, false), Minecraft.getInstance());
+    private static boolean openGl() {
+        //? if <26.2 {
+        return true;
+        //?} else
+        /*return DepthLightRenderer.OPEN_GL.equals(RenderSystem.getDevice().getDeviceInfo().backendName());*/
     }
 
     private static void log(ShaderWarmUp warmUp) {
@@ -65,11 +65,12 @@ public final class PipelineWarmUp implements PreparableReloadListener {
     /** Each pipeline's program as the game will compile it, read on a background thread. */
     private static List<ShaderWarmUp.Program> programs(ResourceManager resources) {
         List<ShaderWarmUp.Program> programs = new ArrayList<>();
+        Sources sources = new Sources(file -> read(resources, file));
         for (RenderPipeline pipeline : LightPipelines.all()) {
             ShaderDefines defines = pipeline.getShaderDefines();
             programs.add(new ShaderWarmUp.Program(
-                text(resources, pipeline.getVertexShader(), ShaderType.VERTEX, defines),
-                text(resources, pipeline.getFragmentShader(), ShaderType.FRAGMENT, defines), attributes(pipeline)));
+                sources.text(pipeline.getVertexShader(), ShaderType.VERTEX, defines),
+                sources.text(pipeline.getFragmentShader(), ShaderType.FRAGMENT, defines), attributes(pipeline)));
         }
         // Depth state can differ (split, fill) while both stages and all attribute bindings are identical.
         return programs.stream().distinct().toList();
@@ -95,21 +96,34 @@ public final class PipelineWarmUp implements PreparableReloadListener {
         *///?}
     }
 
-    /** A shader's text as the game hands it to the driver: imports pasted in as the game finds them, defines last. */
-    private static String text(ResourceManager resources, Identifier id, ShaderType type, ShaderDefines defines) {
-        Identifier file = type.idConverter().idToFile(id);
-        Identifier folder = file.withPath(FileUtil::getFullResourcePath);
-        GlslPreprocessor preprocessor = new GlslPreprocessor() {
-            private final Set<Identifier> imported = new HashSet<>();
+    /** Imports expanded once per stage file in this reload, before injecting each pipeline's own defines. */
+    static final class Sources {
+        private final Function<Identifier, String> read;
+        private final Map<Identifier, String> expanded = new HashMap<>();
 
-            @Override
-            public String applyImport(boolean relative, String path) {
-                Identifier location = relative ? folder.withPath(at -> FileUtil.normalizeResourcePath(at + path))
-                    : Identifier.parse(path).withPrefix("shaders/include/");
-                return imported.add(location) ? read(resources, location) : null;
-            }
-        };
-        return GlslPreprocessor.injectDefines(String.join("", preprocessor.process(read(resources, file))), defines);
+        Sources(Function<Identifier, String> read) {
+            this.read = read;
+        }
+
+        String text(Identifier id, ShaderType type, ShaderDefines defines) {
+            Identifier file = type.idConverter().idToFile(id);
+            return GlslPreprocessor.injectDefines(expanded.computeIfAbsent(file, this::expand), defines);
+        }
+
+        private String expand(Identifier file) {
+            Identifier folder = file.withPath(FileUtil::getFullResourcePath);
+            GlslPreprocessor preprocessor = new GlslPreprocessor() {
+                private final Set<Identifier> imported = new HashSet<>();
+
+                @Override
+                public String applyImport(boolean relative, String path) {
+                    Identifier location = relative ? folder.withPath(at -> FileUtil.normalizeResourcePath(at + path))
+                        : Identifier.parse(path).withPrefix("shaders/include/");
+                    return imported.add(location) ? read.apply(location) : null;
+                }
+            };
+            return String.join("", preprocessor.process(read.apply(file)));
+        }
     }
 
     private static String read(ResourceManager resources, Identifier file) {
