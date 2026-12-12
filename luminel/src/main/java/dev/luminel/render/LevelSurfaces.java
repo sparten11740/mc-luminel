@@ -45,9 +45,9 @@ public final class LevelSurfaces implements GameLightGrid.Sections {
     private long clearedAt;
     /** The sections read this frame that are to be read again, as SectionPos packs them. */
     private final LongArrayList unfinished = new LongArrayList();
-    /** Until when this frame reads, in nanoseconds, and whether the section being read was cut short at it. */
+    /** Until when this frame reads, in nanoseconds, and progress through a section cut short. */
     private long readUntil;
-    private boolean cutShort;
+    private final SurfaceLayers layers = new SurfaceLayers();
 
     /** The surface grid, its colors worked out from the sprites' means it shares with the glass's tints. */
     LevelSurfaces(SpriteMeans sprites) {
@@ -69,13 +69,16 @@ public final class LevelSurfaces implements GameLightGrid.Sections {
             grid.need(now, GameLightGrid::new);
         }
         GameLightGrid kept = grid.at(now);
-        if (kept != null && stale(now, budgetNanos)) {
+        if (kept == null) {
+            layers.reset();
+        } else if (stale(now, budgetNanos)) {
+            layers.reset();
             grid.drop();
             kept = needed ? grid.need(now, GameLightGrid::new) : null;
         }
         if (kept != null) {
             kept.follow(camera.x, camera.y, camera.z);
-            kept.update(this::readAndNote, budgetNanos, System::nanoTime);
+            kept.update(this, budgetNanos, System::nanoTime);
             readAgain(kept);
             cost.add(System.nanoTime() - now);
         }
@@ -109,28 +112,38 @@ public final class LevelSurfaces implements GameLightGrid.Sections {
     /** Drops the grid and the level, as the player leaves it. */
     public void leaveLevel() {
         grid.drop();
+        layers.reset();
         level = null;
     }
 
     /** Has a block's section read again, as the client level changes the block. */
     public void blockChanged(BlockPos pos) {
         if (grid.get() != null) {
-            grid.get().sectionChanged(SectionPos.blockToSectionCoord(pos.getX()),
-                SectionPos.blockToSectionCoord(pos.getY()), SectionPos.blockToSectionCoord(pos.getZ()));
+            int x = SectionPos.blockToSectionCoord(pos.getX());
+            int y = SectionPos.blockToSectionCoord(pos.getY());
+            int z = SectionPos.blockToSectionCoord(pos.getZ());
+            layers.changed(x, y, z);
+            grid.get().sectionChanged(x, y, z);
         }
     }
 
     /** Has a chunk's sections read again, as it arrives in the client level. */
     public void chunkArrived(ChunkAccess chunk) {
         if (grid.get() != null) {
-            grid.get().chunkArrived(LevelOcclusion.chunkX(chunk), LevelOcclusion.chunkZ(chunk));
+            int x = LevelOcclusion.chunkX(chunk);
+            int z = LevelOcclusion.chunkZ(chunk);
+            layers.columnChanged(x, z);
+            grid.get().chunkArrived(x, z);
         }
     }
 
     /** Clears a chunk's sections, as it leaves the client level. */
     public void chunkLeft(ChunkAccess chunk) {
         if (grid.get() != null) {
-            grid.get().chunkLeft(LevelOcclusion.chunkX(chunk), LevelOcclusion.chunkZ(chunk));
+            int x = LevelOcclusion.chunkX(chunk);
+            int z = LevelOcclusion.chunkZ(chunk);
+            layers.columnChanged(x, z);
+            grid.get().chunkLeft(x, z);
         }
     }
 
@@ -146,15 +159,6 @@ public final class LevelSurfaces implements GameLightGrid.Sections {
             cost.averageMillis(), cost.mostMillis(), kept == null ? 0 : kept.sectionsRead());
     }
 
-    /** Reads a section, noting it if it was cut short or a block's state is still to be worked out. */
-    private void readAndNote(int sectionX, int sectionY, int sectionZ, byte[] into) {
-        cutShort = false;
-        read(sectionX, sectionY, sectionZ, into);
-        if (colors.takeWaiting() || cutShort) {
-            unfinished.add(SectionPos.asLong(sectionX, sectionY, sectionZ));
-        }
-    }
-
     /** Has the sections noted read again next frame. */
     private void readAgain(GameLightGrid kept) {
         for (int n = 0; n < unfinished.size(); n++) {
@@ -166,11 +170,11 @@ public final class LevelSurfaces implements GameLightGrid.Sections {
 
     /**
      * Reads each block's palette entry: 0 for air, a block without colors and a section whose chunk is not loaded.
-     * A section taking longer than the frame has is cut short after a layer, to be read again next frame, when what
-     * the game worked out for it this time is there already.
+     * A section cut short resumes with its first unfinished layer next frame.
      */
     @Override
     public void read(int sectionX, int sectionY, int sectionZ, byte[] into) {
+        int start = layers.resume(sectionX, sectionY, sectionZ);
         LevelChunk chunk = level.getChunkSource().getChunkNow(sectionX, sectionZ);
         if (chunk == null) {
             return;
@@ -187,9 +191,15 @@ public final class LevelSurfaces implements GameLightGrid.Sections {
         int minX = SectionPos.sectionToBlockCoord(sectionX);
         int minY = SectionPos.sectionToBlockCoord(sectionY);
         int minZ = SectionPos.sectionToBlockCoord(sectionZ);
-        for (int y = 0; y < SectionSlots.SECTION_BLOCKS && !cutShort; y++) {
+        if (start > 0) {
+            grid.get().copySlot(SectionWindow.slot(sectionX, sectionY, sectionZ), into);
+        }
+        for (int y = start; y < SectionSlots.SECTION_BLOCKS; y++) {
             readLayer(section, y, minX, minY + y, minZ, into);
-            cutShort = System.nanoTime() >= until && y + 1 < SectionSlots.SECTION_BLOCKS;
+            if (layers.pause(y, colors.takeWaiting(), System.nanoTime() >= until)) {
+                unfinished.add(SectionPos.asLong(sectionX, sectionY, sectionZ));
+                return;
+            }
         }
     }
 
@@ -203,7 +213,9 @@ public final class LevelSurfaces implements GameLightGrid.Sections {
             int x = column & SectionSlots.IN_SECTION;
             int z = column >> SectionSlots.Z_SHIFT;
             BlockState state = section.getBlockState(x, y, z);
-            if (!state.isAir()) {
+            if (state.isAir()) {
+                into[y * LAYER + column] = 0;
+            } else {
                 tintAt.set(minX + (x & ~TINT_PATCH) + TINT_MIDDLE, blockY, minZ + (z & ~TINT_PATCH) + TINT_MIDDLE);
                 into[y * LAYER + column] = (byte) colors.entry(state, level, tintAt);
             }
