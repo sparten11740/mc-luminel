@@ -40,8 +40,6 @@ public final class PackCopies {
     private static final int COPY_FORMAT = 1;
     /** How the note names the fingerprint. */
     private static final String FINGERPRINT = "fingerprint=";
-    /** What a copy is first written as, beside where it goes, and moved into place once whole. */
-    private static final String PARTIAL = ".partial";
     private static final String ZIP = ".zip";
 
     private final List<PackPatch> patches;
@@ -161,8 +159,7 @@ public final class PackCopies {
     /** Writes a copy whole beside its place, then moves it in, so a half-written copy never stands in Iris's list. */
     private void write(Path zip, PackPatch patch, Path copy, String fingerprint) throws IOException,
         PackPatch.Mismatch {
-        Path partial = copy.resolveSibling("." + copy.getFileName() + PARTIAL);
-        deleteTree(partial);
+        Path partial = Files.createTempDirectory(copy.toAbsolutePath().getParent(), ".luminel-");
         try {
             unpack(zip, patch, partial);
             for (PackPatch.NewFile file : patch.added()) {
@@ -170,11 +167,35 @@ public final class PackCopies {
             }
             writeFile(inside(partial, INCLUDE_PATH), include);
             writeFile(partial.resolve(NOTE), note(zip, patch, fingerprint).getBytes(StandardCharsets.UTF_8));
-            deleteTree(copy);
-            Files.move(partial, copy);
+            install(partial, copy);
         } finally {
             deleteTree(partial);
         }
+    }
+
+    /** Keeps the previous copy recoverable until the replacement is in place. */
+    private static void install(Path partial, Path copy) throws IOException {
+        if (!Files.exists(copy)) {
+            Files.move(partial, copy);
+            return;
+        }
+        if (fingerprintOf(copy).isEmpty()) {
+            throw new IOException("Another folder appeared at " + copy);
+        }
+        Path backup = partial.resolveSibling(partial.getFileName() + ".previous");
+        Files.move(copy, backup);
+        try {
+            Files.move(partial, copy);
+        } catch (IOException failed) {
+            try {
+                Files.move(backup, copy);
+            } catch (IOException restore) {
+                failed.addSuppressed(restore);
+                throw new IOException("Previous copy preserved at " + backup, failed);
+            }
+            throw failed;
+        }
+        deleteTree(backup);
     }
 
     /** Unpacks a zip into a folder, making the patch's edits in the files it changes, each of which it must hold. */

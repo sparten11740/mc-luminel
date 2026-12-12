@@ -105,6 +105,15 @@ class PackCopiesTest {
     }
 
     @Test
+    void leavesAnUnrelatedStagingFolderAlone() throws IOException {
+        Path folder = Files.createDirectory(shaderpacks.resolve(".TestPack-1.0 + Luminel.partial"));
+        Path file = Files.writeString(folder.resolve("notes"), "keep");
+        copies(thePatch(), INCLUDE).update(shaderpacks);
+        assertEquals("keep", Files.readString(file));
+        assertTrue(Files.exists(theCopy()));
+    }
+
+    @Test
     void writesAPatchedCopyBesideTheZipAndNeverTouchesTheZip() throws IOException {
         byte[] before = Files.readAllBytes(zip);
         FileTime modified = Files.getLastModifiedTime(zip);
