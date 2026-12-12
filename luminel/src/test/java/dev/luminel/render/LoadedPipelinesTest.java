@@ -37,6 +37,27 @@ class LoadedPipelinesTest {
     }
 
     @Test
+    void translucentsFallBackToFullUntilBothHalfPipelinesLoad() {
+        for (DepthGpu.VolumeRead reads : DepthGpu.VolumeRead.values()) {
+            RenderPipeline whole = LightPipelines.translucents(reads);
+            List<RenderPipeline> half = LightPipelines.translucentHalf(reads);
+            assertTrue(LightPipelines.keepsHalf(half.getFirst()));
+            assertFalse(LightPipelines.keepsHalf(whole));
+            Map<RenderPipeline, Object> loaded = new IdentityHashMap<>();
+            LoadedPipelines.install((LoadedPipelines.Cache) () -> loaded);
+            loaded.put(half.getFirst(), new Object());
+            assertTrue(LoadedPipelines.translucents(reads, true).isEmpty());
+            loaded.put(whole, new Object());
+            assertEquals(List.of(whole), LoadedPipelines.translucents(reads, true));
+            Map<RenderPipeline, Object> next = new IdentityHashMap<>();
+            half.forEach(pipeline -> next.put(pipeline, new Object()));
+            LoadedPipelines.install((LoadedPipelines.Cache) () -> next);
+            assertEquals(half, LoadedPipelines.translucents(reads, true));
+            assertTrue(LoadedPipelines.translucents(reads, false).isEmpty());
+        }
+    }
+
+    @Test
     void missingFillSkipsTheWholeGroupUntilReload() {
         DepthGpu.Shading shading = DepthGpu.Shading.STAND_IN;
         DepthGpu.VolumeRead reads = DepthGpu.VolumeRead.PLAIN;

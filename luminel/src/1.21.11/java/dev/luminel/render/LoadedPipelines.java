@@ -43,5 +43,17 @@ public final class LoadedPipelines {
         }
         return true;
     }
+
+    /^* Select a complete second pass before drawing any of it, falling back to full resolution where possible. ^/
+    static List<RenderPipeline> translucents(DepthGpu.VolumeRead reads, boolean half) {
+        if (half) {
+            List<RenderPipeline> group = LightPipelines.translucentHalf(reads);
+            if (hasAll(group)) {
+                return group;
+            }
+        }
+        RenderPipeline whole = LightPipelines.translucents(reads);
+        return has(whole) ? List.of(whole) : List.of();
+    }
 }
 *///?}

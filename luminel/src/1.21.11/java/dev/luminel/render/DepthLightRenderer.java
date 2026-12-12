@@ -615,19 +615,24 @@ public final class DepthLightRenderer implements DepthGpu {
 
     /**
      * The second pass into a target's color by its pipelines in order, at half the resolution where the pass asks and
-     * the device has not refused the half target, which the first pass of the frame has then taken; answers whether it
-     * was drawn at half. The one putting the kept pixels together reads what the other wrote, the half target, alone,
+     * the device and pipelines allow it. The one putting the kept pixels together reads what the other wrote alone,
      * so no barrier parts them.
      */
     private Resolution drawTranslucents(RenderTarget target, Pass pass, GpuTextureView depthBefore) {
         halfView = pass.half() && !halfRefused ? halfLight.view(target) : null;
-        List<RenderPipeline> pipelines = halfView == null ? List.of(LightPipelines.translucents(pass.reads()))
-            : LightPipelines.translucentHalf(pass.reads());
         //? if >=26.3 {
-        /*if (!LoadedPipelines.hasAll(pipelines)) {
+        /*List<RenderPipeline> pipelines = LoadedPipelines.translucents(pass.reads(), halfView != null);
+        if (pipelines.isEmpty()) {
+            halfView = null;
             return Resolution.NONE;
         }
-        *///?}
+        if (!LightPipelines.keepsHalf(pipelines.getFirst())) {
+            halfView = null;
+        }
+        *///?} else {
+        List<RenderPipeline> pipelines = halfView == null ? List.of(LightPipelines.translucents(pass.reads()))
+            : LightPipelines.translucentHalf(pass.reads());
+        //?}
         for (RenderPipeline pipeline : pipelines) {
             draw(target, pass, pipeline, depthBefore, null);
         }
