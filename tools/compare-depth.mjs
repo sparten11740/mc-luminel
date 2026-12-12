@@ -106,6 +106,15 @@ function checkContrast(folder) {
   }
 }
 
+/** Both reports distinguish elapsed warm-up time from time spent by the shader compiler alone. */
+export function startupLines(startup) {
+  const warm = ({ warmUp }) => warmUp ? `${warmUp.seconds} s (${warmUp.programs} programs)` : "unavailable";
+  return [
+    `Launch to Blockpilot ready (ms)  ${startup.map((s) => s.readyMs).join(" → ")}`,
+    `Elapsed shader warm-up (rounded to 0.1 s)  ${startup.map(warm).join(" → ")}`,
+  ];
+}
+
 function compare(folders, limit, visualOnly) {
   const [before, after] = folders.map((folder) => JSON.parse(readFileSync(join(folder, "run.json"), "utf8")));
   compatible(before, after, visualOnly);
@@ -115,8 +124,7 @@ function compare(folders, limit, visualOnly) {
   const samples = visualOnly ? null : before.samples;
   const results = { node, display, samples, revisions: [before.revision, after.revision], startup, limit,
     timings: {}, pictures: {} };
-  console.log(`Launch to Blockpilot ready (ms)  ${startup.map((s) => s.readyMs).join(" → ")}`);
-  console.log(`Driver warm-up (s)  ${startup.map((s) => s.warmUp?.seconds ?? "unavailable").join(" → ")}`);
+  console.log(startupLines(startup).join("\n"));
   if (samples === 1) {
     console.warn("Single sample per workload. Repeat with --samples 3 before drawing performance conclusions.");
   }
@@ -144,7 +152,7 @@ function html(results, folders) {
     images[key] = folders.map((folder) =>
       "data:image/png;base64," + readFileSync(join(folder, `${key}-1.png`)).toString("base64"));
   }
-  const data = JSON.stringify({ results, images }).replaceAll("<", "\\u003c");
+  const data = JSON.stringify({ results, images, launch: startupLines(results.startup) }).replaceAll("<", "\\u003c");
   return template.replace('id="data">{}', () => 'id="data">' + data);
 }
 

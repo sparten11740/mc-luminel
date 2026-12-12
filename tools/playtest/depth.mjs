@@ -36,7 +36,7 @@ export function depthRun(options, named, node) {
     capture(client, start, { folder, samples, startup }) };
 }
 
-/** A launch marker can include Gradle work. Only a driver reporting its warm-up supplies a shader time. */
+/** Launch can include Gradle work. The optional warm-up measures elapsed time through the final completion poll. */
 function launch(node, startup) {
   const line = logLines(node).find((text) => text.includes("Luminel compiled its "));
   const match = /compiled its (\d+) shaders ahead in ([\d.]+) s/.exec(line ?? "");

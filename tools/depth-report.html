@@ -47,13 +47,12 @@ td:first-child, th:first-child { text-align: left }
 <script type="application/json" id="data">{}</script>
 <script>
 const el = (id) => document.getElementById(id);
-const { results, images } = JSON.parse(el("data").textContent);
-const { node, display, revisions, startup, pictures, timings, samples, limit } = results;
+const { results, images, launch } = JSON.parse(el("data").textContent);
+const { node, display, revisions, pictures, timings, samples, limit } = results;
 const arrow = (values) => values.join(" → ");
 el("setup").textContent = [node, display.renderer, display.width + " × " + display.height,
   arrow(revisions.map((id) => id?.slice(0, 8) || "unknown"))].join(" · ");
-el("startup").textContent = "Launch to Blockpilot ready (ms) " + arrow(startup.map((s) => s.readyMs))
-  + " · Driver warm-up (s) " + arrow(startup.map((s) => s.warmUp?.seconds ?? "unavailable"));
+el("startup").textContent = launch.join(" · ");
 const selector = el("scene");
 for (const [key, row] of Object.entries(pictures)) {
   selector.add(new Option((row.passed ? "" : "FAIL · ") + key, key));

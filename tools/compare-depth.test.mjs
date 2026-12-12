@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { compatible, timing, visual } from "./compare-depth.mjs";
+import { compatible, startupLines, timing, visual } from "./compare-depth.mjs";
 import { checkSample, MODES, SCENES } from "./depth-suite.mjs";
 
 function run() {
@@ -25,6 +25,13 @@ test("missing cases fail even if absent on both sides, and mismatched displays n
   const b = run();
   b.samples = 1;
   assert.throws(() => compatible(b, b), /workload count/);
+});
+
+test("the launch report distinguishes an unavailable driver timer from a short warm-up", () => {
+  const [ready, warm] = startupLines([{ readyMs: 2000, warmUp: null },
+    { readyMs: 1200, warmUp: { seconds: 0, programs: 43 } }]);
+  assert.match(ready, /2000 → 1200/);
+  assert.match(warm, /rounded to 0\.1 s.*unavailable → 0 s \(43 programs\)/);
 });
 
 function sample(avg) {

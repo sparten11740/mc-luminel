@@ -5,6 +5,9 @@ apps and let the machine settle. Use a clean checkout for each revision so the r
 Keep the benchmark code and Blockpilot version the same. Save the first run outside `build` if you plan to run
 `gradlew clean` between revisions.
 
+On a shared machine, use its GPU queue for every client launch. Keep other builds and clients out of the
+measurement window. For close results alternate the two revisions (A, B, A, B) and compare both pairs.
+
 ## Capture two runs
 
 Run from the repo root with Node 24, a working Gradle dev client and a visible OpenGL display. The playtest harness
@@ -47,8 +50,12 @@ node tools/compare-depth.mjs build/depth-before build/depth-after --visual-only 
   Set a different budget with `--max-slowdown PERCENT`. Inspect the median of the per-sample p95 values for stutter.
   The p95 and startup figures are informational.
 - **Startup.** Launch to Blockpilot ready includes Gradle work and client initialization. Only clients that log
-  Luminel's ahead-of-time shader compilation provide a separate warm-up duration. Keep cache conditions comparable
-  and repeat launches separately. Increasing `--samples` repeats frame measurements within one launch.
+  Luminel's ahead-of-time shader compilation provide a separate warm-up duration. This elapsed time includes
+  submission, compilation, polling and cleanup. The unrounded interval gives an upper bound on compiler time.
+  The log rounds to tenths of a second, so a short warm-up can read as zero. The pipeline timer stops before the
+  reload barrier. The separate 1.21.1 loader waits at that barrier before checking completion, so its log includes
+  the wait. Compare cold launches with cold launches on the same driver. Increasing `--samples` repeats frame
+  measurements within one launch.
 - **Visuals.** Both lighting resolutions cover the distant split surfaces, unlit room, sky, strips, per-light
   shading, slab, lectern and glass. Two consecutive paused captures must match exactly within each run. The lit
   room must also differ visibly from the unlit room. Across runs, at most 0.01% of assessed pixels may differ,
