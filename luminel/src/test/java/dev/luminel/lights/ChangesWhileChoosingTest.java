@@ -45,6 +45,17 @@ class ChangesWhileChoosingTest {
     }
 
     @Test
+    void aPoseCannotChangeTheReachOfALightAlreadyChosenForDrawing() {
+        lamp.set(PointLight.at(2, 0, 0).reach(8));
+        duringPose = () -> lamp.set(PointLight.at(9, 0, 0).reach(0));
+        Viewpoint view = new Viewpoint(0, 0, 0, 0F, TestEngine.VIEW_DISTANCE, Sight.EVERYTHING);
+        List<? extends DrawnLight> drawn = registry.frame(view, 8, LightKind.all());
+        assertEquals(8F, drawn.stream().filter(light -> light.x1() == 2).findFirst().orElseThrow().reach());
+        registry.noteShown(light -> true);
+        assertEquals(PointLight.at(9, 0, 0).reach(0), lamp.light());
+    }
+
+    @Test
     void aPoseClearingAGroupStopsNoFrameAndTheGroupGoesOnceItIsChosen() {
         duringPose = lamps::clear;
         assertEquals(List.of(1.0, 2.0), xs(TestEngine.frame(registry, 8, 0F)));

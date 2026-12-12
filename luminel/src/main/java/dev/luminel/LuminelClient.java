@@ -338,13 +338,18 @@ public final class LuminelClient {
         Viewpoint view = new Viewpoint(camera.x, camera.y, camera.z, partialTick, viewDistance,
             sightThrough(frame.cullFrustum()));
         List<? extends DrawnLight> lights = registry.frame(view, config.maxLights(active.maxLights()), active.kinds());
-        drawnLights = lights.size();
-        if (watcher != null) {
-            watcher.frame(partialTick, lights);
+        boolean drawn = false;
+        try {
+            drawnLights = lights.size();
+            if (watcher != null) {
+                watcher.frame(partialTick, lights);
+            }
+            boolean shadowed = shadows && active.capabilities().shadows() && anyShadowed(lights);
+            active.draw(frame.drawnWith(shadowed, shaderPackInUse), lights);
+            drawn = true;
+        } finally {
+            registry.noteShown(drawn ? active::showed : light -> false);
         }
-        boolean shadowed = shadows && active.capabilities().shadows() && anyShadowed(lights);
-        active.draw(frame.drawnWith(shadowed, shaderPackInUse), lights);
-        registry.noteShown(active::showed);
     }
 
     private static boolean anyShadowed(List<? extends DrawnLight> lights) {

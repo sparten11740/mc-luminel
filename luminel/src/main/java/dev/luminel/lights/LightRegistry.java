@@ -41,7 +41,7 @@ import java.util.function.Supplier;
  * longer wait under their keys. Leaving a level takes away every light given in it.
  *
  * <p>Poses are other mods' code and may change the lights while the frame's lights are chosen; such changes wait and
- * are made in order once the choice is done, so the choice never loops over lights changing under it.
+ * are made in order after the backend has drawn, so each frame sees one consistent set of lights.
  */
 public final class LightRegistry implements LightEngine {
     /**
@@ -958,8 +958,8 @@ public final class LightRegistry implements LightEngine {
 
     /**
      * The frame's lights for a backend taking {@code maxLights} of {@code kinds}, seen from {@code view}, chosen as
-     * {@link InPlay} and {@link Selection} say. Changes the poses ask for meanwhile are made once the choice is done,
-     * so they show from the next frame.
+     * {@link InPlay} and {@link Selection} say. Changes the poses ask for meanwhile are deferred until
+     * {@link #noteShown} completes the frame.
      */
     public List<? extends DrawnLight> frame(Viewpoint view, int maxLights, Set<Class<? extends Light>> kinds) {
         long started = System.nanoTime();
@@ -984,7 +984,6 @@ public final class LightRegistry implements LightEngine {
         }
         stopWaiting(false);
         letFadedGo();
-        makeChangesAfterChoice();
         choiceCost.add(System.nanoTime() - started);
         return chosen;
     }
@@ -1009,7 +1008,11 @@ public final class LightRegistry implements LightEngine {
      * back, as one waiting for its first shadow volume.
      */
     public void noteShown(Predicate<DrawnLight> showed) {
-        selection.noteShown(showed);
+        try {
+            selection.noteShown(showed);
+        } finally {
+            makeChangesAfterChoice();
+        }
     }
 
     /** The registry's record of a group of the API, made as it is first given a light or a setting. */
