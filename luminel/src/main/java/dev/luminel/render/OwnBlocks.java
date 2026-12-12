@@ -80,6 +80,10 @@ final class OwnBlocks {
     private int[] table = new int[0];
     private int slots;
     private int mostProbes;
+    /** The frame's clip box, and the interval clipped afresh for each light. */
+    private final double[] clipLow = new double[AXES];
+    private final double[] clipHigh = new double[AXES];
+    private final double[] clipped = new double[2];
     private int cameraX;
     private int cameraY;
     private int cameraZ;
@@ -108,6 +112,12 @@ final class OwnBlocks {
         cameraX = (int) Math.floor(x);
         cameraY = (int) Math.floor(y);
         cameraZ = (int) Math.floor(z);
+        clipLow[0] = cameraX - ACROSS;
+        clipLow[1] = cameraY - UP_DOWN;
+        clipLow[2] = cameraZ - ACROSS;
+        clipHigh[0] = cameraX + ACROSS;
+        clipHigh[1] = cameraY + UP_DOWN;
+        clipHigh[2] = cameraZ + ACROSS;
         keys.clear();
         written.forEach(this::add);
         Map<DrawnLight, Lain> before = lain;
@@ -175,12 +185,13 @@ final class OwnBlocks {
         if (!light.placedStandingIn()) {
             return;
         }
-        double[] share = {0, 1};
-        boolean keyed = clip(ends, share, new double[] {cameraX - ACROSS, cameraY - UP_DOWN, cameraZ - ACROSS},
-            new double[] {cameraX + ACROSS, cameraY + UP_DOWN, cameraZ + ACROSS});
+        clipped[0] = 0;
+        clipped[1] = 1;
+        boolean keyed = clip(ends, clipped, clipLow, clipHigh);
         Lain blocks = lain.get(light);
-        if (blocks == null || !blocks.lies(ends, share)) {
-            blocks = new Lain(ends.clone(), share[0], share[1], keyed ? blocksOf(ends, share[0], share[1]) : NONE);
+        if (blocks == null || !blocks.lies(ends, clipped)) {
+            int[] covered = keyed ? blocksOf(ends, clipped[0], clipped[1]) : NONE;
+            blocks = new Lain(ends.clone(), clipped[0], clipped[1], covered);
         }
         lainNow.put(light, blocks);
         int[] at = blocks.blocks();

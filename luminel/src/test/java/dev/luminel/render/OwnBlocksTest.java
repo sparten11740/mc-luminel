@@ -243,11 +243,15 @@ class OwnBlocksTest {
         DrawnLight edge = new HeldEndsTest.Strip(new double[] {611.5, 325.5, -552.5, 611.5, 325.5, -552.5},
             BlockCells.NONE, true);
         OwnBlocks table = new OwnBlocks();
-        table.frame(written(List.of(far, high, edge), List.of(ends(far), ends(high), ends(edge))), CAMERA[0],
-            CAMERA[1], CAMERA[2]);
+        OwnBlocks.Written lights = written(List.of(far, high, edge), List.of(ends(far), ends(high), ends(edge)));
+        table.frame(lights, CAMERA[0], CAMERA[1], CAMERA[2]);
         assertFalse(held(table, 612, 70, -41, OwnBlocks.LIES_IN), "512 blocks across");
         assertFalse(held(table, 100, 326, -41, OwnBlocks.LIES_IN), "256 up");
         assertTrue(held(table, 611, 325, -553, OwnBlocks.LIES_IN), "511 across, 255 up and 512 the other way");
+        table.frame(lights, CAMERA[0] + 1, CAMERA[1] + 1, CAMERA[2] + 1);
+        assertTrue(table.holds(511, -1, -1, OwnBlocks.LIES_IN), "the far light came into range");
+        assertTrue(table.holds(-1, 255, -1, OwnBlocks.LIES_IN), "the high light came into range");
+        assertFalse(table.holds(511, 255, -512, OwnBlocks.LIES_IN), "the old edge key has gone");
     }
 
     /** Checks a column of blocks along z against the reference, taking each found from those listed; how many lie. */
