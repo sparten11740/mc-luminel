@@ -50,7 +50,8 @@ final class DepthBins {
     void add(int light, float nearDepth, float farDepth) {
         int bit = 1 << (light % WORD_BITS);
         int word = light / WORD_BITS;
-        for (int bin = bin(nearDepth); bin <= bin(farDepth); bin++) {
+        int last = bin(farDepth);
+        for (int bin = bin(nearDepth); bin <= last; bin++) {
             words[bin * WORDS + word] |= bit;
         }
         lights = Math.max(lights, light + 1);
