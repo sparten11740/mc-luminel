@@ -165,7 +165,7 @@ final class ShaderDeclarations {
     }
 
     /** Every word in the bodies of {@code main} and the functions it calls, and they call, on. */
-    private Set<String> wordsReached() {
+    Set<String> wordsReached() {
         Map<String, String> bodies = functions();
         Set<String> words = new HashSet<>(Set.of(MAIN));
         Deque<String> next = new ArrayDeque<>(words);

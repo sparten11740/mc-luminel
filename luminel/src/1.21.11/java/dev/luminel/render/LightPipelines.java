@@ -131,15 +131,14 @@ public final class LightPipelines {
         List.of(ShaderContract.HALF_FILL_DEFINE));
     /**
      * The pipelines of a first pass split by distance ({@link DepthGpu.Pass#split}), by the frame's shader, unblended:
-     * its once variant's, its quad nearer ({@link ShaderContract#SPLIT_NEAR_DEFINE}), writing the marks' depth where
+     * its once variant's, its quad nearer, writing the marks' depth where
      * it draws, every pixel passing; and its per-light variant's, where its quad lies short of every mark, writing
      * none; each whole and keeping every other pixel at half the resolution, as {@link #HALF}'s.
      */
-    private static final Map<DepthGpu.Shading, Variants> NEAR = splitFamily(true, "_near",
-        List.of(ShaderContract.SPLIT_NEAR_DEFINE));
+    private static final Map<DepthGpu.Shading, Variants> NEAR = splitFamily(true, "_near", List.of());
     private static final Map<DepthGpu.Shading, Variants> FAR = splitFamily(false, "_far", List.of());
     private static final Map<DepthGpu.Shading, Variants> HALF_NEAR = splitFamily(true, "_half_near",
-        List.of(ShaderContract.HALF_LIGHT_DEFINE, ShaderContract.SPLIT_NEAR_DEFINE));
+        List.of(ShaderContract.HALF_LIGHT_DEFINE));
     private static final Map<DepthGpu.Shading, Variants> HALF_FAR = splitFamily(false, "_half_far",
         List.of(ShaderContract.HALF_LIGHT_DEFINE));
     //? if <26.1 {

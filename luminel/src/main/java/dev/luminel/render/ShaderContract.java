@@ -51,11 +51,6 @@ public final class ShaderContract {
      * in at, from the first grid alone.
      */
     public static final String SKY_YIELD_DEFINE = "SKY_YIELD";
-    /**
-     * The define, from 1.21.11, of the pipelines drawing a frame split by distance's near pixels: their quad lies at
-     * the shader's {@code LUMINEL_QUAD_NEAR_DEPTH}, nearer than its own, so the depth it writes marks what they draw.
-     */
-    public static final String SPLIT_NEAR_DEFINE = "SPLIT_NEAR";
     /** The define of the shader for the second pass, over translucent geometry drawn since the first. */
     public static final String TRANSLUCENT_DEFINE = "TRANSLUCENT";
     /**

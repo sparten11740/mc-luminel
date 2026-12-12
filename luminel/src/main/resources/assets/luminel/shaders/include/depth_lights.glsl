@@ -45,13 +45,6 @@ const float LUMINEL_TRANSLUCENT_STRENGTH = 0.4;
 const float LUMINEL_TRANSLUCENT_LEAST_GAP = 1.0 / 32.0;
 #endif
 
-#ifdef STAND_IN
-#ifndef SURFACE_PER_LIGHT
-// The once variant, which draws a frame split by distance near the camera.
-#define LUMINEL_SPLIT_NEAR
-#endif
-#endif
-
 vec2 screenSize() {
     return intBitsToFloat(Frame[0].xy);
 }

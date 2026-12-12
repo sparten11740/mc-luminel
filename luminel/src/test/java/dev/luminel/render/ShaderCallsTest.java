@@ -39,7 +39,7 @@ class ShaderCallsTest {
     private static final List<String> DEFINES = List.of(ShaderContract.PARTIAL_DEFINE, ShaderContract.WRAPPING_DEFINE,
         ShaderContract.STAND_IN_DEFINE, ShaderContract.SKY_YIELD_DEFINE, ShaderContract.STAND_IN_FADING_DEFINE,
         ShaderContract.SURFACE_PER_LIGHT_DEFINE, ShaderContract.TRANSLUCENT_DEFINE, ShaderContract.ITEMS_DEFINE,
-        ShaderContract.BEFORE_LIGHTS_DEFINE, ShaderContract.SPLIT_NEAR_DEFINE);
+        ShaderContract.BEFORE_LIGHTS_DEFINE);
     /**
      * How many of the first defines a first pass may take: its volumes' reads, standing in, the sky path, a fade
      * standing in and a surface worked out for each light.

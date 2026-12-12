@@ -65,8 +65,13 @@ class LightPipelinesTest {
             }
         }
         for (RenderPipeline variant : variants) {
-            assertNamesWhatItsStagesAsk(variant, ShaderDeclarations.of(SHADER + ".vsh", defines(variant)),
-                ShaderDeclarations.of(SHADER + ".fsh", defines(variant)));
+            Set<String> flags = defines(variant);
+            ShaderDeclarations vertex = ShaderDeclarations.of(SHADER + ".vsh", flags);
+            boolean once = flags.contains(ShaderContract.STAND_IN_DEFINE)
+                && !flags.contains(ShaderContract.SURFACE_PER_LIGHT_DEFINE);
+            assertEquals(once, vertex.wordsReached().contains("LUMINEL_QUAD_NEAR_DEPTH"),
+                variant.getLocation().toString());
+            assertNamesWhatItsStagesAsk(variant, vertex, ShaderDeclarations.of(SHADER + ".fsh", flags));
         }
     }
 
@@ -175,8 +180,8 @@ class LightPipelinesTest {
     /**
      * A frame split by distance draws its near pixels by the once variant, its quad nearer, writing the marks every
      * pixel passing, then the rest by the per-light variant short of every mark, writing none, both unblended, at full
-     * into the target and at half keeping every other pixel into the half target, writing alpha there; no other
-     * pipeline moves its quad.
+     * into the target and at half keeping every other pixel into the half target, writing alpha there. Each shares
+     * its shaders with the corresponding unsplit pass.
      */
     @Test
     void aFrameSplitByDistanceDrawsNearOnceThenTheRestShortOfTheMarks() {
@@ -186,9 +191,6 @@ class LightPipelinesTest {
                 assertSplit(shading, reads, true);
             }
         }
-        long nearer = LightPipelines.all().stream()
-            .filter(pipeline -> defines(pipeline).contains(ShaderContract.SPLIT_NEAR_DEFINE)).count();
-        assertEquals(2 * SPLIT_SHADINGS.size() * DepthGpu.VolumeRead.values().length, nearer);
     }
 
     /** Holds the two pipelines of a frame split by distance by that shader to what the test above says. */
@@ -202,14 +204,17 @@ class LightPipelinesTest {
                 && LightPipelines.keepsHalf(pipeline) == half && writesAlpha(pipeline) == half
                 && defines(pipeline).contains(ShaderContract.HALF_LIGHT_DEFINE) == half, name);
         }
-        assertTrue(LightPipelines.writesMarks(near) && depthTest(near).equals("every pixel, written")
-            && defines(near).contains(ShaderContract.SPLIT_NEAR_DEFINE), near.getLocation().toString());
-        assertTrue(!LightPipelines.writesMarks(far) && depthTest(far).equals("less, unwritten")
-            && defines(far).containsAll(shading.defines) && !defines(far).contains(ShaderContract.SPLIT_NEAR_DEFINE),
+        assertTrue(LightPipelines.writesMarks(near) && depthTest(near).equals("every pixel, written"),
+            near.getLocation().toString());
+        assertTrue(!LightPipelines.writesMarks(far) && depthTest(far).equals("less, unwritten"),
             far.getLocation().toString());
-        assertEquals(Set.copyOf(shading.once().defines), defines(near).stream()
-            .filter(define -> define.startsWith("STAND_IN") || define.startsWith("SURFACE"))
-            .collect(Collectors.toSet()), near.getLocation().toString());
+        assertEquals(unsplit(shading.once(), reads, half).getShaderDefines(), near.getShaderDefines());
+        assertEquals(unsplit(shading, reads, half).getShaderDefines(), far.getShaderDefines());
+    }
+
+    private static RenderPipeline unsplit(DepthGpu.Shading shading, DepthGpu.VolumeRead reads, boolean half) {
+        return half ? LightPipelines.half(shading, reads, DepthGpu.HalfStep.KEEP)
+            : LightPipelines.firstPass(shading, reads);
     }
 
     /** The half target is cleared to no light and a code of 0, so a pixel no pass keeps reads as no light reached. */

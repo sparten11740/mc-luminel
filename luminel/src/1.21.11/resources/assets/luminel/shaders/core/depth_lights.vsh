@@ -28,7 +28,7 @@ void main() {
     gl_Position = luminelQuadCorner(gl_VertexID, Quad[0], Quad[1], ProjMat);
     //?} else
     /*gl_Position = luminelQuadCorner(gl_VertexIndex, Quad[0], Quad[1], ProjMat);*/
-#ifdef SPLIT_NEAR
+#ifdef LUMINEL_SPLIT_NEAR
     gl_Position.z = LUMINEL_QUAD_NEAR_DEPTH * gl_Position.w;
 #endif
     inverseProjection = inverse(ProjMat);

@@ -42,11 +42,17 @@ const int LUMINEL_QUAD_VERTICES = 6;
 // Each vertex's corner of the light's rectangle, from (0, 0) to (1, 1).
 const vec2 LUMINEL_QUAD_CORNERS[LUMINEL_QUAD_VERTICES] = vec2[](vec2(0.0, 0.0), vec2(1.0, 0.0), vec2(1.0, 1.0),
     vec2(0.0, 0.0), vec2(1.0, 1.0), vec2(0.0, 1.0));
-// The quad's depth in normalized device coordinates, inside the clip range whether depth starts at -1 or 0; it is
-// neither tested nor written.
+#ifdef STAND_IN
+#ifndef SURFACE_PER_LIGHT
+// The once variant, which draws a frame split by distance near the camera.
+#define LUMINEL_SPLIT_NEAR
+#endif
+#endif
+
+// Both depths lie inside the clip range whether depth starts at -1 or 0. Only a split pass needs their order:
+// its once variant marks near pixels, then the per-light quad passes only where no mark was written. Elsewhere
+// depth is ignored or tested against the fill marks at 0 and 1, which either depth meets alike.
 const float LUMINEL_QUAD_DEPTH = 0.5;
-// Where the quad of a frame split by distance's near pixels lies from 1.21.11 (SPLIT_NEAR), in the same coordinates:
-// nearer, so the depth it writes marks what it draws, and inside the clip range either way.
 const float LUMINEL_QUAD_NEAR_DEPTH = 0.25;
 
 // The view-space position of a point on screen: screenUv from (0, 0) bottom left to (1, 1) top right, depth as the
