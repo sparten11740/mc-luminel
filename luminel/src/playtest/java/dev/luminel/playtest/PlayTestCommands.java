@@ -138,6 +138,7 @@ public final class PlayTestCommands {
     public static void register(LuminelClient client) {
         PlayTestCommands commands = new PlayTestCommands(client);
         MarkedPanel.register();
+        DepthCapture.register(HELP_GROUP);
         BlockpilotApi.register(Luminel.MOD_ID, CommandSpec.query("status", (context, args) -> commands.status())
             .group(HELP_GROUP)
             .help("which backend draws and how: the one drawing, whether it draws, the one that would draw were the"
@@ -1211,14 +1212,19 @@ public final class PlayTestCommands {
         return Result.ok(new Fields().put("setting", on ? ON : OFF));
     }
 
+    /** The current OpenGL window, zero on another backend. */
+    static long glWindow() {
+        //? if <26.3 {
+        return GLFW.glfwGetCurrentContext();
+        //?} else
+        /*return SDLVideo.SDL_GL_GetCurrentWindow();*/
+    }
+
     /** What luminel:window answers: the size the game's window had before it was resized as asked (SDL's from 26.3). */
     private Result window(CommandContext context, Args args) throws CommandException {
         int width = args.integer("width", 0);
         int height = args.integer("height", 0);
-        //? if <26.3 {
-        long window = GLFW.glfwGetCurrentContext();
-        //?} else
-        /*long window = SDLVideo.SDL_GL_GetCurrentWindow();*/
+        long window = glWindow();
         if (width < 1 || height < 1 || window == 0L) {
             throw new CommandException("bad_window", "a width and a height of 1 or more, on an OpenGL device");
         }
