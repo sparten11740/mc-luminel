@@ -220,13 +220,7 @@ const averageOf = (pass) => timesOf(pass)?.average ?? null;
 // strip reaches round the camera, so each must hold a plane of the mask, and the pass with them standing in and
 // shadowed must not cost many times what it costs with neither. Read back to back, as other clients share the GPU.
 function checkStripRoom(node, start) {
-  const center = buildRoom(node, start);
-  const { strips, cells } = stripRoom(center);
-  try {
-    cells.forEach((corners) => fillBlocks(node, corners, `light[level=${STRIP_BLOCK_LIGHT}]`));
-    const corner = onPad(center, -ROOM_HALF + 0.7, -ROOM_HALF + 0.7);
-    must(node, `camera at ${pos(over(corner, EYE_HEIGHT))} look ${pos(over(onPad(center, ROOM_HALF, ROOM_HALF), 1))}; `
-      + "luminel:shadows off");
+  withStripRoom(node, start, ({ strips }) => {
     const plain = averageOf(stripsPass(node, strips, "off"));
     const standingIn = averageOf(stripsPass(node, strips, "on"));
     must(node, "luminel:shadows on");
@@ -248,6 +242,19 @@ function checkStripRoom(node, start) {
     expect(shadowed <= plain * STRIPS_TIMES,
       `strips standing in, with shadows, cost at most ${STRIPS_TIMES} times the same strips with neither`,
       `${plain} ms with neither, ${standingIn} ms standing in, ${shadowed} ms with shadows too`);
+  });
+}
+
+/** Builds the strip room with the camera inside and shadows off, clearing its strips and light blocks after use. */
+export function withStripRoom(node, start, run) {
+  const center = buildRoom(node, start);
+  const { strips, cells } = stripRoom(center);
+  try {
+    cells.forEach((corners) => fillBlocks(node, corners, `light[level=${STRIP_BLOCK_LIGHT}]`));
+    const corner = onPad(center, -ROOM_HALF + 0.7, -ROOM_HALF + 0.7);
+    must(node, `camera at ${pos(over(corner, EYE_HEIGHT))} look ${pos(over(onPad(center, ROOM_HALF, ROOM_HALF), 1))}; `
+      + "luminel:shadows off");
+    run({ center, strips, place: (standing) => placeStrips(strips, standing) });
   } finally {
     send(node, "?luminel:light clear");
     cells.forEach((corners) => send(node, `?server fill ${corners} minecraft:air`));

@@ -624,6 +624,18 @@ function checkSurfaces(node, start) {
  * patch apart, as a split letting the once variant draw that far would.
  */
 function farSurfaces(node, start) {
+  withFarSurfaces(node, start, (unlit) => {
+    readBothWays(node, "a far patch in other light", unlit, { command: "surfaces", paused: true,
+      ways: [["each", "stand-in per light"], ["once", "stand-in per light split"]],
+      claim: "a frame split by distance draws as worked out for each light" });
+    readApart(node, "a far patch in other light", { command: "surfaces",
+      ways: [["each", "stand-in per light"], ["whole", "stand-in"]],
+      claim: "the once variant drawing the whole frame draws the far patch apart" });
+  });
+}
+
+/** Holds the near and far patches still for the reader, with the game paused. */
+export function withFarSurfaces(node, start, read) {
   const center = layPad(node, start);
   const far = onPad(center, 0, -FAR_NORTH);
   const [x, y, z] = far.map(Math.floor);
@@ -641,12 +653,7 @@ function farSurfaces(node, start) {
       addLight("farB", [x + FAR_APART / 2 + 0.5, y + 0.5, z + 0.5], "40a0ff", FAR_REACH)].join("; "));
     const { paused } = must(node, `wait ${SETTLE}; luminel:pause on`);
     expect(paused, "the game pauses, holding the far patch's game light still", `paused ${paused}`);
-    readBothWays(node, "a far patch in other light", unlit, { command: "surfaces", paused: true,
-      ways: [["each", "stand-in per light"], ["once", "stand-in per light split"]],
-      claim: "a frame split by distance draws as worked out for each light" });
-    readApart(node, "a far patch in other light", { command: "surfaces",
-      ways: [["each", "stand-in per light"], ["whole", "stand-in"]],
-      claim: "the once variant drawing the whole frame draws the far patch apart" });
+    read(unlit);
   } finally {
     send(node, "?luminel:pause off");
     spawnSync("sleep", [String(PAUSED_SETTLE_SECONDS)]);
