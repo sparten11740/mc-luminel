@@ -32,7 +32,7 @@ import com.mojang.blaze3d.vertex.VertexFormatElement;
 
 /**
  * Luminel's pipelines compiled ahead as the game loads its resources ({@link ShaderWarmUp}), on OpenGL before 26.3.
- * Preparing waits for the driver, so the game's compile, on NeoForge as the shaders load, finds them in its cache.
+ * Preparing waits for the driver, so the game's compile, as the shaders load, finds them in its cache.
  * From 26.3 the game compiles through SPIR-V, out of reach.
  */
 public final class PipelineWarmUp implements PreparableReloadListener {

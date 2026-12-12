@@ -1003,7 +1003,7 @@ public final class DepthLightRenderer implements DepthGpu {
         }
     }
 
-    /** 26.3 has the game compile the pipeline as it is first drawn with. */
+    /** 26.3 takes the compiled pipeline from the game's cache. */
     private static void setPipeline(RenderPass drawn, RenderPipeline pipeline) {
         //? if <26.3 {
         drawn.setPipeline(pipeline);

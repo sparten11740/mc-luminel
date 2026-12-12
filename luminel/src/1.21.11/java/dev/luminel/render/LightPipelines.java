@@ -38,10 +38,9 @@ import java.util.Optional;
 *///?}
 
 /**
- * The depth renderer's render pipelines, all made as the class loads and listed together ({@link #all}): NeoForge
- * compiles them as the game loads its shaders, so a broken shader fails at start-up; Fabric compiles them as each is
- * first drawn with. Those drawing Luminel's shaders name the blocks and samplers their version asks for, as it takes
- * them ({@link #samplers}, {@link #read}).
+ * The depth renderer's pipelines, registered together ({@link #all}) so the game loads them with its shaders.
+ * Those drawing Luminel's shaders name the blocks and samplers their version asks for, as it takes them
+ * ({@link #samplers}, {@link #read}).
  */
 public final class LightPipelines {
     /** The game's own projection of the level, as its shaders name it, which the quad is drawn through. */
@@ -215,7 +214,7 @@ public final class LightPipelines {
         return false;
     }
 
-    /** Every pipeline, for NeoForge to register with the game. */
+    /** Every pipeline, for each loader to register with the game. */
     public static List<RenderPipeline> all() {
         List<RenderPipeline> all = new ArrayList<>(List.of(FOGGED_QUADS, PLAIN_QUADS, OPAQUE_PARTICLES,
             TRANSLUCENT_PARTICLES, PARTICLES_BEFORE_LIGHTS, HAND_LIGHT, HALF_COMPOSITE));

@@ -2,6 +2,8 @@ package dev.luminel.platform.fabric;
 
 import dev.luminel.LevelFrame;
 import dev.luminel.LuminelClient;
+import dev.luminel.render.LightPipelines;
+import net.minecraft.client.renderer.RenderPipelines;
 import net.minecraft.client.renderer.culling.Frustum;
 import net.minecraft.world.phys.Vec3;
 import org.joml.Matrix4f;
@@ -49,6 +51,8 @@ public final class FabricRendering {
     /** Wires the client's drawing to the game's render events, where this version draws. */
     public static void wire(LuminelClient client) {
         FabricRendering rendering = new FabricRendering(client);
+        // Have the game link every pipeline as its shaders load, even without a parallel driver warm-up.
+        LightPipelines.all().forEach(RenderPipelines::register);
         //? if <26.1 {
         ResourceLoader.get(PackType.CLIENT_RESOURCES).registerReloader(PipelineWarmUp.ID, new PipelineWarmUp());
         //?}
