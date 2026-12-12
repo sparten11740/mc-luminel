@@ -204,10 +204,26 @@ public final class DepthLights implements Backend {
      * says no other mod draws the terrain in the game's place.
      */
     public DepthLights(DepthGpu gpu, LightRegistry registry, Sable sable, boolean gameDrawsTerrain) {
+        loadDrawClasses();
         this.gpu = gpu;
         this.registry = registry;
         this.sable = sable;
         this.gameDrawsTerrain = gameDrawsTerrain;
+    }
+
+    /**
+     * Load the classes first needed together on a lit frame, including their nested types. Defining them through
+     * the mod loader can cost a frame. Class literals and nest lookup leave static initialization until use.
+     */
+    private static void loadDrawClasses() {
+        for (Class<?> type : List.of(SectionSlots.class, SectionWindow.class, BlockSurfaces.class, Occluders.class,
+            LightRules.class, GameLightGrid.class, GridBlanks.class, TerrainShown.class, SurfaceColors.class,
+            FaceColors.class, StandIns.class, LightWithout.class, StandInBoxes.class, DeviceFacts.class, GpuFacts.class,
+            VisibilityVolumes.class, ShipPlace.class, VisibilityVolume.class, OccupancyCopy.class,
+            DepthLightRenderer.class, HeldEnds.class, GameLight.class, VisibilityAtlas.class, OwnBlocks.class,
+            DepthGpu.class, PassTiming.class)) {
+            type.getNestMembers();
+        }
     }
 
     private static ByteBuffer block(Block block) {
