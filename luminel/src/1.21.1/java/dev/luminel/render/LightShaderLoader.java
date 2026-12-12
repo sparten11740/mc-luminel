@@ -51,19 +51,22 @@ public final class LightShaderLoader implements PreparableReloadListener {
     @Override
     public CompletableFuture<Void> reload(PreparationBarrier barrier, ResourceManager resources,
         ProfilerFiller preparing, ProfilerFiller applying, Executor background, Executor renderThread) {
-        return ShaderWarmUp.prepare(() -> true, () -> programs(resources), true, background, renderThread)
+        CompletableFuture<List<LightShaders.Program>> selected = CompletableFuture.supplyAsync(
+            () -> LightShaders.programs(StockShaders.match(resources::open)), background);
+        return selected.thenCompose(list -> ShaderWarmUp.prepare(() -> true, () -> programs(resources, list), true,
+            background, renderThread))
             .thenCompose(barrier::wait)
             .thenCompose(warmUp -> ShaderWarmUp.whenDone(warmUp, Minecraft.getInstance()))
-            .thenAcceptAsync(warmUp -> load(resources, warmUp), renderThread);
+            .thenAcceptBothAsync(selected, (warmUp, list) -> load(resources, warmUp, list), renderThread);
     }
 
     /** Closes the shaders last loaded and loads them anew, once the driver has their programs. */
-    private void load(ResourceManager resources, ShaderWarmUp warmUp) {
+    private void load(ResourceManager resources, ShaderWarmUp warmUp, List<LightShaders.Program> selected) {
         long started = System.nanoTime();
         loaded.forEach(ShaderInstance::close);
         loaded.clear();
         LightShaders.forget();
-        for (LightShaders.Program program : LightShaders.programs()) {
+        for (LightShaders.Program program : selected) {
             if (!program.core()) {
                 ShaderInstance shader = make(resources, program);
                 loaded.add(shader);
@@ -84,9 +87,10 @@ public final class LightShaderLoader implements PreparableReloadListener {
     }
 
     /** Each shader's program as the game will compile it, read on a background thread. */
-    private static List<ShaderWarmUp.Program> programs(ResourceManager resources) {
+    private static List<ShaderWarmUp.Program> programs(ResourceManager resources,
+        List<LightShaders.Program> selected) {
         List<ShaderWarmUp.Program> programs = new ArrayList<>();
-        for (LightShaders.Program program : LightShaders.programs()) {
+        for (LightShaders.Program program : selected) {
             ResourceLocation name = program.name();
             JsonObject json = GsonHelper.parse(read(resources, name.withPath(CORE + name.getPath() + ".json")));
             programs.add(new ShaderWarmUp.Program(text(resources, GsonHelper.getAsString(json, "vertex"), ".vsh"),

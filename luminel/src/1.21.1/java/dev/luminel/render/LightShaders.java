@@ -122,9 +122,16 @@ public final class LightShaders {
 
     /** Every shader of Luminel's, as it loads. */
     public static List<Program> programs() {
+        return programs(false);
+    }
+
+    /** A stock sky or stand-in fill writes the same finished color as the whole pass, with a different depth test. */
+    static List<Program> programs(boolean shareFills) {
         List<Program> programs = new ArrayList<>();
-        for (ResourceLocation name : FIRST_PASS) {
-            programs.add(new Program(name, FORMAT, shader -> firstPassLoaded(name, shader), false));
+        for (DepthGpu.Shading shading : DepthGpu.Shading.values()) {
+            for (DepthGpu.VolumeRead reads : DepthGpu.VolumeRead.values()) {
+                addFirstPass(programs, shading, reads, shareFills && shading.writesColor());
+            }
         }
         programs.add(new Program(COMPOSITE, FORMAT, LightShaders::compositeLoaded, false));
         programs.add(new Program(TRANSLUCENT, FORMAT, LightShaders::translucentLoaded, false));
@@ -151,15 +158,30 @@ public final class LightShaders {
         quads = null;
     }
 
-    /** Takes a first-pass shader as loaded under that name if it passes the check; what Veil would warn of, logged. */
-    private static void firstPassLoaded(ResourceLocation name, ShaderInstance shader) {
-        int index = FIRST_PASS.indexOf(name);
+    private static void addFirstPass(List<Program> programs, DepthGpu.Shading shading, DepthGpu.VolumeRead reads,
+        boolean share) {
+        programs.add(firstPassProgram(firstPassIndex(shading, reads, 0), share));
+        programs.add(firstPassProgram(firstPassIndex(shading, reads, KEEP_FORM), false));
+        if (!share) {
+            programs.add(firstPassProgram(firstPassIndex(shading, reads, FILL_FORM), false));
+        }
+    }
+
+    /** Reuse the checked whole shader for the exact volume read mode, even when that check failed. */
+    private static Program firstPassProgram(int index, boolean share) {
+        return new Program(FIRST_PASS.get(index), FORMAT, shader -> firstPassLoaded(index, shader, share), false);
+    }
+
+    private static void firstPassLoaded(int index, ShaderInstance shader, boolean share) {
         boolean whole = index % FORMS.size() == 0;
         boolean readsPlainly = index / FORMS.size() % READS.size() == 0;
         if (whole && !readsPlainly) {
             FIRST_PASS_LOADED[index] = checkedPartial(shader);
         } else {
             FIRST_PASS_LOADED[index] = checked(shader, EnumSet.allOf(Block.class)) ? shader : null;
+        }
+        if (share) {
+            FIRST_PASS_LOADED[index + FILL_FORM] = FIRST_PASS_LOADED[index];
         }
     }
 

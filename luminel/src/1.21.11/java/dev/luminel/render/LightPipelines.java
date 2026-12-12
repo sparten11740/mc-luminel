@@ -198,7 +198,7 @@ public final class LightPipelines {
         defines.addAll(formDefines);
         // The sky and stand-ins already write the finished color, so their fill can share the whole shader.
         // Only a screened shader must do the blend itself when filling behind the marks.
-        if (shading != DepthGpu.Shading.PLAIN) {
+        if (shading.writesColor()) {
             defines.remove(ShaderContract.HALF_FILL_DEFINE);
         }
         return variants(shading.program + form, defines, samplers(ShaderContract.samplers(shading.standsIn())), marks);

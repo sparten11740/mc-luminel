@@ -14,3 +14,20 @@ tasks.named(sources.compileJavaTaskName) {
 tasks.matching { it.name == "stonecutterMerge${tree.replaceFirstChar(Char::uppercase)}" }.configureEach {
     enabled = false
 }
+
+// Only the original 1.21.1 shaders can share their fill programs. A pack may replace even a single import.
+if (tree == "1.21.1") {
+    tasks.named<org.gradle.language.jvm.tasks.ProcessResources>("processResources") {
+        doLast {
+            val root = destinationDir.resolve("assets/luminel")
+            val digest = java.security.MessageDigest.getInstance("SHA-256")
+            val shaders = root.resolve("shaders").walkTopDown().filter { it.isFile }.map { file ->
+                val hash = java.util.HexFormat.of().formatHex(digest.digest(file.readBytes()))
+                file.relativeTo(root).invariantSeparatorsPath + "=" + hash
+            }
+            val manifest = destinationDir.resolve("dev/luminel/render/shaders.properties")
+            manifest.parentFile.mkdirs()
+            manifest.writeText(shaders.sorted().joinToString("\n", postfix = "\n"))
+        }
+    }
+}

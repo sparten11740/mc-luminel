@@ -70,6 +70,11 @@ public interface DepthGpu {
             return defines.contains(ShaderContract.STAND_IN_DEFINE);
         }
 
+        /** Whether the shader itself writes the finished color, so the fill needs no extra blend. */
+        boolean writesColor() {
+            return this == SKY_YIELD || standsIn();
+        }
+
         /** Its variant working a pixel's surface out once, which draws the near pixels of a frame split by distance. */
         public Shading once() {
             return switch (this) {
