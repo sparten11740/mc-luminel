@@ -12,6 +12,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.concurrent.CompletableFuture;
+import java.util.function.BooleanSupplier;
 import net.minecraft.client.renderer.ShaderDefines;
 import net.minecraft.resources.Identifier;
 import org.junit.jupiter.api.Test;
@@ -27,10 +28,15 @@ class PipelineWarmUpTest {
 
     @Test
     void anotherBackendReadsNoSourcesAndNeedsNoOpenGlContext() {
-        List<Runnable> tasks = new ArrayList<>();
-        CompletableFuture<ShaderWarmUp> prepared = ShaderWarmUp.prepare(() -> false, List::of, false,
-            tasks::add, Runnable::run);
-        assertTrue(tasks.isEmpty());
+        List<String> calls = new ArrayList<>();
+        BooleanSupplier openGl = () -> {
+            calls.add("backend");
+            return false;
+        };
+        CompletableFuture<ShaderWarmUp> prepared = ShaderWarmUp.prepare(openGl, List::of, false,
+            task -> calls.add("sources"), Runnable::run);
+        // A premature GL probe would fail on this thread and be swallowed by the optional warm-up.
+        assertEquals(List.of("backend"), calls);
         assertTrue(prepared.isDone());
         assertNull(prepared.join());
     }

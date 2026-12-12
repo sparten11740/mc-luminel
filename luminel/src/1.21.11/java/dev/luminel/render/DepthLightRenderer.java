@@ -105,7 +105,7 @@ public final class DepthLightRenderer implements DepthGpu {
     static final Vector4fc NOTHING_KEPT = new Vector4f(0F, 0F, 0F, 0F);
     *///?}
     /** What the marks are cleared to before each frame at half: none, the shader's {@code LUMINEL_HALF_NO_MARK}. */
-    private static final double NOTHING_MARKED = 1.0;
+    static final double NOTHING_MARKED = 1.0;
 
     /** The camera the opaque particles drawn before the lights are drawn from as that block is written. */
     private final ByteBuffer particleCameraBytes = ByteBuffer.allocateDirect(ShaderContract.PARTICLE_CAMERA_BYTES)

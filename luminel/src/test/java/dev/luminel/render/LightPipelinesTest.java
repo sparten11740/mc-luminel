@@ -48,6 +48,18 @@ class LightPipelinesTest {
         DepthGpu.Shading.STAND_IN_FADING_PER_LIGHT);
 
     @Test
+    void eitherQuadPassesExactlyThePixelsMarkedForFilling() throws IOException {
+        String includes = "/assets/luminel/shaders/include/";
+        String lighting = ShaderDeclarations.resource(includes + "lighting.glsl");
+        String depth = ShaderDeclarations.resource(includes + "depth_lights.glsl");
+        assertTrue(lighting.contains("const float LUMINEL_QUAD_NEAR_DEPTH = 0.25;"));
+        assertTrue(lighting.contains("const float LUMINEL_QUAD_DEPTH = 0.5;"));
+        assertTrue(depth.contains("const float LUMINEL_HALF_FILL_MARK = 0.0;"));
+        assertTrue(depth.contains("const float LUMINEL_HALF_NO_MARK = 1.0;"));
+        assertEquals(1.0, DepthLightRenderer.NOTHING_MARKED);
+    }
+
+    @Test
     void eachVariantNamesWhatItsShaderDeclares() throws IOException {
         List<RenderPipeline> variants = LightPipelines.all().stream()
             .filter(pipeline -> pipeline.getLocation().getPath().startsWith(VARIANTS)).toList();
