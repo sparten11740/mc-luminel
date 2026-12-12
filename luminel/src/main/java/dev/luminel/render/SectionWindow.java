@@ -1,8 +1,7 @@
 package dev.luminel.render;
 
-import java.util.Comparator;
+import java.util.Arrays;
 import java.util.function.IntConsumer;
-import java.util.stream.IntStream;
 
 /**
  * The window of 8 by 8 by 8 sections round the camera, 128 blocks a side, that the client's grids of the level keep
@@ -21,8 +20,20 @@ final class SectionWindow implements SectionSlots.Layout {
     /** The slots of the window, one a section. */
     static final int SLOTS = SECTIONS * SECTIONS * SECTIONS;
     /** The window's offsets from its least corner, as slot-ordered numbers, nearest the camera's section first. */
-    private static final int[] NEAREST_FIRST = IntStream.range(0, SLOTS).boxed()
-        .sorted(Comparator.comparingInt(SectionWindow::distanceFromCamera)).mapToInt(Integer::intValue).toArray();
+    private static final int[] NEAREST_FIRST = nearestFirst();
+
+    /** Sort by squared distance, breaking ties by offset as the original slot order does. */
+    private static int[] nearestFirst() {
+        int[] offsets = new int[SLOTS];
+        for (int offset = 0; offset < SLOTS; offset++) {
+            offsets[offset] = distanceFromCamera(offset) * SLOTS + offset;
+        }
+        Arrays.sort(offsets);
+        for (int at = 0; at < SLOTS; at++) {
+            offsets[at] %= SLOTS;
+        }
+        return offsets;
+    }
 
     /** The window's least corner, in sections, once it follows a camera. */
     private int leastX;
