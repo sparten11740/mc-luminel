@@ -27,6 +27,19 @@ class StateApiTest {
     }
 
     @Test
+    void takingAndReturningTheSameLightRestartsOneWait() {
+        KeyedLightGroup<Object> group = LuminelApi.owner("mymod").newKeyedGroup();
+        group.set(Map.of("lamp", LAMP));
+        group.clear();
+        group.set(Map.of("lamp", LAMP));
+        group.clear();
+        luminel.tick(2);
+        assertEquals(LightState.WAITING_UNDER_KEY, group.state("lamp"));
+        luminel.tick();
+        assertEquals(LightState.NONE, group.state("lamp"));
+    }
+
+    @Test
     void aGroupWhoseLevelTheClientLeftSaysSoByIndex() {
         Object level = new Object();
         luminel.enterLevel(level);

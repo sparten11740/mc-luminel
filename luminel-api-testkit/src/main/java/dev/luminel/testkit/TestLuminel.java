@@ -27,6 +27,7 @@ import java.util.ArrayList;
 import java.util.Collections;
 import java.util.HashMap;
 import java.util.LinkedHashMap;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
@@ -76,7 +77,7 @@ public final class TestLuminel {
     /** The lights each owner's groups sharing keys took away by key, waiting under their keys. */
     private final Map<LightOwner, Map<Object, Placed>> sharedWaiting = new HashMap<>();
     /** The lights taken away by key, waiting under their keys, some no longer, run down a tick at a time. */
-    private final List<Placed> waiting = new ArrayList<>();
+    private final Set<Placed> waiting = new LinkedHashSet<>();
     /** What mods handed {@link LuminelApi#drawAfterLights} and is still called, on any thread. */
     private final List<Consumer<LitFrame>> afterLights = new CopyOnWriteArrayList<>();
     /** The calls noted, written on any thread, as afterLights may be called on any. */
