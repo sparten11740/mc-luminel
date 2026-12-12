@@ -36,6 +36,12 @@ abstract class ApiSignatures : DefaultTask() {
     @get:Inject
     abstract val exec: ExecOperations
 
+    /** Deprecation decorates the signature without changing the class's access. */
+    private fun visible(header: String): Boolean {
+        val declaration = header.removePrefix("@Deprecated ")
+        return declaration.startsWith("public ") || declaration.startsWith("protected ")
+    }
+
     /** The signatures as the dump holds them: each public class, then its members, sorted. */
     protected fun signatures(): String {
         val files = classes.asFileTree.matching { include("${dumpedPackage.get()}/**/*.class") }.files.map { it.path }
@@ -47,7 +53,7 @@ abstract class ApiSignatures : DefaultTask() {
         }
         val blocks = output.toString(Charsets.UTF_8).split(Regex("(?m)^Classfile ")).drop(1)
         val public = blocks.map { classOf(it.lines()) }
-            .filter { (header, _) -> header.startsWith("public ") || header.startsWith("protected ") }
+            .filter { (header, _) -> visible(header) }
         return text(public.associateTo(sortedMapOf()) { it })
     }
 
@@ -154,7 +160,7 @@ abstract class ApiSignatures : DefaultTask() {
         for (line in text.lines()) {
             when {
                 line.endsWith("{") -> header = line.removeSuffix("{").trim().also { members.clear() }
-                line == "}" && (header.startsWith("public ") || header.startsWith("protected ")) ->
+                line == "}" && visible(header) ->
                     found[header] = members.sorted()
                 line.startsWith("  ") -> members += line.trim()
             }
