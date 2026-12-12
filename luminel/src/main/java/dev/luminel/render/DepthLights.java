@@ -139,7 +139,7 @@ public final class DepthLights implements Backend {
     /** What became of the second pass of the frame last lit, for the status. */
     private SecondPass secondPass = SecondPass.NONE;
     /** The lights of the frame whose second pass is to come, for whether anything it lights lies within reach. */
-    private List<? extends DrawnLight> translucentLights;
+    private Reaches translucentReaches;
     /** Whether ships' blocks stop light where the version's shader reads them; the play tests hold it off. */
     private boolean shipShadowsOn = true;
     /** Whether the lights are fogged as the game fogged the surfaces they light; the play tests hold it off. */
@@ -381,7 +381,7 @@ public final class DepthLights implements Backend {
             gpu.translucentClock().forget();
             return;
         }
-        translucentLights = lights;
+        translucentReaches = gameDrawsTerrain && translucentSkip ? Reaches.of(lights, heldEnds) : null;
         depthCopied = !gpu.copiesDepthBeforeTranslucents();
         if (depthCopied && !translucentsWithinReach()) {
             leaveOutTranslucents();
@@ -429,12 +429,12 @@ public final class DepthLights implements Backend {
      * lie, whose blocks Sable draws with the terrain.
      */
     private boolean translucentsWithinReach() {
-        if (!gameDrawsTerrain || !translucentSkip) {
+        if (translucentReaches == null) {
             return true;
         }
-        Reaches reaches = Reaches.of(translucentLights, heldEnds);
-        double[] box = reaches.all();
-        return sable.mayMeet(box[0], box[1], box[2], box[3], box[4], box[5]) || gpu.translucentsNear(reaches);
+        double[] box = translucentReaches.all();
+        return sable.mayMeet(box[0], box[1], box[2], box[3], box[4], box[5])
+            || gpu.translucentsNear(translucentReaches);
     }
 
     @Override
