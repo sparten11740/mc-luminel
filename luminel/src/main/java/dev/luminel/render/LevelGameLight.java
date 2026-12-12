@@ -87,6 +87,11 @@ public final class LevelGameLight implements GameLightGrid.Sections {
         return needed ? kept : null;
     }
 
+    /** The grid that still owns its uploaded data, including the grace period after the last light. */
+    GameLightGrid kept() {
+        return grid.get();
+    }
+
     /** Drops the grid, the stand-ins and the level, as the player leaves it. */
     public void leaveLevel() {
         grid.drop();

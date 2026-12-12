@@ -274,7 +274,19 @@ public final class DepthLights implements Backend {
         standInsDrawn = !frame.shaderPack();
         standIns = gameLight.standIns(lightGrid != null && standInsDrawn, registry.standInBlocks(),
             registry.standInBoxes(), registry.standInVersion(), camera);
+        if (uploadedGameLight != gameLight.kept()) {
+            uploadedGameLight = null;
+        }
+        if (uploadedSurfaces != surfaces.kept()) {
+            uploadedSurfaces = null;
+            surfacesStale = true;
+        }
+        if (mirroredInto != gameLight.standIns()) {
+            mirroredInto = null;
+        }
         if (lights.isEmpty()) {
+            volumes.idle();
+            forgetDrawn();
             forgetTimes();
             return;
         }
@@ -723,27 +735,15 @@ public final class DepthLights implements Backend {
         close(paletteTexture);
         surfaceTexture = null;
         paletteTexture = null;
-        uploadedSurfaces = null;
         volumeTexture = null;
         tileTexture = null;
         gameLightTexture = null;
         withoutTexture = null;
-        uploadedGameLight = null;
-        mirroredInto = null;
-        standIns = null;
         standInsDrawn = false;
-        heldEnds.clear();
-        ownBlocks.none();
-        translucentFrame = null;
-        translucentPass = null;
         gpu.lightParticles(null);
         gpu.lightHand(null);
         particleCamera = null;
-        shipShadows.clear();
-        volumes.clear();
-        occlusion.leaveLevel();
-        gameLight.leaveLevel();
-        surfaces.leaveLevel();
+        leaveLevel();
         forgetTimes();
         gpu.release();
     }
@@ -758,8 +758,17 @@ public final class DepthLights implements Backend {
         shipShadows.clear();
         volumes.clear();
         uploadedGameLight = null;
+        uploadedSurfaces = null;
         mirroredInto = null;
         standIns = null;
+        forgetDrawn();
+    }
+
+    /** Releases references to the last frame once there are no lights. */
+    private void forgetDrawn() {
+        translucentFrame = null;
+        translucentPass = null;
+        translucentReaches = null;
         heldEnds.clear();
         ownBlocks.none();
     }

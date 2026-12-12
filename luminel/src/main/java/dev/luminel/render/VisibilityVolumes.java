@@ -1023,12 +1023,25 @@ public final class VisibilityVolumes implements LightBlocks.ShadowEntries {
         return !unseen.isEmpty();
     }
 
+    /** Reclaims finished work without scheduling more and expires the last lit frame even when drawing stops. */
+    void idle() {
+        if (grid != null && clock.getAsLong() - frameStart > KeptWhileNeeded.NANOS) {
+            clear();
+        }
+        takeBack();
+        takeMarksBack();
+    }
+
     /** Forgets every volume and the mask's planes, their jobs given up and dropped once taken back. */
     private void forgetAll() {
         for (VolumeJob job : inHand) {
             job.givenUp = true;
         }
         cleared++;
+        due.clear();
+        noted.clear();
+        unseen.clear();
+        atWork = 0;
         held.clear();
         byFitting.clear();
         atlas.clear();

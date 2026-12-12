@@ -49,6 +49,19 @@ class VisibilityVolumesTest {
     private final HeldJobs jobs = new HeldJobs();
 
     @Test
+    void idleFramesReleaseTheLastVolumesWithoutAnotherDraw() {
+        VisibilityVolumes volumes = new VisibilityVolumes(() -> now);
+        DrawnLight gone = new TestLight(100.5, 64.5, -199.5, 8, true);
+        volumes.frame(grid(), List.of(gone), CAMERA);
+        now += KeptWhileNeeded.NANOS;
+        volumes.idle();
+        assertEquals(SHOWN, says(entry(volumes, gone)));
+        now++;
+        volumes.idle();
+        assertEquals(NONE, says(entry(volumes, gone)));
+    }
+
+    @Test
     void anEntrySaysWhereTheVolumeLiesFromTheCamerasBlockAndHowLargeItIs() {
         VisibilityVolumes volumes = new VisibilityVolumes(() -> now);
         DrawnLight light = new TestLight(103.5, 66.5, -197.5, 8, true);

@@ -109,6 +109,11 @@ public final class LevelSurfaces implements GameLightGrid.Sections {
         return palette;
     }
 
+    /** The grid that still owns its uploaded data, including the grace period after the last light. */
+    GameLightGrid kept() {
+        return grid.get();
+    }
+
     /** Drops the grid and the level, as the player leaves it. */
     public void leaveLevel() {
         grid.drop();
