@@ -174,7 +174,7 @@ public final class PackCopies {
     }
 
     /** Keeps the previous copy recoverable until the replacement is in place. */
-    private static void install(Path partial, Path copy) throws IOException {
+    private void install(Path partial, Path copy) throws IOException {
         if (!Files.exists(copy)) {
             Files.move(partial, copy);
             return;
@@ -195,7 +195,11 @@ public final class PackCopies {
             }
             throw failed;
         }
-        deleteTree(backup);
+        try {
+            deleteTree(backup);
+        } catch (IOException | UncheckedIOException cleanup) {
+            log.accept("Installed " + copy + " but could not clean up " + backup + ": " + cleanup.getMessage());
+        }
     }
 
     /** Unpacks a zip into a folder, making the patch's edits in the files it changes, each of which it must hold. */
