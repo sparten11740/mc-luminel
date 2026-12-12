@@ -976,9 +976,9 @@ public final class LightRegistry implements LightEngine {
         choosing = true;
         try {
             if (maxLights > 0) {
-                inPlay.chooseAgain(tallies, view, ships, ticks);
+                inPlay.chooseAgain(tallies, view, ships, ticks, frames);
             }
-            chosen = selection.choose(inPlay.groups(), view, maxLights, kinds, elapsed);
+            chosen = selection.choose(inPlay.groups(), view, maxLights, kinds, elapsed, frames);
         } finally {
             choosing = false;
         }

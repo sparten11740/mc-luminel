@@ -2,8 +2,6 @@ package dev.luminel.lights;
 
 import dev.luminel.api.LightOwner;
 import java.util.Collection;
-import java.util.Collections;
-import java.util.IdentityHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
@@ -25,8 +23,6 @@ final class InPlay {
 
     /** The lit groups with a light in play, which each frame walks, in the order they came into play. */
     private final Set<Group> groups = new LinkedHashSet<>();
-    /** The groups following a pose whose lights a choice has placed, so that each pose is asked once. */
-    private final Set<Group> posed = Collections.newSetFromMap(new IdentityHashMap<>());
     /** Scratch for a choice: each light's square distance, whether it was set aside, and room for quickselect. */
     private double[] distances = new double[0];
     private boolean[] wereAside = new boolean[0];
@@ -67,10 +63,10 @@ final class InPlay {
     }
 
     /** Chooses again, where due, the lights in play of each owner past its cap or with lights set aside. */
-    void chooseAgain(Map<LightOwner, LightRegistry.Tally> tallies, Viewpoint view, Ships ships, long tick) {
+    void chooseAgain(Map<LightOwner, LightRegistry.Tally> tallies, Viewpoint view, Ships ships, long tick, long frame) {
         for (LightRegistry.Tally tally : tallies.values()) {
             if (due(tally, view, tick)) {
-                choose(tally, view, ships);
+                choose(tally, view, ships, frame);
                 tally.chosenAt = tick;
                 tally.lightsChosenFrom = tally.placed.size();
                 tally.chosenX = view.x();
@@ -98,7 +94,7 @@ final class InPlay {
     }
 
     /** Keeps the owner's nearest lights in play, setting the rest aside. */
-    private void choose(LightRegistry.Tally tally, Viewpoint view, Ships ships) {
+    private void choose(LightRegistry.Tally tally, Viewpoint view, Ships ships, long frame) {
         List<PlacedLight> lights = tally.placed;
         int count = lights.size();
         if (distances.length < count) {
@@ -106,13 +102,11 @@ final class InPlay {
             wereAside = new boolean[distances.length];
             work = new double[distances.length];
         }
-        posed.clear();
         for (int at = 0; at < count; at++) {
             PlacedLight light = lights.get(at);
             wereAside[at] = light.setAside;
-            distances[at] = measure(light, view, ships);
+            distances[at] = measure(light, view, ships, frame);
         }
-        posed.clear();
         int most = LightRegistry.MOST_LIGHTS_PER_OWNER;
         double farthest = Double.POSITIVE_INFINITY;
         if (count > most) {
@@ -136,18 +130,16 @@ final class InPlay {
     }
 
     /** A light's square distance from the camera where the frame places it; one a pose puts nowhere is the farthest. */
-    private double measure(PlacedLight light, Viewpoint view, Ships ships) {
-        double distanceSquared = light.group.followsPose() ? posedDistanceSquared(light, view, ships)
+    private double measure(PlacedLight light, Viewpoint view, Ships ships, long frame) {
+        double distanceSquared = light.group.followsPose() ? posedDistanceSquared(light, view, ships, frame)
             : light.distanceSquaredUnposed(view, ships);
         return Double.isNaN(distanceSquared) ? Double.POSITIVE_INFINITY : distanceSquared;
     }
 
     /** A posed light's square distance from the camera, its group's pose asked once a choice. */
-    private double posedDistanceSquared(PlacedLight light, Viewpoint view, Ships ships) {
-        if (posed.add(light.group)) {
-            light.group.placeAll(view.partialTick(), ships);
-        }
-        return light.distanceSquaredTo(view.x(), view.y(), view.z());
+    private double posedDistanceSquared(PlacedLight light, Viewpoint view, Ships ships, long frame) {
+        return light.group.place(view.partialTick(), ships, frame, true)
+            ? light.distanceSquaredTo(view.x(), view.y(), view.z()) : Double.POSITIVE_INFINITY;
     }
 
     /** Sets a light aside or brings it into play. */

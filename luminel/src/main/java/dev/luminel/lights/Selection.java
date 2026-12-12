@@ -67,14 +67,14 @@ final class Selection {
      * dropped.
      */
     List<PlacedLight> choose(Collection<Group> groups, Viewpoint view, int maxLights,
-        Set<Class<? extends Light>> kinds, float elapsedTicks) {
+        Set<Class<? extends Light>> kinds, float elapsedTicks, long frame) {
         for (int at = 0; at < drawn.size(); at++) {
             drawn.get(at).chosen = false;
             drawn.get(at).tookOver = null;
         }
         candidates.clear();
         if (maxLights > 0) {
-            gather(groups, view, kinds);
+            gather(groups, view, kinds, frame);
         }
         List<PlacedLight> best = ranking.best(candidates, maxLights);
         for (int at = 0; at < best.size(); at++) {
@@ -119,9 +119,9 @@ final class Selection {
     }
 
     /** Places every group's lights in play and gathers those the backend may draw. */
-    private void gather(Collection<Group> groups, Viewpoint view, Set<Class<? extends Light>> kinds) {
+    private void gather(Collection<Group> groups, Viewpoint view, Set<Class<? extends Light>> kinds, long frame) {
         for (Group group : groups) {
-            if (group.place(view.partialTick(), ships)) {
+            if (group.place(view.partialTick(), ships, frame, false)) {
                 considerEach(group.playing, view, kinds);
             }
         }

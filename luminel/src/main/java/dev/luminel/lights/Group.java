@@ -56,6 +56,8 @@ final class Group {
     final Matrix4d localToWorld = new Matrix4d();
     /** Whether the group is shown this frame: false while its pose hides it, or throws. */
     boolean shown = true;
+    /** A cap selection already placed the whole group for this frame, including any lights brought back. */
+    private long allPlacedAt = -1;
     /** Whether the pose has thrown and been logged, which is done once for the group. */
     private boolean poseFailureLogged;
     /** The lease's length in ticks, or 0 for none, and the ticks left before it runs out. */
@@ -75,19 +77,19 @@ final class Group {
         take(GroupSettings.defaults());
     }
 
-    /** Places the group's lights in play for this frame, by its pose or each on its own; whether the group is shown. */
-    boolean place(float partialTick, Ships ships) {
-        if (askPose(partialTick)) {
-            placeEach(playing, ships, partialTick);
+    /** A cap selection places all lights once, so gathering can reuse the same pose and positions. */
+    boolean place(float partialTick, Ships ships, long frame, boolean all) {
+        if (allPlacedAt == frame) {
+            return shown;
         }
-        return shown;
-    }
-
-    /** Places all the group's lights for this frame, those set aside too, as {@link #place} does; whether shown. */
-    boolean placeAll(float partialTick, Ships ships) {
+        if (all) {
+            allPlacedAt = frame;
+        }
         if (askPose(partialTick)) {
-            placeEach(lights, ships, partialTick);
-            placeEach(flashes, ships, partialTick);
+            placeEach(all ? lights : playing, ships, partialTick);
+            if (all) {
+                placeEach(flashes, ships, partialTick);
+            }
         }
         return shown;
     }

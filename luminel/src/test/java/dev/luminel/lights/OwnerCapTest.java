@@ -15,6 +15,7 @@ import dev.luminel.api.PoseSource;
 import dev.luminel.render.BlockLightSections;
 import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.Collections;
 import java.util.Comparator;
 import java.util.List;
 import java.util.Random;
@@ -43,11 +44,28 @@ class OwnerCapTest {
 
     private LightRegistry registry;
     private LightOwner owner;
+    private int hiddenCalls;
+
+    private boolean hide(float tick, Matrix4d pose) {
+        hiddenCalls++;
+        return false;
+    }
 
     @BeforeEach
     void freshRegistry() {
         registry = TestEngine.freshRegistry();
         owner = LuminelApi.owner("mymod");
+    }
+
+    @Test
+    void hiddenLightsCannotCrowdOutVisibleLightsOnAChoice() {
+        LightGroup hidden = owner.newGroup().follow(this::hide);
+        hidden.set(Collections.nCopies(LightRegistry.MOST_LIGHTS_PER_OWNER, PointLight.at(0, 0, 0)));
+        owner.newHandleGroup().add(PointLight.at(1, 0, 0));
+        assertEquals(1, TestEngine.frame(registry, 8, 0F).size());
+        assertEquals(1, hiddenCalls);
+        TestEngine.frame(registry, 8, 0F);
+        assertEquals(2, hiddenCalls);
     }
 
     @Test
