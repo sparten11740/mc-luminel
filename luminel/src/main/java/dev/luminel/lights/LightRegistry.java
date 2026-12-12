@@ -180,7 +180,7 @@ public final class LightRegistry implements LightEngine {
             return;
         }
         PlacedLight placed = byHandle.get(handle);
-        if (placed != null) {
+        if (placed != null && placed.givenIn == level.get()) {
             placed.group.renew();
             set(placed, light);
         }

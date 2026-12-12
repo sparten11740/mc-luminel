@@ -52,6 +52,18 @@ class LevelChangeTest {
     }
 
     @Test
+    void updatingAnOldHandleBeforeCleanupCannotMoveItToTheNewLevel() {
+        LightRegistry registry = TestEngine.freshRegistry();
+        TestEngine.enterLevel("overworld");
+        LightHandle old = LuminelApi.owner("mymod").newHandleGroup("overworld").add(LAMP);
+        TestEngine.enterLevel("nether");
+        old.set(LAMP.movedTo(5, 64, 0));
+        registry.leaveLevel();
+        assertTrue(old.removed());
+        assertEquals(0, registry.count());
+    }
+
+    @Test
     void whatTheNextLevelGivesBeforeLuminelSeesTheLastLeftOutlastsTheLeaving() {
         LightRegistry registry = TestEngine.freshRegistry();
         TestEngine.enterLevel("overworld");
