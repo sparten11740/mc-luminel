@@ -1,0 +1,155 @@
+#!/usr/bin/env node
+// Compare two saved depth runs without a client. See docs/depth-benchmarks.md.
+import { readFileSync, writeFileSync } from "node:fs";
+import { join, resolve } from "node:path";
+import { fileURLToPath } from "node:url";
+import { isDeepStrictEqual, parseArgs } from "node:util";
+import { checkSample, GRIDS, MODES, SCENES } from "./depth-suite.mjs";
+import { litShare, readPicture, stillApart } from "./playtest/pad.mjs";
+
+const both = (scene) => MODES.map((mode) => `${scene}-${mode}`);
+const PICTURES = Object.keys(SCENES).flatMap(both);
+const TIMINGS = ["idle-full", ...GRIDS.flatMap((n) => both(`grid${n}`)),
+  ...Object.keys(SCENES).filter((name) => SCENES[name].timed).flatMap(both)];
+
+/** Fail closed even when both manifests are missing the same workload. */
+function validate(run) {
+  const { width, height, renderer, version } = run.display;
+  if (run.format !== 1 || !run.node || !run.blockpilot || !renderer || !version || !Array.isArray(run.origin)
+      || !(width > 0 && height > 0) || !Number.isSafeInteger(run.samples) || run.samples < 0
+      || !(run.startup?.readyMs > 0)) {
+    throw new Error("invalid depth run metadata");
+  }
+  for (const key of PICTURES) {
+    const { lights, shader } = SCENES[key.split("-")[0]];
+    if (!isDeepStrictEqual(run.pictures[key], { lights, shader })) {
+      throw new Error(`missing or unexpected visual workload ${key}`);
+    }
+  }
+  const timed = run.samples ? TIMINGS : [];
+  if (Object.keys(run.timings).length !== timed.length || Object.keys(run.pictures).length !== PICTURES.length) {
+    throw new Error("unexpected workload count");
+  }
+  for (const key of timed) {
+    const entry = run.timings[key];
+    const scene = key.split("-")[0];
+    const lights = SCENES[scene]?.lights ?? (scene === "idle" ? 0 : Number(scene.slice(4)));
+    if (!entry || entry.lights !== lights || !entry.shadows || entry.runs?.length !== run.samples
+        || !entry.shader || (SCENES[scene] && entry.shader !== SCENES[scene].shader)) {
+      throw new Error(`missing or unexpected timing workload ${key}`);
+    }
+    entry.runs.forEach((sample) => checkSample(sample, key));
+  }
+}
+
+export function compatible(before, after, visualOnly) {
+  validate(before);
+  validate(after);
+  for (const key of ["node", "display", "origin", "blockpilot"]) {
+    if (!isDeepStrictEqual(before[key], after[key])) {
+      throw new Error(`different ${key} in the two runs`);
+    }
+  }
+  if (!visualOnly && (!before.samples || before.samples !== after.samples)) {
+    throw new Error("matching positive sample counts required, use --visual-only to compare just the pictures");
+  }
+}
+
+function median(values) {
+  const sorted = values.toSorted((a, b) => a - b);
+  const mid = Math.floor(values.length / 2);
+  return sorted.length % 2 ? sorted[mid] : (sorted[mid - 1] + sorted[mid]) / 2;
+}
+
+export function timing(before, after, limit) {
+  if (before.shader !== after.shader) {
+    throw new Error(`different shading paths, ${before.shader} and ${after.shader}`);
+  }
+  const measure = (entry, field) => median(entry.runs.map((run) => run.frame[field]));
+  const avg = [measure(before, "avg"), measure(after, "avg")];
+  const p95 = [measure(before, "p95"), measure(after, "p95")];
+  const change = 100 * (avg[1] - avg[0]) / avg[0];
+  return { avg, p95, change, passed: change <= limit + 1e-9 };
+}
+
+/** The sky moves above both distant pads. Report it separately. Require all four frames to be the same size. */
+export function visual(key, before, after) {
+  const { width, height, channels } = before[0];
+  const frames = [...before, ...after];
+  if (!width || !height || before.length !== 2 || after.length !== 2 || ![3, 4].includes(channels)
+      || frames.some((p) => p.width !== width || p.height !== height || p.channels !== channels
+        || p.bytes.length !== width * height * channels)) {
+    throw new Error(`incompatible captures for ${key}`);
+  }
+  if (!before[0].bytes.equals(before[1].bytes) || !after[0].bytes.equals(after[1].bytes)) {
+    throw new Error(`unstable repeated capture for ${key}`);
+  }
+  const first = key.startsWith("split-") ? Math.floor(height * 4 / 9) : 0;
+  const crop = (p) => ({ ...p, height: height - first, bytes: p.bytes.subarray(first * width * channels) });
+  const scene = stillApart([crop(before[0])], [crop(after[0])]);
+  const all = first ? stillApart([before[0]], [after[0]]) : scene;
+  // A fresh run can round a few channels differently near partial blocks. Never forgive a larger channel change.
+  return { width, height, first, sky: all.apart - scene.apart, changed: scene.apart, max: scene.most,
+    passed: scene.most <= 1 && scene.apart <= scene.width * scene.height / 10000 };
+}
+
+/** Identical black screenshots would otherwise pass every pixel comparison. */
+function checkContrast(folder) {
+  for (const mode of MODES) {
+    const read = (scene) => readPicture(join(folder, `${scene}-${mode}-1.png`));
+    const unlit = read("unlit");
+    const lit = read("strips");
+    if (lit.width !== unlit.width || lit.height !== unlit.height || lit.channels !== unlit.channels
+        || litShare(unlit, lit) < 0.1) {
+      throw new Error(`the strips did not visibly light the ${mode} room in ${folder}`);
+    }
+  }
+}
+
+function compare(folders, limit, visualOnly) {
+  const [before, after] = folders.map((folder) => JSON.parse(readFileSync(join(folder, "run.json"), "utf8")));
+  compatible(before, after, visualOnly);
+  folders.forEach(checkContrast);
+  const startup = [before.startup, after.startup];
+  const results = { revisions: [before.revision, after.revision], startup, limit, timings: {}, pictures: {} };
+  console.log(`Launch to Blockpilot ready (ms)  ${startup.map((s) => s.readyMs).join(" → ")}`);
+  console.log(`Driver warm-up (s)  ${startup.map((s) => s.warmUp?.seconds ?? "unavailable").join(" → ")}`);
+  for (const key of visualOnly ? [] : TIMINGS) {
+    const row = timing(before.timings[key], after.timings[key], limit);
+    results.timings[key] = row;
+    console.log(`${row.passed ? "ok" : "FAIL"}  ${key}  avg ${row.avg.join(" → ")} ms (${row.change.toFixed(1)}%)`
+      + `  p95 ${row.p95.join(" → ")} ms`);
+  }
+  for (const key of PICTURES) {
+    const pair = (folder) => [1, 2].map((n) => readPicture(join(folder, `${key}-${n}.png`)));
+    const row = visual(key, pair(folders[0]), pair(folders[1]));
+    results.pictures[key] = row;
+    console.log(`${row.passed ? "ok" : "FAIL"}  ${key}  ${row.changed} pixels changed, max ${row.max}/255`
+      + (row.first ? `, ${row.sky} above the scene` : ""));
+  }
+  return results;
+}
+
+function main() {
+  const { values, positionals } = parseArgs({ allowPositionals: true, options: {
+    "max-slowdown": { type: "string", default: "10" }, "visual-only": { type: "boolean" }, json: { type: "string" },
+  } });
+  const limit = Number(values["max-slowdown"]);
+  if (positionals.length !== 2 || !Number.isFinite(limit) || limit < 0 || !values["max-slowdown"].trim()) {
+    throw new Error("node tools/compare-depth.mjs BEFORE AFTER [--visual-only] [--max-slowdown PERCENT] [--json FILE]");
+  }
+  const results = compare(positionals, limit, values["visual-only"]);
+  if (values.json) {
+    writeFileSync(values.json, JSON.stringify(results, null, 2) + "\n", { flag: "wx" });
+  }
+  return [...Object.values(results.timings), ...Object.values(results.pictures)].every((row) => row.passed) ? 0 : 1;
+}
+
+if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
+  try {
+    process.exitCode = main();
+  } catch (error) {
+    console.error(error.message);
+    process.exitCode = 2;
+  }
+}
