@@ -37,6 +37,14 @@ class GameLightGridTest {
     private ByteBuffer lastTexels;
 
     @Test
+    void clearingAFullRowConsumesEvenTheSignBit() {
+        assertEquals(0, GridBlanks.withoutFirstRun(-1));
+        assertEquals(0, GridBlanks.withoutFirstRun(Integer.MIN_VALUE));
+        assertEquals(0b11000000, GridBlanks.withoutFirstRun(0b11011100));
+        assertTrue(SectionWindow.SECTIONS <= Integer.SIZE);
+    }
+
+    @Test
     void clearingADiagonalMoveKeepsEveryOverlappingSection() {
         GameLightGrid grid = new GameLightGrid();
         grid.follow(0, 0, 0);

@@ -48,7 +48,12 @@ final class GridBlanks {
             if (mirror != null) {
                 mirror.rectangle(x, y, width, height, DARK.slice(0, bytes));
             }
-            columns &= ~(((1 << count) - 1) << first);
+            columns = withoutFirstRun(columns);
         }
+    }
+
+    /** Adding the lowest set bit carries through its whole run, including a run of all 32 bits. */
+    static int withoutFirstRun(int columns) {
+        return columns & (columns + Integer.lowestOneBit(columns));
     }
 }
