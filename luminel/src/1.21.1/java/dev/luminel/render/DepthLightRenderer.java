@@ -564,22 +564,22 @@ public final class DepthLightRenderer implements DepthGpu {
      * light framebuffer holds that target's color meanwhile.
      */
     @Override
-    public boolean drawTranslucents(Frame frame, Pass pass) {
+    public Resolution drawTranslucents(Frame frame, Pass pass) {
         ShaderInstance shader = LightShaders.translucent(pass.reads());
         if (shader == null) {
-            return false;
+            return Resolution.NONE;
         }
         if (!shaderTransparency()) {
             return drawTranslucents(frame.target(), depthCopy, pass, shader);
         }
         RenderTarget own = Minecraft.getInstance().levelRenderer.getTranslucentTarget();
         if (own == null || !own.useDepth) {
-            return false;
+            return Resolution.NONE;
         }
         attachColor(own.getColorTextureId());
-        boolean half = drawTranslucents(own, frame.target().getDepthTextureId(), pass, shader);
+        Resolution drawn = drawTranslucents(own, frame.target().getDepthTextureId(), pass, shader);
         attachColor(frame.target().getColorTextureId());
-        return half;
+        return drawn;
     }
 
     /**
@@ -588,7 +588,7 @@ public final class DepthLightRenderer implements DepthGpu {
      * pixel of every other row kept, then put together and screened in by a shader filling in its own; else whole.
      * Answers whether it was drawn at half.
      */
-    private boolean drawTranslucents(RenderTarget into, int depthBefore, Pass pass, ShaderInstance whole) {
+    private Resolution drawTranslucents(RenderTarget into, int depthBefore, Pass pass, ShaderInstance whole) {
         ShaderInstance kept = pass.half() ? LightShaders.translucentKept(pass.reads()) : null;
         ShaderInstance together = pass.half() ? LightShaders.translucentComposite(pass.reads()) : null;
         if (kept != null && together != null && halfTargetComplete(into)) {
@@ -597,11 +597,11 @@ public final class DepthLightRenderer implements DepthGpu {
             together.setSampler(ShaderContract.HALF_LIGHT_SAMPLER, halfTexture);
             drawKept(into, pass, kept, Written.KEPT);
             draw(into, pass, together, Written.SCREENED);
-            return true;
+            return Resolution.HALF;
         }
         whole.setSampler(ShaderContract.DEPTH_BEFORE_SAMPLER, depthBefore);
         draw(into, pass, whole, Written.SCREENED);
-        return false;
+        return Resolution.FULL;
     }
 
     /**
@@ -958,11 +958,11 @@ public final class DepthLightRenderer implements DepthGpu {
      * framebuffer, the viewport and the state are set back.
      */
     @Override
-    public void lightHand(Pass pass) {
+    public boolean lightHand(Pass pass) {
         ShaderInstance shader = LightShaders.hand();
         if (pass == null || shader == null || !LightShaders.bindBlocks(shader, LightShaders.LIT_POINT_BLOCKS)) {
             HandLight.light(0);
-            return;
+            return false;
         }
         int bound = momentBound;
         int x = GlStateManager.Viewport.x();
@@ -982,6 +982,7 @@ public final class DepthLightRenderer implements DepthGpu {
         RenderSystem.viewport(x, y, width, height);
         GlStateManager._glBindFramebuffer(GL30.GL_FRAMEBUFFER, bound);
         HandLight.light(handLightmap);
+        return true;
     }
 
     /** The framebuffer holding the hand's lightmap, both made as first asked for. */

@@ -510,8 +510,8 @@ public final class DepthLightRenderer implements DepthGpu {
         if (pass.half() && !halfRefused) {
             drawAtHalf(frame, pass);
         }
-        if (halfView == null) {
-            drawFirstPass(frame, pass);
+        if (halfView == null && !drawFirstPass(frame, pass)) {
+            return null;
         }
         //? if <26.1
         drawItems(frame, pass);
@@ -525,7 +525,9 @@ public final class DepthLightRenderer implements DepthGpu {
     private void drawAtHalf(Frame frame, Pass pass) {
         try {
             halfView = halfLight.view(frame.target());
-            drawFirstPass(frame, pass);
+            if (!drawFirstPass(frame, pass)) {
+                halfView = null;
+            }
         } catch (RuntimeException refused) {
             halfView = null;
             halfRefused = true;
@@ -541,13 +543,20 @@ public final class DepthLightRenderer implements DepthGpu {
      * to be shaded whole are filled in behind a barrier of their own where the scene is read in place, as the pass
      * putting the kept pixels together has written it.
      */
-    private void drawFirstPass(Frame frame, Pass pass) {
-        for (RenderPipeline pipeline : firstPass(pass)) {
+    private boolean drawFirstPass(Frame frame, Pass pass) {
+        List<RenderPipeline> pipelines = firstPass(pass);
+        //? if >=26.3 {
+        /*if (!LoadedPipelines.hasAll(pipelines)) {
+            return false;
+        }
+        *///?}
+        for (RenderPipeline pipeline : pipelines) {
             if (LightPipelines.fillsHalf(pipeline)) {
                 barrierIfInPlace();
             }
             draw(frame.target(), pass, pipeline, null, sceneView);
         }
+        return true;
     }
 
     @Override
@@ -596,12 +605,12 @@ public final class DepthLightRenderer implements DepthGpu {
      * names no scene, so none is handed it.
      */
     @Override
-    public boolean drawTranslucents(Frame frame, Pass pass) {
+    public Resolution drawTranslucents(Frame frame, Pass pass) {
         RenderTarget own = translucentTarget();
         if (own == null) {
             return drawTranslucents(frame.target(), pass, depthCopyView);
         }
-        return drawnInto(own) && drawTranslucents(own, pass, frame.target().getDepthTextureView());
+        return drawnInto(own) ? drawTranslucents(own, pass, frame.target().getDepthTextureView()) : Resolution.NONE;
     }
 
     /**
@@ -610,14 +619,19 @@ public final class DepthLightRenderer implements DepthGpu {
      * was drawn at half. The one putting the kept pixels together reads what the other wrote, the half target, alone,
      * so no barrier parts them.
      */
-    private boolean drawTranslucents(RenderTarget target, Pass pass, GpuTextureView depthBefore) {
+    private Resolution drawTranslucents(RenderTarget target, Pass pass, GpuTextureView depthBefore) {
         halfView = pass.half() && !halfRefused ? halfLight.view(target) : null;
         List<RenderPipeline> pipelines = halfView == null ? List.of(LightPipelines.translucents(pass.reads()))
             : LightPipelines.translucentHalf(pass.reads());
+        //? if >=26.3 {
+        /*if (!LoadedPipelines.hasAll(pipelines)) {
+            return Resolution.NONE;
+        }
+        *///?}
         for (RenderPipeline pipeline : pipelines) {
             draw(target, pass, pipeline, depthBefore, null);
         }
-        return halfView != null;
+        return halfView != null ? Resolution.HALF : Resolution.FULL;
     }
 
     /** Whether the pipelines can draw into a target of the game's: it has its textures, in the main target's format. */
@@ -788,10 +802,13 @@ public final class DepthLightRenderer implements DepthGpu {
 
     /** The hand's lightmap is drawn now, from the game's and the blocks as last written, a triangle over it all. */
     @Override
-    public void lightHand(Pass pass) {
-        if (pass == null) {
+    public boolean lightHand(Pass pass) {
+        if (pass == null
+            //? if >=26.3
+            /*|| !LoadedPipelines.has(LightPipelines.handLight())*/
+        ) {
             HandLight.light(null);
-            return;
+            return false;
         }
         GpuDevice device = RenderSystem.getDevice();
         if (handLightmap == null) {
@@ -824,6 +841,7 @@ public final class DepthLightRenderer implements DepthGpu {
             /*drawn.draw(TRIANGLE_VERTICES, 1, 0, 0);*/
         }
         HandLight.light(handLightmapView);
+        return true;
     }
 
     /** Written for the opaque particles drawn before the lights' pass, which then take the frame before's lights. */
@@ -867,6 +885,11 @@ public final class DepthLightRenderer implements DepthGpu {
      */
     @Override
     public void drawQuads(Frame frame, ByteBuffer corners, List<QuadRun> runs, boolean fogged, boolean overlay) {
+        //? if >=26.3 {
+        /*if (!LoadedPipelines.has(LightPipelines.quads(fogged))) {
+            return;
+        }
+        *///?}
         int indexCount = corners.remaining() / QuadOrder.QUAD_BYTES * QUAD_INDICES;
         MappableRingBuffer ring = quadVertices(overlay ? overlayVertices : quadVertices, corners);
         if (overlay) {

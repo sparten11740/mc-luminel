@@ -168,7 +168,7 @@ public interface DepthGpu {
     /**
      * Draws the lights' quad into the target's color, from the blocks written and the textures given; at half the
      * resolution, and split by distance, where the pass asks and the shaders and targets for it are there, saying how
-     * it drew.
+     * it drew, or null when the pass has no complete set of pipelines.
      */
     Drawn draw(Frame frame, Pass pass);
 
@@ -235,9 +235,14 @@ public interface DepthGpu {
     /**
      * Draws the lights' quad again by the shader's translucent variant, screened into the pixels whose depth has come
      * nearer than the copy, from the blocks last written; into the translucent geometry's own target where it has
-     * one; at half the resolution where the pass asks and the shaders for it have loaded, saying whether it did.
+     * one. Returns the resolution actually drawn, or NONE if the required target or program was unavailable.
      */
-    boolean drawTranslucents(Frame frame, Pass pass);
+    Resolution drawTranslucents(Frame frame, Pass pass);
+
+    /** A skipped translucent pass is distinct from a full-resolution draw. */
+    enum Resolution {
+        NONE, FULL, HALF
+    }
 
     /**
      * Has the game's particles drawn from now on this frame by Luminel's particle shader, lit by the blocks last
@@ -263,9 +268,9 @@ public interface DepthGpu {
     /**
      * Draws the lightmap the first-person hand is drawn by this frame, the game's with the lights reaching the eye
      * added, from the blocks last written and the textures given, and has the game draw the hand by it; by its own
-     * again for null ({@code HandLight}).
+     * again for null ({@code HandLight}). Returns whether the custom lightmap was drawn.
      */
-    void lightHand(Pass pass);
+    boolean lightHand(Pass pass);
 
     /** How often the game has taken the hand's lightmap in place of its own since last asked. */
     int handLightmapSwaps();

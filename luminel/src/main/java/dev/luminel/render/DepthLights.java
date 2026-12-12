@@ -173,6 +173,8 @@ public final class DepthLights implements Backend {
     /** The shader the frame last lit was drawn by, null before any, and whether it drew split, for the status. */
     private DepthGpu.Shading lastShading;
     private boolean lastSplit;
+    /** A skipped main pass cannot make a light visible, even with its shadow volume ready. */
+    private boolean missingPass;
     /** How many frames the pass was drawn in, for the play tests' watch. */
     private long litFrames;
     /** When the first pass shades at half the resolution; the play tests hold it on or off. */
@@ -241,7 +243,7 @@ public final class DepthLights implements Backend {
     /** A light with shadows waiting for its first visibility volume shows nothing yet. */
     @Override
     public boolean showed(DrawnLight light) {
-        return !volumes.waiting(light);
+        return !missingPass && !volumes.waiting(light);
     }
 
     /**
@@ -321,18 +323,19 @@ public final class DepthLights implements Backend {
         uploadVolumes();
         uploadTiles();
         uploadSurfaces(surfaceGrid);
-        lastShading = without != null ? standInShading(taken, alike)
+        DepthGpu.Shading shading = without != null ? standInShading(taken, alike)
             : moonYields ? DepthGpu.Shading.SKY_YIELD : DepthGpu.Shading.PLAIN;
-        litFrames++;
         boolean half = halfResolution.at(frame.target().width, frame.target().height);
         DepthGpu.Pass pass = new DepthGpu.Pass(volumeTexture, tileTexture, gameLightTexture, without, surfaceTexture,
-            paletteTexture, volumes.read(), lastShading, without != null && split, half);
+            paletteTexture, volumes.read(), shading, without != null && split, half);
         gpu.clock().begin();
         gpu.readyScene(frame);
         DepthGpu.Drawn drawn = gpu.draw(frame, pass);
-        drewHalf = drawn.half();
-        lastSplit = drawn.split();
-        shadings.count(lastShading, drewHalf, lastSplit);
+        if (!notePass(shading, drawn)) {
+            gpu.clock().end();
+            forgetTimes();
+            return;
+        }
         awaitTranslucents(frame, taken);
         gpu.clock().end();
         if (lightsParticles() && !frame.shaderPack()) {
@@ -340,10 +343,25 @@ public final class DepthLights implements Backend {
             particleCamera = camera;
         }
         if (lightsHand() && !frame.shaderPack() && tiled.roundCamera() > 0) {
-            gpu.lightHand(pass);
-            handLightmapDrawn = true;
+            handLightmapDrawn = gpu.lightHand(pass);
         }
         drawCost.add(System.nanoTime() - drawFrom);
+    }
+
+    /** A missing pipeline must not count as a frame lit or leave the previous frame visible to the registry. */
+    boolean notePass(DepthGpu.Shading shading, DepthGpu.Drawn drawn) {
+        missingPass = drawn == null;
+        if (missingPass) {
+            secondPass = SecondPass.NONE;
+            lastShading = null;
+            return false;
+        }
+        lastShading = shading;
+        litFrames++;
+        drewHalf = drawn.half();
+        lastSplit = drawn.split();
+        shadings.count(shading, drewHalf, lastSplit);
+        return true;
     }
 
     /**
@@ -458,9 +476,10 @@ public final class DepthLights implements Backend {
         if (frame != null && depthCopied && gpu.ready(frame)) {
             long drawFrom = System.nanoTime();
             gpu.translucentClock().begin();
-            drewTranslucentHalf = gpu.drawTranslucents(frame, translucentPass);
+            DepthGpu.Resolution drawn = gpu.drawTranslucents(frame, translucentPass);
             gpu.translucentClock().end();
-            secondPass = SecondPass.DRAWN;
+            drewTranslucentHalf = drawn == DepthGpu.Resolution.HALF;
+            secondPass = drawn == DepthGpu.Resolution.NONE ? SecondPass.NONE : SecondPass.DRAWN;
             drawCost.addToLast(System.nanoTime() - drawFrom);
         }
     }

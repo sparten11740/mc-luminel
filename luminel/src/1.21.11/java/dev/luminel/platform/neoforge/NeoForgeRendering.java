@@ -74,7 +74,10 @@ public final class NeoForgeRendering {
     }
 
     private void registerPipelines(RegisterRenderPipelinesEvent event) {
+        //? if <26.3 {
         LightPipelines.all().forEach(event::registerPipeline);
+        //?} else
+        /*LightPipelines.all().forEach(event::registerOptionalPipeline);*/
     }
 
     //? if <26.3 {

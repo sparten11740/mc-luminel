@@ -122,7 +122,7 @@ class SceneReadTest {
                 + " the camera first in a frame split by distance");
         String newer = Files.readString(sources().resolve("1.21.11/java/dev/luminel/render/DepthLightRenderer.java"));
         String newerFirstPass = body(newer, "public Drawn draw(Frame frame, Pass pass) {");
-        String drawFirstPass = body(newer, "private void drawFirstPass(Frame frame, Pass pass) {");
+        String drawFirstPass = body(newer, "private boolean drawFirstPass(Frame frame, Pass pass) {");
         assertEquals(1 + count(drawFirstPass, "barrierIfInPlace();"), count(newer, "barrierIfInPlace();"),
             "1.21.11 runs the barrier before its first pass alone");
         assertTrue(count(drawFirstPass, "barrierIfInPlace();") == 1 && drawFirstPass.indexOf(
@@ -130,7 +130,7 @@ class SceneReadTest {
             "and again before the fill at half the resolution");
         int newerBarrier = newerFirstPass.indexOf("barrierIfInPlace();");
         assertTrue(newerBarrier >= 0 && newerBarrier < newerFirstPass.indexOf("drawAtHalf(frame, pass);")
-            && newerBarrier < newerFirstPass.indexOf("drawFirstPass(frame, pass);"),
+            && newerBarrier < newerFirstPass.indexOf("drawFirstPass(frame, pass)"),
             "1.21.11 runs the barrier before the draws reading the scene, at half the resolution or at full");
         assertEquals(1, count(newer, ", sceneView)"), "1.21.11 hands the scene to its first pass alone");
         assertEquals(1, count(drawFirstPass, ", sceneView)"),
@@ -152,7 +152,7 @@ class SceneReadTest {
             "and are drawn into a target of their own, writing none of the scene");
         assertTrue(!ShaderContract.translucentSamplers().contains(ShaderContract.SCENE_SAMPLER),
             "the second pass, drawn once the first has written the scene, reads none of it");
-        String hand = body(newer, "public void lightHand(Pass pass) {");
+        String hand = body(newer, "public boolean lightHand(Pass pass) {");
         String unread = body(newer, "private void bindUnread(RenderPass drawn, RenderPipeline pipeline) {");
         assertTrue(passes.contains("bindUnread(drawn, pipeline);") && hand.contains("bindUnread(drawn,"),
             "every pass of 1.21.11's binds the samplers its pipeline declares unread");
