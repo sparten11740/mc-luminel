@@ -6,12 +6,12 @@ import java.io.OutputStream;
 import java.io.UncheckedIOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
+import java.nio.file.LinkOption;
 import java.nio.file.Path;
 import java.security.DigestInputStream;
 import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
 import java.util.ArrayList;
-import java.util.Comparator;
 import java.util.HexFormat;
 import java.util.LinkedHashSet;
 import java.util.List;
@@ -56,6 +56,7 @@ public final class PackCopies {
     /** Brings every pack's copy in a folder up to date, each apart; the names of the copies written now. */
     public List<String> update(Path shaderpacks) {
         List<String> written = new ArrayList<>();
+        PackStaging.recoverAll(shaderpacks, log);
         for (Path zip : zipsIn(shaderpacks)) {
             try {
                 updateFrom(zip).ifPresent(written::add);
@@ -98,7 +99,7 @@ public final class PackCopies {
             return Optional.empty();
         }
         try {
-            write(zip, patch.get(), copy, fingerprint);
+            PackStaging.install(copy, partial -> write(zip, patch.get(), partial, fingerprint), log);
         } catch (IOException | PackPatch.Mismatch e) {
             log.accept("Could not write " + copy.getFileName() + " from " + zip.getFileName() + ": " + e.getMessage());
             return Optional.empty();
@@ -143,63 +144,29 @@ public final class PackCopies {
     }
 
     /** The fingerprint a copy's note holds, or none when there is no copy, no note or no fingerprint in it. */
-    private static Optional<String> fingerprintOf(Path copy) {
+    static Optional<String> fingerprintOf(Path copy) {
         Path note = copy.resolve(NOTE);
-        if (!Files.isRegularFile(note)) {
+        if (!Files.isDirectory(copy, LinkOption.NOFOLLOW_LINKS)
+            || !Files.isRegularFile(note, LinkOption.NOFOLLOW_LINKS)) {
             return Optional.empty();
         }
         try (Stream<String> lines = Files.lines(note, StandardCharsets.UTF_8)) {
             return lines.filter(line -> line.startsWith(FINGERPRINT)).map(line -> line.substring(FINGERPRINT.length()))
-                .findFirst();
+                .filter(value -> value.matches("[0-9a-f]{64}")).findFirst();
         } catch (IOException e) {
             return Optional.empty();
         }
     }
 
-    /** Writes a copy whole beside its place, then moves it in, so a half-written copy never stands in Iris's list. */
-    private void write(Path zip, PackPatch patch, Path copy, String fingerprint) throws IOException,
+    /** Finishes a private copy before making it available to Iris. */
+    private void write(Path zip, PackPatch patch, Path partial, String fingerprint) throws IOException,
         PackPatch.Mismatch {
-        Path partial = Files.createTempDirectory(copy.toAbsolutePath().getParent(), ".luminel-");
-        try {
-            unpack(zip, patch, partial);
-            for (PackPatch.NewFile file : patch.added()) {
-                writeFile(inside(partial, file.path()), file.text().getBytes(StandardCharsets.UTF_8));
-            }
-            writeFile(inside(partial, INCLUDE_PATH), include);
-            writeFile(partial.resolve(NOTE), note(zip, patch, fingerprint).getBytes(StandardCharsets.UTF_8));
-            install(partial, copy);
-        } finally {
-            deleteTree(partial);
+        unpack(zip, patch, partial);
+        for (PackPatch.NewFile file : patch.added()) {
+            writeFile(inside(partial, file.path()), file.text().getBytes(StandardCharsets.UTF_8));
         }
-    }
-
-    /** Keeps the previous copy recoverable until the replacement is in place. */
-    private void install(Path partial, Path copy) throws IOException {
-        if (!Files.exists(copy)) {
-            Files.move(partial, copy);
-            return;
-        }
-        if (fingerprintOf(copy).isEmpty()) {
-            throw new IOException("Another folder appeared at " + copy);
-        }
-        Path backup = partial.resolveSibling(partial.getFileName() + ".previous");
-        Files.move(copy, backup);
-        try {
-            Files.move(partial, copy);
-        } catch (IOException failed) {
-            try {
-                Files.move(backup, copy);
-            } catch (IOException restore) {
-                failed.addSuppressed(restore);
-                throw new IOException("Previous copy preserved at " + backup, failed);
-            }
-            throw failed;
-        }
-        try {
-            deleteTree(backup);
-        } catch (IOException | UncheckedIOException cleanup) {
-            log.accept("Installed " + copy + " but could not clean up " + backup + ": " + cleanup.getMessage());
-        }
+        writeFile(inside(partial, INCLUDE_PATH), include);
+        writeFile(partial.resolve(NOTE), note(zip, patch, fingerprint).getBytes(StandardCharsets.UTF_8));
     }
 
     /** Unpacks a zip into a folder, making the patch's edits in the files it changes, each of which it must hold. */
@@ -250,18 +217,6 @@ public final class PackCopies {
             + zip.getFileName() + "\n# beside it, which it never changes. It is written again whenever its patch or "
             + "Luminel's shader-pack\n# contract changes, so changes made here are lost; tell Luminel, not the pack's "
             + "authors, of any fault in it.\n" + FINGERPRINT + fingerprint + "\n";
-    }
-
-    /** Deletes a folder and all it holds, if it is there. */
-    private static void deleteTree(Path folder) throws IOException {
-        if (!Files.exists(folder)) {
-            return;
-        }
-        try (Stream<Path> paths = Files.walk(folder)) {
-            for (Path path : paths.sorted(Comparator.reverseOrder()).toList()) {
-                Files.delete(path);
-            }
-        }
     }
 
     private static String sha256(Path file) throws IOException {

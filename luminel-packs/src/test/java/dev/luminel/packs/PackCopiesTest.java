@@ -5,6 +5,7 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import java.io.DataOutputStream;
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
@@ -102,6 +103,75 @@ class PackCopiesTest {
         try (Stream<Path> files = Files.list(shaderpacks)) {
             return files.map(file -> file.getFileName().toString()).sorted().toList();
         }
+    }
+
+    @Test
+    void recoversAnInterruptedSwapEvenWithoutTheOriginalZip() throws IOException {
+        PackCopies copies = copies(thePatch(), INCLUDE);
+        copies.update(shaderpacks);
+        Files.delete(zip);
+        Path stage = interrupted();
+        Files.move(theCopy(), stage.resolve("previous"));
+        Files.createDirectory(stage.resolve("partial"));
+        copies.update(shaderpacks);
+        assertArrayEquals(INCLUDE, Files.readAllBytes(theCopy().resolve(PackCopies.INCLUDE_PATH)));
+        assertFalse(Files.exists(stage));
+    }
+
+    @Test
+    void removesAbandonedWritesAndObsoleteBackupsButLeavesUnmarkedFolders() throws IOException {
+        PackCopies copies = copies(thePatch(), INCLUDE);
+        copies.update(shaderpacks);
+        Path stage = interrupted();
+        Path previous = Files.createDirectory(stage.resolve("previous"));
+        Files.copy(theCopy().resolve(PackCopies.NOTE), previous.resolve(PackCopies.NOTE));
+        Path abandoned = interrupted();
+        Files.createDirectories(abandoned.resolve("partial/shaders"));
+        Path mine = Files.createDirectories(shaderpacks.resolve(".luminel-123/partial/shaders"));
+        copies.update(shaderpacks);
+        assertFalse(Files.exists(stage));
+        assertFalse(Files.exists(abandoned));
+        assertTrue(Files.exists(mine));
+    }
+
+    @Test
+    void aSweepLeavesALiveWriterAlone() throws IOException, PackPatch.Mismatch {
+        PackStaging.Writer writer = partial -> {
+            Files.writeString(partial.resolve("file"), "active");
+            PackStaging.recoverAll(shaderpacks, log::add);
+            assertEquals("active", Files.readString(partial.resolve("file")));
+        };
+        PackStaging.install(theCopy(), writer, log::add);
+        assertEquals("active", read("file"));
+    }
+
+    @Test
+    void aNewFolderInTheWayPreservesTheBackupAndTheFolder() throws IOException {
+        PackCopies copies = copies(thePatch(), INCLUDE);
+        copies.update(shaderpacks);
+        Path stage = interrupted();
+        Path backup = Files.move(theCopy(), stage.resolve("previous"));
+        Files.createDirectory(theCopy());
+        Files.writeString(theCopy().resolve("mine"), "keep");
+        copies.update(shaderpacks);
+        assertEquals("keep", read("mine"));
+        assertTrue(Files.exists(backup.resolve(PackCopies.NOTE)));
+    }
+
+    private Path interrupted() throws IOException {
+        Path stage = Files.createTempDirectory(shaderpacks, ".luminel-");
+        try (DataOutputStream marker = new DataOutputStream(Files.newOutputStream(stage.resolve("luminel-stage-v1")))) {
+            marker.writeUTF(theCopy().getFileName().toString());
+        }
+        return stage;
+    }
+
+    @Test
+    void aMalformedFingerprintDoesNotMakeAPlayersFolderReplaceable() throws IOException {
+        Files.createDirectory(theCopy());
+        Path note = Files.writeString(theCopy().resolve(PackCopies.NOTE), "fingerprint=\n");
+        assertTrue(copies(thePatch(), INCLUDE).update(shaderpacks).isEmpty());
+        assertEquals("fingerprint=\n", Files.readString(note));
     }
 
     @Test
