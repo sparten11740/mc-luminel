@@ -50,7 +50,8 @@ import * as packs from "./playtest/packs.mjs";
 import * as particles from "./playtest/particles.mjs";
 import * as ranking from "./playtest/ranking.mjs";
 import {
-  expect, failures, INSIDE_PACK, noBackend, OWN_RENDERER, packBlooms, PLAIN, RUN, skip, skipped, WORLD_SECONDS,
+  expect, failures, INSIDE_PACK, logLines, noBackend, OWN_RENDERER, packBlooms, PLAIN, RUN, skip, skipped,
+  WORLD_SECONDS,
 } from "./playtest/run.mjs";
 import * as shading from "./playtest/shading.mjs";
 import * as ships from "./playtest/ships.mjs";
@@ -315,8 +316,14 @@ function midnight(node) {
   }
 }
 
-/** Refuses to play a run asking for Fabulous graphics on a client that came up without them. */
+/** Check the graphics the client actually chose, since it can fall back to OpenGL after requesting Vulkan. */
 function graphicsOn(node) {
+  if (RUN.graphics.includes("vulkan")) {
+    const backend = logLines(node).findLast((line) => line.includes("Using graphics backend "));
+    if (!backend?.includes("Using graphics backend Vulkan")) {
+      throw new Error(`the run asked for Vulkan, but ${backend ?? "the client logged no graphics backend"}`);
+    }
+  }
   if (RUN.graphics.includes("fabulous") && must(node, "luminel:status").shader_transparency !== true) {
     throw new Error("the client draws without Fabulous graphics, which the run asked for");
   }
