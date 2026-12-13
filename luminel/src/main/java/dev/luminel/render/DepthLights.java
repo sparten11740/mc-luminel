@@ -221,9 +221,10 @@ public final class DepthLights implements Backend {
             FaceColors.class, StandIns.class, LightWithout.class, StandInBoxes.class, DeviceFacts.class, GpuFacts.class,
             VisibilityVolumes.class, ShipPlace.class, VisibilityVolume.class, OccupancyCopy.class,
             DepthLightRenderer.class, HeldEnds.class, GameLight.class, VisibilityAtlas.class, OwnBlocks.class,
-            DepthGpu.class, PassTiming.class)) {
+            DepthGpu.class, PassTiming.class, GlPassTimer.class, TextureBarrier.class, Reaches.class)) {
             type.getNestMembers();
         }
+        DepthLightRenderer.loadDrawClasses();
     }
 
     private static ByteBuffer block(Block block) {

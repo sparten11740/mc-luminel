@@ -26,6 +26,7 @@ import org.lwjgl.opengl.GL14;
 import org.lwjgl.opengl.GL15;
 import org.lwjgl.opengl.GL30;
 import org.lwjgl.opengl.GL31;
+import org.lwjgl.opengl.GL45C;
 
 /**
  * The GPU calls of our renderer ({@link DepthLights}) on 1.21.1, in plain OpenGL as it predates the render pipeline
@@ -140,6 +141,11 @@ public final class DepthLightRenderer implements DepthGpu {
         public void close() {
             TextureUtil.releaseTextureId(id);
         }
+    }
+
+    /** Load the binding for 4.5 and ARB texture barriers that newer clients already use for direct state access. */
+    static void loadDrawClasses() {
+        GL45C.class.getName();
     }
 
     @Override

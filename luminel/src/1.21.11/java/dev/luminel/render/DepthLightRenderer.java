@@ -15,6 +15,7 @@ import com.mojang.blaze3d.textures.GpuTextureView;
 import dev.luminel.Luminel;
 import dev.luminel.backend.Frame;
 import dev.luminel.render.ShaderContract.Block;
+import it.unimi.dsi.fastutil.longs.LongIterators;
 import java.nio.ByteBuffer;
 import java.nio.ByteOrder;
 import java.util.ArrayList;
@@ -241,6 +242,13 @@ public final class DepthLightRenderer implements DepthGpu {
                 texture = null;
             }
         }
+    }
+
+    /** Load the translucent reach check and the empty moved-block iterator without loading every fastutil iterator. */
+    static void loadDrawClasses() {
+        TranslucentDraws.class.getName();
+        LongIterators.class.getName();
+        LongIterators.EmptyIterator.class.getName();
     }
 
     @Override
