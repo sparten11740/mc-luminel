@@ -76,6 +76,9 @@ class HooksTest {
     private static final String AGENTS_WORKTREE = ".claude/worktrees/agent";
     /** The first commit, every rule kept, which each test starts from. */
     private static String first;
+    private static final boolean WINDOWS = System.getProperty("os.name").startsWith("Windows");
+    /** The shell Git runs the hooks with, even where Windows only puts git.exe on the path. */
+    private static String shell = "sh";
 
     @BeforeAll
     static void repository() throws IOException, InterruptedException {
@@ -88,6 +91,9 @@ class HooksTest {
         write("tools/audit.mjs", AUDIT);
         write("api/signatures.api", "the API's signatures\n");
         git("init", "-q");
+        if (WINDOWS) {
+            shell = Path.of(git("--exec-path").output().strip(), "../../../bin/sh.exe").normalize().toString();
+        }
         git("config", "core.hooksPath", ".githooks");
         git("config", "user.name", "Hooks Test");
         git("config", "user.email", "hooks@example.com");
@@ -201,23 +207,30 @@ class HooksTest {
         Path gradleHome = WORK.resolve("gradle-home");
         clear(gradleHome);
         Files.createDirectories(gradleHome.resolve("jdks/fetched"));
-        Path tools = toolsWithoutJava();
-        List<String> rules = List.of("sh", ".githooks/checker", "RepoChecks", "--rules");
+        String tools = toolsWithoutJava();
+        List<String> rules = List.of(shell, "-c", "PATH=$TOOLS; . .githooks/checker", "sh", "RepoChecks", "--rules");
         Answer none = run(rules, "", Map.of("JAVA_HOME", "", "GRADLE_USER_HOME", gradleHome.toString(),
-            "PATH", ":" + tools));
+            "TOOLS", ":" + tools));
         assertNotEquals(0, none.status(), none.output());
         assertTrue(none.output().contains("no JDK of release 21 or later found"), none.output());
         assertFalse(Files.exists(ran), "a javac in the folder the checker runs in, which an empty entry names");
-        Files.createSymbolicLink(gradleHome.resolve("jdks/fetched/jdk"), Path.of(System.getProperty("java.home")));
+        Path bin = Files.createDirectories(gradleHome.resolve("jdks/fetched/jdk/bin"));
+        for (String tool : List.of("java", "javac")) {
+            Path real = Path.of(System.getProperty("java.home"), "bin", tool);
+            Path link = bin.resolve(tool);
+            Files.writeString(link, "#!/bin/sh\nexec '" + real + "' \"$@\"\n");
+            link.toFile().setExecutable(true);
+        }
+        String path = REPO.relativize(onPath.getParent()).toString().replace('\\', '/');
         Answer gradles = run(rules, "", Map.of("JAVA_HOME", "", "GRADLE_USER_HOME", gradleHome.toString(),
-            "PATH", onPath.getParent() + ":" + tools));
+            "TOOLS", path + ":" + tools));
         assertEquals(0, gradles.status(), gradles.output());
         assertFalse(Files.exists(ran), "the PATH's javac, though Gradle's toolchains hold a JDK");
         Path gradlesFake = gradleHome.resolve("jdks/fake/jdk/bin/javac");
         Files.createDirectories(gradlesFake.getParent());
         Files.writeString(gradlesFake, javac);
         gradlesFake.toFile().setExecutable(true);
-        Answer javaHomes = run(rules, "", Map.of("GRADLE_USER_HOME", gradleHome.toString(), "PATH", tools.toString()));
+        Answer javaHomes = run(rules, "", Map.of("GRADLE_USER_HOME", gradleHome.toString(), "TOOLS", tools));
         assertEquals(0, javaHomes.status(), javaHomes.output());
         assertFalse(Files.exists(ran), "a JDK of Gradle's, though JAVA_HOME names one");
     }
@@ -240,7 +253,7 @@ class HooksTest {
 
     @Test
     void theGateBuildsACommitOnceWhetherRunByHandOrByAPush() throws Exception {
-        Answer gated = run(List.of("sh", ".githooks/gate"));
+        Answer gated = run(List.of(shell, ".githooks/gate"));
         assertEquals(0, gated.status(), gated.output());
         assertEquals(List.of("build", "audit"), Files.readAllLines(LOG));
         Answer passed = prePush("refs/heads/main " + first + " refs/heads/main " + "0".repeat(40));
@@ -252,7 +265,7 @@ class HooksTest {
         assertEquals(0, gatedByPush.status(), gatedByPush.output());
         assertEquals(List.of("build", "audit", "build", "audit"), Files.readAllLines(LOG));
         assertEquals(0, prePush("refs/heads/main " + head + " refs/heads/main " + first).status());
-        assertTrue(run(List.of("sh", ".githooks/gate")).output().contains(head + " passed already"));
+        assertTrue(run(List.of(shell, ".githooks/gate")).output().contains(head + " passed already"));
         assertEquals(4, Files.readAllLines(LOG).size(), "a commit the push put through the gate built again");
     }
 
@@ -266,15 +279,15 @@ class HooksTest {
 
     @Test
     void theGateRemembersEveryCommitItPassedAndNoneTheTreeChangedUnder() throws Exception {
-        Answer changed = run(List.of("sh", ".githooks/gate"), "", Map.of("LUMINEL_HOOKS_CHANGE", "changed.txt"));
+        Answer changed = run(List.of(shell, ".githooks/gate"), "", Map.of("LUMINEL_HOOKS_CHANGE", "changed.txt"));
         assertNotEquals(0, changed.status(), changed.output());
         assertTrue(changed.output().contains("changed while it was built"), changed.output());
         Files.delete(REPO.resolve("changed.txt"));
-        assertEquals(0, run(List.of("sh", ".githooks/gate")).status());
+        assertEquals(0, run(List.of(shell, ".githooks/gate")).status());
         assertEquals(4, Files.readAllLines(LOG).size(), "a commit the tree changed under recorded as passed");
         assertEquals(0, run(List.of("git", "commit", "-q", "--allow-empty", "-m", MESSAGE)).status());
         String head = git("rev-parse", "HEAD").output().strip();
-        assertEquals(0, run(List.of("sh", ".githooks/gate")).status());
+        assertEquals(0, run(List.of(shell, ".githooks/gate")).status());
         Answer older = prePush("refs/heads/main " + first + " refs/heads/main " + "0".repeat(40));
         assertEquals(0, older.status(), older.output());
         assertEquals(6, Files.readAllLines(LOG).size(), "a commit the gate passed before the last built again");
@@ -299,8 +312,11 @@ class HooksTest {
             "a branch deleted, nothing built");
     }
 
-    /** A folder of links to the tools the checker calls but java and javac, for a PATH of nothing else. */
-    private static Path toolsWithoutJava() throws IOException {
+    /** A shell path with the tools the checker calls but no JDK. Git for Windows supplies its own Unix tools. */
+    private static String toolsWithoutJava() throws IOException {
+        if (WINDOWS) {
+            return "/mingw64/bin:/usr/bin";
+        }
         Path tools = WORK.resolve("tools");
         clear(tools);
         Files.createDirectories(tools);
@@ -311,7 +327,7 @@ class HooksTest {
                 Files.createSymbolicLink(tools.resolve(tool), found.get());
             }
         }
-        return tools;
+        return tools.toString();
     }
 
     /** Whether git is of this version or later. */
@@ -335,7 +351,7 @@ class HooksTest {
 
     /** Runs the pre-push hook as git does, handing it a line of what is pushed. */
     private static Answer prePush(String refs) throws IOException, InterruptedException {
-        return run(List.of("sh", ".githooks/pre-push", "origin", "https://example.com/repo.git"), refs + "\n");
+        return run(List.of(shell, ".githooks/pre-push", "origin", "https://example.com/repo.git"), refs + "\n");
     }
 
     private static Answer git(String... arguments) throws IOException, InterruptedException {
@@ -404,6 +420,10 @@ class HooksTest {
         }
         try (Stream<Path> paths = Files.walk(folder)) {
             for (Path path : paths.sorted(Comparator.reverseOrder()).toList()) {
+                // Windows refuses to delete the read-only objects Git writes in the test repository.
+                if (WINDOWS && Files.isRegularFile(path)) {
+                    path.toFile().setWritable(true);
+                }
                 Files.delete(path);
             }
         }
