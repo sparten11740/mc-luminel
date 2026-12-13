@@ -29,9 +29,9 @@ const MANIFEST = "renderers.json";
 const VALIDATION_LAYER = "enableB3DValidationLayer";
 // NeoForge's early loading window, which finds no monitor while the display sleeps and hangs on a dialog.
 const EARLY_WINDOW = "earlyWindowControl";
-// The options every play run sets in options.txt: the game's cap on frames while no one plays the window (30 a second
-// after a minute without real input, 10 after ten) held off, so a long run's frames come as its first did.
-const PLAY_OPTIONS = { inactivityFpsLimit: '"minimized"' };
+// Mute the game during play tests and keep its idle cap off (30 frames a second after a minute without input,
+// 10 after ten minutes), so a long run measures the same way throughout.
+const PLAY_OPTIONS = { inactivityFpsLimit: '"minimized"', soundCategory_master: "0.0" };
 // Graphics settings and their options.txt entries. From 26.2 playtest.gradle.kts requests Vulkan at launch.
 // Fabulous uses the graphics mode on 1.21.1 and improved transparency from 1.21.11, which a preset would otherwise set.
 // Semi Blocking rebuilds sections changed by the player immediately. Fully Blocking includes every section near the
