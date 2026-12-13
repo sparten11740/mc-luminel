@@ -78,7 +78,7 @@ Compile against the API jar from Maven Central. It's the same jar for every vers
 ([guide, section 1](docs/guide.md#1-depending-on-luminel)).
 
 ```kotlin
-dependencies { compileOnly("dev.luminel:luminel-api:1.0.0-alpha.10") }
+dependencies { compileOnly("dev.luminel:luminel-api:1.0.0-alpha.11") }
 ```
 
 List Luminel as a required dependency on your CurseForge project, so it gets installed with your mod. In your mod's

@@ -15,7 +15,7 @@ repositories {
 }
 
 dependencies {
-    compileOnly("dev.luminel:luminel-api:1.0.0-alpha.10")
+    compileOnly("dev.luminel:luminel-api:1.0.0-alpha.11")
 }
 ```
 
@@ -28,7 +28,7 @@ declare it optional and client only in your mod metadata:
 [[dependencies.mymod]]
 modId = "luminel"
 type = "optional"
-versionRange = "[1.0.0-alpha.10]"
+versionRange = "[1.0.0-alpha.11]"
 ordering = "NONE"
 side = "CLIENT"
 ```
@@ -36,8 +36,8 @@ side = "CLIENT"
 In `fabric.mod.json`:
 
 ```json
-"suggests": { "luminel": "1.0.0-alpha.10" },
-"breaks": { "luminel": ["<1.0.0-alpha.10", ">1.0.0-alpha.10"] }
+"suggests": { "luminel": "1.0.0-alpha.11" },
+"breaks": { "luminel": ["<1.0.0-alpha.11", ">1.0.0-alpha.11"] }
 ```
 
 While Luminel is in alpha, pin the exact alpha you compiled against. Any alpha can break the API, and
