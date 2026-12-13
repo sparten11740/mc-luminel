@@ -215,9 +215,9 @@ int luminelAboardLevel(int light) {
 
 // The middles of the first and last of a light's blocks aboard a ship giving light, from the camera's block.
 void luminelAboardEnds(int light, out vec3 first, out vec3 last) {
-    ivec3 packed = Frame[LUMINEL_SOURCES_ROW + light].xyz;
-    ivec3 low = (packed << 16) >> 16;
-    ivec3 high = packed >> 16;
+    ivec3 sourceWords = Frame[LUMINEL_SOURCES_ROW + light].xyz;
+    ivec3 low = (sourceWords << 16) >> 16;
+    ivec3 high = sourceWords >> 16;
     first = vec3(low.x, high.x, low.y) / LUMINEL_SOURCE_STEPS;
     last = vec3(high.y, low.z, high.z) / LUMINEL_SOURCE_STEPS;
 }

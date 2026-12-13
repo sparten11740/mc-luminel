@@ -917,9 +917,9 @@ class LightBlocksTest {
         assertTrue(blocksGlsl.contains("#define LUMINEL_ABOARD_SOURCES " + LightBlocks.ABOARD_SOURCES + "\n"));
         assertTrue(blocksGlsl.contains("const float LUMINEL_SOURCE_STEPS = " + LightBlocks.SOURCE_STEPS + ".0;"));
         assertTrue(blocksGlsl.contains(String.join("\n",
-            "    ivec3 packed = Frame[LUMINEL_SOURCES_ROW + light].xyz;",
-            "    ivec3 low = (packed << 16) >> 16;",
-            "    ivec3 high = packed >> 16;",
+            "    ivec3 sourceWords = Frame[LUMINEL_SOURCES_ROW + light].xyz;",
+            "    ivec3 low = (sourceWords << 16) >> 16;",
+            "    ivec3 high = sourceWords >> 16;",
             "    first = vec3(low.x, high.x, low.y) / LUMINEL_SOURCE_STEPS;",
             "    last = vec3(high.y, low.z, high.z) / LUMINEL_SOURCE_STEPS;")),
             "the shader reads the ends as sourceRead here does: change both");
