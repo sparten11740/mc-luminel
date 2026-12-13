@@ -25,6 +25,10 @@ const TEXEL_OFF = 0.6;
 const TEXEL_SEEN = 120;
 const TINTED_DARK = 20;
 const TEXEL_ADDED = 60;
+// Pairs of textured and plain squares that fill the frame's quad budget. Shift the even grid half a square each
+// way so the two samples lie inside the nearest square, away from its edges.
+const GLOW_PAIRS = 4096;
+const HALF_SQUARE = 1;
 // The slab of stone over it, its height over the pad and half width, in blocks; the camera's height through
 // blindness's fog, near enough to see the glow, and the least green it must show from there; an id nothing holds.
 const SLAB_HEIGHT = 2;
@@ -177,7 +181,7 @@ function glowsOverlapping(node, center) {
 function checkTexturedGlow(node, start, status) {
   const center = layPad(node, start);
   const spots = { west: onPad(center, -TEXEL_OFF), east: onPad(center, TEXEL_OFF) };
-  const glow = (options) => `luminel:glow over ${pos(over(center, GLOW_HEIGHT))} strength=1 ${options}`;
+  const glow = (options, at = center) => `luminel:glow over ${pos(over(at, GLOW_HEIGHT))} strength=1 ${options}`;
   const shownGlow = glow("texture=pair color=ffffff");
   try {
     const bare = read(node, addLight("under", over(center, LIGHT_HEIGHT), "red"), spots);
@@ -185,6 +189,13 @@ function checkTexturedGlow(node, start, status) {
       texturedGlowUnderPack(node, spots, glow);
       return;
     }
+    // Grow the shared index buffer before checking the small runs that follow.
+    const grid = onPad(center, HALF_SQUARE, HALF_SQUARE);
+    const full = read(node, glow(`texture=pair color=ffffff above=00ff00 quads=${GLOW_PAIRS}`, grid), spots);
+    const { quads } = must(node, "luminel:status");
+    expect(quads === GLOW_PAIRS * 2 && tint(full.west, "g") >= TEXEL_SEEN && tint(full.east, "g") >= TEXEL_SEEN,
+      "the nearest plain square covers both texels in a full batch of mixed quads",
+      `${quads} quads, west ${rgb(full.west)}, east ${rgb(full.east)}`);
     const shown = read(node, shownGlow, spots);
     photograph(node, "textured-glow");
     const tinted = read(node, glow("texture=pair color=ffff00"), spots);
@@ -310,12 +321,18 @@ function texturedGlowFogged(node, center, spots, shownGlow) {
 
 /**
  * A glow naming a texture nothing holds: the pad reads as without it, and the log says so once for its id, new each run
- * as a client logs an id once.
+ * as a client logs an id once. A square sorted after the missing one still draws at its own offset.
  */
 function texturedGlowMissing(node, spots, glow, bare) {
   const id = `${MISSING_TEXTURE}_${Date.now().toString(36)}`;
   const mark = logMark(node);
   const missing = read(node, glow(`texture=${id} color=ffffff`), spots);
+  for (const blend of ["", " blend=overlay"]) {
+    const above = read(node, glow(`texture=${id} color=ffffff above=0000ff${blend}`), spots);
+    expect(tint(above.west, "b") >= TEXEL_SEEN && tint(above.east, "b") >= TEXEL_SEEN,
+      "a missing texture leaves the blue square above it at its sorted offset",
+      `west ${rgb(above.west)}, east ${rgb(above.east)}${blend}`);
+  }
   const told = loggedSince(node, mark).filter((line) => line.includes(id));
   expect(apart(missing.west, bare.west) < STILL && told.length === 1,
     "a glow naming a texture nothing holds draws nothing, said once in the log",

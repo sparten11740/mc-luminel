@@ -6,7 +6,6 @@ import com.mojang.blaze3d.platform.NativeImage;
 import com.mojang.blaze3d.platform.TextureUtil;
 import com.mojang.blaze3d.systems.RenderSystem;
 import com.mojang.blaze3d.vertex.BufferBuilder;
-import com.mojang.blaze3d.vertex.BufferUploader;
 import com.mojang.blaze3d.vertex.DefaultVertexFormat;
 import com.mojang.blaze3d.vertex.Tesselator;
 import com.mojang.blaze3d.vertex.VertexBuffer;
@@ -38,6 +37,8 @@ import org.lwjgl.opengl.GL45C;
 public final class DepthLightRenderer implements DepthGpu {
     /** The vertices of the quad the lights are drawn with: two triangles. */
     private static final int QUAD_VERTICES = 6;
+    /** The game's two triangles per quad in its shared index buffer. */
+    private static final int QUAD_INDICES = VertexFormat.Mode.QUADS.indexCount(QuadOrder.QUAD_CORNERS);
     /** The vertices of the triangle the hand's lightmap is drawn with, over its whole target. */
     private static final int TRIANGLE_VERTICES = 3;
     private static final int BYTE = 0xFF;
@@ -852,7 +853,7 @@ public final class DepthLightRenderer implements DepthGpu {
     }
 
     /**
-     * Drawn into whatever the game draws the level into now, run by run, by Luminel's quad shader
+     * Uploaded once and drawn into the level's current target, run by run, by Luminel's quad shader
      * ({@link LightShaders#quads}), each run sampling its texture or a white texel, the fog pushed out of reach where
      * unfogged; none while that shader has not loaded. The state is set back to the game's defaults, and its first
      * shader texture to the one it held. Overlay quads with Fabulous graphics go into the main color against the depth
@@ -860,7 +861,7 @@ public final class DepthLightRenderer implements DepthGpu {
      */
     @Override
     public void drawQuads(Frame frame, ByteBuffer corners, List<QuadRun> runs, boolean fogged, boolean overlay) {
-        if (LightShaders.quads() == null) {
+        if (runs.isEmpty() || LightShaders.quads() == null) {
             return;
         }
         int white = whiteTexel().getId();
@@ -883,26 +884,33 @@ public final class DepthLightRenderer implements DepthGpu {
         RenderSystem.depthMask(false);
         RenderSystem.disableCull();
         RenderSystem.colorMask(true, true, true, false);
-        for (QuadRun run : runs) {
-            drawRun(corners, run, white);
+        try {
+            VertexBuffer vertices = DefaultVertexFormat.POSITION_TEX_COLOR.getImmediateDrawVertexBuffer();
+            vertices.bind();
+            uploadQuads(vertices, corners);
+            VertexFormat.IndexType indices = RenderSystem.getSequentialBuffer(VertexFormat.Mode.QUADS).type();
+            for (QuadRun run : runs) {
+                drawRun(run, white, indices);
+            }
+        } finally {
+            VertexBuffer.unbind();
+            RenderSystem.setShader(() -> shader);
+            RenderSystem.setShaderTexture(0, texture);
+            RenderSystem.colorMask(true, true, true, true);
+            RenderSystem.enableCull();
+            RenderSystem.depthMask(true);
+            RenderSystem.defaultBlendFunc();
+            RenderSystem.disableBlend();
+            RenderSystem.setShaderFogStart(fogStart);
+            GlStateManager._glBindFramebuffer(GL30.GL_FRAMEBUFFER, bound);
         }
-        RenderSystem.setShader(() -> shader);
-        RenderSystem.setShaderTexture(0, texture);
-        RenderSystem.colorMask(true, true, true, true);
-        RenderSystem.enableCull();
-        RenderSystem.depthMask(true);
-        RenderSystem.defaultBlendFunc();
-        RenderSystem.disableBlend();
-        RenderSystem.setShaderFogStart(fogStart);
-        GlStateManager._glBindFramebuffer(GL30.GL_FRAMEBUFFER, bound);
     }
 
-    /** Draws a run of quads, sampling its texture, or the white texel where untextured. */
-    private static void drawRun(ByteBuffer corners, QuadRun run, int white) {
+    /** Uploads the sorted batch, including quads with missing textures, so each run keeps its original offset. */
+    private static void uploadQuads(VertexBuffer vertices, ByteBuffer corners) {
         BufferBuilder builder = Tesselator.getInstance().begin(VertexFormat.Mode.QUADS,
             DefaultVertexFormat.POSITION_TEX_COLOR);
-        int end = (run.first() + run.quads()) * QuadOrder.QUAD_BYTES;
-        for (int at = run.first() * QuadOrder.QUAD_BYTES; at < end; at += QuadOrder.CORNER_BYTES) {
+        for (int at = 0; at < corners.limit(); at += QuadOrder.CORNER_BYTES) {
             int color = at + QuadOrder.COLOR_AT;
             int uv = at + QuadOrder.UV_AT;
             builder.addVertex(corners.getFloat(at), corners.getFloat(at + Float.BYTES),
@@ -910,8 +918,22 @@ public final class DepthLightRenderer implements DepthGpu {
                 .setColor(corners.get(color) & BYTE, corners.get(color + 1) & BYTE, corners.get(color + 2) & BYTE,
                     corners.get(color + 3) & BYTE);
         }
+        vertices.upload(builder.buildOrThrow());
+    }
+
+    /** Draws a run with its texture or the white texel, using the shared buffer's index type even for small runs. */
+    private static void drawRun(QuadRun run, int white, VertexFormat.IndexType indices) {
         RenderSystem.setShaderTexture(0, run.texture() == null ? white : run.texture().getId());
-        BufferUploader.drawWithShader(builder.buildOrThrow());
+        ShaderInstance shader = RenderSystem.getShader();
+        shader.setDefaultUniforms(VertexFormat.Mode.QUADS, RenderSystem.getModelViewMatrix(),
+            RenderSystem.getProjectionMatrix(), Minecraft.getInstance().getWindow());
+        shader.apply();
+        try {
+            GlStateManager._drawElements(VertexFormat.Mode.QUADS.asGLMode, run.quads() * QUAD_INDICES, indices.asGLType,
+                (long) run.first() * QUAD_INDICES * indices.bytes);
+        } finally {
+            shader.clear();
+        }
     }
 
     /** The white texel untextured quads sample, made as first asked. */
