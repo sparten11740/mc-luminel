@@ -123,6 +123,13 @@ export async function downloadTo(url, file, { headers = {}, check = async () => 
   return file;
 }
 
+/** The middle of some numbers, or the mean of the middle two where they are even in count. */
+export function median(values) {
+  const sorted = values.toSorted((a, b) => a - b);
+  const mid = Math.floor(values.length / 2);
+  return sorted.length % 2 ? sorted[mid] : (sorted[mid - 1] + sorted[mid]) / 2;
+}
+
 /** A gradle.properties file as a map. */
 function readProperties(file) {
   const lines = readFileSync(file, "utf8").split("\n").filter((line) => line.includes("=") && !line.startsWith("#"));

@@ -532,18 +532,10 @@ vec4 luminelJudgedLight(vec3 steadyLight, float shading, float glows) {
         max(max(steadyLight.r, steadyLight.g), steadyLight.b)), vec4(1.0), glows);
 }
 
-// What each light is multiplied by on a surface, so it takes on the surface's own color: scene (what it showed before
-// any light) over the game's light on it and the game's shading (luminelGameLightAt), against white
-// (LUMINEL_SURFACE_WHITE), weighed against the block's own color as luminelPictureCounts says. A plain block in dim
-// light is its one color, free of the contours of the picture's few dark levels; a patterned one keeps its pattern,
-// and every block the picture's detail where the light is bright. A pixel without a block's color is a mid gray
-// until the game's light shows anything. Where the game's light is too dim for a hue (LUMINEL_HUE_DIM) a surface gives
-// only its brightness, the block's color and the picture alike, so a dark room's walls keep their texture and a lamp
-// its own color on them. A pixel glowing by its own light was drawn in full light, as the game draws such art
-// full-bright. What it judges by, those shares and the glow, is the game's light without the lightmap's flicker
-// (steadyLight), so it holds still while that light flickers; the picture is divided by the light as it flickers, as
-// the picture holds it.
-vec3 luminelSurface(vec3 scene, vec3 gameLight, vec3 steadyLight, float shading, LuminelBlock block) {
+// The surface's own color, what of the game's light on it the picture shows: scene (what it showed before any light)
+// over the game's light on it and the game's shading (luminelGameLightAt), weighed against the block's own color as
+// luminelPictureCounts says; luminelSurface's color before it is taken against white.
+vec3 luminelOwnColor(vec3 scene, vec3 gameLight, vec3 steadyLight, float shading, LuminelBlock block) {
     float glows = luminelGlows(scene, steadyLight * shading);
     vec3 lightOn = mix(max(gameLight * shading, vec3(LUMINEL_SURFACE_LEAST_LIGHT)), vec3(1.0), glows);
     vec4 judged = luminelJudgedLight(steadyLight, shading, glows);
@@ -562,7 +554,20 @@ vec3 luminelSurface(vec3 scene, vec3 gameLight, vec3 steadyLight, float shading,
     // Too dim for a hue, the picture says only how bright the pixel is against that color.
     float against = max(max(own.r, own.g), own.b)
         / max(max(max(color.r, color.g), color.b), LUMINEL_SURFACE_LEAST_LIGHT);
-    vec3 known = color + (mix(color * against, own, seen) - color) * counts;
+    return color + (mix(color * against, own, seen) - color) * counts;
+}
+
+// What each light is multiplied by on a surface, so it takes on the surface's own color (luminelOwnColor) against white
+// (LUMINEL_SURFACE_WHITE). A plain block in dim light is its one color, free of the contours of the picture's few dark
+// levels; a patterned one keeps its pattern, and every block the picture's detail where the light is bright. A pixel
+// without a block's color is a mid gray until the game's light shows anything. Where the game's light is too dim for a
+// hue (LUMINEL_HUE_DIM) a surface gives only its brightness, the block's color and the picture alike, so a dark room's
+// walls keep their texture and a lamp its own color on them. A pixel glowing by its own light was drawn in full light,
+// as the game draws such art full-bright. What it judges by, those shares and the glow, is the game's light without the
+// lightmap's flicker (steadyLight), so it holds still while that light flickers; the picture is divided by the light as
+// it flickers, as the picture holds it.
+vec3 luminelSurface(vec3 scene, vec3 gameLight, vec3 steadyLight, float shading, LuminelBlock block) {
+    vec3 known = luminelOwnColor(scene, gameLight, steadyLight, shading, block);
     return known / max(max(max(known.r, known.g), known.b), LUMINEL_SURFACE_WHITE);
 }
 

@@ -180,9 +180,9 @@ final class OwnBlocks {
         return rows();
     }
 
-    /** Keys a light's blocks, if it is placed standing in, drawn at those ends. */
+    /** Keys a light's blocks, if it is placed standing in off a ship, drawn at those ends. */
     private void add(DrawnLight light, double[] ends) {
-        if (!light.placedStandingIn()) {
+        if (!light.placedStandingIn() || light.ship() != null) {
             return;
         }
         clipped[0] = 0;

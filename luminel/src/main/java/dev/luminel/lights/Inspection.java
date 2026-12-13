@@ -155,7 +155,7 @@ public final class Inspection {
         int standingIn = 0;
         int setAside = 0;
         for (PlacedLight light : tally.placed) {
-            standingIn += light.standInBlocks().length > 0 ? 1 : 0;
+            standingIn += light.standInBlocks().length > 0 || light.aboardBlocks().length > 0 ? 1 : 0;
             setAside += light.setAside ? 1 : 0;
         }
         return new OwnerRow(owner.modId(), tally.placed.size(), drawn, waiting, standingIn, setAside, tally.refused,

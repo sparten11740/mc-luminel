@@ -4,7 +4,7 @@
 // LUMINEL_SHIP_SHADOWS with MAX_SHIP_SHADOWS where a version reads Sable's ships' shadows.
 
 // Rows of four ints in the frame's block, in a light's shadow entry and in a ship entry.
-#define FRAME_ROWS 256
+#define FRAME_ROWS 512
 #define SHADOW_ROWS 3
 #define SHIP_SHADOW_ROWS 6
 
@@ -33,6 +33,9 @@
 #define LUMINEL_SCENE_FULL_BRIGHT 1024
 // The bit saying a light this frame counts as more than one, whose count is read only then (luminelCounted).
 #define LUMINEL_COUNTED 2048
+// The bit saying a light this frame stands in aboard a ship, whose blocks there are read only then
+// (luminelAboardSources).
+#define LUMINEL_ABOARD_SOURCES 4096
 
 // The alpha Luminel's particle shader gives an opaque particle drawn before the lights' pass, as from 26.1 or under
 // Iris without a pack, which that pass then leaves alone: 254 of 255, where the game's opaque geometry writes 255.
@@ -52,7 +55,8 @@ layout(std140) uniform LuminelFrame {
     // depth bins' scale (floats) and the last bin (int); 13-76 each bin's set of lights; 77-78 the set of the lights
     // standing in (render.TiledLights.writeBins); 79 how far a plane's depths may miss a straight line for each step
     // of their slope (float, render.GpuFacts.planeSnap), then the table of the blocks lights standing in lie in: the
-    // tiles' texture's row it starts at, its slots and the most probes a key takes (ints, luminelOwnBlock).
+    // tiles' texture's row it starts at, its slots and the most probes a key takes (ints, luminelOwnBlock); then each
+    // light's part, stand-in box, count and blocks aboard a ship, from LUMINEL_PARTS_ROW on.
     ivec4 Frame[FRAME_ROWS];
 };
 
@@ -189,6 +193,33 @@ float luminelNearerBox(int light, vec3 place, float distanceSquared) {
     vec3 most = vec3(((ivec3(box.y) >> ivec3(0, 10, 20)) & 1023) - LUMINEL_BOX_BIAS) + 1.0;
     vec3 outside = max(max(least - place, place - most), 0.0);
     return min(distanceSquared, dot(outside, outside));
+}
+
+// The frame's rows holding the blocks each light standing in aboard a ship lies in (render.LightBlocks.writeSource), as
+// the world would hold them where the ship shows them: an ivec4 a light by its place in the lights' block, the middles
+// of the first and last giving light from the camera's block along the world's axes, 16 bits an axis signed in
+// LUMINEL_SOURCE_STEPS, the first's x low in x, then its y, z and the last's x, y and z, then their brightest level, 0
+// for none.
+#define LUMINEL_SOURCES_ROW 256
+const float LUMINEL_SOURCE_STEPS = 512.0;
+
+// Whether a light this frame stands in aboard a ship.
+bool luminelAboardSources() {
+    return (Frame[1].z & LUMINEL_ABOARD_SOURCES) != 0;
+}
+
+// The brightest level of a light's blocks aboard a ship, 0 for none.
+int luminelAboardLevel(int light) {
+    return Frame[LUMINEL_SOURCES_ROW + light].w;
+}
+
+// The middles of the first and last of a light's blocks aboard a ship giving light, from the camera's block.
+void luminelAboardEnds(int light, out vec3 first, out vec3 last) {
+    ivec3 packed = Frame[LUMINEL_SOURCES_ROW + light].xyz;
+    ivec3 low = (packed << 16) >> 16;
+    ivec3 high = packed >> 16;
+    first = vec3(low.x, high.x, low.y) / LUMINEL_SOURCE_STEPS;
+    last = vec3(high.y, low.z, high.z) / LUMINEL_SOURCE_STEPS;
 }
 
 // The frame's rows for the depth bins (render.DepthBins): their scale, then each bin's set of lights, then the set of

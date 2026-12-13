@@ -61,8 +61,12 @@ vec3 unfogged(vec3 shown, vec4 fog) {
 struct Lit {
     vec3 position;
     vec3 normal;
-    // What the pixel showed before any light, the game's fog taken out.
+    // What the pixel showed before any light, the game's fog taken out, with what lights standing in aboard a ship add
+    // as their blocks' game light would (added, addAboard).
     vec3 scene;
+#ifdef LUMINEL_STAND_IN
+    vec3 added;
+#endif
     LuminelVolumePlace volumePlace;
     // The first lights of the lights' block that may be shadowed there, a bit each (luminelMayBeShadowed).
     int mayBeShadowed;
@@ -94,6 +98,16 @@ struct Lit {
     float surfaceShare;
 #endif
 };
+
+// What a pixel showed before any light, the game's fog taken out: its scene, less what lights standing in aboard a
+// ship added to it (addAboard), which the picture never held.
+vec3 shownScene(Lit lit) {
+#ifdef LUMINEL_STAND_IN
+    return lit.scene - lit.added;
+#else
+    return lit.scene;
+#endif
+}
 
 // Whether the play tests have the pass read every block's texel of the game light's grids (LUMINEL_EVERY_TEXEL).
 bool everyTexel() {
@@ -394,12 +408,26 @@ LuminelBlock blockOf(vec3 position, vec3 normal, vec3 scene) {
         intBitsToFloat(Frame[7].xyz));
 }
 
-// What of a light's color (w) its surface at a pixel depends on: the lightmap texel it hangs in and whether it is
-// aboard a ship; nothing off a ship where the grid's light is the pixel's whole (luminelGameLightUnder).
+// Whether a light hangs in the light its ship's plot holds there (luminelGameLightUnder): one aboard a ship, but for
+// one standing in on a block of the world's, which it lights as its blocks would round the ship (addAboard).
+bool hangsInPlot(vec4 color, Lit lit) {
+#ifdef STAND_IN
+    if (luminelStandsIn(color) && lit.block.known > 0.0) {
+        return false;
+    }
+#endif
+    return luminelAboardShip(color);
+}
+
+// What of a light's color (w) its surface at a pixel depends on: the lightmap texel it hangs in and whether it hangs
+// in its plot's light (hangsInPlot); nothing for one that does not where the grid's light is the pixel's whole.
 float surfaceKey(vec4 color, Lit lit) {
     int hangs = int(color.w + 0.5) % LUMINEL_STANDS_IN;
-    if (lit.near >= 1.0 && hangs < LUMINEL_ABOARD_SHIP) {
-        return 0.0;
+    if (!hangsInPlot(color, lit)) {
+        if (lit.near >= 1.0) {
+            return 0.0;
+        }
+        hangs = hangs % LUMINEL_ABOARD_SHIP;
     }
     return float(hangs);
 }
@@ -409,7 +437,7 @@ float surfaceKey(vec4 color, Lit lit) {
 void surfaceUnder(vec4 color, inout Lit lit) {
     lit.hangsIn = surfaceKey(color, lit);
     ivec2 texel = luminelGameLightTexel(color);
-    bool aboard = luminelAboardShip(color);
+    bool aboard = hangsInPlot(color, lit);
     vec4 gameLight = luminelGameLightUnder(lit.fromGrid, lit.near, lit.faceShade,
         texelFetch(LightmapSampler, texel, 0).rgb, aboard);
     vec3 steadyLight = luminelGameLightUnder(vec4(lit.steadyFromGrid, lit.fromGrid.a), lit.near, lit.faceShade,
@@ -544,15 +572,16 @@ bool skyKept() {
 
 // Reads the game's light on a pixel's surface once (luminelStandInLight), as readGameLight reads the first grid, the
 // second too where a light stands in there (standIns); skyPart the sky's part of the scene where the sky yields, none
-// of a pixel glowing by its own light.
-LuminelGameLights readStandInLight(inout Lit lit, mat4 viewToWorld, bool standIns, out vec3 skyPart) {
+// of a pixel glowing by its own light; layer the face's layer of air.
+LuminelGameLights readStandInLight(inout Lit lit, mat4 viewToWorld, bool standIns, out vec3 skyPart,
+    out LuminelFaceLayer layer) {
     vec3 worldNormal = mat3(viewToWorld) * lit.normal;
     vec3 gridPlace = luminelGridPlace(lit.position + lit.normal * LUMINEL_GAME_LIGHT_LIFT, viewToWorld,
         intBitsToFloat(Frame[6].xyz));
     vec2 faceShades = vec2(intBitsToFloat(Frame[6].w), intBitsToFloat(Frame[7].w));
     vec3 sky;
     LuminelGameLights gameLight = luminelStandInLight(lit.position, worldNormal, gridPlace,
-        intBitsToFloat(Frame[7].xyz), faceShades, standIns, skyYields(), everyTexel(), sky, lit.steadyFromGrid);
+        intBitsToFloat(Frame[7].xyz), faceShades, standIns, skyYields(), everyTexel(), sky, lit.steadyFromGrid, layer);
     lit.fromGrid = gameLight.fromGrid;
     lit.near = luminelGameLightNear(lit.position);
     lit.faceShade = luminelFaceShade(worldNormal, faceShades.x, faceShades.y);
@@ -601,7 +630,7 @@ vec3 unblended(Lit lit, vec3 skyPart, vec3 mixed, vec3 shown, float clear) {
         vec3 yielded = skyYielded(lit.base, skyPart, mixed);
         lighted = yielded + mixed * (1.0 - yielded);
     }
-    return shown + (lighted - lit.scene) * clear;
+    return shown + (lighted - shownScene(lit)) * clear;
 }
 #endif
 
@@ -795,6 +824,89 @@ vec3 standInBase(Lit lit, StandIn sum, LuminelGameLights gameLight) {
     return luminelStandInBase(lit.scene, gameLight, lit.faceShade, replaced, tint);
 }
 
+#ifdef SURFACE_PER_LIGHT
+// The steps from a place to the nearest point of a stretch from `start` to `end` along the world's axes, as the game's
+// light falls a level a step: the least at the stretch's ends and where it crosses each axis's plane through the place.
+float aboardSteps(vec3 start, vec3 end, vec3 place) {
+    vec3 from = start - place;
+    vec3 along = end - start;
+    float steps = min(dot(abs(from), vec3(1.0)), dot(abs(from + along), vec3(1.0)));
+    for (int axis = 0; axis < 3; axis++) {
+        if (along[axis] != 0.0) {
+            float at = clamp(-from[axis] / along[axis], 0.0, 1.0);
+            steps = min(steps, dot(abs(from + along * at), vec3(1.0)));
+        }
+    }
+    return steps;
+}
+
+// The block light levels a light standing in aboard a ship gives the nine blocks of a face's layer, by
+// luminelRaisedWhole's columns and rows: its blocks' level less each block's steps from them (luminelAboardEnds), as
+// their game light falls where the ship shows them.
+mat3 aboardLevels(int light, LuminelFaceLayer layer) {
+    vec3 start;
+    vec3 end;
+    luminelAboardEnds(light, start, end);
+    float level = float(luminelAboardLevel(light));
+    mat3 levels = mat3(0.0);
+    for (int across = 0; across < 3; across++) {
+        for (int down = 0; down < 3; down++) {
+            vec3 middle = layer.block + 0.5 + layer.across * float(across - 1) + layer.down * float(down - 1);
+            levels[across][down] = level - aboardSteps(start, end, middle);
+        }
+    }
+    return levels;
+}
+
+// Adds what the lights standing in aboard a ship from the first in reach on (lights, first) give a pixel on a block of
+// the world's: each lights the world round its ship as its blocks' game light would where the ship shows them, the
+// face's layer raised by their levels (aboardLevels, luminelRaisedWhole), as far as standing in reaches there
+// (luminelStandInReachedAt) and its shadows let it; the brightest where several do, as the game's light is its
+// brightest source's. That light joins the game's (gameLight's whole and steady, lit's fromGrid), nothing of it in the
+// rest, so the stand-in math takes it over as its blocks' on the ground; and the scene, on the surface's own color as
+// the picture would show it, held to white (lit.added).
+void addAboard(inout Lit lit, inout LuminelGameLights gameLight, LuminelFaceLayer layer, LuminelLightWords lights,
+    int first) {
+    if (!luminelAboardSources() || lit.block.known <= 0.0) {
+        return;
+    }
+    vec3 added = vec3(0.0);
+    vec3 addedSteady = vec3(0.0);
+    for (int word = first / LUMINEL_WORD_BITS; word < luminelWords(); word++) {
+        for (int bits = luminelWordFrom(lights, word, first); bits != 0; bits &= bits - 1) {
+            int light = word * LUMINEL_WORD_BITS + luminelLowestBit(bits);
+            vec4 color = Lights[light * 4 + 2];
+            float distanceSquared;
+            if (luminelAboardShip(color) && luminelStandsIn(color) && luminelAboardLevel(light) > 0
+                && !pastReach(light, lit, distanceSquared)) {
+                float share = luminelStandInReachedAt(lit.position, distanceSquared, Lights[light * 4],
+                    Lights[light * 4 + 1], 1.0, Lights[light * 4 + 3])
+                    * luminelBrightest(seenPastBlocks(light, lit.volumePlace, lit.mayBeShadowed, vec3(1.0)));
+                vec3 steady;
+                vec3 raised = luminelRaisedWhole(layer, aboardLevels(light, layer), steady);
+                added = max(added, (raised - gameLight.whole) * share);
+                addedSteady = max(addedSteady, (steady - gameLight.steady) * share);
+            }
+        }
+    }
+    if (luminelBrightest(max(added, addedSteady)) <= 0.0) {
+        return;
+    }
+    vec3 own = luminelOwnColor(lit.scene, lit.fromGrid.rgb, lit.steadyFromGrid, lit.fromGrid.a, lit.block);
+    added *= lit.near;
+    addedSteady *= lit.near;
+    gameLight.whole += added;
+    gameLight.steady += addedSteady;
+    gameLight.fromGrid.rgb += added * (lit.near / layer.shade);
+    lit.fromGrid = gameLight.fromGrid;
+    lit.steadyFromGrid += addedSteady * (lit.near / layer.shade);
+    vec3 scene = min(lit.scene + own * lit.faceShade * added, vec3(1.0));
+    lit.added = scene - lit.scene;
+    lit.scene = scene;
+    lit.block.counts = luminelBlockCounts(lit.block.known, scene);
+}
+#endif
+
 // Lights a pixel of a stand-in frame from the first of its lights in reach on (lights, first), standIns whether one
 // stands in: each light shaded once, or again where the sums cannot be grown whole or the pixel is on a light's own
 // block, which is told first where one stands in. Where the sky yields every pixel reads the game's light that way,
@@ -802,20 +914,26 @@ vec3 standInBase(Lit lit, StandIn sum, LuminelGameLights gameLight) {
 void addStandIns(inout Lit lit, inout StandIn sum, bool standIns, LuminelLightWords lights, int first,
     mat4 viewToWorld) {
     LuminelGameLights gameLight = LuminelGameLights(vec4(0.0), vec3(0.0), vec3(0.0), vec3(0.0), vec3(0.0));
+    LuminelFaceLayer layer;
     if (standIns || skyYields()) {
         vec3 skyPart;
-        gameLight = readStandInLight(lit, viewToWorld, standIns, skyPart);
+        gameLight = readStandInLight(lit, viewToWorld, standIns, skyPart, layer);
         sum.skyPart = skyPart;
     } else {
         readGameLight(lit, viewToWorld);
     }
+    lit.block = blockOf(lit.position, lit.normal, lit.scene);
+#ifdef SURFACE_PER_LIGHT
+    if (standIns) {
+        addAboard(lit, gameLight, layer, lights, first);
+    }
+#endif
     if (standIns) {
         sum.gameHue = luminelStandInGameHue(gameLight);
         sum.onLightsBlock = onLightsOwnBlock(lit, viewToWorld);
     }
     // Worked out for the first light in reach. Without SURFACE_PER_LIGHT the frame holds no light aboard a ship and
     // every light reaching where the grid's light fades hangs in the same light, so every light shows on it alike.
-    lit.block = blockOf(lit.position, lit.normal, lit.scene);
     surfaceUnder(Lights[first * 4 + 2], lit);
     if (luminelCounted()) {
         sumEachStandIn(lit, sum, lights, first, true);
@@ -851,7 +969,7 @@ vec3 standInWritten(Lit lit, StandIn sum, vec3 written, vec3 shown, float clear,
         return written;
     }
     Lit plain = lit;
-    plain.base = lit.scene;
+    plain.base = shownScene(lit);
     plain.light = vec3(0.0);
     plain.fourths = vec3(0.0);
     growEach(plain, sum, lights, first, true);
@@ -890,7 +1008,8 @@ void sumEachSky(inout Lit lit, inout Shown shown, LuminelLightWords lights, int 
 // alike: the game's light read as that variant reads it, for the sky's part of the scene (skyPart), then each light
 // shaded once, or again one by one where the sums cannot be grown whole.
 void addSkyLights(inout Lit lit, out vec3 skyPart, LuminelLightWords lights, int first, mat4 viewToWorld) {
-    readStandInLight(lit, viewToWorld, false, skyPart);
+    LuminelFaceLayer layer;
+    readStandInLight(lit, viewToWorld, false, skyPart, layer);
     Shown shown = Shown(vec3(0.0), vec3(0.0), vec3(0.0), vec3(0.0));
     if (luminelCounted()) {
         sumEachSky(lit, shown, lights, first, true);
@@ -991,6 +1110,9 @@ Shaded shade(ivec2 pixel) {
     lit.fourths = vec3(0.0);
     lit.pictureShare = 0.0;
     lit.base = lit.scene;
+#ifdef LUMINEL_STAND_IN
+    lit.added = vec3(0.0);
+#endif
 #ifdef STAND_IN
     // A pixel with a light standing in among those its tile holds from the first in reach on reads both grids; each
     // light is shaded once where it can be.

@@ -798,21 +798,23 @@ public final class LightRegistry implements LightEngine {
     }
 
     /**
-     * Has a light stand in for its blocks if told to, unless it reaches nowhere, its group follows a pose or it lies in
-     * a ship's plot; a box past the limits is logged once for the owner.
+     * Has a light stand in for its blocks if told to, unless it reaches nowhere or its group follows a pose: in a
+     * ship's plot for its blocks there ({@link PlacedLight#standInAboard}), else for the world's; a box past the limits
+     * is logged once for the owner.
      */
     private void standIn(PlacedLight placed) {
         Light light = placed.light();
         if (light.standsIn() && placed.group.followsPose()) {
             logStandInIgnoredOnce(placed.group.owner, "in a group following a pose");
         }
-        boolean stands = light.standsIn() && Selection.reaches(light) && !placed.group.followsPose()
-            && !ships.inPlotGrid(placed.middleX(), placed.middleZ());
+        boolean stands = light.standsIn() && Selection.reaches(light) && !placed.group.followsPose();
+        boolean aboard = stands && ships.inPlotGrid(placed.middleX(), placed.middleZ());
         if (stands && light.standInBox() != null && !StandInPlaces.withinLimits(light.standInBox())) {
             logBoxOnce(placed.group.owner, light.standInBox());
         }
         placed.placedStandingIn = stands;
-        if (placed.standIn(stands, ticks, standIns)) {
+        placed.standInAboard(aboard);
+        if (placed.standIn(stands && !aboard, ticks, standIns)) {
             restless.add(placed);
         } else {
             restless.remove(placed);
@@ -857,14 +859,26 @@ public final class LightRegistry implements LightEngine {
         return standIns.version();
     }
 
-    /** The blocks each light told to stand in stands in for now, an entry a light, in no order, empty where none. */
+    /**
+     * The blocks each light told to stand in stands in for now, an entry a light, in no order, empty where none; but
+     * for those standing in aboard a ship ({@link #standingInAboard}).
+     */
     public List<long[]> standInLights() {
         List<long[]> lights = new ArrayList<>();
         for (Group group : lit) {
-            group.lights.stream().filter(placed -> placed.light().standsIn())
+            group.lights.stream().filter(placed -> placed.light().standsIn() && placed.aboardBlocks().length == 0)
                 .forEach(placed -> lights.add(placed.standInBlocks()));
         }
         return lights;
+    }
+
+    /** How many lights stand in aboard a ship, for the blocks they lie in in its plot. */
+    public int standingInAboard() {
+        int aboard = 0;
+        for (Group group : lit) {
+            aboard += (int) group.lights.stream().filter(placed -> placed.aboardBlocks().length > 0).count();
+        }
+        return aboard;
     }
 
     /** The blocks the light of a handle stands in for now; none for a light not told to, or taken away. */

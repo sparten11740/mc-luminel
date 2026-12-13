@@ -147,6 +147,9 @@ final class PlacedLight implements DrawnLight {
     private BlockBox standingForBox;
     /** Whether it was last placed to stand in, which it stays as it fades out. */
     boolean placedStandingIn;
+    /** The blocks it stands in for aboard a ship ({@link #aboardBlocks}), and the ends they were worked out for. */
+    private long[] aboardFor = BlockCells.NONE;
+    private final double[] aboardAt = new double[6];
     /** The ends and box its blocks were last worked out for, so that a light set where it was works nothing out. */
     private final double[] stoodAt = new double[6];
     private BlockBox stoodBox;
@@ -380,6 +383,16 @@ final class PlacedLight implements DrawnLight {
         standingForBox = restless ? null : taken;
         places.hold(standingFor, standingForBox);
         return restless;
+    }
+
+    /** Has a light aboard a ship stand in for the blocks it lies in in the ship's plot, or for none. */
+    void standInAboard(boolean stands) {
+        if (!stands) {
+            aboardFor = BlockCells.NONE;
+        } else if (aboardFor.length == 0 || !Arrays.equals(local, aboardAt)) {
+            System.arraycopy(local, 0, aboardAt, 0, local.length);
+            aboardFor = StandInPlaces.blocksOf(local);
+        }
     }
 
     /** Has a restless light stand in for its blocks once it has rested by {@code tick}; whether it has. */
@@ -623,6 +636,11 @@ final class PlacedLight implements DrawnLight {
     @Override
     public long[] standInBlocks() {
         return standingFor;
+    }
+
+    @Override
+    public long[] aboardBlocks() {
+        return aboardFor;
     }
 
     @Override

@@ -1,9 +1,10 @@
-// The checks of lights on things that move: Sable's ships, a light aboard and their shadows, and a lamp on a Create
-// contraption.
+// The checks of lights on things that move: Sable's ships, a light aboard, one standing in aboard and their shadows,
+// and a lamp on a Create contraption.
 import { must, send } from "../blockpilot.mjs";
+import { median } from "../nodes.mjs";
 import {
-  addLight, CAMERA_HEIGHT, change, fillBlocks, layPad, LIGHT_HEIGHT, LIGHT_REACH, LIT, onPad, over, photograph, pos,
-  read, readPoints, SETTLE, SPOT, STILL, SURFACE,
+  addLight, apart as readingsApart, CAMERA_HEIGHT, change, fillBlocks, layPad, LIGHT_HEIGHT, LIGHT_REACH, LIT, onPad,
+  over, photograph, pos, read, readPoints, readPointsSteady, SETTLE, shownRgb, SPOT, STILL, STRIP_BLOCK_LIGHT, SURFACE,
 } from "./pad.mjs";
 import { expect, RUN } from "./run.mjs";
 
@@ -49,6 +50,25 @@ const TURN_WAIT = "40t";
 const NEVER_PLACE = 2;
 // How far the arm's end must come to rest from one turn to the next for its places to be told apart, in blocks.
 const ARM_MOVED = 1.5;
+// The run standing in on the deck: its light blocks' half length, the light's height over their floor and its color;
+// the white wall south of it, left in the world, its distance, half width and height; the camera north of the run and
+// its height over the deck, in blocks; and how long the game's light and the light standing in are given to settle.
+const RUN_HALF = 2;
+const RUN_OVER = 0.04;
+const RUN_COLOR = "ff3030";
+const RUN_WALL = 4;
+const RUN_WALL_HALF = 3;
+const RUN_WALL_HIGH = 3;
+const RUN_CAMERA = [1.5, 0.6];
+const RUN_SETTLE = "80t";
+// The patch of deck read between the run and the wall: the blocks' middles from the run's middle, east and south, and
+// the radius each is read over, in blocks, small enough that a spot seen this low takes in none of the wall behind it.
+const RUN_DECK_EAST = [-2, -1, 0, 1, 2];
+const RUN_DECK_SOUTH = [1, 2];
+const RUN_DECK_SPOT = 0.03;
+// How far the wall aboard may stray from the wall on the ground, 0-255 in any channel: as far as an unchanged spot
+// may (STILL), as the light aboard is worked out from the levels the ground's flood gives.
+const RUN_LIKE = STILL;
 
 /** Assembles the blocks between two corners, x y z x y z, into a ship resting on the pad: its id and where it is. */
 function assembleShip(node, corners) {
@@ -205,6 +225,76 @@ function checkShipRoof(node, start) {
   }
 }
 
+/**
+ * A run of light blocks on a deck, a light standing in for them over it and a white wall in the world south of it: the
+ * wall is read with the run on the ground, then with the deck and run assembled into a ship where they lie and the
+ * light given at the run's place in the plot, which the world round the ship no longer holds the run's game light of,
+ * and again with luminel:shipstandins off. The deck between the run and the wall aboard, whose blocks keep the game's
+ * light, is read as a patch against the light placed not standing in. Aboard, ships' shadows are held off, as the
+ * hull's grid shades the wall a little where the deck in the world does not; ship-roof and ship-cabin judge those.
+ */
+function checkShipStandIn(node, start) {
+  const center = layPad(node, start);
+  const [x, y, z] = onPad(center, -DECK_WEST).map(Math.floor);
+  const high = y + DECK_HEIGHT;
+  const cells = `${x - RUN_HALF} ${high} ${z} ${x + RUN_HALF} ${high} ${z}`;
+  const ends = [[x - RUN_HALF, high + RUN_OVER, z + 0.5], [x + RUN_HALF + 1, high + RUN_OVER, z + 0.5]];
+  const wallCells = `${x - RUN_WALL_HALF} ${y} ${z + RUN_WALL} ${x + RUN_WALL_HALF} ${y + RUN_WALL_HIGH - 1} `
+    + `${z + RUN_WALL}`;
+  const wall = { wall: [x + 0.5, high + 0.5, z + RUN_WALL - SURFACE] };
+  const deck = {};
+  for (const east of RUN_DECK_EAST) {
+    for (const south of RUN_DECK_SOUTH) {
+      deck[`deck${Object.keys(deck).length}`] = over([x + east + 0.5, high, z + south + 0.5], SURFACE);
+    }
+  }
+  const readBoth = (steps) => ({ ...readPointsSteady(node, steps, wall, SPOT),
+    deck: deckOf(readPointsSteady(node, "", deck, RUN_DECK_SPOT)) });
+  const addRun = (at, standIn = "on") => `luminel:light add run ${at.map(pos).join(" ")} color=${RUN_COLOR} `
+    + `reach=${STRIP_BLOCK_LIGHT} facing=0,1,0 standin=${standIn}; wait ${RUN_SETTLE}`;
+  let ship = null;
+  try {
+    fillBlocks(node, `${x - DECK_HALF} ${y} ${z - DECK_HALF} ${x + DECK_HALF} ${y} ${z + DECK_HALF}`, "white_concrete");
+    fillBlocks(node, wallCells, "white_concrete");
+    fillBlocks(node, cells, `light[level=${STRIP_BLOCK_LIGHT}]`);
+    must(node, `camera at ${pos([x + 0.5, high + RUN_CAMERA[1], z - RUN_CAMERA[0]])} look ${pos(wall.wall)}; `
+      + `wait ${SETTLE}`);
+    const ground = readBoth(addRun(ends));
+    photograph(node, "ship-stand-in-ground");
+    must(node, "luminel:light remove run");
+    ship = assembleShip(node, `${x - DECK_HALF} ${y} ${z - DECK_HALF} ${x + DECK_HALF} ${high} ${z + DECK_HALF}`);
+    const left = must(node, `block ${x},${high},${z}`).id;
+    if (left !== "air") {
+      throw new Error(`the run's blocks were left in the world as ${left}, not assembled into the ship`);
+    }
+    const plot = ends.map((end) => must(node, `sable:plot ${ship.id} ${pos(end)}`).plot);
+    const aboard = readBoth(`luminel:shipshadows off; ${addRun(plot)}`);
+    photograph(node, "ship-stand-in-aboard");
+    expect(readingsApart(ground.wall, aboard.wall) <= RUN_LIKE,
+      "a light standing in for its blocks aboard a ship lights the wall beside the ship as it did on the ground",
+      `wall ${shownRgb(ground.wall)} on the ground, ${shownRgb(aboard.wall)} aboard`);
+    const off = readPointsSteady(node, "luminel:shipstandins off", wall, SPOT);
+    expect(readingsApart(ground.wall, off.wall) > RUN_LIKE, "and not with that switched off, the check's control",
+      `wall ${shownRgb(off.wall)} switched off`);
+    const plain = readBoth(`luminel:shipstandins on; luminel:light remove run; ${addRun(plot, "off")}`);
+    expect(readingsApart(aboard.deck, plain.deck) <= STILL,
+      "the ship's own deck between the run and the wall is lit as by the light not standing in",
+      `deck ${shownRgb(ground.deck)} on the ground, ${shownRgb(aboard.deck)} aboard, ${shownRgb(plain.deck)} not `
+        + "standing in");
+  } finally {
+    send(node, `?luminel:shipstandins on; ?luminel:shipshadows ${RUN.shipShadows}; ?luminel:light clear; `
+      + `${ship ? `?server sable remove ${ship.id}; ` : ""}`
+      + `?server fill ${wallCells} minecraft:air; ?server fill ${cells} minecraft:air; `
+      + `?server fill ${x - DECK_HALF} ${y} ${z - DECK_HALF} ${x + DECK_HALF} ${y} ${z + DECK_HALF} minecraft:air`);
+  }
+}
+
+/** The median of each channel over a reading's spots (checkShipStandIn's deck). */
+function deckOf(reading) {
+  const spots = Object.values(reading);
+  return Object.fromEntries(["r", "g", "b"].map((channel) => [channel, median(spots.map((spot) => spot[channel]))]));
+}
+
 /** Builds the bearing and its arm, east of it, over the block of the pad's center, without the motor. */
 function buildArm(node, [x, y, z]) {
   const high = y + ARM_HEIGHT;
@@ -262,6 +352,9 @@ export const CHECKS = [
     about: "a light in a closed cabin aboard a Sable ship lights its floor and not the pad outside, turned or posed" },
   { name: "ship-roof", needs: ["drawing", "shadows", "sable"], run: checkShipRoof,
     about: "a Sable ship's table shadows the pad under a light over it, and its shadow goes with the table" },
+  { name: "ship-stand-in", needs: ["drawing", "stand-ins", "sable"], run: checkShipStandIn,
+    about: "a light standing in for its blocks aboard a Sable ship lights the wall beside it as on the ground, and its"
+      + " deck as a light not standing in" },
   { name: "contraption", needs: ["drawing", "create"], run: checkContraption,
     about: "a lamp on a Create contraption, lit by a pose of the contraption's, lights it where it is and moves along",
   },

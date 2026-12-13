@@ -706,8 +706,10 @@ What it lights takes its color as under a real lamp: under a red one a diamond s
 as glowing sign text or a screen, keeps its look where it shows brighter than a white block beside it, and holds still
 while the game's lamps flicker; dimmer art, and an item in a glow item frame, take the color like any surface. A light
 that changes blocks more than once a second stands in for none until it settles. Only Luminel's own renderer stands
-lights in (`status().standIns()`), and not in posed groups, aboard ships or for flashes. Lights stand in up to at least
-48 blocks from the camera. Farther away they light as if they didn't stand in.
+lights in (`status().standIns()`), and not in posed groups or for flashes. On a Sable ship the blocks' game light stays
+in the ship's plot, so a light standing in there lights the world around the ship the way its blocks would, in its
+color. The ship's own blocks keep the game's light. Lights stand in up to at least 48 blocks from the camera. Farther
+away they light as if they didn't stand in.
 
 Several lights can stand in for the same block, like the tubes of a sign. Lights add up, so eight tubes standing in
 light the room like eight lamps. Give each light a share of the block's light with `standInShare`, for example by tube

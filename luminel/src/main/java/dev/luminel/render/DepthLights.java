@@ -164,6 +164,8 @@ public final class DepthLights implements Backend {
     private boolean moonYields;
     /** Whether a frame the sky path would draw is drawn by it; the play tests hold it to the stand-in shader. */
     private boolean skyPathOn = true;
+    /** Whether a light standing in aboard a ship lights the world round it as its blocks would; a check's control. */
+    private boolean shipStandInsOn = true;
     /** Whether a pixel tries only the lights its depth's bin holds of those its tile lists, as players have it. */
     private boolean depthBinsOn = true;
     /** Whether neighbors in the game light's grids sharing a texel share its read; the play tests read every one. */
@@ -318,8 +320,9 @@ public final class DepthLights implements Backend {
         heldEnds.frame(taken, standIns == null ? block -> true : standIns::showsLightOf);
         moonYields = standInsDrawn && lightGrid != null && lightGrid.showsSky();
         screen.take(gpu.levelProjection());
+        LightBlocks.Sources aboard = shipStandInsOn ? GameLight::aboardSource : LightBlocks.Sources.NONE;
         int count = blocks.writeLights(lightsBlock.clear(), shadowsBlock.clear(), volumes, frame.modelView(), camera,
-            taken, heldEnds, GameLight::texelOf, this::standInTakenOver, tiled, screen);
+            taken, heldEnds, GameLight::texelOf, this::standInTakenOver, aboard, tiled, screen);
         lastHanded = taken.size();
         lastWritten = count;
         if (count == 0) {
@@ -559,11 +562,15 @@ public final class DepthLights implements Backend {
     /**
      * How far a light has taken its blocks' game light over ({@link StandIns#takenOver}), from 0 to 1, which the shader
      * times its fade; {@link LightBlocks#KEPT_WHOLE} for one taken over whole whose blocks are going out
-     * ({@link StandIns#goingOut}); negative for a light not placed standing in.
+     * ({@link StandIns#goingOut}); negative for a light not placed standing in. One aboard a ship has taken its blocks'
+     * over whole, as the world never showed their light.
      */
     private float standInTakenOver(DrawnLight light) {
         if (!light.placedStandingIn()) {
             return NOT_STANDING_IN;
+        }
+        if (light.aboardBlocks().length > 0) {
+            return 1F;
         }
         long[] blocks = light.standInBlocks();
         if (blocks.length == 0 || standIns == null || !standIns.handed(uploadedGameLight)) {
@@ -958,6 +965,14 @@ public final class DepthLights implements Backend {
     }
 
     /**
+     * Has a light standing in aboard a ship light the world round it as its blocks' game light would there from the
+     * next frame, or not.
+     */
+    public void shipStandIns(boolean on) {
+        shipStandInsOn = on;
+    }
+
+    /**
      * Has a pixel try only the lights its tile and its depth's bin both hold from the next frame, as players have it,
      * or every light its tile lists, every bin holding every light.
      */
@@ -1198,7 +1213,8 @@ public final class DepthLights implements Backend {
 
     /** What the lights told to stand in do now, for the status ({@link StandIns#summary}). */
     public String standInsSummary() {
-        return StandIns.summary(standInsNow(), registry.standInLights(), registry.standInBoxes());
+        return StandIns.summary(standInsNow(), registry.standInLights(), registry.standInBoxes(),
+            registry.standingInAboard());
     }
 
     /**

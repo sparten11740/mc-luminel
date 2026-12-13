@@ -169,7 +169,8 @@ class PixelLightsTest {
         ByteBuffer lightsBlock = buffer(LightBlocks.LIGHTS_BYTES);
         int count = blocks.writeLights(lightsBlock, buffer(VisibilityVolumes.BLOCK_BYTES),
             (into, light) -> into.position(into.position() + VisibilityVolumes.ENTRY_BYTES), VIEW, CAMERA, drawn,
-            LightBlocks.Ends.AS_SET, light -> 0, light -> ((World) light).standsIn() ? STANDING_IN : -1, tiled, screen);
+            LightBlocks.Ends.AS_SET, light -> 0, light -> ((World) light).standsIn() ? STANDING_IN : -1,
+            LightBlocks.Sources.NONE, tiled, screen);
         ByteBuffer frame = buffer(LightBlocks.FRAME_BYTES);
         blocks.writeFrame(frame, 1920, 1080, count, false, 1F, false, 0, VIEW, CAMERA, 0.5F, 1F, tiled,
             (into, light) -> { }, GpuFacts.assumed("24 bits").planeSnap(), new OwnBlocks());

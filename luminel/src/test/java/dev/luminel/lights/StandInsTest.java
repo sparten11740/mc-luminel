@@ -12,6 +12,7 @@ import dev.luminel.api.LightHandle;
 import dev.luminel.api.LuminelApi;
 import dev.luminel.api.PointLight;
 import dev.luminel.api.SegmentLight;
+import dev.luminel.render.StandIns;
 import java.util.Arrays;
 import java.util.HashSet;
 import java.util.List;
@@ -21,10 +22,11 @@ import org.junit.jupiter.api.Test;
 
 /**
  * The blocks placed lights stand in for: those a light lies in or touches, not one a stretch merely ends against; only
- * for a light told to, not a flash, one following a pose or one in a ship's plot; the count of changes still while the
- * same blocks are stood in for; a light taken away keeping its blocks until its fade ends; and a light whose blocks
- * change twice in a second standing in for none until it has rested, yet placed standing in all the while and as it
- * fades; and a light standing in drawn at its share of its blocks' light.
+ * for a light told to, not a flash or one following a pose, and one in a ship's plot for its blocks there alone, aboard
+ * (shown in the status); the count of changes still while the same blocks are stood in for; a light taken away keeping
+ * its blocks until its fade ends; and a light whose blocks change twice in a second standing in for none until it has
+ * rested, yet placed standing in all the while and as it fades; and a light standing in drawn at its share of its
+ * blocks' light.
  */
 class StandInsTest {
     private static final PointLight LAMP = PointLight.at(1.5, 2.5, 3.5).standsIn(true);
@@ -132,6 +134,23 @@ class StandInsTest {
         assertEquals(2, registry.standInLights().size(), "the lights told to, standing in for nothing");
         group.follow(null);
         assertEquals(Set.of(BlockCells.of(1, 2, 3)), blocks(), "back in the level's own blocks");
+    }
+
+    @Test
+    void aLightInAShipsPlotStandsInAboardForNoneOfTheWorldsBlocks() {
+        LightHandle aboard = group.add(LAMP.movedTo(2000.5, 2.5, 3.5));
+        assertTrue(blocks().isEmpty(), "none of the world's");
+        assertArrayEquals(BlockCells.NONE, registry.standInBlocks(aboard));
+        assertEquals(List.of(), registry.standInLights(), "not among those standing in for the world's blocks");
+        assertEquals(1, registry.standingInAboard());
+        group.add(LAMP);
+        assertEquals("2 lights for 0 blocks, 1 out of range, 1 aboard", StandIns.summary(null,
+            registry.standInLights(), registry.standInBoxes(), registry.standingInAboard()), "counted, then named");
+        aboard.set(LAMP.movedTo(2000.5, 2.5, 3.5).standsIn(false));
+        assertEquals(0, registry.standingInAboard(), "only while told to");
+        aboard.set(LAMP.movedTo(2000.5, 2.5, 3.5));
+        group.follow((partialTick, pose) -> true);
+        assertEquals(0, registry.standingInAboard(), "nor in a group following a pose");
     }
 
     @Test

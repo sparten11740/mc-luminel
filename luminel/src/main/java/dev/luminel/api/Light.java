@@ -99,9 +99,12 @@ public abstract sealed class Light permits PointLight, SegmentLight, SpotLight {
      *
      * <p>A light stands in only when told to, throughout a major version. Give it the reach of its block's level, as
      * game light past its reach keeps its own color, and its full color ({@link #standsInFor}). Where
-     * {@link LightStatus#standIns()} is false, in a group following a pose, aboard one of Sable's ships and for a
-     * flash, the game's light is drawn as it was; one placed in a group following a pose or flashed is logged once for
-     * its mod. Changing it is never eased, and a light moved from block to block
+     * {@link LightStatus#standIns()} is false, in a group following a pose and for a flash, the game's light is drawn
+     * as it was; one placed in a group following a pose or flashed is logged once for its mod. Aboard one of Sable's
+     * ships, its blocks' game light falls in the ship's plot, not round the ship: the light then lights the world
+     * round the ship as that light would where the ship shows its blocks, in its color at the same strength, within its
+     * reach and as far as its shadows let it; the ship's own blocks keep the game's light under it, and a stand-in box
+     * counts for nothing there. Changing it is never eased, and a light moved from block to block
      * more than once a second stands in for nothing until it rests. Moved onto or off a block whose light changed, as
      * a run lengthened over a block placed in the same tick, it is drawn where it was until the game's terrain shows
      * that block, a frame or two, so it never runs ahead of the picture.

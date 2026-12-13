@@ -468,6 +468,14 @@ public final class PlayTestCommands {
                 + " that path, so that the two can be seen to draw it alike")
             .field("setting", "auto or standin, as asked")
             .example("luminel:skypath standin"));
+        BlockpilotApi.register(Luminel.MOD_ID, CommandSpec.query("shipstandins", commands::shipStandIns)
+            .group(HELP_GROUP)
+            .keyword("setting", ON, OFF)
+            .help("from the next frame has a light of Luminel's own renderer standing in aboard a Sable ship light the"
+                + " world round the ship as its blocks' game light would there, as players have it, or not, so that"
+                + " the check of a wall beside a ship can be seen to fail")
+            .field("setting", "on or off, as asked")
+            .example("luminel:shipstandins off"));
         BlockpilotApi.register(Luminel.MOD_ID, CommandSpec.query("zbins", commands::depthBins)
             .group(HELP_GROUP)
             .keyword("setting", ON, OFF)
@@ -1156,6 +1164,13 @@ public final class PlayTestCommands {
         boolean auto = args.word("setting").equals(AUTO);
         client.depthLights().skyPath(auto);
         return Result.ok(new Fields().put("setting", auto ? AUTO : STAND_IN));
+    }
+
+    /** What luminel:shipstandins answers: a light standing in aboard a ship lights the world round it, or not. */
+    private Result shipStandIns(CommandContext context, Args args) {
+        boolean on = args.word("setting").equals(ON);
+        client.depthLights().shipStandIns(on);
+        return Result.ok(new Fields().put("setting", on ? ON : OFF));
     }
 
     /** What luminel:zbins answers: a pixel tries the lights its tile and depth's bin hold, or all its tile lists. */

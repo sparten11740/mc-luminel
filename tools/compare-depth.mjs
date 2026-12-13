@@ -5,6 +5,7 @@ import { join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { isDeepStrictEqual, parseArgs } from "node:util";
 import { checkSample, GRIDS, MODES, SCENES } from "./depth-suite.mjs";
+import { median } from "./nodes.mjs";
 import { litShare, readPicture, stillApart } from "./playtest/pad.mjs";
 
 const both = (scene) => MODES.map((mode) => `${scene}-${mode}`);
@@ -53,12 +54,6 @@ export function compatible(before, after, visualOnly) {
   if (!visualOnly && (!before.samples || before.samples !== after.samples)) {
     throw new Error("matching positive sample counts required, use --visual-only to compare just the pictures");
   }
-}
-
-function median(values) {
-  const sorted = values.toSorted((a, b) => a - b);
-  const mid = Math.floor(values.length / 2);
-  return sorted.length % 2 ? sorted[mid] : (sorted[mid - 1] + sorted[mid]) / 2;
 }
 
 export function timing(before, after, limit) {

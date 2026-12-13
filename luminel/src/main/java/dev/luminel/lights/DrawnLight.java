@@ -120,6 +120,15 @@ public interface DrawnLight {
     }
 
     /**
+     * The blocks it lies in in its ship's plot, packed by {@link BlockCells}, where it is placed standing in aboard a
+     * ship: it then lights the world round the ship as their game light would where the ship shows them, and stands in
+     * for none of the world's ({@link #standInBlocks}).
+     */
+    default long[] aboardBlocks() {
+        return BlockCells.NONE;
+    }
+
+    /**
      * The box among the blocks it stands in for now ({@link dev.luminel.api.Light#standInBox}), from whose nearest
      * point its blocks' light is recolored as from its own; null for none.
      */
@@ -148,8 +157,8 @@ public interface DrawnLight {
     }
 
     /**
-     * Whether it was placed to stand in for its blocks' game light, taken over yet or not: it then leaves the faces of
-     * the block it lies in to that block's own glow.
+     * Whether it was placed to stand in for its blocks' game light, taken over yet or not: off a ship it then leaves
+     * the faces of the block it lies in to that block's own glow.
      */
     default boolean placedStandingIn() {
         return false;

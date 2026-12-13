@@ -107,13 +107,15 @@ class DepthBinsTest {
         assertTrue(blocks.contains("#define LUMINEL_BINS_ROW " + binsRow + "\n"), "after the mask's row");
         assertTrue(blocks.contains("#define LUMINEL_STANDING_IN_ROW " + standingInRow + "\n"), "after the bins");
         assertTrue(blocks.contains("#define FRAME_ROWS " + LightBlocks.FRAME_BYTES / ROW_BYTES + "\n"));
-        int partsRow = (LightBlocks.FRAME_BYTES - LightBlocks.COUNTS_BYTES - LightBlocks.BOXES_BYTES
-            - LightBlocks.PARTS_BYTES) / ROW_BYTES;
+        int partsRow = (LightBlocks.FRAME_BYTES - LightBlocks.SOURCES_BYTES - LightBlocks.COUNTS_BYTES
+            - LightBlocks.BOXES_BYTES - LightBlocks.PARTS_BYTES) / ROW_BYTES;
         int boxesRow = partsRow + LightBlocks.PARTS_BYTES / ROW_BYTES;
+        int countsRow = boxesRow + LightBlocks.BOXES_BYTES / ROW_BYTES;
         assertTrue(blocks.contains("#define LUMINEL_PARTS_ROW " + partsRow + "\n"), "the lights' parts");
         assertTrue(blocks.contains("#define LUMINEL_BOXES_ROW " + boxesRow + "\n"), "the lights' stand-in boxes");
-        assertTrue(blocks.contains("#define LUMINEL_COUNTS_ROW " + (boxesRow + LightBlocks.BOXES_BYTES / ROW_BYTES)
-            + "\n"), "the lights' counts, last");
+        assertTrue(blocks.contains("#define LUMINEL_COUNTS_ROW " + countsRow + "\n"), "the lights' counts");
+        assertTrue(blocks.contains("#define LUMINEL_SOURCES_ROW " + (countsRow + LightBlocks.COUNTS_BYTES / ROW_BYTES)
+            + "\n"), "the lights' blocks aboard a ship, last");
         assertTrue(blocks.contains("const float LUMINEL_PART_STEPS = " + DrawnLight.PART_STEPS + ".0;"));
         assertTrue(blocks.contains("    int bits = Frame[LUMINEL_PARTS_ROW + word / 4][word - word / 4 * 4];\n"
             + "    return float((bits >> (light - word * 4) * 8) & 255) / LUMINEL_PART_STEPS;\n"),

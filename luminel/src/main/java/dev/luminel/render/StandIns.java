@@ -574,11 +574,12 @@ public final class StandIns {
     }
 
     /**
-     * What the lights told to stand in ({@code lights}, each by the blocks it lies in) do now, for the status: the
-     * blocks they stand in for by {@code drawn} (null for none), how many of those lie in their stand-in boxes, how
-     * many lights are out of range and how many stand in for none, so a mod's mistake shows.
+     * What the lights told to stand in ({@code lights}, each by the blocks it lies in, and {@code aboard} more standing
+     * in aboard a ship) do now, for the status: the blocks they stand in for by {@code drawn} (null for none), how many
+     * of those lie in their stand-in boxes, how many lights are out of range, how many stand in for none, so a mod's
+     * mistake shows, and how many aboard.
      */
-    public static String summary(StandIns drawn, List<long[]> lights, Collection<BlockBox> boxes) {
+    public static String summary(StandIns drawn, List<long[]> lights, Collection<BlockBox> boxes, int aboard) {
         Set<Long> stoodInFor = new HashSet<>();
         int outOfRange = 0;
         int forNone = 0;
@@ -593,10 +594,11 @@ public final class StandIns {
         }
         long inBoxes = stoodInFor.stream()
             .filter(block -> boxes.stream().anyMatch(box -> StandInBoxes.holds(box, block))).count();
-        return lights.size() + " lights for " + stoodInFor.size() + " blocks"
+        return lights.size() + aboard + " lights for " + stoodInFor.size() + " blocks"
             + (boxes.isEmpty() ? "" : ", " + inBoxes + " in boxes")
             + (outOfRange == 0 ? "" : ", " + outOfRange + " out of range")
-            + (forNone == 0 ? "" : ", " + forNone + " of them for none");
+            + (forNone == 0 ? "" : ", " + forNone + " of them for none")
+            + (aboard == 0 ? "" : ", " + aboard + " aboard");
     }
 
     /** What the last frame's looking, working out and uploading cost the processor, in nanoseconds. */

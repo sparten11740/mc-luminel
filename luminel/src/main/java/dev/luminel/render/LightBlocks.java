@@ -32,6 +32,13 @@ public final class LightBlocks {
      * packing.
      */
     static final int COUNTS_BYTES = Short.BYTES * MAX_LIGHTS;
+    /** The bytes of the blocks the lights standing in aboard a ship lie in: an ivec4 a light ({@link #writeSource}). */
+    static final int SOURCES_BYTES = 4 * Integer.BYTES * MAX_LIGHTS;
+    /**
+     * The steps a block is cut into along each axis where those blocks' ends are written, 16 bits signed from the
+     * camera's block: they reach 64 blocks, past which a block lights nothing the game light's grid holds.
+     */
+    static final int SOURCE_STEPS = 512;
     /** How far a box's corner is shifted on each axis, in blocks, so the shader reads it from ten bits unsigned. */
     static final int BOX_BIAS = 512;
     /** The bits of a box's corner on each axis. */
@@ -44,10 +51,11 @@ public final class LightBlocks {
      * ({@link TiledLights#writeFrame}), the mask's row of four ints, the bins' rows with the lights standing in
      * ({@link TiledLights#writeBins}), the plane bound's row with the table of {@link OwnBlocks} (16), the lights'
      * shares of their blocks' game light, a byte each ({@link #PARTS_BYTES}), their stand-in boxes
-     * ({@link #BOXES_BYTES}) and their counts ({@link #COUNTS_BYTES}).
+     * ({@link #BOXES_BYTES}), their counts ({@link #COUNTS_BYTES}) and their blocks aboard a ship
+     * ({@link #SOURCES_BYTES}).
      */
     public static final int FRAME_BYTES = 192 + TiledLights.BINS_BYTES + 16 + PARTS_BYTES + BOXES_BYTES
-        + COUNTS_BYTES;
+        + COUNTS_BYTES + SOURCES_BYTES;
     /** One light in the lights' block in bytes: four vec4s (each end, the color, the facing). */
     public static final int LIGHT_BYTES = 64;
     /** Where a light's reach lies in its four vec4s, in bytes: its first end's w, which the shader reaches by. */
@@ -159,6 +167,11 @@ public final class LightBlocks {
     static final int SCENE_FULL_BRIGHT = 1024;
     /** A bit saying a light written counts as more than one, its count read only then; the shader's LUMINEL_COUNTED. */
     static final int COUNTED = 2048;
+    /**
+     * A bit saying a light this frame stands in aboard a ship, its blocks there read only then
+     * ({@link #writeSource}); the shader's {@code LUMINEL_ABOARD_SOURCES}.
+     */
+    static final int ABOARD_SOURCES = 4096;
 
     /** A far light's box ({@link #farBoxes}): its least corner, then its most, each along the world's three axes. */
     private static final int AXES = 3;
@@ -185,6 +198,19 @@ public final class LightBlocks {
         default int maskPlace() {
             return 0;
         }
+    }
+
+    /** The blocks a light standing in aboard a ship lies in, as the world would hold them where the ship shows them. */
+    @FunctionalInterface
+    public interface Sources {
+        /** None for any light. */
+        Sources NONE = (light, ends) -> 0;
+
+        /**
+         * Their brightest level, 0 for none, with the middles of the first and last giving light put into {@code ends}
+         * in world blocks, x, y, z twice ({@link GameLight#aboardSource}).
+         */
+        int into(DrawnLight light, double[] ends);
     }
 
     /** Where a frame draws each light: its ends in world blocks, x, y, z, then x, y, z, into {@code ends}. */
@@ -225,6 +251,10 @@ public final class LightBlocks {
     /** Each light's count in {@link DrawnLight#PART_STEPS}, by its place in the block, and whether one passes 1. */
     private final int[] counts = new int[MAX_LIGHTS];
     private boolean counted;
+    /** Each light's blocks aboard a ship as the shader reads them, by its place in the block ({@link #writeSource}). */
+    private final int[] sources = new int[4 * MAX_LIGHTS];
+    private final double[] sourceEnds = new double[2 * AXES];
+    private boolean aboardSources;
     /** Room for a light's span ({@link DrawnLight#spanned}) and the middle of it in view space. */
     private final double[] spanned = new double[2 * AXES];
     private final Vector3f spanMiddle = new Vector3f();
@@ -260,20 +290,23 @@ public final class LightBlocks {
     /**
      * Writes the frame's block in rows of four: (width, height, light count, depth already 0 to 1 rather than
      * OpenGL's -1 to 1), ({@code farDepth}, any light with shadows, what the scene holds as {@code SCENE_} bits, the
-     * entries' ({@link VisibilityVolumes#entryBits}) and {@link #COUNTED}, the mask's place in the volumes' texture),
+     * entries' ({@link VisibilityVolumes#entryBits}), {@link #COUNTED} and {@link #ABOARD_SOURCES}, the mask's place in
+     * the volumes' texture),
      * the inverse of {@code modelView}, (the camera's place in its block, the down face's shade), (the camera's block
      * modulo the {@link GameLightGrid}'s edge, the up face's shade), then the tiles ({@link TiledLights#writeFrame}),
      * the mask's row, as {@code entries} last ordered the lights, the bins ({@link TiledLights#writeBins}), and
      * ({@code planeSnap}, as {@link GpuFacts#planeSnap}, then the table of the blocks lights standing in lie in:
      * {@link OwnBlocks#writeFrame}), then each light's share of its blocks' game light, as last written, a byte each,
      * the first light's the lowest of the first int, then each light's stand-in box ({@link #boxCorner}), then each
-     * light's count, 16 bits each, the first light's the lower half of the first int.
+     * light's count, 16 bits each, the first light's the lower half of the first int, then each light's blocks aboard
+     * a ship ({@link #writeSource}).
      */
     public void writeFrame(ByteBuffer into, int width, int height, int count, boolean depthZeroToOne,
         float farDepth, boolean shadows, int scene, Matrix4fc modelView, Vec3 camera, float faceShadeDown,
         float faceShadeUp, TiledLights tiled, ShadowEntries entries, float planeSnap, OwnBlocks ownBlocks) {
         into.putFloat(width).putFloat(height).putInt(count).putInt(depthZeroToOne ? 1 : 0).putFloat(farDepth);
-        into.putInt(shadows ? 1 : 0).putInt(scene | (counted ? COUNTED : 0)).putInt(entries.maskPlace());
+        into.putInt(shadows ? 1 : 0).putInt(scene | (counted ? COUNTED : 0) | (aboardSources ? ABOARD_SOURCES : 0))
+            .putInt(entries.maskPlace());
         modelView.invert(viewToWorld);
         for (int column = 0; column < 4; column++) {
             into.putFloat(viewToWorld.get(column, 0)).putFloat(viewToWorld.get(column, 1))
@@ -298,6 +331,9 @@ public final class LightBlocks {
         for (int light = 0; light < MAX_LIGHTS; light += 2) {
             into.putInt(counts[light] | counts[light + 1] << Short.SIZE);
         }
+        for (int source : sources) {
+            into.putInt(source);
+        }
     }
 
     /** A camera coordinate's block modulo the edge of the game light grid's window, from 0 up. */
@@ -315,14 +351,17 @@ public final class LightBlocks {
      * for a light not placed standing in, {@link #STANDS_IN} times its marks for standing in), (facing, zero for
      * every way, outer cone's cosine); both cosines are {@link #OPEN_CONE_COSINE} without a cone. A segment whose
      * color runs has its brighter end's color written, and the other end in its second w ({@link #runningColors}).
+     * One standing in aboard a ship has its blocks there noted from {@code aboard} for the frame's block.
      * Each light lies where {@code ends} draws it, its ends taken relative to {@code camera} in doubles first, so a
      * light far out keeps its place.
      */
     public int writeLights(ByteBuffer lightsInto, ByteBuffer shadowsInto, ShadowEntries entries, Matrix4fc modelView,
         Vec3 camera, List<? extends DrawnLight> lights, Ends ends, ToIntFunction<? super DrawnLight> gameLight,
-        ToDoubleFunction<? super DrawnLight> standInTakenOver, TiledLights tiled, ScreenBounds screen) {
+        ToDoubleFunction<? super DrawnLight> standInTakenOver, Sources aboard, TiledLights tiled,
+        ScreenBounds screen) {
         tiled.clear();
         counted = false;
+        aboardSources = false;
         aboardShip = false;
         farTexelsDiffer = false;
         farLights = 0;
@@ -355,12 +394,12 @@ public final class LightBlocks {
         int written = 0;
         for (int at = 0; at < round; at++) {
             write(lightsInto, shadowsInto, entries, modelView, camera, lights.get(roundCamera[at]), roundCamera[at],
-                written++, tiled, gameLight, standInTakenOver);
+                written++, tiled, gameLight, standInTakenOver, aboard);
         }
         for (int at = 0; at < lights.size(); at++) {
             if (listed[at]) {
                 write(lightsInto, shadowsInto, entries, modelView, camera, lights.get(at), at, written++, tiled,
-                    gameLight, standInTakenOver);
+                    gameLight, standInTakenOver, aboard);
             }
         }
         tiled.lay(screen);
@@ -374,7 +413,8 @@ public final class LightBlocks {
      */
     private void write(ByteBuffer lightsInto, ByteBuffer shadowsInto, ShadowEntries entries, Matrix4fc modelView,
         Vec3 camera, DrawnLight light, int at, int index, TiledLights tiled,
-        ToIntFunction<? super DrawnLight> gameLight, ToDoubleFunction<? super DrawnLight> standInTakenOver) {
+        ToIntFunction<? super DrawnLight> gameLight, ToDoubleFunction<? super DrawnLight> standInTakenOver,
+        Sources aboard) {
         double takenOver = standInTakenOver.applyAsDouble(light);
         int texel = gameLight.applyAsInt(light);
         int start = lightsInto.position();
@@ -383,7 +423,11 @@ public final class LightBlocks {
         parts[index] = Math.round(light.blockPart() * DrawnLight.PART_STEPS);
         counts[index] = Math.round(light.countsAs() * DrawnLight.PART_STEPS);
         counted |= counts[index] > DrawnLight.PART_STEPS;
-        writeBox(light, index, camera, takenOver >= 0);
+        boolean onShip = light.ship() != null;
+        writeBox(light, index, camera, takenOver >= 0 && !onShip);
+        int sourceLevel = takenOver >= 0 && onShip ? aboard.into(light, sourceEnds) : 0;
+        aboardSources |= sourceLevel > 0;
+        writeSource(index, camera, sourceLevel);
         noteSurfaces(light, at, camera, texel, lightsInto.getFloat(start + REACH_AT));
         entries.write(shadowsInto, light);
         tiled.bin(index, nearDepth[at], farDepth[at], takenOver >= 0);
@@ -404,8 +448,8 @@ public final class LightBlocks {
     }
 
     /**
-     * Notes the stand-in box of the light written {@code index}th for the shader, where it stands in now and the box
-     * lies within {@link #BOX_BIAS} of the camera's block; else none.
+     * Notes the stand-in box of the light written {@code index}th for the shader, where it stands in now off a ship
+     * and the box lies within {@link #BOX_BIAS} of the camera's block; else none.
      */
     private void writeBox(DrawnLight light, int index, Vec3 camera, boolean standsIn) {
         BlockBox box = standsIn ? light.standInBox() : null;
@@ -417,6 +461,26 @@ public final class LightBlocks {
         boolean held = least >= 0 && most >= 0 && box != null;
         boxes[2 * index] = held ? least | BOX_HELD : 0;
         boxes[2 * index + 1] = held ? most : 0;
+    }
+
+    /**
+     * Notes the blocks aboard a ship of the light written {@code index}th for the shader, their brightest {@code level}
+     * and their ends as {@link #sourceEnds} holds them: the six numbers in {@link #SOURCE_STEPS} from the camera's
+     * block, 16 bits each, two to an int, the first in its lower half, then the level; all zeros for none.
+     */
+    private void writeSource(int index, Vec3 camera, int level) {
+        for (int part = 0; part < AXES; part++) {
+            sources[4 * index + part] = level == 0 ? 0
+                : sourceStep(2 * part, camera) & 0xFFFF | sourceStep(2 * part + 1, camera) << Short.SIZE;
+        }
+        sources[4 * index + AXES] = level;
+    }
+
+    /** One of {@link #sourceEnds}' six numbers in {@link #SOURCE_STEPS} from the camera's block, held to 16 bits. */
+    private int sourceStep(int at, Vec3 camera) {
+        int axis = at % AXES;
+        double block = Math.floor(axis == 0 ? camera.x : axis == 1 ? camera.y : camera.z);
+        return Math.clamp(Math.round((sourceEnds[at] - block) * SOURCE_STEPS), Short.MIN_VALUE, Short.MAX_VALUE);
     }
 
     /**

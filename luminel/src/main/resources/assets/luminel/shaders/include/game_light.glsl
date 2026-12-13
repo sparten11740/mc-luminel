@@ -149,6 +149,13 @@ bool luminelMayBeBlockFace(vec3 position, mat4 viewToWorld, vec3 cameraFraction,
     return luminelGameLightLane(luminelSurfaceGridTexel(texel.xy), texel.z) > 0.5;
 }
 
+// How far a block's own color, known as far as `known` says, counts on a pixel of it showing scene: less where the
+// picture is bright.
+float luminelBlockCounts(float known, vec3 scene) {
+    return known * (1.0 - smoothstep(LUMINEL_SURFACE_BRIGHT_FROM, LUMINEL_SURFACE_BRIGHT,
+        max(max(scene.r, scene.g), scene.b)));
+}
+
 // The own color of the block a pixel's surface belongs to, on the face the pixel shows, from the surface grid (a
 // byte a block laid out as the game light's, naming a column of the palette, whose rows are the faces down, up,
 // north, south, west and east, a texel's alpha the face's contrast): unknown, all 0, for a block without one, anything
@@ -181,9 +188,7 @@ LuminelBlock luminelBlockColor(vec3 position, vec3 normal, vec3 scene, mat4 view
         return LuminelBlock(vec3(0.0), 0.0, 0.0, 0.0);
     }
     float contrast = (color.a * 255.0 - 1.0) / LUMINEL_SURFACE_CONTRAST_STEPS * LUMINEL_SURFACE_MOST_CONTRAST;
-    float counts = known * (1.0 - smoothstep(LUMINEL_SURFACE_BRIGHT_FROM, LUMINEL_SURFACE_BRIGHT,
-        max(max(scene.r, scene.g), scene.b)));
-    return LuminelBlock(color.rgb, max(contrast, 0.0), counts, known);
+    return LuminelBlock(color.rgb, max(contrast, 0.0), luminelBlockCounts(known, scene), known);
 }
 
 // With LUMINEL_STAND_IN: both grids, the game's light with and without the blocks lights stand in for, read round a
@@ -226,6 +231,56 @@ LuminelCornerLights luminelCornerLights(vec2 own, vec2 beside, vec2 besideToo, v
         luminelSteadyLightmapColor(meanRest) * shade, restSkyless);
 }
 
+// The layer of air before a face as the first grid holds it, read once with both grids (luminelStandInLight): the
+// face's own block from the camera's block, the steps across and down the face, where on it a place lies, the bytes
+// of the rows below, at and above its own block, each before, at and after it across, and how its corners darken the
+// light there.
+struct LuminelFaceLayer {
+    vec3 block;
+    vec3 across;
+    vec3 down;
+    vec2 along;
+    vec3 below;
+    vec3 row;
+    vec3 above;
+    float shade;
+};
+
+// A corner's light, as luminelCornerLights' whole, with its blocks raised to at least a block light level: own's to
+// ownRaised, the others' to othersRaised, a block holding no light taking own's; steady likewise without the
+// lightmap's flicker. Darkened for the solid ones as the first grid says.
+vec3 luminelRaisedCorner(float own, vec3 others, float ownRaised, vec3 othersRaised, out vec3 steady) {
+    vec3 given = step(vec3(0.5), others);
+    float shade = luminelCornerShade(own, others, given);
+    vec3 taken = mix(vec3(own), others, given);
+    vec3 raised = mix(vec3(ownRaised), othersRaised, given);
+    float blockLevels = max(floor(own / 16.0), ownRaised) + dot(max(floor(taken / 16.0), raised), vec3(1.0));
+    vec2 mean = vec2(blockLevels * 0.25, luminelMeanLevels(own, taken).y);
+    steady = luminelSteadyLightmapColor(mean) * shade;
+    return luminelLightmapColor(mean) * shade;
+}
+
+// The first grid's light on a face (LuminelGameLights' whole) with each of its layer's nine blocks raised to at least
+// a block light level: raised's columns before, at and after the face's own block across, its rows below, at and
+// above it; steady that light without the lightmap's flicker.
+vec3 luminelRaisedWhole(LuminelFaceLayer layer, mat3 raised, out vec3 steady) {
+    vec3 leastSteady;
+    vec3 acrossSteady;
+    vec3 downSteady;
+    vec3 mostSteady;
+    vec3 least = luminelRaisedCorner(layer.row.y, vec3(layer.row.x, layer.below.y, layer.below.x), raised[1][1],
+        vec3(raised[0][1], raised[1][0], raised[0][0]), leastSteady);
+    vec3 acrossCorner = luminelRaisedCorner(layer.row.y, vec3(layer.row.z, layer.below.y, layer.below.z),
+        raised[1][1], vec3(raised[2][1], raised[1][0], raised[2][0]), acrossSteady);
+    vec3 downCorner = luminelRaisedCorner(layer.row.y, vec3(layer.row.x, layer.above.y, layer.above.x),
+        raised[1][1], vec3(raised[0][1], raised[1][2], raised[0][2]), downSteady);
+    vec3 most = luminelRaisedCorner(layer.row.y, vec3(layer.row.z, layer.above.y, layer.above.z), raised[1][1],
+        vec3(raised[2][1], raised[1][2], raised[2][2]), mostSteady);
+    steady = mix(mix(leastSteady, acrossSteady, layer.along.x), mix(downSteady, mostSteady, layer.along.x),
+        layer.along.y);
+    return mix(mix(least, acrossCorner, layer.along.x), mix(downCorner, most, layer.along.x), layer.along.y);
+}
+
 // The sky light level of a block's byte in the second grid (y).
 float luminelRestSkyLevel(vec2 bytes) {
     return bytes.y - floor(bytes.y / 16.0) * 16.0;
@@ -236,14 +291,16 @@ float luminelRestSkyLevel(vec2 bytes) {
 // neighbors but not the face's facing, so the scene times the second over the first is the pixel as the game would
 // draw it without them; without withoutToo the second grid is not read, both being the first. With skyToo, sky is what
 // the sky's light adds to the second, the lightmap's light at its sky level over its light at none, read only where one
-// of the face's nine blocks holds sky light; else none. Arguments as luminelGameLightAt's; beyond the grid both are the
-// same and no sky's light is known.
+// of the face's nine blocks holds sky light; else none. layer is the face's layer of air as read. Arguments as
+// luminelGameLightAt's; beyond the grid both are the same and no sky's light is known.
 LuminelGameLights luminelStandInLight(vec3 viewPosition, vec3 worldNormal, vec3 gridPlace, vec3 cameraInGrid,
-    vec2 faceShades, bool withoutToo, bool skyToo, bool everyTexel, out vec3 sky, out vec3 steadyFromGrid) {
+    vec2 faceShades, bool withoutToo, bool skyToo, bool everyTexel, out vec3 sky, out vec3 steadyFromGrid,
+    out LuminelFaceLayer layer) {
     float shade = luminelFaceShade(worldNormal, faceShades.x, faceShades.y);
     float near = luminelGameLightNear(viewPosition);
     sky = vec3(0.0);
     steadyFromGrid = vec3(0.0);
+    layer = LuminelFaceLayer(vec3(0.0), vec3(0.0), vec3(0.0), vec2(0.0), vec3(0.0), vec3(0.0), vec3(0.0), 1.0);
     if (near <= 0.0) {
         return LuminelGameLights(vec4(vec3(0.0), shade), vec3(1.0), vec3(1.0), vec3(1.0), vec3(1.0));
     }
@@ -290,6 +347,8 @@ LuminelGameLights luminelStandInLight(vec3 viewPosition, vec3 worldNormal, vec3 
     vec3 rest = mix(mix(least.rest, acrossCorner.rest, along.x), mix(downCorner.rest, most.rest, along.x), along.y);
     vec3 restSteady = mix(mix(least.restSteady, acrossCorner.restSteady, along.x),
         mix(downCorner.restSteady, most.restSteady, along.x), along.y);
+    layer = LuminelFaceLayer(vec3(face) - luminelInGrid(vec3(0.0), cameraInGrid), vec3(across), vec3(down), along,
+        belowRow, row, aboveRow, whole.a);
     vec4 fromGrid = vec4(mix(vec3(0.0), whole.rgb / whole.a, near), shade * mix(1.0, whole.a, near));
     steadyFromGrid = mix(vec3(0.0), wholeSteady / whole.a, near);
     if (skyRead) {
