@@ -58,17 +58,24 @@ function minecraftRange(toml) {
   return block.match(/versionRange\s*=\s*"([^"]*)"/)?.[1];
 }
 
+/** Lists a jar or reads one entry as bytes. Windows ships bsdtar, which reads ZIP files too. */
+function unzip(jar, path) {
+  const [command, options] = process.platform === "win32"
+    ? [join(process.env.SystemRoot, "System32", "tar.exe"), path ? "-xOf" : "-tf"]
+    : ["unzip", path ? "-p" : "-Z1"];
+  const result = spawnSync(command, path ? [options, jar, path] : [options, jar], { maxBuffer: UNZIP_OUTPUT });
+  if (result.status !== 0) {
+    throw new Error(`${jar}: ${result.error ?? result.stderr}`);
+  }
+  return result.stdout;
+}
+
 function entries(jar) {
-  const listing = spawnSync("unzip", ["-Z1", jar], { encoding: "utf8", maxBuffer: UNZIP_OUTPUT });
-  return listing.stdout.split("\n").filter(Boolean);
+  return unzip(jar).toString().split(/\r?\n/).filter(Boolean);
 }
 
 function entryText(jar, path) {
-  return spawnSync("unzip", ["-p", jar, path], { encoding: "utf8", maxBuffer: UNZIP_OUTPUT }).stdout;
-}
-
-function entryBytes(jar, path) {
-  return spawnSync("unzip", ["-p", jar, path], { maxBuffer: UNZIP_OUTPUT }).stdout;
+  return unzip(jar, path).toString();
 }
 
 /**
@@ -173,7 +180,7 @@ function auditApi(name, own, api) {
 /** The API's classes in a jar, by path, each with its surface. */
 function apiClasses(jar, paths) {
   return new Map(paths.filter((path) => path.startsWith(API_PACKAGE) && path.endsWith(".class"))
-    .map((path) => [path, surface(entryBytes(jar, path))]));
+    .map((path) => [path, surface(unzip(jar, path))]));
 }
 
 /** The API's classes in luminel-api's jar, or null, with a fault, when it is missing or empty. */

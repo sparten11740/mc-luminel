@@ -66,7 +66,7 @@ function bootOf(name) {
 
 /** The java binaries a few levels under a folder, as JDKs lay them out (bin/java, Contents/Home/bin/java). */
 function javasUnder(folder, depth = 4) {
-  const binary = join(folder, "bin", "java");
+  const binary = join(folder, "bin", process.platform === "win32" ? "java.exe" : "java");
   if (existsSync(binary)) {
     return [binary];
   }

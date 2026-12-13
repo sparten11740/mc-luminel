@@ -1,11 +1,10 @@
 // The checks of how Luminel's renderer shades light on a surface: overlapping lights' headroom, a light's strength on
 // a lit surface, the surface's own color, the game's fog over it, and the normal it is shaded by.
-import { spawnSync } from "node:child_process";
 import { mkdirSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { crc32, deflateSync } from "node:zlib";
 import { must, send } from "../blockpilot.mjs";
-import { minecraftAtLeast } from "../nodes.mjs";
+import { minecraftAtLeast, sleep } from "../nodes.mjs";
 import { loadingResources, testPackFolder, writePackMeta } from "./light-files.mjs";
 import { renderDistance } from "./packs.mjs";
 import {
@@ -656,7 +655,7 @@ export function withFarSurfaces(node, start, read) {
     read(unlit);
   } finally {
     send(node, "?luminel:pause off");
-    spawnSync("sleep", [String(PAUSED_SETTLE_SECONDS)]);
+    sleep(PAUSED_SETTLE_SECONDS);
     send(node, "?luminel:light clear; ?luminel:surfaces once; ?luminel:halfres auto; ?camera reset");
     send(node, `?server fill ${lamp} minecraft:air`);
     send(node, `?server fill ${x - FAR_HALF} ${y - 1} ${z - FAR_HALF} ${x + FAR_HALF} ${y - 1} ${z + FAR_HALF} `
@@ -741,14 +740,14 @@ function pausedFading(node, center, read) {
   } finally {
     must(node, "luminel:pause off");
     send(node, "?luminel:light remove fading");
-    spawnSync("sleep", [String(PAUSED_SETTLE_SECONDS)]);
+    sleep(PAUSED_SETTLE_SECONDS);
   }
 }
 
 /** Places the fading strip and pauses the game a tick later: whether it paused, and the shader then and if it fades. */
 function catchFading(node, center) {
   const { paused } = must(node, `${standingStrip(center, "fading", -2.5, FADING_COLOR)}; wait 1t; luminel:pause on`);
-  spawnSync("sleep", [String(PAUSED_SETTLE_SECONDS)]);
+  sleep(PAUSED_SETTLE_SECONDS);
   const { shader } = must(node, "luminel:status");
   return { paused, shader, fading: shader.startsWith("stand-in fading") };
 }
@@ -868,7 +867,7 @@ function readApart(node, scene, way) {
 function settledPicture(node, command, setting, paused = false) {
   must(node, paused ? `luminel:${command} ${setting}` : `luminel:${command} ${setting}; wait ${SETTLE}`);
   if (paused) {
-    spawnSync("sleep", [String(PAUSED_SETTLE_SECONDS)]);
+    sleep(PAUSED_SETTLE_SECONDS);
   }
   const { file } = must(node, `screenshot 1280 hud=off crop=${TEXELS_CROP}`);
   return { picture: readPicture(file), shader: must(node, "luminel:status").shader };

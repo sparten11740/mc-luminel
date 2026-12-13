@@ -1,4 +1,5 @@
 // The Stonecutter tree's nodes, their properties and jars, and downloading a file, shared by the tools.
+import { execFileSync } from "node:child_process";
 import { existsSync, mkdirSync, readdirSync, readFileSync, renameSync, rmSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -6,6 +7,23 @@ import { fileURLToPath } from "node:url";
 /** The repository's root, and the tree's folder in it. */
 export const ROOT = join(dirname(fileURLToPath(import.meta.url)), "..");
 export const TREE = join(ROOT, "luminel");
+
+// Git for Windows ships the shell that both gradlew and Blockpilot's Windows sh launcher expect.
+let bash;
+
+/** Keeps each argument intact, including a whole Blockpilot script, for spawn or spawnSync. */
+export function shellScript(file, args) {
+  if (process.platform !== "win32") {
+    return [file, args];
+  }
+  bash ??= join(execFileSync("git", ["--exec-path"], { encoding: "utf8" }).trim(), "../../../bin/bash.exe");
+  return [bash, [file, ...args]];
+}
+
+/** Waits between synchronous game commands, including while the game is paused and ticks do not advance. */
+export function sleep(seconds) {
+  Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, seconds * 1000);
+}
 
 // Logged as Luminel's client half starts: a dedicated server must never log it.
 export const CLIENT_STARTED = "Luminel started";

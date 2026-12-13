@@ -4,7 +4,7 @@ import { copyFileSync, mkdirSync, writeFileSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 import { must, mustAll, send } from "../blockpilot.mjs";
 import { checkSample, GRIDS, MODES, SCENES, SECONDS } from "../depth-suite.mjs";
-import { minecraftAtLeast, ROOT, treeProperties } from "../nodes.mjs";
+import { minecraftAtLeast, ROOT, sleep, treeProperties } from "../nodes.mjs";
 import { withStripRoom } from "./diagnostics.mjs";
 import { fillBlocks, pos, volumesAtWork } from "./pad.mjs";
 import { logLines, OWN_RENDERER } from "./run.mjs";
@@ -148,12 +148,12 @@ function measureRoom(node, folder, report, { center, strips, place }) {
 /** Server ticks stop during pause. Let the client redraw between switches and capture two independent frames. */
 function photograph(node, folder, report, scene) {
   const { lights, shader } = SCENES[scene];
-  spawnSync("sleep", ["0.5"]);
+  sleep(0.5);
   must(node, "luminel:steady");
   for (const mode of MODES) {
     const key = `${scene}-${mode}`;
     must(node, `luminel:halfres ${SWITCH[mode]}`);
-    spawnSync("sleep", ["0.5"]);
+    sleep(0.5);
     check(node, report, mode, lights, shader);
     for (const n of [1, 2]) {
       const { file } = must(node, "screenshot 1280 hud=off");

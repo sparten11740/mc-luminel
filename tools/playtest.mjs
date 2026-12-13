@@ -33,8 +33,10 @@ import { spawn, spawnSync } from "node:child_process";
 import { existsSync, mkdirSync } from "node:fs";
 import { basename, resolve } from "node:path";
 import { parseArgs } from "node:util";
-import { answers, GameGone, launcher, must, REPLY_SECONDS, send } from "./blockpilot.mjs";
-import { checkedIn, minecraftAtLeast, nodeProperties, nodes, ROOT, treeProperties } from "./nodes.mjs";
+import { answers, GameGone, must, ready, REPLY_SECONDS, send } from "./blockpilot.mjs";
+import {
+  checkedIn, minecraftAtLeast, nodeProperties, nodes, ROOT, shellScript, sleep, treeProperties,
+} from "./nodes.mjs";
 import {
   clearRenderer, described, GRAPHICS, otherModsOn, prepareRenderer, rendererLeft, setupOn,
 } from "./renderers.mjs";
@@ -162,8 +164,16 @@ function blockpilotNodes() {
   return nodes().filter((node) => nodeProperties(node).blockpilot === "true");
 }
 
-/** Whether a child process still runs: this script never reaps its children, so ps tells a zombie apart. */
+/** Whether a child process still runs. On Unix ps tells a zombie apart during synchronous waits. */
 function alive(pid) {
+  if (process.platform === "win32") {
+    try {
+      process.kill(pid, 0);
+      return true;
+    } catch (error) {
+      return error.code !== "ESRCH";
+    }
+  }
   const { stdout } = spawnSync("ps", ["-o", "stat=", "-p", String(pid)], { encoding: "utf8" });
   return stdout === null || (stdout.trim() !== "" && !stdout.trim().startsWith("Z"));
 }
@@ -178,7 +188,12 @@ function startClient(node, clientProperties) {
     // A window cannot open with the display asleep.
     spawn("caffeinate", ["-u", "-t", "3600"], { detached: true, stdio: "ignore" }).unref();
   }
-  const gradle = spawn("./gradlew", [`:luminel:${node}:runClient`, ...clientProperties, "--console=plain"],
+  const args = [`:luminel:${node}:runClient`, ...clientProperties, "--console=plain"];
+  // Keep the game in this launch's own process tree on Windows, even when another build has a daemon running.
+  if (process.platform === "win32") {
+    args.push("--no-daemon");
+  }
+  const gradle = spawn(...shellScript("./gradlew", args),
     { cwd: ROOT, detached: true, stdio: "ignore" });
   gradle.unref();
   return { node, gradle, spawned: new Set(), reached: false };
@@ -202,9 +217,7 @@ async function awaitClient(client, measuring) {
       throw new GameGone(`${node}'s dev client closed as it started: `
         + `run ./gradlew :luminel:${node}:runClient to see why`);
     }
-    const ready = existsSync(launcher(node))
-      && spawnSync(launcher(node), ["--json", "--wait-ready", "5", "status"], { encoding: "utf8" }).status === 0;
-    if (ready) {
+    if (ready(node)) {
       client.reached = true;
       return;
     }
@@ -228,6 +241,10 @@ function processTree(root) {
  * seen so far, kept once seen, as one orphaned by its parent's end is no longer found by the tree.
  */
 function stillRunning(client) {
+  if (process.platform === "win32") {
+    // taskkill /T follows the launcher while it lives. A client orphaned before then is visible only to Blockpilot.
+    return alive(client.gradle.pid) ? [client.gradle.pid] : [];
+  }
   processTree(client.gradle.pid).forEach((pid) => client.spawned.add(pid));
   return [...client.spawned].filter(alive);
 }
@@ -236,7 +253,7 @@ function stillRunning(client) {
 function closedWithin(client, seconds) {
   const deadline = Date.now() + seconds * 1000;
   while (stillRunning(client).length && Date.now() < deadline) {
-    spawnSync("sleep", ["1"]);
+    sleep(1);
   }
   return stillRunning(client).length === 0;
 }
@@ -264,12 +281,22 @@ function stopClient(client) {
     }
   }
   console.error(`  stopping ${client.node}'s dev client, which this run started`);
-  for (const name of ["SIGINT", "SIGTERM", "SIGKILL"]) {
-    stillRunning(client).forEach((pid) => signal(pid, name));
+  if (process.platform === "win32") {
+    if (alive(client.gradle.pid)) {
+      spawnSync("taskkill.exe", ["/PID", String(client.gradle.pid), "/T", "/F"]);
+    }
     if (closedWithin(client, KILL_SECONDS)) {
       return;
     }
+  } else {
+    for (const name of ["SIGINT", "SIGTERM", "SIGKILL"]) {
+      stillRunning(client).forEach((pid) => signal(pid, name));
+      if (closedWithin(client, KILL_SECONDS)) {
+        return;
+      }
+    }
   }
+  throw new Error(`could not stop ${client.node}'s dev client, leaving its run folder in place`);
 }
 
 // The game rules the test world is held by, each by its name before 1.21.11 and from then on, both sent as the game
@@ -464,8 +491,11 @@ function finishRun(node, kept) {
     return;
   }
   const deadline = Date.now() + QUIT_SECONDS * 1000;
-  while (answers(node) && Date.now() < deadline) {
-    spawnSync("sleep", ["1"]);
+  while (answers(node)) {
+    if (Date.now() >= deadline) {
+      throw new Error(`${node}'s client still answers, leaving its run folder in place`);
+    }
+    sleep(1);
   }
   clearRenderer(node);
 }
@@ -482,11 +512,15 @@ async function playNode(node, chosen, clientProperties, keep, backend) {
   const failedBefore = failures.length;
   const skippedBefore = skipped.length;
   const stopOnSignal = () => {
-    if (started) {
-      stopClient(started);
-    }
-    if (prepared) {
-      clearRenderer(node);
+    try {
+      if (started) {
+        stopClient(started);
+      }
+      if (prepared) {
+        finishRun(node, false);
+      }
+    } catch (error) {
+      console.error(error.message);
     }
     process.exit(2);
   };
@@ -649,8 +683,14 @@ async function main() {
   }
   const unreached = [];
   for (const node of nodesPlayed) {
-    if (!(await playNode(node, chosen, clientProperties, options.keep, options.backend))) {
-      unreached.push(node);
+    try {
+      if (!(await playNode(node, chosen, clientProperties, options.keep, options.backend))) {
+        unreached.push(node);
+      }
+    } catch (error) {
+      // Another game could distort every later reading. Stop here, keeping the summary of the checks already run.
+      expect(false, `${node}: the test run closes cleanly`, error.message);
+      break;
     }
   }
   if (skipped.length) {

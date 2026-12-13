@@ -3,7 +3,7 @@
 import { spawnSync } from "node:child_process";
 import { existsSync } from "node:fs";
 import { join } from "node:path";
-import { runDir } from "./nodes.mjs";
+import { runDir, shellScript } from "./nodes.mjs";
 
 // How long a reply may take, in seconds.
 export const REPLY_SECONDS = 60;
@@ -11,13 +11,13 @@ export const REPLY_SECONDS = 60;
 /** The game could not be started or reached: a node fails as a whole, not check by check. */
 export class GameGone extends Error {}
 
-export function launcher(node) {
+function launcher(node) {
   return join(runDir(node), "blockpilot", "blockpilot");
 }
 
 /** Runs a script of Blockpilot commands on a node's client; its replies, one per command, and the game's events. */
 function reply(node, script, seconds = REPLY_SECONDS) {
-  const done = spawnSync(launcher(node), ["--json", "--timeout", String(seconds), script],
+  const done = spawnSync(...shellScript(launcher(node), ["--json", "--timeout", String(seconds), script]),
     { encoding: "utf8", maxBuffer: 1 << 28 });
   if (done.status === 2 || done.error || !done.stdout.trim()) {
     throw new GameGone(`could not reach the game: ${done.stderr || done.error}`);
@@ -56,8 +56,28 @@ function okThroughout(script, replies) {
   return replies;
 }
 
-/** Whether a node's client answers now. */
+/** Whether a client answers, even if its render thread is busy. */
 export function answers(node) {
   return existsSync(launcher(node))
-    && spawnSync(launcher(node), ["--json", "status"], { encoding: "utf8" }).status !== 2;
+    && spawnSync(...shellScript(launcher(node), ["--json", "status"]), { encoding: "utf8" }).status !== 2;
+}
+
+/**
+ * Whether the new client can run actions. A status query can answer before the first tick. During shader warm-up
+ * Blockpilot's watchdog can also interrupt the switch to JSON, leaving only a text terminator and a zero exit code.
+ */
+export function ready(node) {
+  if (!existsSync(launcher(node))) {
+    return false;
+  }
+  const args = ["--json", "--wait-ready", "5", "wait 1t"];
+  const { status, stdout } = spawnSync(...shellScript(launcher(node), args), { encoding: "utf8" });
+  try {
+    return status === 0 && JSON.parse(stdout).results?.[0]?.ok === true;
+  } catch (error) {
+    if (error instanceof SyntaxError) {
+      return false;
+    }
+    throw error;
+  }
 }
