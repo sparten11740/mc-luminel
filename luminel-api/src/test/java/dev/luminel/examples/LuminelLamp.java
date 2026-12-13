@@ -4,7 +4,7 @@ import dev.luminel.api.LightGroup;
 import dev.luminel.api.LuminelApi;
 import dev.luminel.api.PointLight;
 
-/** The block entity encapsulates Luminel related logic in a separate class. */
+/** One lamp's light, created on its first client tick. */
 final class LuminelLamp {
     /** A leased light, removed after 20 ticks (1s) unless refreshed (see tick). */
     private final LightGroup light = LuminelApi.owner("mymod").newGroup().lease(20);

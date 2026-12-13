@@ -16,7 +16,7 @@ final class ForeignLamps {
             .set(PointLight.at(pos.getX() + 0.5, pos.getY() + 0.5, pos.getZ() + 0.5).color(rgb).reach(8));
     }
 
-    /** As the block entity is removed: its light goes at once. */
+    /** Releases the group immediately and lets any visible light fade out. */
     static void removed(BlockEntity lamp) {
         OWNER.forget(lamp);
     }
