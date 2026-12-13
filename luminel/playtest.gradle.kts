@@ -30,3 +30,11 @@ dependencies {
 tasks.named("check") {
     dependsOn(playtest.classesTaskName)
 }
+
+// The game can ignore the preference in options.txt. Request Vulkan on the test client's command line.
+if (providers.gradleProperty("luminel.vulkan").isPresent) {
+    tasks.withType<JavaExec>().matching { it.name == "runClient" }.configureEach {
+        // Append after the loader's own arguments. NeoForge takes its main class from the first one.
+        argumentProviders.add(CommandLineArgumentProvider { listOf("--graphicsBackend", "vulkan") })
+    }
+}

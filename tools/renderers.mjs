@@ -32,13 +32,13 @@ const EARLY_WINDOW = "earlyWindowControl";
 // The options every play run sets in options.txt: the game's cap on frames while no one plays the window (30 a second
 // after a minute without real input, 10 after ten) held off, so a long run's frames come as its first did.
 const PLAY_OPTIONS = { inactivityFpsLimit: '"minimized"' };
-// The graphics settings a run can ask for, each as the lines of options.txt that turn it on: Fabulous graphics is
-// the graphics mode on 1.21.1 and improved transparency from 1.21.11, which a preset would otherwise set; Vulkan is
-// there from 26.2; Semi Blocking and Fully Blocking chunk updates have the game build a section the player changed,
-// and every section near the camera, at once (prioritizeChunkUpdates; Sodium passes over it).
+// Graphics settings and their options.txt entries. From 26.2 playtest.gradle.kts requests Vulkan at launch.
+// Fabulous uses the graphics mode on 1.21.1 and improved transparency from 1.21.11, which a preset would otherwise set.
+// Semi Blocking rebuilds sections changed by the player immediately. Fully Blocking includes every section near the
+// camera. Sodium ignores prioritizeChunkUpdates.
 export const GRAPHICS = {
   fabulous: { graphicsMode: "2", graphicsPreset: '"custom"', improvedTransparency: "true" },
-  vulkan: { preferredGraphicsBackend: '"vulkan"' },
+  vulkan: {},
   semiblocking: { prioritizeChunkUpdates: "1" },
   blocking: { prioritizeChunkUpdates: "2" },
 };

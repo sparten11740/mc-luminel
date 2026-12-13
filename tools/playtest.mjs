@@ -34,7 +34,7 @@ import { existsSync, mkdirSync } from "node:fs";
 import { basename, resolve } from "node:path";
 import { parseArgs } from "node:util";
 import { answers, GameGone, launcher, must, REPLY_SECONDS, send } from "./blockpilot.mjs";
-import { checkedIn, nodeProperties, nodes, ROOT, treeProperties } from "./nodes.mjs";
+import { checkedIn, minecraftAtLeast, nodeProperties, nodes, ROOT, treeProperties } from "./nodes.mjs";
 import {
   clearRenderer, described, GRAPHICS, otherModsOn, prepareRenderer, rendererLeft, setupOn,
 } from "./renderers.mjs";
@@ -639,6 +639,14 @@ async function main() {
   }
   const clientProperties = [blockpilotJar ? `-Pluminel.blockpilotJar=${blockpilotJar}`
     : `-Pluminel.blockpilot=${BLOCKPILOT_VERSION}`];
+  if (RUN.graphics.includes("vulkan")) {
+    const unsupported = nodesPlayed.filter((node) => !minecraftAtLeast(node, "26.2"));
+    if (unsupported.length) {
+      console.error(`Vulkan needs Minecraft 26.2 or newer. Unsupported nodes: ${unsupported.join(", ")}`);
+      return 2;
+    }
+    clientProperties.push("-Pluminel.vulkan");
+  }
   const unreached = [];
   for (const node of nodesPlayed) {
     if (!(await playNode(node, chosen, clientProperties, options.keep, options.backend))) {
