@@ -22,9 +22,10 @@ import org.junit.jupiter.api.Test;
 
 /**
  * What the registry tells a mod once: a group let go with lights and no lease; a key one of its groups let go set in
- * another where they don't both share keys; a waiting light that can't pass, the groups unlike in the way named; a
- * light standing in placed in a posed group or flashed; and a key whose hash changed after it was set, whose light is
- * still taken away. Each is said once for the mod, and the ways that are fine say nothing.
+ * another where they don't both share keys, its new light in a block of the old one's; a waiting light that can't
+ * pass, the groups unlike in the way named; a light standing in placed in a posed group or flashed; and a key whose
+ * hash changed after it was set, whose light is still taken away. Each is said once for the mod, and the ways that
+ * are fine say nothing.
  */
 class GroupWarningsTest {
     private static final PointLight LAMP = PointLight.at(1.5, 2.5, 3.5);
@@ -68,6 +69,50 @@ class GroupWarningsTest {
         from.set(Map.of());
         to.set(Map.of("a", LAMP));
         assertTrue(tally().unsharedLogged);
+    }
+
+    @Test
+    void aKeyReusedElsewhereInAnUnrelatedGroupSaysNothing() {
+        KeyedLightGroup<String> from = owner.newKeyedGroup();
+        KeyedLightGroup<String> to = owner.newKeyedGroup();
+        from.set(Map.of("a", LAMP));
+        from.set(Map.of());
+        to.set(Map.of("a", PointLight.at(2.5, 2.5, 3.5)));
+        assertFalse(tally().unsharedLogged, "in the next block");
+        from.set(Map.of("b", LAMP));
+        from.set(Map.of());
+        to.set(Map.of("b", LAMP));
+        assertTrue(tally().unsharedLogged, "in the same block");
+    }
+
+    @Test
+    void aKeyReusedWhereBlocksHaveNoNumbersSaysNothing() {
+        KeyedLightGroup<String> from = owner.newKeyedGroup();
+        KeyedLightGroup<String> to = owner.newKeyedGroup();
+        from.set(Map.of("a", LAMP, "b", LAMP));
+        from.set(Map.of());
+        PointLight wrapped = PointLight.at(1.5, 4098.5, 3.5);
+        to.set(Map.of("a", wrapped));
+        assertFalse(tally().unsharedLogged, "4096 blocks up, where y's number wraps");
+        to.set(Map.of("a", wrapped, "b", PointLight.at(2147483647.5, 2.5, 3.5)));
+        assertFalse(tally().unsharedLogged, "at the last x an int holds");
+    }
+
+    @Test
+    void aKeyReusedUnderAnotherPoseSaysNothingAndUnderTheSameIsLogged() {
+        PoseSource one = (partialTick, localToWorld) -> true;
+        PoseSource other = (partialTick, localToWorld) -> true;
+        KeyedLightGroup<String> from = owner.<String>newKeyedGroup().follow(one);
+        KeyedLightGroup<String> elsewhere = owner.<String>newKeyedGroup().follow(other);
+        KeyedLightGroup<String> alongside = owner.<String>newKeyedGroup().follow(one);
+        from.set(Map.of("a", LAMP));
+        from.set(Map.of());
+        elsewhere.set(Map.of("a", LAMP));
+        assertFalse(tally().unsharedLogged, "under another pose");
+        from.set(Map.of("b", LAMP));
+        from.set(Map.of());
+        alongside.set(Map.of("b", LAMP));
+        assertTrue(tally().unsharedLogged, "under the same pose");
     }
 
     @Test

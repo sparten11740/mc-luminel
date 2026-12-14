@@ -3,6 +3,7 @@ package dev.luminel.lights;
 import dev.luminel.api.BlockBox;
 import dev.luminel.api.Light;
 import dev.luminel.api.LightHandle;
+import dev.luminel.api.PoseSource;
 import java.util.Arrays;
 import java.util.Map;
 import java.util.Objects;
@@ -344,6 +345,30 @@ final class PlacedLight implements DrawnLight {
 
     Light light() {
         return light;
+    }
+
+    /**
+     * Whether a light given to the group lies in or touches a block this one does; never unless both are in the same
+     * coordinates, the world's (a ship's plot aboard) or one pose still held, and all their blocks have numbers.
+     */
+    boolean sharesABlock(Group with, Light given) {
+        PoseSource pose = group.givenPose();
+        boolean sameCoordinates = group.followsPose() ? pose != null && with.givenPose() == pose : !with.followsPose();
+        if (!sameCoordinates) {
+            return false;
+        }
+        double[] ends = new double[6];
+        LightKind.of(given).ends(given, ends);
+        if (!StandInPlaces.held(ends) || !StandInPlaces.held(local)) {
+            return false;
+        }
+        long[] its = StandInPlaces.blocksOf(ends);
+        for (long block : StandInPlaces.blocksOf(local)) {
+            if (Arrays.binarySearch(its, block) >= 0) {
+                return true;
+            }
+        }
+        return false;
     }
 
     /** The middle of its stretch as given, by x and z, by which it is found to lie in a ship's plot or not. */

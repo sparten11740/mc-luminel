@@ -130,8 +130,11 @@ public final class KeyedLightGroup<K> extends AbstractLightGroup {
      * fade, stand-in blocks and shadow; a light passes only between groups alike in shadows and in following a pose or
      * not, and by place ({@link LightKey}) only under the same pose object, as a place on one moving thing is not one
      * on another: a key of the mod's own naming the thing, such as {@code record Aboard(UUID thing, LightKey at)},
-     * passes lights between poses. Off by default, so groups giving the same keys apart never trade lights; a key one
-     * of the mod's groups let go set in another without sharing, or between groups unlike, is logged once.
+     * passes lights between poses.
+     *
+     * <p>Sharing is off by default. Unrelated groups can reuse a key. If either group keeps its keys private,
+     * Luminel warns once per mod when the new light and the one waiting under that key share a block in the same
+     * coordinate space. If both groups share keys, Luminel warns separately when their settings prevent a handoff.
      */
     public KeyedLightGroup<K> shareKeys(boolean on) {
         give(GroupSettings.none().shareKeys(on));

@@ -33,4 +33,14 @@ public final class BlockCells {
     public static int z(long block) {
         return (int) (block << XZ_BITS >> X_SHIFT);
     }
+
+    /** Whether the block at the point has a number of its own, its coordinates within the bits they are kept in. */
+    static boolean holds(double x, double y, double z) {
+        return within(x, XZ_BITS) && within(y, Y_BITS) && within(z, XZ_BITS);
+    }
+
+    private static boolean within(double at, int bits) {
+        double block = Math.floor(at);
+        return block >= -(1L << bits - 1) && block < 1L << bits - 1;
+    }
 }

@@ -316,7 +316,7 @@ public final class LightRegistry implements LightEngine {
         }
         PlacedLight placed = taken(group, key, light, set);
         if (placed == null) {
-            noteUnshared(group, key);
+            noteUnshared(group, key, light);
             placed = place(group, null, light, 0);
         }
         if (placed != null) {
@@ -329,17 +329,17 @@ public final class LightRegistry implements LightEngine {
 
     /**
      * Logs once for the owner a key one of its groups let go, still waiting, set in another where the two don't both
-     * share keys, so the light is lit anew.
+     * share keys, so the light is lit anew; only where the new light shares a block with it, as elsewhere it's another.
      */
-    private void noteUnshared(Group group, Object key) {
+    private void noteUnshared(Group group, Object key, Light light) {
         Tally tally = tally(group.owner);
         PlacedLight other = tally.unsharedLogged ? null : tally.letGo.get(key);
         if (other == null || other.waitingIn == null || other.group == group
-            || group.sharesKeys && other.group.sharesKeys) {
+            || group.sharesKeys && other.group.sharesKeys || !other.sharesABlock(group, light)) {
             return;
         }
         tally.unsharedLogged = true;
-        Luminel.LOGGER.warn("{} set the key {} in its group {} while its group {} let go of that key's light, but the"
+        Luminel.LOGGER.warn("{} set the key {} in its group {} where its group {} let go of that key's light, but the"
             + " two don't both share keys, so the light fades out as a new one fades in. Give both shareKeys(true) to"
             + " pass lights between them; this is said once for the mod.", group.owner.modId(), key, group.number,
             other.group.number);

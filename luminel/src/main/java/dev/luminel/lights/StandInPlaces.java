@@ -53,6 +53,17 @@ final class StandInPlaces {
         return blocks.stream().mapToLong(Long::longValue).toArray();
     }
 
+    /** Whether every block a stretch may lie in or touch, ends as {@link #blocksOf} takes them, has a number. */
+    static boolean held(double[] ends) {
+        for (int at = 0; at < ends.length; at += 3) {
+            if (!BlockCells.holds(ends[at] - TOUCH, ends[at + 1] - TOUCH, ends[at + 2] - TOUCH)
+                || !BlockCells.holds(ends[at] + TOUCH, ends[at + 1] + TOUCH, ends[at + 2] + TOUCH)) {
+                return false;
+            }
+        }
+        return true;
+    }
+
     /**
      * The box a light stands in for besides the blocks it lies in: the box given where it is within the limits and
      * holds or touches one.
