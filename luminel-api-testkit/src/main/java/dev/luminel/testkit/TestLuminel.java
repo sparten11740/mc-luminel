@@ -41,24 +41,19 @@ import org.joml.Matrix4f;
 import org.joml.Matrix4fc;
 
 /**
- * Luminel for a mod's unit tests, without the game: {@link #start()} starts the API with this kit in Luminel's place.
- * It keeps the mod's lights as Luminel would, by owner, group and index, key or handle, with settings, leases and
- * flashes, runs leases and flashes down as the test ticks, and answers the status, {@code visibility()} and the level
- * the client is in as the test sets them. Like Luminel, it starts drawing nothing, its most lights unknown, until the
- * test sets the status ({@link #status(Status)}), and a light starts {@code NEW} at visibility 0 until the test steps
- * a frame ({@link #frame()}).
+ * Exercises a mod's lighting code without starting Minecraft. Call {@link #start()} before each test and run tests
+ * sequentially. The kit records lights, flashes, group settings and calls. You control the level, renderer status,
+ * ticks and frames.
  *
- * <p>The API starts once in a JVM, so call {@code start()} before each test: the first call starts it, later ones give
- * the one kit every test class shares as a new session, dropping the groups, marks and drawings earlier tests left. The
- * thread that calls it is the client's main thread until the next call, so tests placing lights run on it, one at a
- * time, not in parallel.
+ * <p>New lights start at zero visibility. Set {@link Status#ownRenderer()} with {@link #status(Status)} and call
+ * {@link #frame()} to make eligible lights visible. Override individual results to test a lamp waiting for a shadow
+ * or a fallback fading out. An override needs an existing light. A removed handle, missing index or absent key
+ * throws {@link IllegalArgumentException}.
  *
- * <p>Its frames choose every light the status draws, which shows whole from then on, at 1, until the test says
- * otherwise with {@code visibility}, where Luminel's lights fade in over three ticks and the cap leaves some out. A
- * flash's ticks run from its placing rather than its first frame, and a light taken away by key shows at 0 at once and
- * waits under its key three ticks, where Luminel waits until its fade out ends; it keeps every light, where Luminel
- * keeps 65,536 of a mod's and looks at its nearest 4,096. A test in Luminel's build holds its lights, handles, leases
- * and settings to Luminel's own.
+ * <p>The kit keeps every placement and selects all eligible lights without ranking or gradual fades. In game,
+ * Luminel currently keeps up to 65,536 lights per mod and considers the nearest 4,096. A simulated flash counts
+ * ticks from placement. In game, a flash can wait briefly for a shadow. A removed keyed light drops to zero
+ * visibility immediately in the kit and waits three ticks for a handoff. In game it waits through its fade.
  */
 public final class TestLuminel {
     /** The ticks a light taken away by key waits under its key: Luminel's fade out, with a frame each tick. */
@@ -109,10 +104,11 @@ public final class TestLuminel {
     }
 
     /**
-     * The kit, started in Luminel's place: the first call in a JVM starts the API with it, handing it what was called
-     * before; every later call gives the same kit as a new session, as {@link #reset()} puts it back and with every
-     * group, full-bright mark and drawing after the lights ({@link #dropAfterLights}) dropped. The calling thread is
-     * the client's main thread until the next call.
+     * Starts a session on the calling thread. Run tests one at a time. The next test can start on a different
+     * thread.
+     * <p>The first call picks up pending API calls, just as the client does at startup. Each later call clears the
+     * previous session's groups, handles, drawings and full-bright marks. Use {@link #reset()} to simulate leaving a
+     * level while keeping drawings and marks.
      */
     public static synchronized TestLuminel start() {
         if (started == null) {
@@ -155,11 +151,9 @@ public final class TestLuminel {
     }
 
     /**
-     * Puts the kit back as a test begins: every light and flash taken away, handle removed and group kept for a key let
-     * go, as leaving a level does, the client in no level, no calls noted, and the status and fades back to their
-     * defaults. Groups keep their settings and what was handed to {@link LuminelApi#drawAfterLights} stays, as the API
-     * hands both over only once; {@link #start()} drops the drawings, so a test whose code hands its drawing over once
-     * a JVM resets the kit instead.
+     * Simulates leaving the level and restores the initial status and default visibility. Removes lights and
+     * flashes, retires handles, drops object-to-group associations and empties the call log. Existing groups keep
+     * their settings. Drawing registrations and full-bright marks survive.
      */
     public void reset() {
         leave(null);
@@ -170,9 +164,8 @@ public final class TestLuminel {
     }
 
     /**
-     * Has the client enter that level, any object standing for the game's, which a group made for a level
-     * ({@code owner.newGroup(level)}) is compared with by identity; the client first leaves another it was in
-     * ({@link #leaveLevel}). It starts in none.
+     * Enters a simulated level, leaving the previous one if different. Any non-null object can represent a level.
+     * The kit compares levels by identity and starts outside a level.
      */
     public TestLuminel enterLevel(Object entered) {
         Objects.requireNonNull(entered, "level");
@@ -183,10 +176,7 @@ public final class TestLuminel {
         return this;
     }
 
-    /**
-     * Has the client leave the level it is in, as Luminel sees it leave: every light and flash taken away, handle
-     * removed and group kept for a key let go, and a group made for that level places none from then on.
-     */
+    /** Leaves the current level, removes lights and flashes, retires handles and releases groups held for objects. */
     public TestLuminel leaveLevel() {
         leave(null);
         level = null;
@@ -201,9 +191,8 @@ public final class TestLuminel {
     }
 
     /**
-     * A frame drawn: every light the status draws is chosen, and shows from then on at the kit's visibility, 1 until
-     * told, as {@code visibility()}, {@code drawn()} and {@code state()} read it. Until then a light shows at 0 and is
-     * {@code NEW}, unless the test gave it a visibility of its own.
+     * Selects all eligible lights at the default visibility (initially 1) unless a light has its own override. This
+     * advances selection only. To run drawings use {@link #callAfterLights}.
      */
     public TestLuminel frame() {
         for (KeptGroup kept : groups.values()) {
@@ -219,8 +208,8 @@ public final class TestLuminel {
     }
 
     /**
-     * Has {@link LuminelApi#status()} give this from now on: {@link Status#ownRenderer()} for Luminel's own renderer
-     * drawing, {@link Status#none()} where nothing draws, as the kit starts.
+     * Sets the value reported by {@link LuminelApi#status()}. Use {@link Status#ownRenderer()} for lighting or
+     * {@link Status#none()} for a fallback.
      */
     public TestLuminel status(Status given) {
         status = Objects.requireNonNull(given, "status").status;
@@ -228,75 +217,71 @@ public final class TestLuminel {
     }
 
     /**
-     * Shows every light a frame chose ({@link #frame()}), without a visibility of its own, at that visibility, from 0
-     * to 1, as {@code visibility()} and {@code drawn()} read it; 1 until told. A light shows at 0 whatever it is told
-     * while the status draws nothing, no lights at once or not its kind, or its most lights are unknown.
+     * Sets the default fade for selected lights from 0 to 1. Other values throw {@link IllegalArgumentException}.
+     * Even an explicit fade reads as 0 if the renderer is off, the cap is unknown or zero, the kind is unsupported
+     * or the reach is zero.
      */
     public TestLuminel visibility(float visible) {
         visibleByDefault = checked(visible);
         return this;
     }
 
-    /** Shows the handle's light at that visibility, from 0 to 1, until it is removed, with or without a frame. */
+    /** Overrides a live handle's fade from 0 to 1, even before a frame. Renderer restrictions still apply. */
     public TestLuminel visibility(LightHandle handle, float visible) {
         at(handle).visibility = checked(visible);
         return this;
     }
 
-    /** Shows the group's light at that index, as its {@code set} counts, at that visibility until it is removed. */
+    /** Overrides a light's fade from 0 to 1 at its zero-based list index. */
     public TestLuminel visibility(LightGroup group, int index, float visible) {
         at(group, index).visibility = checked(visible);
         return this;
     }
 
-    /**
-     * Shows the group's light for that key, as its {@code set} keeps it, at that visibility until it is taken away; a
-     * light passed to another group by key keeps it.
-     */
+    /** Overrides the keyed light's fade from 0 to 1. A handoff carries the override to the receiving group. */
     public <K> TestLuminel visibility(KeyedLightGroup<K> group, K key, float visible) {
         forKey(group, key).visibility = checked(visible);
         return this;
     }
 
     /**
-     * Has the handle's light fare in that state as {@code state()} reads it, until it is removed; otherwise the kit
-     * answers {@code NOT_DRAWABLE} where the status draws it not or it has a reach of 0, {@code DRAWN} where it is
-     * shown, and {@code NEW} where it shows at 0, as it does until a frame.
+     * Overrides the handle's reported state until removal. Without an override, a new light starts at {@code NEW}.
+     * After selection, an ineligible light reports {@code NOT_DRAWABLE}, a visible light {@code DRAWN} and an
+     * eligible light at zero visibility {@code NEW}.
      */
     public TestLuminel state(LightHandle handle, LightState state) {
         at(handle).state = Objects.requireNonNull(state, "state");
         return this;
     }
 
-    /** Has the group's light at that index fare in that state, until it is removed, as the handle's form says. */
+    /** Overrides the state of the light at this list index until removal. */
     public TestLuminel state(LightGroup group, int index, LightState state) {
         at(group, index).state = Objects.requireNonNull(state, "state");
         return this;
     }
 
-    /** Has the group's light for that key fare in that state, until it is taken away, as the handle's form says. */
+    /** Overrides the reported state for the light held under this key. */
     public <K> TestLuminel state(KeyedLightGroup<K> group, K key, LightState state) {
         forKey(group, key).state = Objects.requireNonNull(state, "state");
         return this;
     }
 
     /**
-     * Has the handle's light in sight or not as {@code inSight()} reads it, until it is removed; otherwise the kit has
-     * it in sight where {@code state} answers {@code DRAWN}, {@code WAITING_FOR_SHADOW}, {@code WAITING_FOR_PLACE} or
-     * {@code PAST_CAP}, as a light the frame weighed.
+     * Overrides the handle's view test. By default the kit treats {@code DRAWN}, {@code WAITING_FOR_SHADOW},
+     * {@code WAITING_FOR_PLACE} and {@code PAST_CAP} as in view.
      */
     public TestLuminel inSight(LightHandle handle, boolean inSight) {
         at(handle).inSight = inSight;
         return this;
     }
 
-    /** Has the group's light at that index in sight or not, until it is removed, as the handle's form says. */
+    /** Overrides the view test for the light at this list index. */
     public TestLuminel inSight(LightGroup group, int index, boolean inSight) {
         at(group, index).inSight = inSight;
         return this;
     }
 
-    /** Has the group's light for that key in sight or not, until it is taken away, as the handle's form says. */
+    /** Overrides the view test for the light held under this key. */
     public <K> TestLuminel inSight(KeyedLightGroup<K> group, K key, boolean inSight) {
         forKey(group, key).inSight = inSight;
         return this;
@@ -342,9 +327,8 @@ public final class TestLuminel {
     }
 
     /**
-     * A client tick: each lease runs down a tick, taking away the lights of a group none were placed in within it,
-     * which lets go of a group kept for a key, each flash runs down a tick, going once its time is up, and so does each
-     * light waiting under its key.
+     * Advances leases, flashes and waiting keys by one client tick. Expiring a lease clears the group and releases
+     * any association with an object.
      */
     public TestLuminel tick() {
         for (Map.Entry<AbstractLightGroup, KeptGroup> group : List.copyOf(groups.entrySet())) {
@@ -359,7 +343,10 @@ public final class TestLuminel {
         return this;
     }
 
-    /** That many client ticks, none or more. */
+    /**
+     * Advances the simulated clock by a nonnegative number of ticks. Negative counts throw
+     * {@link IllegalArgumentException}.
+     */
     public TestLuminel tick(int ticks) {
         if (ticks < 0) {
             throw new IllegalArgumentException("Ticks are none or more, not " + ticks);
@@ -371,11 +358,10 @@ public final class TestLuminel {
     }
 
     /**
-     * Calls what mods handed {@link LuminelApi#drawAfterLights} with that frame, while
-     * {@link LightStatus#afterLights()} is true. One that throws is not called again, its handle's
-     * {@code calledThisFrame()} false from then on, and stops no other, as in Luminel; the kit throws the first failure
-     * once the rest have run, so the test sees it. The quads they added are read from the frame afterwards
-     * ({@link #cornersBeforeTranslucents}, {@link #cornersAfterTranslucents}).
+     * Runs registered drawings when {@link LightStatus#afterLights()} is true. Dispatch uses the registrations
+     * present when it starts. An exception or linkage error removes that drawing. The kit finishes the others and
+     * rethrows the first failure. Inspect submitted quads with {@link #cornersBeforeTranslucents} and
+     * {@link #cornersAfterTranslucents}.
      */
     public void callAfterLights(LitFrame frame) {
         Objects.requireNonNull(frame, "frame");
@@ -396,28 +382,21 @@ public final class TestLuminel {
         }
     }
 
-    /**
-     * Drops every drawing handed to {@link LuminelApi#drawAfterLights}, as Luminel drops one that throws: its handle's
-     * {@code calledThisFrame()} is false from then on, so a test can see the mod's own pass take over.
-     */
+    /** Unregisters all drawings so you can check that your mod switches back to its own pass. */
     public TestLuminel dropAfterLights() {
         afterLights.clear();
         return this;
     }
 
     /**
-     * The corners of the frame's {@code beforeTranslucents()} and {@code additiveBeforeTranslucents()}, which hold the
-     * same quads, as Luminel draws them: in the order added, four to a quad, whole quads only. A test tells which of
-     * the two a quad went to by its color, {@link Corner#added} against {@link Corner#blended}: an additive quad's
-     * alpha is 0.
+     * Returns the early alpha-blended and additive corners together in submission order, four per complete quad.
+     * Compare colors with {@link Corner#blended} or {@link Corner#added}. Additive corners store zero alpha.
      */
     public static List<Corner> cornersBeforeTranslucents(LitFrame frame) {
         return corners(frame, frame.beforeTranslucents());
     }
 
-    /**
-     * The corners of the frame's {@code afterTranslucents()}, as {@link #cornersBeforeTranslucents} gives the others.
-     */
+    /** Returns complete quads submitted after translucent blocks, four corners per quad in submission order. */
     public static List<Corner> cornersAfterTranslucents(LitFrame frame) {
         return corners(frame, frame.afterTranslucents());
     }
@@ -451,33 +430,30 @@ public final class TestLuminel {
     }
 
     /**
-     * The owner's groups that have lights or flashes now, in the order the kit was first handed each; the group
-     * {@code owner.flash} lights in is one of them.
+     * Returns groups with lights or flashes in the order the kit first saw each group. Includes the group used by
+     * {@link LightOwner#flash}.
      */
     public List<AbstractLightGroup> groups(LightOwner owner) {
         return groups.entrySet().stream().filter(entry -> entry.getValue().owner == owner && !entry.getValue().empty())
             .map(Map.Entry::getKey).toList();
     }
 
-    /** The lights of all the owner's groups now, group by group as {@link #groups} gives them; no flashes. */
+    /** Returns all current lights for the owner in {@link #groups} order. Query flashes separately. */
     public List<Light> lights(LightOwner owner) {
         return groups(owner).stream().flatMap(group -> lightsOf(group).stream()).toList();
     }
 
-    /**
-     * Whether the owner's mod said last that it marks pixels full-bright ({@code owner.marksFullBright(true)}); kept
-     * through {@link #reset()}, as Luminel keeps it until the game closes.
-     */
+    /** Whether this owner opted into full-bright marks. The choice survives {@link #reset()}. */
     public boolean marksFullBright(LightOwner owner) {
         return markingFullBright.contains(owner);
     }
 
-    /** The group's lights now, by index, as its {@code set} and {@code visibility(index)} count them; no flashes. */
+    /** Returns the current list in index order without flashes. */
     public List<Light> lights(LightGroup group) {
         return lightsOf(group);
     }
 
-    /** The group's lights now, in the order added and not removed; no flashes. */
+    /** Returns lights with live handles in insertion order without flashes. */
     public List<Light> lights(HandleLightGroup group) {
         return lightsOf(group);
     }
@@ -488,10 +464,7 @@ public final class TestLuminel {
         return kept == null ? List.of() : kept.lights.stream().map(placed -> placed.light).toList();
     }
 
-    /**
-     * The group's lights now, by their keys, as its {@code set} and {@code visibility(key)} name them, in no fixed
-     * order, so compare it as a map.
-     */
+    /** Returns an unmodifiable snapshot of current lights by key. Iteration order is unspecified. */
     @SuppressWarnings("unchecked")
     public <K> Map<K, Light> keyedLights(KeyedLightGroup<K> group) {
         KeptGroup kept = groups.get(group);
@@ -503,21 +476,18 @@ public final class TestLuminel {
         return Collections.unmodifiableMap(keyed);
     }
 
-    /** The owner's flashes whose time is not up, every group's, {@code owner.flash}'s too. */
+    /** Returns all live flashes for this owner, including those placed with {@link LightOwner#flash}. */
     public List<Light> flashes(LightOwner owner) {
         return groups(owner).stream().flatMap(group -> flashes(group).stream()).toList();
     }
 
-    /** The group's flashes whose time is not up. */
+    /** Returns the flashes still running in this group. */
     public List<Light> flashes(AbstractLightGroup group) {
         KeptGroup kept = groups.get(group);
         return kept == null ? List.of() : kept.flashes.stream().map(placed -> placed.light).toList();
     }
 
-    /**
-     * The group's settings as Luminel holds them, those handed over and Luminel's defaults for the rest, or before
-     * they are handed over, with its first light, as the group holds them.
-     */
+    /** Returns the group's effective settings including defaults, even before its first placement. */
     public Settings settings(AbstractLightGroup group) {
         KeptGroup kept = groups.get(Objects.requireNonNull(group, "group"));
         if (kept == null) {
@@ -530,11 +500,9 @@ public final class TestLuminel {
     }
 
     /**
-     * Each call the API handed the kit since it started or was reset, in order: {@code add <light>}, {@code set
-     * <light>} for a handle's, {@code set 2 lights} for a group's, {@code set 2 lights by key} for a group's by key,
-     * {@code flash 5 <light>}, {@code remove},
-     * {@code clear group}, {@code clear owner}, {@code renew}, the settings given as {@code lease 20, shadows false},
-     * {@code marks full-bright true} or {@code false}, {@code after lights} and {@code stop after lights}.
+     * Returns API calls recorded in order since startup or reset, including placement, renewal, settings and
+     * registration changes. For example, an indexed update records {@code set 2 lights} and a keyed update records
+     * {@code set 2 lights by key}.
      */
     public List<String> calls() {
         synchronized (calls) {
@@ -543,9 +511,8 @@ public final class TestLuminel {
     }
 
     /**
-     * A group's settings as Luminel holds them, compared as values: a test builds those it expects from
-     * {@link #defaults()}, each wither named as the group's setting is, such as
-     * {@code Settings.defaults().priority(LightPriority.HIGH).lease(20)}.
+     * Immutable group settings for assertions. Start with {@link #defaults()} and change the fields your mod sets,
+     * for example {@code Settings.defaults().priority(LightPriority.HIGH).lease(20)}.
      */
     public static final class Settings {
         private static final Settings DEFAULTS = new Settings(LightPriority.NORMAL, null, 0, true, true, false);
@@ -567,65 +534,73 @@ public final class TestLuminel {
             this.shareKeys = shareKeys;
         }
 
-        /** The settings every group starts with: normal priority, world coordinates, no lease, shadows, smooth. */
+        /** Returns normal priority, world coordinates, no lease, shadows and smoothing enabled, and private keys. */
         public static Settings defaults() {
             return DEFAULTS;
         }
 
+        /** Returns the group's priority. */
         public LightPriority priority() {
             return priority;
         }
 
-        /** The pose the group follows, or empty for world coordinates. */
+        /** Returns the pose, or an empty optional for world coordinates. */
         public Optional<PoseSource> pose() {
             return Optional.ofNullable(pose);
         }
 
-        /** The lease in ticks, or empty for none. */
+        /** Returns the configured lease in ticks, or empty for no lease. */
         public OptionalInt leaseTicks() {
             return leaseTicks > 0 ? OptionalInt.of(leaseTicks) : OptionalInt.empty();
         }
 
+        /** Whether the group requests shadows. */
         public boolean shadows() {
             return shadows;
         }
 
+        /** Whether the group allows smoothing. */
         public boolean smooth() {
             return smooth;
         }
 
+        /** Whether the group opts into keyed handoffs. */
         public boolean shareKeys() {
             return shareKeys;
         }
 
+        /** Returns a copy with the given non-null priority. */
         public Settings priority(LightPriority given) {
             return new Settings(Objects.requireNonNull(given, "priority"), pose, leaseTicks, shadows, smooth,
                 shareKeys);
         }
 
-        /** Following that pose, or none for null. */
+        /** Returns a copy following this pose. Pass null to use world coordinates. */
         public Settings follow(PoseSource given) {
             return new Settings(priority, given, leaseTicks, shadows, smooth, shareKeys);
         }
 
-        /** A lease of that many ticks, 0 or fewer for none. */
+        /** Returns a copy with this lease in ticks. Zero or less removes it. */
         public Settings lease(int ticks) {
             return new Settings(priority, pose, Math.max(ticks, 0), shadows, smooth, shareKeys);
         }
 
-        /** No lease. */
+        /** Returns a copy without a lease. */
         public Settings noLease() {
             return lease(0);
         }
 
+        /** Returns a copy with the given shadow setting. */
         public Settings shadows(boolean on) {
             return new Settings(priority, pose, leaseTicks, on, smooth, shareKeys);
         }
 
+        /** Returns a copy with the given smoothing setting. */
         public Settings smooth(boolean on) {
             return new Settings(priority, pose, leaseTicks, shadows, on, shareKeys);
         }
 
+        /** Returns a copy with the given key sharing setting. */
         public Settings shareKeys(boolean on) {
             return new Settings(priority, pose, leaseTicks, shadows, smooth, on);
         }
@@ -650,8 +625,9 @@ public final class TestLuminel {
     }
 
     /**
-     * What a test has the status say ({@link #status(Status)}), built from {@link #none()} or {@link #ownRenderer()},
-     * each wither giving a new one: {@code Status.ownRenderer().shadows(false).maxLights(64)}.
+     * Renderer capabilities for a test. Each change returns a new value and leaves other fields alone. For example,
+     * {@code Status.ownRenderer().shadows(false).maxLights(64)} models a player who lowered the light cap and
+     * disabled shadows.
      */
     public static final class Status {
         private static final Set<Class<? extends Light>> EVERY_KIND = Set.of(PointLight.class, SegmentLight.class,
@@ -666,58 +642,69 @@ public final class TestLuminel {
             maxLights = built.maxLights();
         }
 
-        /** Nothing drawn, the most lights unknown: Luminel before its first frame, and the kit as it starts. */
+        /** Returns the initial status with no active renderer and an unknown cap. */
         public static Status none() {
             return new Status(new StatusBuilder());
         }
 
         /**
-         * Luminel's own renderer drawing: every kind of light, 256 at once, with shadows, stand-ins, the moment after
-         * the lights and pixels marked full-bright kept as drawn.
+         * Models Luminel's depth renderer with all light shapes, a cap of 256, shadows, stand-ins, the after-lights
+         * pass and full-bright support.
          */
         public static Status ownRenderer() {
             return new Status(new StatusBuilder().backend("depth").drawing(true).maxLights(256).kinds(EVERY_KIND)
                 .shadows(true).standIns(true).afterLights(true).keepsFullBright(true));
         }
 
+        /** Changes the renderer ID reported to the mod. */
         public Status backend(String id) {
             return new Status(builder().backend(id));
         }
 
+        /** Sets whether lighting is active. */
         public Status drawing(boolean drawn) {
             return new Status(builder().drawing(drawn));
         }
 
-        /** Drawing at most that many lights at once, none or more; while not drawing, the status gives none. */
+        /**
+         * Sets the reported cap. Negative values become zero. With a positive cap, the kit selects every eligible
+         * light even if the total exceeds the cap. Turning lighting off hides the cap until you turn it back on.
+         */
         public Status maxLights(int lights) {
             return new Status(builder().maxLights(lights));
         }
 
+        /** Copies the set of supported shapes. */
         public Status kinds(Set<Class<? extends Light>> drawn) {
             return new Status(builder().kinds(drawn));
         }
 
+        /** Sets whether a shader pack is active. Set its lighting capabilities separately. */
         public Status shaderPack(boolean inUse) {
             return new Status(builder().shaderPack(inUse));
         }
 
+        /** Sets whether the renderer supports shadows. */
         public Status shadows(boolean drawn) {
             return new Status(builder().shadows(drawn));
         }
 
+        /** Sets whether the renderer can replace block light. */
         public Status standIns(boolean drawn) {
             return new Status(builder().standIns(drawn));
         }
 
+        /** Sets whether the kit can dispatch registered drawings. */
         public Status afterLights(boolean announced) {
             return new Status(builder().afterLights(announced));
         }
 
+        /** Sets whether the renderer honors full-bright marks. */
         public Status keepsFullBright(boolean kept) {
             return new Status(builder().keepsFullBright(kept));
         }
 
-        /** The status as {@link LuminelApi#status()} gives it. */
+        /** Returns the snapshot that {@link LuminelApi#status()} will report when this value is installed. */
         public LightStatus status() {
             return status;
         }
@@ -748,30 +735,36 @@ public final class TestLuminel {
     }
 
     /**
-     * A corner as Luminel draws it: its place in the world, in blocks, to a float's precision from the camera, where it
-     * samples its quad's texture, and its color times its alpha, 0xAARRGGBB, laid on the picture as
-     * {@code picture * (1 - alpha / 255) + color}. A corner given {@code 0x60FFAA33} reads
-     * {@link #blended blended(0x60FFAA33)}, {@code 0x60604013}, or as an additive quad's, whose alpha is 0,
-     * {@link #added added(0x60FFAA33)}, {@code 0x00604013}. The texture is the id its quad's corners were added
-     * under, through {@code textured}; an untextured quad's corners have none (empty), and u and v of 0.
+     * One submitted corner in world coordinates, with float precision relative to the camera. For an untextured quad,
+     * {@code texture()} returns an empty optional and both texture coordinates are zero. RGB channels are
+     * premultiplied by alpha.
+     * For example, input {@code 0x60FFAA33} becomes {@code 0x60604013} when blended and {@code 0x00604013} when
+     * additive.
      */
     public record Corner(double x, double y, double z, float u, float v, int argb, Optional<String> texture) {
+        /**
+         * Creates a corner with its stored color and texture ID. Pass {@code Optional.empty()} for an untextured
+         * quad.
+         */
         public Corner {
             Objects.requireNonNull(texture, "texture");
         }
 
-        /** An untextured corner. */
+        /**
+         * Creates an expected untextured corner using the stored color. Convert the input with {@link #blended} or
+         * {@link #added} first.
+         */
         public Corner(double x, double y, double z, int argb) {
             this(x, y, z, 0F, 0F, argb, Optional.empty());
         }
 
-        /** What a corner of {@code beforeTranslucents()} or {@code afterTranslucents()} given {@code argb} reads. */
+        /** Converts a straight ARGB input to the premultiplied color stored for alpha blending. */
         public static int blended(int argb) {
             int alpha = argb >>> 24;
             return alpha << 24 | times(argb >> 16, alpha) << 16 | times(argb >> 8, alpha) << 8 | times(argb, alpha);
         }
 
-        /** What an additive corner given {@code argb} reads: the color it adds, alpha 0. */
+        /** Converts a straight ARGB input to the premultiplied color stored for addition, with alpha zero. */
         public static int added(int argb) {
             return blended(argb) & 0xFFFFFF;
         }
