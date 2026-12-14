@@ -1,43 +1,58 @@
 # Releasing the API
 
-Two jars go to Maven Central, each with its sources, javadoc and POM, all signed: `dev.luminel:luminel-api`, the API
-mods compile against, and `dev.luminel:luminel-api-testkit`, the test kit for their unit tests. Luminel's own mod jars
-don't go there.
+The [publish workflow](../.github/workflows/publish.yml) uploads two signed artifacts to the Central
+Portal in one deployment. **The owner publishes them by hand after inspecting the deployment.**
+Once published, a version is permanent. A correction requires a new version.
 
-A release on Central is permanent. Once published, a version can't be changed, replaced or deleted, only followed by
-a newer one.
+| Maven coordinates | What consumers use it for |
+| --- | --- |
+| `dev.luminel:luminel-api` | Compiling a mod against Luminel |
+| `dev.luminel:luminel-api-testkit` | Testing the mod without Minecraft |
+
+Each artifact includes the jar, sources, Javadoc and POM, all signed. The Minecraft mod jars ship separately.
 
 ## Secrets
 
-The publish workflow reads four repository secrets, set in Settings, Secrets and variables, Actions:
+For the first release, open **Namespaces → dev.luminel → Verify** in the [Central Portal](https://central.sonatype.com).
+Add the requested TXT record to luminel.dev's DNS and complete verification. The namespace must be verified
+for a deployment to pass validation.
 
-- `MAVEN_CENTRAL_USERNAME` and `MAVEN_CENTRAL_PASSWORD`: a user token from central.sonatype.com (View Account,
-  Generate User Token), not the login.
-- `SIGNING_KEY`: the signing key's private half, armored: `gpg --armor --export-secret-keys <key id>`.
-- `SIGNING_KEY_PASSWORD`: its passphrase.
+Under **Settings → Secrets and variables → Actions**, set four repository secrets.
 
-Central checks the signatures against public keyservers, so send the public half there once:
+| Secret | Value |
+| --- | --- |
+| `MAVEN_CENTRAL_USERNAME` | Username from **View Account → Generate User Token** in the Central Portal |
+| `MAVEN_CENTRAL_PASSWORD` | Password from the same token |
+| `SIGNING_KEY` | Armored private key from `gpg --armor --export-secret-keys <key id>` |
+| `SIGNING_KEY_PASSWORD` | The key's passphrase |
+
+Make the public key available for signature checks once per signing key with
 `gpg --keyserver keyserver.ubuntu.com --send-keys <key id>`.
-
-Central gives the `dev.luminel` group only to the owner of luminel.dev. Verify it once in central.sonatype.com
-(Namespaces, `dev.luminel`, Verify) while the domain's DNS holds the TXT record Central names; a deployment under an
-unverified namespace fails validation.
 
 ## A release
 
-1. Set the version. Both jars go out at `mod_version` in `luminel/gradle.properties`, and Central takes each version
-   once, so raise the alpha number (`1.0.0-alpha.1` to `1.0.0-alpha.2`) if Central holds it already. A changed API
-   or kit raises it anyway, with `./gradlew apiDump` ([plan.md](plan.md#api-and-versioning)).
-   Commit and push to main.
-2. Run the workflow on main, the only branch it uploads from: Actions, publish, Run workflow, or
-   `gh workflow run publish.yml`. It builds and tests both jars, then uploads them as one deployment. It doesn't
-   publish them.
-3. Open the deployment at <https://central.sonatype.com/publishing/deployments>. Wait until it says Validated, then
-   look over its files and version.
-4. Press Publish. The jars reach Maven Central within the hour; its search can take longer. If anything looks wrong,
-   press Drop instead, fix it and start again.
+1. **Choose an unused version.** Both artifacts use `mod_version` in `luminel/gradle.properties`.
+   Follow the [versioning rules](plan.md#api-and-versioning), run `./gradlew apiDump` and review both
+   dumps. Check that the README and guide use the new version. Commit and push to `main`.
+2. **Upload from `main`.** Choose **Actions → publish → Run workflow** or run `gh workflow run publish.yml`.
+   The workflow builds and tests both artifacts, then uploads them. The upload job skips other branches.
+3. **Inspect the deployment.** Open [Deployments](https://central.sonatype.com/publishing/deployments)
+   and wait for **Validated**. Check both artifact names, versions, files and signatures.
+4. **Publish or drop.** If anything looks wrong, choose **Drop**, fix the problem and repeat the upload.
+   Otherwise the owner selects **Publish**. Allow time for the files to reach Central and appear in search.
 
-The same upload runs from a terminal with the four secrets as `ORG_GRADLE_PROJECT_mavenCentralUsername`,
-`ORG_GRADLE_PROJECT_mavenCentralPassword`, `ORG_GRADLE_PROJECT_signingInMemoryKey` and
-`ORG_GRADLE_PROJECT_signingInMemoryKeyPassword`:
-`./gradlew :luminel-api:publishToMavenCentral :luminel-api-testkit:publishToMavenCentral`. Steps 3 and 4 stay the same.
+### Uploading from a terminal
+
+To do step 2 locally, provide the same four secrets through the environment, in the order shown above.
+
+- `ORG_GRADLE_PROJECT_mavenCentralUsername`
+- `ORG_GRADLE_PROJECT_mavenCentralPassword`
+- `ORG_GRADLE_PROJECT_signingInMemoryKey`
+- `ORG_GRADLE_PROJECT_signingInMemoryKeyPassword`
+
+```sh
+./gradlew :luminel-api:build :luminel-api-testkit:build
+./gradlew :luminel-api:publishToMavenCentral :luminel-api-testkit:publishToMavenCentral
+```
+
+Continue with steps 3 and 4 in the portal.
