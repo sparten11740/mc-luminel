@@ -1,6 +1,5 @@
 package dev.luminel.examples;
 
-import dev.luminel.api.LightGroup;
 import dev.luminel.api.LightOwner;
 import dev.luminel.api.LuminelApi;
 import dev.luminel.api.PointLight;
@@ -23,7 +22,6 @@ final class ForeignLamps {
 
     /** How visible its light is this frame, for a halo drawn at 1 - visibility(); 0 once it is removed. */
     static float visibility(BlockEntity lamp) {
-        LightGroup light = OWNER.existingGroup(lamp);
-        return light == null ? 0 : light.visibility(0);
+        return OWNER.existingGroup(lamp).map(group -> group.visibility(0)).orElse(0F);
     }
 }

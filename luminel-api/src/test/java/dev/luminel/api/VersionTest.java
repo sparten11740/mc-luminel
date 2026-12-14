@@ -4,11 +4,18 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import java.net.URL;
+import java.net.URLClassLoader;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.Optional;
+import org.joml.Matrix4fc;
 import org.junit.jupiter.api.Test;
 
 /**
  * The API's version as a mod asks it: the Luminel running carries the version the build gives the library, in full
- * and as its major.minor, and so at least every version before it, those below 0 too, and none after.
+ * (none where a build left it out) and as its major.minor, and so at least every version before it, those below 0 too,
+ * and none after.
  */
 class VersionTest {
     /** The library's version as the build gives it, such as 1.0.0-alpha.1. */
@@ -35,6 +42,18 @@ class VersionTest {
 
     @Test
     void theFullVersionIsTheLibrarys() {
-        assertEquals(VERSION, LuminelApi.version());
+        assertEquals(Optional.of(VERSION), LuminelApi.version());
+    }
+
+    @Test
+    void aBuildThatLeftTheVersionOutSaysNone() throws Exception {
+        Path classes = Path.of(LuminelApi.class.getProtectionDomain().getCodeSource().getLocation().toURI());
+        assertTrue(Files.isDirectory(classes), "the API's classes apart from its resources: " + classes);
+        URL joml = Matrix4fc.class.getProtectionDomain().getCodeSource().getLocation();
+        try (URLClassLoader without = new URLClassLoader(new URL[] {classes.toUri().toURL(), joml},
+            ClassLoader.getPlatformClassLoader())) {
+            Object version = without.loadClass(LuminelApi.class.getName()).getMethod("version").invoke(null);
+            assertEquals(Optional.empty(), version);
+        }
     }
 }

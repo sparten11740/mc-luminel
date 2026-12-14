@@ -2,13 +2,13 @@ package dev.luminel.api;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
-import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import dev.luminel.api.engine.EngineSide;
 import dev.luminel.testkit.TestLuminel;
 import java.util.List;
+import java.util.Optional;
 import java.util.OptionalInt;
 import java.util.Set;
 import java.util.concurrent.atomic.AtomicReference;
@@ -88,8 +88,8 @@ class BeforeStartTest {
         strip = LuminelApi.owner("mymod").newGroup();
         strip.set(List.of(PointLight.at(10, 0, 0), PointLight.at(11, 0, 0), PointLight.at(12, 0, 0)));
         strip.set(List.of(PointLight.at(13, 0, 0), PointLight.at(14, 0, 0)));
-        assertEquals(PointLight.at(7, 8, 9), kept.light());
-        assertNull(removed.light());
+        assertEquals(Optional.of(PointLight.at(7, 8, 9)), kept.light());
+        assertEquals(Optional.empty(), removed.light());
         assertFalse(strip.drawn(0));
         assertEquals(0F, strip.visibility(0));
         assertEquals(LightState.NONE, strip.state(0), "no light is placed before Luminel starts");

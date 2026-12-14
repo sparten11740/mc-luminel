@@ -1,7 +1,6 @@
 package dev.luminel.lights;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 
 import dev.luminel.api.Light;
@@ -12,6 +11,7 @@ import dev.luminel.api.PointLight;
 import java.util.Arrays;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import java.util.TreeMap;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -117,9 +117,9 @@ class GroupSetTest {
         LightHandle lamp = LuminelApi.owner("mymod").newHandleGroup().add(PointLight.at(1, 0, 0));
         Light dimmed = PointLight.at(1, 0, 0).intensity(0.25F);
         lamp.set(dimmed);
-        assertEquals(dimmed, lamp.light());
+        assertEquals(Optional.of(dimmed), lamp.light());
         lamp.remove();
-        assertNull(lamp.light());
+        assertEquals(Optional.empty(), lamp.light());
     }
 
     /** Ticks and draws until every light has faded fully in. */

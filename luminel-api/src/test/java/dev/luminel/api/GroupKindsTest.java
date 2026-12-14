@@ -2,11 +2,11 @@ package dev.luminel.api;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
-import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import dev.luminel.testkit.TestLuminel;
 import java.util.List;
+import java.util.Optional;
 import java.util.OptionalInt;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Tag;
@@ -46,19 +46,20 @@ class GroupKindsTest {
     void aGroupReadsBackItsSettingsLuminelsDefaultsUntilGiven() {
         HandleLightGroup lamps = owner.newHandleGroup();
         assertEquals(LightPriority.NORMAL, lamps.priority());
-        assertNull(lamps.pose());
+        assertEquals(Optional.empty(), lamps.pose());
         assertEquals(OptionalInt.empty(), lamps.leaseTicks());
         assertTrue(lamps.shadows());
         assertTrue(lamps.smooth());
         PoseSource still = (partialTick, localToWorld) -> true;
         lamps.priority(LightPriority.HIGH).follow(still).lease(20).shadows(false).smooth(false);
         assertEquals(LightPriority.HIGH, lamps.priority());
-        assertEquals(still, lamps.pose());
+        assertEquals(Optional.of(still), lamps.pose());
         assertEquals(OptionalInt.of(20), lamps.leaseTicks());
         assertFalse(lamps.shadows());
         assertFalse(lamps.smooth());
         assertEquals(OptionalInt.empty(), lamps.noLease().leaseTicks());
         assertEquals(OptionalInt.empty(), lamps.lease(0).leaseTicks(), "a lease under a tick is none");
+        assertEquals(Optional.empty(), lamps.follow(null).pose(), "null puts it back in world coordinates");
     }
 
     @Test

@@ -27,7 +27,7 @@ class QuadOrderTest {
     /** Where a corner's red byte lies, after its five floats. */
     private static final int RED_AT = 20;
 
-    private final LitFrame frame = new LitFrame(new Matrix4f(), 0, 0, 0, 0F);
+    private final LitFrame frame = EngineSide.newFrame(new Matrix4f(), 0, 0, 0, 0F);
     private final QuadOrder order = new QuadOrder();
 
     /** A square a block wide facing up, {@code down} blocks under the camera, its corners' red its tag. */

@@ -884,7 +884,7 @@ public final class PlayTestCommands {
     /** The box a call gives, x1,y1,z1,x2,y2,z2 or none, or {@code before}'s if it gives none. */
     private static BlockBox boxOf(String given, Light before) throws CommandException {
         if (given == null) {
-            return before == null ? null : before.standInBox();
+            return before == null ? null : before.standInBox().orElse(null);
         }
         if (given.equals(NONE)) {
             return null;

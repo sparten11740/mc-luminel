@@ -103,7 +103,7 @@ final class ScriptLights {
     Light get(String name) {
         LightHandle handle = live(name);
         if (handle != null) {
-            return handle.light();
+            return handle.light().orElse(null);
         }
         String setGroup = setGroupOf(name);
         return setGroup == null ? null : setLights.get(setGroup).get(name);
@@ -163,7 +163,7 @@ final class ScriptLights {
     Map<String, Light> lights() {
         placed.values().removeIf(LightHandle::removed);
         Map<String, Light> lights = new LinkedHashMap<>();
-        placed.forEach((name, handle) -> lights.put(name, handle.light()));
+        placed.forEach((name, handle) -> handle.light().ifPresent(light -> lights.put(name, light)));
         setLights.values().forEach(lights::putAll);
         return lights;
     }

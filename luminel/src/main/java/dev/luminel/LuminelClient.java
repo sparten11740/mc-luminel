@@ -255,7 +255,7 @@ public final class LuminelClient {
      */
     private void announce(Frame frame) {
         Vec3 camera = frame.cameraPos();
-        LitFrame lit = new LitFrame(frame.modelView(), camera.x, camera.y, camera.z, (float) partialTick());
+        LitFrame lit = EngineSide.newFrame(frame.modelView(), camera.x, camera.y, camera.z, (float) partialTick());
         Frame drawn = frame.drawnWith(false, shaderPackInUse);
         withLevelView(drawn, () -> announce(drawn, lit));
         drawnQuads = lit.beforeTranslucents().size();

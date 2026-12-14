@@ -1,6 +1,7 @@
 package dev.luminel.api;
 
 import java.util.Objects;
+import java.util.Optional;
 import java.util.concurrent.atomic.AtomicBoolean;
 
 /**
@@ -130,12 +131,12 @@ public final class LightOwner {
     }
 
     /**
-     * The group {@link #groupFor} keeps for that key, by identity, or null where none is kept: it never makes one, so
+     * The group {@link #groupFor} keeps for that key, by identity, or empty where none is kept: it never makes one, so
      * a renderer may ask each frame, without a level, and hears none once the key is forgotten or its group let go.
      * Any thread may ask; a value is refused, as {@code groupFor} refuses it.
      */
-    public LightGroup existingGroup(Object key) {
-        return kept.kept(KeptGroups.check(key), LightGroup.class);
+    public Optional<LightGroup> existingGroup(Object key) {
+        return Optional.ofNullable(kept.kept(KeptGroups.check(key), LightGroup.class));
     }
 
     /**
@@ -143,8 +144,8 @@ public final class LightOwner {
      * type is not checked: ask with the one the group was made with.
      */
     @SuppressWarnings("unchecked")
-    public <K> KeyedLightGroup<K> existingKeyedGroup(Object key) {
-        return kept.kept(KeptGroups.check(key), KeyedLightGroup.class);
+    public <K> Optional<KeyedLightGroup<K>> existingKeyedGroup(Object key) {
+        return Optional.ofNullable(kept.kept(KeptGroups.check(key), KeyedLightGroup.class));
     }
 
     /**

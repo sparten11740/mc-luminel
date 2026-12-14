@@ -5,18 +5,20 @@ import static org.junit.jupiter.api.Assertions.assertNotEquals;
 import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 
+import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.stream.Collectors;
+import java.util.stream.IntStream;
 import org.junit.jupiter.api.Test;
 
 /**
  * Where a light lies, as a key: alike for ends worked out from different corners, a segment either way round and a
  * facing of any length; apart for another kind, facing or 64th of a block; blind to a spot's aim and every light's
- * value; worked out once a light; and said in blocks. A list keyed by place keeps every light, lights lying alike
- * told apart by their order.
+ * value; worked out once a light; and said in blocks. A list keyed by place keeps every light in the list's order,
+ * lights lying alike told apart by their order.
  */
 class LightKeyTest {
     /** A corner 20 million blocks out, as Sable's plots lie, where a double's last bit is 2^-28 of a block. */
@@ -115,5 +117,16 @@ class LightKeyTest {
         assertThrows(UnsupportedOperationException.class, () -> byPlace.clear(), "read only");
         assertThrows(NullPointerException.class, () -> LightKey.byPlace(Arrays.asList(first, null)));
         assertEquals(Map.of(), LightKey.byPlace(List.of()));
+    }
+
+    @Test
+    void aListByPlaceIteratesInTheListsOrder() {
+        List<Light> lights = IntStream.range(0, 64).mapToObj(at -> (Light) PointLight.at(63 - at, at % 3, 0))
+            .collect(Collectors.toCollection(ArrayList::new));
+        lights.add(lights.get(5));
+        Map<LightKey, Light> byPlace = LightKey.byPlace(lights);
+        assertEquals(lights, List.copyOf(byPlace.values()));
+        assertEquals(LightKey.at(lights.get(5)), List.copyOf(byPlace.keySet()).get(5));
+        assertNotEquals(LightKey.at(lights.get(5)), List.copyOf(byPlace.keySet()).get(64), "the one alike, last");
     }
 }

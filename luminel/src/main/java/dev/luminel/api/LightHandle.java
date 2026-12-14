@@ -1,6 +1,7 @@
 package dev.luminel.api;
 
 import java.util.Objects;
+import java.util.Optional;
 
 /**
  * A placed light, from {@link HandleLightGroup#add}. It is removed for good once its light is removed, cleared with
@@ -27,9 +28,9 @@ public final class LightHandle {
         LuminelApi.engine().remove(this);
     }
 
-    /** The light the handle draws now, as last added or set, or null once the handle is removed. */
-    public Light light() {
-        return LuminelApi.engine().light(this);
+    /** The light the handle draws now, as last added or set, or empty once the handle is removed. */
+    public Optional<Light> light() {
+        return Optional.ofNullable(LuminelApi.engine().light(this));
     }
 
     /**

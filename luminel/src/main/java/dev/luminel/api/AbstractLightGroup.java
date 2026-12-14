@@ -4,6 +4,7 @@ import dev.luminel.api.engine.GroupSettings;
 import dev.luminel.api.engine.LightEngine;
 import java.lang.ref.WeakReference;
 import java.util.Objects;
+import java.util.Optional;
 import java.util.OptionalInt;
 
 /**
@@ -162,9 +163,9 @@ public abstract sealed class AbstractLightGroup permits LightGroup, KeyedLightGr
         return settings().priority();
     }
 
-    /** The pose the group's lights follow, as given, or null for world coordinates. */
-    public PoseSource pose() {
-        return settings().pose();
+    /** The pose the group's lights follow, as given, or empty for world coordinates. */
+    public Optional<PoseSource> pose() {
+        return Optional.ofNullable(settings().pose());
     }
 
     /** The group's lease in client ticks, as given, or empty where it has none. */

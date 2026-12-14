@@ -31,11 +31,14 @@ import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
+import java.util.Optional;
 import java.util.OptionalInt;
 import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.function.Consumer;
+import org.joml.Matrix4f;
+import org.joml.Matrix4fc;
 
 /**
  * Luminel for a mod's unit tests, without the game: {@link #start()} starts the API with this kit in Luminel's place.
@@ -45,9 +48,10 @@ import java.util.function.Consumer;
  * test sets the status ({@link #status(Status)}), and a light starts {@code NEW} at visibility 0 until the test steps
  * a frame ({@link #frame()}).
  *
- * <p>The API starts once in a JVM, so call {@code start()} before each test: the first call starts it, later ones reset
- * the one kit every test class shares, dropping the drawings after the lights earlier tests handed over. The thread
- * that first calls it is the client's main thread from then on, so tests placing lights run on it, not in parallel.
+ * <p>The API starts once in a JVM, so call {@code start()} before each test: the first call starts it, later ones give
+ * the one kit every test class shares as a new session, dropping the groups, marks and drawings earlier tests left. The
+ * thread that calls it is the client's main thread until the next call, so tests placing lights run on it, one at a
+ * time, not in parallel.
  *
  * <p>Its frames choose every light the status draws, which shows whole from then on, at 1, until the test says
  * otherwise with {@code visibility}, where Luminel's lights fade in over three ticks and the cap leaves some out. A
@@ -106,8 +110,9 @@ public final class TestLuminel {
 
     /**
      * The kit, started in Luminel's place: the first call in a JVM starts the API with it, handing it what was called
-     * before; every later call resets it ({@link #reset()}), drops every drawing after the lights
-     * ({@link #dropAfterLights}) and gives the same kit.
+     * before; every later call gives the same kit as a new session, as {@link #reset()} puts it back and with every
+     * group, full-bright mark and drawing after the lights ({@link #dropAfterLights}) dropped. The calling thread is
+     * the client's main thread until the next call.
      */
     public static synchronized TestLuminel start() {
         if (started == null) {
@@ -115,10 +120,38 @@ public final class TestLuminel {
             EngineSide.start(kit.engine);
             started = kit;
         } else {
-            started.reset();
-            started.dropAfterLights();
+            EngineSide.restart(started.engine);
+            started.newSession();
         }
         return started;
+    }
+
+    /** Resets the kit, then drops what a reset keeps: its groups, full-bright marks and drawings after the lights. */
+    private void newSession() {
+        reset();
+        groups.clear();
+        byHandle.clear();
+        sharedWaiting.clear();
+        markingFullBright.clear();
+        afterLights.clear();
+    }
+
+    /**
+     * Creates an empty frame with the camera at these world coordinates in blocks, an identity view matrix and a
+     * partial tick of zero. Pass it to {@link #callAfterLights} to run registered drawings. Creating the frame leaves
+     * light selection unchanged. Use {@link #frame()} to advance selection.
+     */
+    public static LitFrame newFrame(double x, double y, double z) {
+        return EngineSide.newFrame(new Matrix4f(), x, y, z, 0F);
+    }
+
+    /**
+     * Creates an empty frame with a copy of the supplied view matrix. Give the camera position in world coordinates
+     * and the fraction of a tick to simulate. The view transforms camera-relative positions into view space. A null
+     * matrix is rejected.
+     */
+    public static LitFrame newFrame(Matrix4fc view, double x, double y, double z, float partialTick) {
+        return EngineSide.newFrame(Objects.requireNonNull(view, "view"), x, y, z, partialTick);
     }
 
     /**
@@ -399,7 +432,8 @@ public final class TestLuminel {
                 | (bytes.get(color + 1) & CHANNEL) << 8 | bytes.get(color + 2) & CHANNEL;
             corners.add(new Corner(frame.cameraX() + bytes.getFloat(at), frame.cameraY() + bytes.getFloat(at + 4),
                 frame.cameraZ() + bytes.getFloat(at + 8), bytes.getFloat(at + UV_AT),
-                bytes.getFloat(at + UV_AT + Float.BYTES), argb, textures.get(corners.size() / QUAD_CORNERS)));
+                bytes.getFloat(at + UV_AT + Float.BYTES), argb,
+                Optional.ofNullable(textures.get(corners.size() / QUAD_CORNERS))));
         }
         return corners;
     }
@@ -542,9 +576,9 @@ public final class TestLuminel {
             return priority;
         }
 
-        /** The pose the group follows, or null for world coordinates. */
-        public PoseSource pose() {
-            return pose;
+        /** The pose the group follows, or empty for world coordinates. */
+        public Optional<PoseSource> pose() {
+            return Optional.ofNullable(pose);
         }
 
         /** The lease in ticks, or empty for none. */
@@ -624,14 +658,17 @@ public final class TestLuminel {
             SpotLight.class);
 
         private final LightStatus status;
+        /** The most lights as given, kept while not drawing, which the status then leaves out. */
+        private final OptionalInt maxLights;
 
-        private Status(LightStatus status) {
-            this.status = status;
+        private Status(StatusBuilder built) {
+            status = built.build();
+            maxLights = built.maxLights();
         }
 
         /** Nothing drawn, the most lights unknown: Luminel before its first frame, and the kit as it starts. */
         public static Status none() {
-            return new Status(new StatusBuilder().build());
+            return new Status(new StatusBuilder());
         }
 
         /**
@@ -640,44 +677,44 @@ public final class TestLuminel {
          */
         public static Status ownRenderer() {
             return new Status(new StatusBuilder().backend("depth").drawing(true).maxLights(256).kinds(EVERY_KIND)
-                .shadows(true).standIns(true).afterLights(true).keepsFullBright(true).build());
+                .shadows(true).standIns(true).afterLights(true).keepsFullBright(true));
         }
 
         public Status backend(String id) {
-            return new Status(builder().backend(id).build());
+            return new Status(builder().backend(id));
         }
 
         public Status drawing(boolean drawn) {
-            return new Status(builder().drawing(drawn).build());
+            return new Status(builder().drawing(drawn));
         }
 
-        /** Drawing at most that many lights at once, none or more. */
+        /** Drawing at most that many lights at once, none or more; while not drawing, the status gives none. */
         public Status maxLights(int lights) {
-            return new Status(builder().maxLights(lights).build());
+            return new Status(builder().maxLights(lights));
         }
 
         public Status kinds(Set<Class<? extends Light>> drawn) {
-            return new Status(builder().kinds(drawn).build());
+            return new Status(builder().kinds(drawn));
         }
 
         public Status shaderPack(boolean inUse) {
-            return new Status(builder().shaderPack(inUse).build());
+            return new Status(builder().shaderPack(inUse));
         }
 
         public Status shadows(boolean drawn) {
-            return new Status(builder().shadows(drawn).build());
+            return new Status(builder().shadows(drawn));
         }
 
         public Status standIns(boolean drawn) {
-            return new Status(builder().standIns(drawn).build());
+            return new Status(builder().standIns(drawn));
         }
 
         public Status afterLights(boolean announced) {
-            return new Status(builder().afterLights(announced).build());
+            return new Status(builder().afterLights(announced));
         }
 
         public Status keepsFullBright(boolean kept) {
-            return new Status(builder().keepsFullBright(kept).build());
+            return new Status(builder().keepsFullBright(kept));
         }
 
         /** The status as {@link LuminelApi#status()} gives it. */
@@ -690,18 +727,18 @@ public final class TestLuminel {
                 .kinds(status.kinds()).shaderPack(status.shaderPack()).shadows(status.shadows())
                 .standIns(status.standIns()).afterLights(status.afterLights())
                 .keepsFullBright(status.keepsFullBright());
-            status.maxLights().ifPresent(builder::maxLights);
+            maxLights.ifPresent(builder::maxLights);
             return builder;
         }
 
         @Override
         public boolean equals(Object other) {
-            return other instanceof Status given && status.equals(given.status);
+            return other instanceof Status given && status.equals(given.status) && maxLights.equals(given.maxLights);
         }
 
         @Override
         public int hashCode() {
-            return status.hashCode();
+            return 31 * status.hashCode() + maxLights.hashCode();
         }
 
         @Override
@@ -716,12 +753,16 @@ public final class TestLuminel {
      * {@code picture * (1 - alpha / 255) + color}. A corner given {@code 0x60FFAA33} reads
      * {@link #blended blended(0x60FFAA33)}, {@code 0x60604013}, or as an additive quad's, whose alpha is 0,
      * {@link #added added(0x60FFAA33)}, {@code 0x00604013}. The texture is the id its quad's corners were added
-     * under, through {@code textured}; an untextured quad's corners have none, and u and v of 0.
+     * under, through {@code textured}; an untextured quad's corners have none (empty), and u and v of 0.
      */
-    public record Corner(double x, double y, double z, float u, float v, int argb, String texture) {
+    public record Corner(double x, double y, double z, float u, float v, int argb, Optional<String> texture) {
+        public Corner {
+            Objects.requireNonNull(texture, "texture");
+        }
+
         /** An untextured corner. */
         public Corner(double x, double y, double z, int argb) {
-            this(x, y, z, 0F, 0F, argb, null);
+            this(x, y, z, 0F, 0F, argb, Optional.empty());
         }
 
         /** What a corner of {@code beforeTranslucents()} or {@code afterTranslucents()} given {@code argb} reads. */
@@ -741,8 +782,9 @@ public final class TestLuminel {
         }
     }
 
+    /** The kit's record of the group, made with the settings the group holds, as one known from a session before. */
     private KeptGroup kept(AbstractLightGroup group) {
-        return groups.computeIfAbsent(group, made -> new KeptGroup(made.owner()));
+        return groups.computeIfAbsent(group, made -> new KeptGroup(made.owner(), EngineSide.settings(made)));
     }
 
     /** Takes every light and flash of the group away, their handles removed, those given by key waiting. */

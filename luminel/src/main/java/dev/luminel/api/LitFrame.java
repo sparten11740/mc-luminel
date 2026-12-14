@@ -12,8 +12,8 @@ import org.joml.Matrix4fc;
  * over the light, unlit by it: quads through {@link #beforeTranslucents()} and {@link #afterTranslucents()}, or
  * anything by the mod's own code, the game's model-view matrix holding {@link #view()} meanwhile, as while block
  * entities are drawn. The batches are named for when Luminel draws them where it can choose: on 26.3 without its
- * mixin and over a shader pack's picture both come after translucent blocks, as each says. A mod may make one for its
- * own tests, and read back the quads its drawing added.
+ * mixin and over a shader pack's picture both come after translucent blocks, as each says. A mod's tests make one
+ * with the test kit's {@code TestLuminel.newFrame}, and read back the quads its drawing added.
  */
 public final class LitFrame {
     /** The classes of the drawings logged for a quad that draws nothing, each said once. */
@@ -31,8 +31,8 @@ public final class LitFrame {
     private final LitQuads additiveBefore;
     private final LitQuads after;
 
-    /** A frame seen through a copy of {@code view}. */
-    public LitFrame(Matrix4fc view, double cameraX, double cameraY, double cameraZ, float partialTick) {
+    /** A frame seen through a copy of {@code view}; Luminel and the test kit make one through the engine's side. */
+    LitFrame(Matrix4fc view, double cameraX, double cameraY, double cameraZ, float partialTick) {
         this.view = new Matrix4f(Objects.requireNonNull(view, "view"));
         this.cameraX = cameraX;
         this.cameraY = cameraY;

@@ -213,8 +213,7 @@ final class ForeignLamps {
 
     /** How visible its light is this frame, for a halo drawn at 1 - visibility(); 0 once it is removed. */
     static float visibility(BlockEntity lamp) {
-        LightGroup light = OWNER.existingGroup(lamp);
-        return light == null ? 0 : light.visibility(0);
+        return OWNER.existingGroup(lamp).map(group -> group.visibility(0)).orElse(0F);
     }
 }
 ```

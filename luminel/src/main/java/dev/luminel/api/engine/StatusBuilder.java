@@ -31,7 +31,7 @@ public final class StatusBuilder {
         return this;
     }
 
-    /** The most lights drawn at once, none or more; fewer is held at none. */
+    /** The most lights drawn at once, none or more; fewer is held at none, and a status not drawing drops it. */
     public StatusBuilder maxLights(int lights) {
         maxLights = OptionalInt.of(Math.max(lights, 0));
         return this;

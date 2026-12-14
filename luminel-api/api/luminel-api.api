@@ -1,4 +1,4 @@
-version 1.0.0-alpha.11
+version 1.0.0-alpha.12
 public abstract sealed class dev.luminel.api.AbstractLightGroup permits dev.luminel.api.LightGroup, dev.luminel.api.KeyedLightGroup, dev.luminel.api.HandleLightGroup {
   public boolean shadows();
   public boolean smooth();
@@ -10,8 +10,8 @@ public abstract sealed class dev.luminel.api.AbstractLightGroup permits dev.lumi
   public dev.luminel.api.AbstractLightGroup smooth(boolean);
   public dev.luminel.api.LightOwner owner();
   public dev.luminel.api.LightPriority priority();
-  public dev.luminel.api.PoseSource pose();
   public java.lang.String toString();
+  public java.util.Optional<dev.luminel.api.PoseSource> pose();
   public java.util.OptionalInt leaseTicks();
   public void clear();
   public void flash(dev.luminel.api.Light, int);
@@ -30,12 +30,12 @@ public abstract sealed class dev.luminel.api.Light permits dev.luminel.api.Point
   public abstract dev.luminel.api.Light standsInFor(int);
   public boolean smooth();
   public boolean standsIn();
-  public dev.luminel.api.BlockBox standInBox();
   public float countsAs();
   public float intensity();
   public float reach();
   public float standInShare();
   public int color();
+  public java.util.Optional<dev.luminel.api.BlockBox> standInBox();
   public static final float DEFAULT_INTENSITY;
   public static final float DEFAULT_REACH;
   public static final float MAX_COUNT;
@@ -122,9 +122,9 @@ public final class dev.luminel.api.LightHandle {
   public boolean drawn();
   public boolean inSight();
   public boolean removed();
-  public dev.luminel.api.Light light();
   public dev.luminel.api.LightState state();
   public float visibility();
+  public java.util.Optional<dev.luminel.api.Light> light();
   public void remove();
   public void set(dev.luminel.api.Light);
 }
@@ -138,18 +138,18 @@ public final class dev.luminel.api.LightKey {
 }
 
 public final class dev.luminel.api.LightOwner {
-  public <K extends java.lang.Object> dev.luminel.api.KeyedLightGroup<K> existingKeyedGroup(java.lang.Object);
   public <K extends java.lang.Object> dev.luminel.api.KeyedLightGroup<K> keyedGroupFor(java.lang.Object, java.lang.Object);
   public <K extends java.lang.Object> dev.luminel.api.KeyedLightGroup<K> newKeyedGroup();
   public <K extends java.lang.Object> dev.luminel.api.KeyedLightGroup<K> newKeyedGroup(java.lang.Object);
+  public <K extends java.lang.Object> java.util.Optional<dev.luminel.api.KeyedLightGroup<K>> existingKeyedGroup(java.lang.Object);
   public dev.luminel.api.HandleLightGroup newHandleGroup();
   public dev.luminel.api.HandleLightGroup newHandleGroup(java.lang.Object);
-  public dev.luminel.api.LightGroup existingGroup(java.lang.Object);
   public dev.luminel.api.LightGroup groupFor(java.lang.Object, java.lang.Object);
   public dev.luminel.api.LightGroup newGroup();
   public dev.luminel.api.LightGroup newGroup(java.lang.Object);
   public java.lang.String modId();
   public java.lang.String toString();
+  public java.util.Optional<dev.luminel.api.LightGroup> existingGroup(java.lang.Object);
   public void clear();
   public void flash(dev.luminel.api.Light, int);
   public void forget(java.lang.Object);
@@ -200,7 +200,6 @@ public final class dev.luminel.api.LitDrawing {
 }
 
 public final class dev.luminel.api.LitFrame {
-  public dev.luminel.api.LitFrame(org.joml.Matrix4fc, double, double, double, float);
   public dev.luminel.api.LitQuads additiveBeforeTranslucents();
   public dev.luminel.api.LitQuads afterTranslucents();
   public dev.luminel.api.LitQuads beforeTranslucents();
@@ -227,7 +226,7 @@ public final class dev.luminel.api.LuminelApi {
   public static dev.luminel.api.LightStatus status();
   public static dev.luminel.api.LitDrawing drawAfterLights(java.util.function.Consumer<dev.luminel.api.LitFrame>);
   public static final int FULL_BRIGHT_ALPHA;
-  public static java.lang.String version();
+  public static java.util.Optional<java.lang.String> version();
 }
 
 public final class dev.luminel.api.PointLight extends dev.luminel.api.Light {
@@ -349,6 +348,8 @@ public final class dev.luminel.api.TexturedQuads {
 }
 
 public final class dev.luminel.api.engine.EngineSide {
+  public static dev.luminel.api.BlockBox standInBox(dev.luminel.api.Light);
+  public static dev.luminel.api.LitFrame newFrame(org.joml.Matrix4fc, double, double, double, float);
   public static dev.luminel.api.engine.GroupSettings settings(dev.luminel.api.AbstractLightGroup);
   public static final int COLOR_AT;
   public static final int CORNER_BYTES;
@@ -358,6 +359,7 @@ public final class dev.luminel.api.engine.EngineSide {
   public static void handOver(dev.luminel.api.engine.EngineSide$Internals);
   public static void leaseRanOut(dev.luminel.api.AbstractLightGroup);
   public static void levelLeft(java.lang.Object);
+  public static void restart(dev.luminel.api.engine.LightEngine);
   public static void start(dev.luminel.api.engine.LightEngine);
 }
 
@@ -412,12 +414,15 @@ public interface dev.luminel.api.PoseSource {
 }
 
 public interface dev.luminel.api.engine.EngineSide$Internals {
+  public abstract dev.luminel.api.BlockBox standInBox(dev.luminel.api.Light);
   public abstract dev.luminel.api.LightStatus status(dev.luminel.api.engine.StatusBuilder);
+  public abstract dev.luminel.api.LitFrame frame(org.joml.Matrix4fc, double, double, double, float);
   public abstract dev.luminel.api.engine.GroupSettings settings(dev.luminel.api.AbstractLightGroup);
   public abstract java.nio.ByteBuffer corners(dev.luminel.api.LitQuads);
   public abstract java.util.List<java.lang.String> textures(dev.luminel.api.LitQuads);
   public abstract void leaseRanOut(dev.luminel.api.AbstractLightGroup);
   public abstract void levelLeft(java.lang.Object);
+  public abstract void restart(dev.luminel.api.engine.LightEngine);
   public abstract void start(dev.luminel.api.engine.LightEngine);
 }
 

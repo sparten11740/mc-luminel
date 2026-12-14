@@ -1,12 +1,12 @@
 package dev.luminel.api;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import dev.luminel.testkit.TestLuminel;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Optional;
 import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 
@@ -26,7 +26,7 @@ class BeforeStartBoundTest {
         assertTrue(kept.stream().noneMatch(LightHandle::removed));
         LightHandle past = many.add(PointLight.at(-1, 0, 0));
         assertTrue(past.removed());
-        assertNull(past.light());
+        assertEquals(Optional.empty(), past.light());
         kept.get(0).remove();
         LightGroup strip = LuminelApi.owner("mymod").newGroup();
         strip.set(List.of(PointLight.at(-2, 0, 0), PointLight.at(-3, 0, 0)));

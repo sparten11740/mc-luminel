@@ -3,10 +3,10 @@ package dev.luminel.api;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotEquals;
-import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import java.util.Optional;
 import org.junit.jupiter.api.Test;
 
 /**
@@ -265,18 +265,20 @@ class LightValuesTest {
     void aLightHasNoStandInBoxUntilGivenOneAndKeepsItThroughEveryOtherStep() {
         BlockBox sign = BlockBox.of(0, 0, 0, 3, 1, 0);
         PointLight lamp = PointLight.at(1.5, 0.5, 0.5);
-        assertNull(lamp.standInBox());
+        assertEquals(Optional.empty(), lamp.standInBox());
         PointLight boxed = lamp.standInBox(sign);
-        assertEquals(sign, boxed.standInBox());
+        assertEquals(Optional.of(sign), boxed.standInBox());
         assertNotEquals(lamp, boxed);
         assertEquals(boxed, PointLight.at(1.5, 0.5, 0.5).standInBox(BlockBox.of(3, 1, 0, 0, 0, 0)));
         assertEquals(lamp, boxed.standInBox(null));
+        assertEquals(Optional.empty(), boxed.standInBox(null).standInBox(), "null clears it");
         assertTrue(boxed.toString().contains("box 0 0 0 to 3 1 0"), boxed.toString());
-        assertEquals(sign, boxed.color(0xFF0000).intensity(0.5F).reach(3).standsInFor(7).standInShare(0.5F)
-            .smooth(false).movedTo(2.5, 0.5, 0.5).standInBox(), "kept through every other step");
-        assertEquals(sign, SegmentLight.between(0, 0, 0, 4, 0, 0).standInBox(sign).colors(0xFF0000, 0x0000FF)
+        assertEquals(Optional.of(sign), boxed.color(0xFF0000).intensity(0.5F).reach(3).standsInFor(7)
+            .standInShare(0.5F).smooth(false).movedTo(2.5, 0.5, 0.5).standInBox(), "kept through every other step");
+        assertEquals(Optional.of(sign), SegmentLight.between(0, 0, 0, 4, 0, 0).standInBox(sign)
+            .colors(0xFF0000, 0x0000FF).standInBox());
+        assertEquals(Optional.of(sign), SpotLight.at(0, 0, 0).standInBox(sign).cone(10, 20).aim(1, 0, 0)
             .standInBox());
-        assertEquals(sign, SpotLight.at(0, 0, 0).standInBox(sign).cone(10, 20).aim(1, 0, 0).standInBox());
     }
 
     @Test

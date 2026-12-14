@@ -1,12 +1,16 @@
 package dev.luminel.api.engine;
 
 import dev.luminel.api.AbstractLightGroup;
+import dev.luminel.api.BlockBox;
+import dev.luminel.api.Light;
 import dev.luminel.api.LightStatus;
+import dev.luminel.api.LitFrame;
 import dev.luminel.api.LitQuads;
 import dev.luminel.api.LuminelApi;
 import java.nio.ByteBuffer;
 import java.util.List;
 import java.util.Objects;
+import org.joml.Matrix4fc;
 
 /**
  * What Luminel and its test kit do with the API that mods never do: start it, make a status ({@link StatusBuilder}),
@@ -28,7 +32,14 @@ public final class EngineSide {
     public interface Internals {
         void start(LightEngine engine);
 
+        void restart(LightEngine running);
+
         LightStatus status(StatusBuilder built);
+
+        /** Builds an empty frame from the view, camera position and partial tick. */
+        LitFrame frame(Matrix4fc view, double cameraX, double cameraY, double cameraZ, float partialTick);
+
+        BlockBox standInBox(Light light);
 
         ByteBuffer corners(LitQuads quads);
 
@@ -62,6 +73,24 @@ public final class EngineSide {
      */
     public static void start(LightEngine engine) {
         internals().start(Objects.requireNonNull(engine, "engine"));
+    }
+
+    /**
+     * Binds the running engine to the calling thread as the client's main thread, for the test kit's next session;
+     * refused for any engine but the one running.
+     */
+    public static void restart(LightEngine running) {
+        internals().restart(Objects.requireNonNull(running, "running"));
+    }
+
+    /** Creates a frame for the renderer or test kit using the API's frame implementation. */
+    public static LitFrame newFrame(Matrix4fc view, double cameraX, double cameraY, double cameraZ, float partialTick) {
+        return internals().frame(Objects.requireNonNull(view, "view"), cameraX, cameraY, cameraZ, partialTick);
+    }
+
+    /** The light's stand-in box, null for none: {@link Light#standInBox()} without an Optional, for per-light paths. */
+    public static BlockBox standInBox(Light light) {
+        return internals().standInBox(Objects.requireNonNull(light, "light"));
     }
 
     /**

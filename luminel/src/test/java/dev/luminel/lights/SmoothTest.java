@@ -10,6 +10,7 @@ import dev.luminel.api.LuminelApi;
 import dev.luminel.api.PointLight;
 import dev.luminel.api.SegmentLight;
 import java.util.List;
+import java.util.Optional;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
@@ -100,7 +101,7 @@ class SmoothTest {
         assertEquals(-2, drawn.x1(), "its first end where it lay, so its volume still fits");
         assertEquals(String.format("%06x", RED), String.format("%06x", drawn.color()), "red where red was");
         assertEquals(String.format("%06x", BLUE), String.format("%06x", drawn.endColor()), "blue where blue was");
-        assertEquals(reversed, run.light(), "read back as set");
+        assertEquals(Optional.of(reversed), run.light(), "read back as set");
     }
 
     @Test
@@ -123,7 +124,7 @@ class SmoothTest {
         assertEquals(5, drawn.x1(), "moved at once, never swept across");
         assertEquals(3F, drawn.reach());
         assertEquals(RED, drawn.color(), "its color waits for the tick's keyframe");
-        assertEquals(PointLight.at(5, 0, 0).color(BLUE).reach(3), lamp.light(), "read back as set");
+        assertEquals(Optional.of(PointLight.at(5, 0, 0).color(BLUE).reach(3)), lamp.light(), "read back as set");
     }
 
     @Test

@@ -1,4 +1,4 @@
-version 1.0.0-alpha.11
+version 1.0.0-alpha.12
 public final class dev.luminel.testkit.TestLuminel {
   public <K extends java.lang.Object> dev.luminel.testkit.TestLuminel inSight(dev.luminel.api.KeyedLightGroup<K>, K, boolean);
   public <K extends java.lang.Object> dev.luminel.testkit.TestLuminel state(dev.luminel.api.KeyedLightGroup<K>, K, dev.luminel.api.LightState);
@@ -27,6 +27,8 @@ public final class dev.luminel.testkit.TestLuminel {
   public java.util.List<dev.luminel.api.Light> lights(dev.luminel.api.LightGroup);
   public java.util.List<dev.luminel.api.Light> lights(dev.luminel.api.LightOwner);
   public java.util.List<java.lang.String> calls();
+  public static dev.luminel.api.LitFrame newFrame(double, double, double);
+  public static dev.luminel.api.LitFrame newFrame(org.joml.Matrix4fc, double, double, double, float);
   public static java.util.List<dev.luminel.testkit.TestLuminel$Corner> cornersAfterTranslucents(dev.luminel.api.LitFrame);
   public static java.util.List<dev.luminel.testkit.TestLuminel$Corner> cornersBeforeTranslucents(dev.luminel.api.LitFrame);
   public static synchronized dev.luminel.testkit.TestLuminel start();
@@ -35,7 +37,7 @@ public final class dev.luminel.testkit.TestLuminel {
 }
 
 public final class dev.luminel.testkit.TestLuminel$Corner extends java.lang.Record {
-  public dev.luminel.testkit.TestLuminel$Corner(double, double, double, float, float, int, java.lang.String);
+  public dev.luminel.testkit.TestLuminel$Corner(double, double, double, float, float, int, java.util.Optional<java.lang.String>);
   public dev.luminel.testkit.TestLuminel$Corner(double, double, double, int);
   public double x();
   public double y();
@@ -46,7 +48,7 @@ public final class dev.luminel.testkit.TestLuminel$Corner extends java.lang.Reco
   public float u();
   public float v();
   public int argb();
-  public java.lang.String texture();
+  public java.util.Optional<java.lang.String> texture();
   public static int added(int);
   public static int blended(int);
 }
@@ -57,7 +59,6 @@ public final class dev.luminel.testkit.TestLuminel$Settings {
   public boolean shareKeys();
   public boolean smooth();
   public dev.luminel.api.LightPriority priority();
-  public dev.luminel.api.PoseSource pose();
   public dev.luminel.testkit.TestLuminel$Settings follow(dev.luminel.api.PoseSource);
   public dev.luminel.testkit.TestLuminel$Settings lease(int);
   public dev.luminel.testkit.TestLuminel$Settings noLease();
@@ -67,6 +68,7 @@ public final class dev.luminel.testkit.TestLuminel$Settings {
   public dev.luminel.testkit.TestLuminel$Settings smooth(boolean);
   public int hashCode();
   public java.lang.String toString();
+  public java.util.Optional<dev.luminel.api.PoseSource> pose();
   public java.util.OptionalInt leaseTicks();
   public static dev.luminel.testkit.TestLuminel$Settings defaults();
 }

@@ -37,10 +37,10 @@ final class KeptGroup {
     boolean smooth;
     boolean shareKeys;
 
-    /** A group as Luminel starts it, with the settings every group starts with. */
-    KeptGroup(LightOwner owner) {
+    /** A group with those settings, each given. */
+    KeptGroup(LightOwner owner, GroupSettings settings) {
         this.owner = owner;
-        take(GroupSettings.defaults());
+        take(settings);
     }
 
     /** A light of a group, or a flash, with the visibility a test shows it at. */

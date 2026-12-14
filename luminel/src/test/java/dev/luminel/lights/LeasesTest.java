@@ -2,7 +2,6 @@ package dev.luminel.lights;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
-import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import dev.luminel.api.HandleLightGroup;
@@ -14,6 +13,7 @@ import dev.luminel.api.LuminelApi;
 import dev.luminel.api.PointLight;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
@@ -46,9 +46,9 @@ class LeasesTest {
         group.set(List.of(PointLight.at(1, 2, 3)));
         group.set(List.of());
         registry.tick(true);
-        assertEquals(group, owner.existingGroup(key));
+        assertEquals(Optional.of(group), owner.existingGroup(key));
         registry.tick(true);
-        assertNull(owner.existingGroup(key));
+        assertEquals(Optional.empty(), owner.existingGroup(key));
     }
 
     @Test

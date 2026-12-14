@@ -1,5 +1,7 @@
 package dev.luminel.api;
 
+import java.util.Optional;
+
 /**
  * A colored light, as a value: its color as it looks on a block, intensity and reach. Each kind adds where it is: a
  * {@link PointLight} at a point, a {@link SegmentLight} along a stretch, a {@link SpotLight} in a cone. More kinds may
@@ -179,9 +181,9 @@ public abstract sealed class Light permits PointLight, SegmentLight, SpotLight {
         return shine.share;
     }
 
-    /** The box the light stands in for besides the blocks it lies in, or null ({@link #standInBox(BlockBox)}). */
-    public BlockBox standInBox() {
-        return shine.box;
+    /** The box the light stands in for besides the blocks it lies in, or empty ({@link #standInBox(BlockBox)}). */
+    public Optional<BlockBox> standInBox() {
+        return Optional.ofNullable(shine.box);
     }
 
     /** How many lights it counts as, from 1 ({@link #countsAs(float)}). */

@@ -144,7 +144,8 @@ public final class LightRegistry implements LightEngine {
         boolean litLetGoLogged;
         boolean unsharedLogged;
         boolean unlikeLogged;
-        boolean standInLogged;
+        boolean posedStandInLogged;
+        boolean flashStandInLogged;
         boolean keyHashLogged;
         int refused;
         int leasedOut;
@@ -805,12 +806,13 @@ public final class LightRegistry implements LightEngine {
     private void standIn(PlacedLight placed) {
         Light light = placed.light();
         if (light.standsIn() && placed.group.followsPose()) {
-            logStandInIgnoredOnce(placed.group.owner, "in a group following a pose");
+            logPosedStandInOnce(placed.group.owner);
         }
         boolean stands = light.standsIn() && Selection.reaches(light) && !placed.group.followsPose();
         boolean aboard = stands && ships.inPlotGrid(placed.middleX(), placed.middleZ());
-        if (stands && light.standInBox() != null && !StandInPlaces.withinLimits(light.standInBox())) {
-            logBoxOnce(placed.group.owner, light.standInBox());
+        BlockBox box = EngineSide.standInBox(light);
+        if (stands && box != null && !StandInPlaces.withinLimits(box)) {
+            logBoxOnce(placed.group.owner, box);
         }
         placed.placedStandingIn = stands;
         placed.standInAboard(aboard);
@@ -1068,7 +1070,7 @@ public final class LightRegistry implements LightEngine {
             group.flashes.add(placed);
             flashing.add(group);
             if (light.standsIn()) {
-                logStandInIgnoredOnce(group.owner, "as a flash");
+                logFlashStandInOnce(group.owner);
             }
         } else {
             group.lights.add(placed);
@@ -1141,16 +1143,25 @@ public final class LightRegistry implements LightEngine {
         inPlay.forget(tallies.get(light.group.owner), light);
     }
 
-    /**
-     * Logs once for its owner a light told to stand in placed where standing in is ignored: in a group following a
-     * pose, which moves it off its blocks, or as a flash, gone before the terrain shows them.
-     */
-    private void logStandInIgnoredOnce(LightOwner owner, String where) {
+    /** Logs once for its owner a light told to stand in placed in a group following a pose: none stands in yet. */
+    private void logPosedStandInOnce(LightOwner owner) {
         Tally tally = tally(owner);
-        if (!tally.standInLogged) {
-            tally.standInLogged = true;
-            Luminel.LOGGER.warn("{} placed a light that stands in (standsIn) {}, where nothing stands in: the game's"
-                + " light is drawn as it was; this is said once for the mod.", owner.modId(), where);
+        if (!tally.posedStandInLogged) {
+            tally.posedStandInLogged = true;
+            Luminel.LOGGER.warn("{} requested standsIn for a light in a group following a pose. It uses ordinary"
+                + " lighting today. A later 1.x release may light the surrounding world at the lamp’s block light"
+                + " level, as on a ship. Use standsIn(false) to keep ordinary lighting. Logged once per mod.",
+                owner.modId());
+        }
+    }
+
+    /** Logs once for its owner a flash told to stand in, which ignores it. */
+    private void logFlashStandInOnce(LightOwner owner) {
+        Tally tally = tally(owner);
+        if (!tally.flashStandInLogged) {
+            tally.flashStandInLogged = true;
+            Luminel.LOGGER.warn("{} requested standsIn for a flash. Flashes use ordinary lighting. Logged once per"
+                + " mod.", owner.modId());
         }
     }
 

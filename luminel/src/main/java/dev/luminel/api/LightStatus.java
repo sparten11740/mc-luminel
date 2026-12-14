@@ -28,7 +28,7 @@ public final class LightStatus {
         boolean shaderPack, boolean shadows, boolean standIns, boolean afterLights, boolean keepsFullBright) {
         this.backend = backend;
         this.drawing = drawing;
-        this.maxLights = maxLights;
+        this.maxLights = drawing ? maxLights : OptionalInt.empty();
         this.kinds = Set.copyOf(kinds);
         this.shaderPack = shaderPack;
         this.shadows = shadows;
@@ -55,8 +55,8 @@ public final class LightStatus {
     }
 
     /**
-     * The most lights drawn at once, 0 while nothing draws ({@link #drawing()}); beyond it the lights that matter least
-     * are left out. Empty until the first frame says how many the backend takes.
+     * The most lights drawn at once, empty while nothing draws ({@link #drawing()}); beyond it the lights that matter
+     * least are left out. Empty until the first frame says how many the backend takes.
      */
     public OptionalInt maxLights() {
         return maxLights;

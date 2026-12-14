@@ -9,6 +9,7 @@ import dev.luminel.api.LightHandle;
 import dev.luminel.api.LuminelApi;
 import dev.luminel.api.PointLight;
 import java.util.List;
+import java.util.Optional;
 import org.joml.Matrix4d;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -52,7 +53,7 @@ class ChangesWhileChoosingTest {
         List<? extends DrawnLight> drawn = registry.frame(view, 8, LightKind.all());
         assertEquals(8F, drawn.stream().filter(light -> light.x1() == 2).findFirst().orElseThrow().reach());
         registry.noteShown(light -> true);
-        assertEquals(PointLight.at(9, 0, 0).reach(0), lamp.light());
+        assertEquals(Optional.of(PointLight.at(9, 0, 0).reach(0)), lamp.light());
     }
 
     @Test
@@ -86,7 +87,7 @@ class ChangesWhileChoosingTest {
         duringPose = this::addAndSet;
         TestEngine.frame(registry, 8, 0F);
         assertTrue(addedRemovedDuringPose, "the light added was not placed yet while the frame was chosen");
-        assertEquals(PointLight.at(6, 0, 0), added.light());
+        assertEquals(Optional.of(PointLight.at(6, 0, 0)), added.light());
     }
 
     @Test

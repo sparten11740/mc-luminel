@@ -11,9 +11,11 @@ import java.nio.charset.StandardCharsets;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
+import java.util.Optional;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.function.Consumer;
 import java.util.regex.Pattern;
+import org.joml.Matrix4fc;
 
 /**
  * Where a mod starts with Luminel: {@link #owner(String)} gives the mod its lights, and {@link #status()} says what
@@ -106,9 +108,9 @@ public final class LuminelApi {
 
     /**
      * The full version of the Luminel running, such as {@code "1.0.0-alpha.7"}, read as it runs, for a mod's log or a
-     * check on an exact alpha; {@code "unknown"} in a build that left it out. Any thread may ask.
+     * check on an exact alpha; empty in a build that left it out. Any thread may ask.
      */
-    public static String version() {
+    public static Optional<String> version() {
         return Version.FULL;
     }
 
@@ -121,6 +123,16 @@ public final class LuminelApi {
             clientThread = Thread.currentThread();
             PENDING.handOver(started);
             engine = started;
+        }
+    }
+
+    /** Binds the running engine to the calling thread as the client's main thread; refused for any other engine. */
+    static void restart(LightEngine running) {
+        synchronized (PENDING) {
+            if (clientThread == null || engine != running) {
+                throw new IllegalStateException("Only the engine Luminel started with may be restarted");
+            }
+            clientThread = Thread.currentThread();
         }
     }
 
@@ -149,15 +161,16 @@ public final class LuminelApi {
         return client == null || Thread.currentThread() == client;
     }
 
-    /** The version the build wrote beside these classes, read once asked. */
+    /** The version the build wrote beside these classes, read once asked; empty where it left none. */
     private static final class Version {
-        static final String FULL = read();
+        static final Optional<String> FULL = read();
 
-        private static String read() {
+        private static Optional<String> read() {
             try (InputStream in = LuminelApi.class.getResourceAsStream("version.txt")) {
-                return in == null ? "unknown" : new String(in.readAllBytes(), StandardCharsets.UTF_8).strip();
+                return in == null ? Optional.empty()
+                    : Optional.of(new String(in.readAllBytes(), StandardCharsets.UTF_8).strip());
             } catch (IOException unread) {
-                return "unknown";
+                return Optional.empty();
             }
         }
     }
@@ -170,9 +183,24 @@ public final class LuminelApi {
         }
 
         @Override
+        public void restart(LightEngine running) {
+            LuminelApi.restart(running);
+        }
+
+        @Override
         public LightStatus status(StatusBuilder built) {
             return new LightStatus(built.backend(), built.drawing(), built.maxLights(), built.kinds(),
                 built.shaderPack(), built.shadows(), built.standIns(), built.afterLights(), built.keepsFullBright());
+        }
+
+        @Override
+        public LitFrame frame(Matrix4fc view, double cameraX, double cameraY, double cameraZ, float partialTick) {
+            return new LitFrame(view, cameraX, cameraY, cameraZ, partialTick);
+        }
+
+        @Override
+        public BlockBox standInBox(Light light) {
+            return light.shine().box;
         }
 
         @Override

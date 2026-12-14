@@ -21,7 +21,8 @@ import org.junit.jupiter.api.Test;
 /**
  * The moment after the lights, as mods are told of it: each called with the frame, which keeps a copy of its view, in
  * the order handed over; one that throws or calls a method this Luminel lacks is dropped and stops no other, its handle
- * saying so, a quad one leaves short never takes the next one's corners, and one that throws leaves no quad.
+ * saying so, a quad one leaves short never takes the next one's corners, and one that throws leaves no quad. One
+ * removed or handed over while they are called is called or not from the next frame.
  */
 class AfterLightsTest {
     /** The status of a frame whose backend lays the light on the picture itself, as Luminel's own renderer does. */
@@ -44,7 +45,7 @@ class AfterLightsTest {
         LuminelApi.drawAfterLights(frame -> called.add("first"));
         LuminelApi.drawAfterLights(seen::add);
         assertTrue(registry.announces());
-        LitFrame frame = new LitFrame(new Matrix4f(), 1, 2, 3, 0.5F);
+        LitFrame frame = EngineSide.newFrame(new Matrix4f(), 1, 2, 3, 0.5F);
         registry.announce(frame);
         assertEquals(List.of("first"), called);
         assertSame(frame, seen.get(0));
@@ -54,7 +55,7 @@ class AfterLightsTest {
     void oneThatThrowsIsNotCalledAgainAndStopsNoOther() {
         LuminelApi.drawAfterLights(frame -> failAfterNoting());
         LuminelApi.drawAfterLights(frame -> called.add("draws"));
-        LitFrame frame = new LitFrame(new Matrix4f(), 0, 0, 0, 0F);
+        LitFrame frame = EngineSide.newFrame(new Matrix4f(), 0, 0, 0, 0F);
         registry.announce(frame);
         registry.announce(frame);
         assertEquals(List.of("throws", "draws", "draws"), called);
@@ -66,7 +67,7 @@ class AfterLightsTest {
             throw CheckedMistake.thrown();
         });
         LuminelApi.drawAfterLights(frame -> called.add("draws"));
-        LitFrame frame = new LitFrame(new Matrix4f(), 0, 0, 0, 0F);
+        LitFrame frame = EngineSide.newFrame(new Matrix4f(), 0, 0, 0, 0F);
         registry.announce(frame);
         registry.announce(frame);
         assertEquals(List.of("draws", "draws"), called);
@@ -77,7 +78,7 @@ class AfterLightsTest {
     void oneCallingWhatThisLuminelLacksIsNotCalledAgainAndStopsNoOther() {
         LuminelApi.drawAfterLights(frame -> failToLinkAfterNoting());
         LuminelApi.drawAfterLights(frame -> called.add("draws"));
-        LitFrame frame = new LitFrame(new Matrix4f(), 0, 0, 0, 0F);
+        LitFrame frame = EngineSide.newFrame(new Matrix4f(), 0, 0, 0, 0F);
         registry.announce(frame);
         registry.announce(frame);
         assertEquals(List.of("links", "draws", "draws"), called);
@@ -94,7 +95,7 @@ class AfterLightsTest {
         LitDrawing drawing = LuminelApi.drawAfterLights(frame -> called.add("draws"));
         assertTrue(throwing.calledThisFrame() && linking.calledThisFrame() && drawing.calledThisFrame(),
             "each called until it throws");
-        registry.announce(new LitFrame(new Matrix4f(), 0, 0, 0, 0F));
+        registry.announce(EngineSide.newFrame(new Matrix4f(), 0, 0, 0, 0F));
         assertFalse(throwing.calledThisFrame(), "dropped, so its mod draws in its own pass");
         assertFalse(linking.calledThisFrame());
         assertTrue(drawing.calledThisFrame());
@@ -117,7 +118,7 @@ class AfterLightsTest {
         LitDrawing kept = LuminelApi.drawAfterLights(frame -> called.add("kept"));
         removed.remove();
         removed.remove();
-        registry.announce(new LitFrame(new Matrix4f(), 0, 0, 0, 0F));
+        registry.announce(EngineSide.newFrame(new Matrix4f(), 0, 0, 0, 0F));
         assertEquals(List.of("kept"), called);
         assertFalse(removed.calledThisFrame());
         assertTrue(kept.calledThisFrame());
@@ -126,11 +127,35 @@ class AfterLightsTest {
     }
 
     @Test
+    void aDrawingRemovingAnotherAndAddingAThirdWhileCalledChangesWhoIsCalledFromTheNextFrame() {
+        List<LitDrawing> handed = new ArrayList<>();
+        LuminelApi.drawAfterLights(frame -> swapOnce(handed));
+        handed.add(LuminelApi.drawAfterLights(frame -> called.add("second")));
+        registry.announce(EngineSide.newFrame(new Matrix4f(), 0, 0, 0, 0F));
+        assertEquals(List.of("first", "second"), called, "the frame's drawings as it began, the removed one too");
+        assertFalse(handed.get(0).calledThisFrame(), "removed, though called in that frame");
+        assertTrue(handed.get(1).calledThisFrame(), "added, though first called in the next frame");
+        called.clear();
+        registry.announce(EngineSide.newFrame(new Matrix4f(), 0, 0, 0, 0F));
+        registry.announce(EngineSide.newFrame(new Matrix4f(), 0, 0, 0, 0F));
+        assertEquals(List.of("first", "third", "first", "third"), called);
+    }
+
+    /** The first drawing: the first time it is called, it removes the second and hands over a third. */
+    private void swapOnce(List<LitDrawing> handed) {
+        called.add("first");
+        if (handed.size() == 1) {
+            handed.get(0).remove();
+            handed.add(LuminelApi.drawAfterLights(frame -> called.add("third")));
+        }
+    }
+
+    @Test
     void aQuadOneModLeavesShortTakesNoCornerOfTheNextMods() {
         LuminelApi.drawAfterLights(AfterLightsTest::cornerThenMistake);
         LuminelApi.drawAfterLights(frame -> frame.beforeTranslucents().corner(1, 0, 0, 0xFFFF0000));
         LuminelApi.drawAfterLights(AfterLightsTest::blueQuad);
-        LitFrame frame = new LitFrame(new Matrix4f(), 0, 0, 0, 0F);
+        LitFrame frame = EngineSide.newFrame(new Matrix4f(), 0, 0, 0, 0F);
         registry.announce(frame);
         assertEquals(1, frame.beforeTranslucents().size());
         assertEquals(5F, EngineSide.corners(frame.beforeTranslucents()).getFloat(0),
@@ -142,7 +167,7 @@ class AfterLightsTest {
     void noQuadOfAModWhoseCallThrowsIsDrawn() {
         LuminelApi.drawAfterLights(AfterLightsTest::blueQuad);
         LuminelApi.drawAfterLights(AfterLightsTest::quadAndOverlayThenMistake);
-        LitFrame frame = new LitFrame(new Matrix4f(), 0, 0, 0, 0F);
+        LitFrame frame = EngineSide.newFrame(new Matrix4f(), 0, 0, 0, 0F);
         registry.announce(frame);
         assertEquals(1, frame.beforeTranslucents().size(), "the first mod's quad alone");
         assertEquals(5F, EngineSide.corners(frame.beforeTranslucents()).getFloat(0));
@@ -194,7 +219,7 @@ class AfterLightsTest {
     @Test
     void aFrameKeepsACopyOfItsViewAndWhereItsCameraIs() {
         Matrix4f view = new Matrix4f().rotateY(1F);
-        LitFrame frame = new LitFrame(view, 1.5, 64, -3.25, 0.25F);
+        LitFrame frame = EngineSide.newFrame(view, 1.5, 64, -3.25, 0.25F);
         view.identity();
         assertEquals(new Matrix4f().rotateY(1F), frame.view());
         assertEquals(1.5, frame.cameraX());

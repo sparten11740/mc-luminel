@@ -304,8 +304,8 @@ class KitContractTest {
         LitDrawing removed = LuminelApi.drawAfterLights(frame -> { });
         LitDrawing kept = LuminelApi.drawAfterLights(KitContractTest::squareAndSign);
         removed.remove();
-        LitFrame frame = new LitFrame(new Matrix4f(), 0, 0, 0, 0F);
-        LitFrame kitFrame = new LitFrame(new Matrix4f(), 0, 0, 0, 0F);
+        LitFrame frame = EngineSide.newFrame(new Matrix4f(), 0, 0, 0, 0F);
+        LitFrame kitFrame = EngineSide.newFrame(new Matrix4f(), 0, 0, 0, 0F);
         registry.announce(frame);
         assertThrows(IllegalStateException.class, () -> kit.callAfterLights(kitFrame));
         assertFalse(throwing.calledThisFrame());
@@ -325,8 +325,8 @@ class KitContractTest {
             throw CheckedMistake.thrown();
         });
         LitDrawing kept = LuminelApi.drawAfterLights(frame -> square(frame, 5));
-        LitFrame frame = new LitFrame(new Matrix4f(), 0, 0, 0, 0F);
-        LitFrame kitFrame = new LitFrame(new Matrix4f(), 0, 0, 0, 0F);
+        LitFrame frame = EngineSide.newFrame(new Matrix4f(), 0, 0, 0, 0F);
+        LitFrame kitFrame = EngineSide.newFrame(new Matrix4f(), 0, 0, 0, 0F);
         registry.announce(frame);
         assertThrows(IOException.class, () -> kit.callAfterLights(kitFrame));
         assertFalse(throwing.calledThisFrame());

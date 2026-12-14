@@ -1,7 +1,7 @@
 package dev.luminel.api;
 
 import java.util.Collections;
-import java.util.HashMap;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
@@ -90,7 +90,7 @@ public final class LightKey {
      */
     public static Map<LightKey, Light> byPlace(List<? extends Light> lights) {
         Objects.requireNonNull(lights, "lights");
-        Map<LightKey, Light> byPlace = new HashMap<>(lights.size() * 2);
+        Map<LightKey, Light> byPlace = new LinkedHashMap<>(lights.size() * 2);
         for (Light light : lights) {
             LightKey key = at(Objects.requireNonNull(light, "a light of those given"));
             while (byPlace.putIfAbsent(key, light) != null) {

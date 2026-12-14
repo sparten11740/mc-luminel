@@ -2,7 +2,6 @@ package dev.luminel.api;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotSame;
-import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
@@ -11,6 +10,7 @@ import dev.luminel.testkit.TestLuminel;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import java.util.UUID;
 import java.util.concurrent.atomic.AtomicReference;
 import java.util.function.Consumer;
@@ -51,7 +51,7 @@ class KeptGroupsTest {
         LightGroup group = owner.groupFor(key, level).lease(2);
         group.set(List.of());
         luminel.tick(2);
-        assertNull(owner.existingGroup(key));
+        assertEquals(Optional.empty(), owner.existingGroup(key));
     }
 
     @Test
@@ -79,19 +79,19 @@ class KeptGroupsTest {
         Object key = new Object();
         KeyedLightGroup<String> keyed = owner.keyedGroupFor(key, level);
         keyed.set(Map.of("lamp", LAMP));
-        assertNull(owner.existingGroup(key), "no group by list yet");
+        assertEquals(Optional.empty(), owner.existingGroup(key), "no group by list yet");
         LightGroup listed = owner.groupFor(key, level);
         listed.set(List.of(LAMP));
         assertSame(keyed, owner.keyedGroupFor(key, level), "the keyed group kept beside it");
-        assertSame(keyed, owner.existingKeyedGroup(key));
-        assertSame(listed, owner.existingGroup(key));
+        assertSame(keyed, owner.existingKeyedGroup(key).orElseThrow());
+        assertSame(listed, owner.existingGroup(key).orElseThrow());
         assertEquals(Map.of("lamp", LAMP), luminel.keyedLights(keyed));
         assertEquals(List.of(LAMP), luminel.lights(listed));
         owner.forget(key);
         assertEquals(Map.of(), luminel.keyedLights(keyed), "both cleared");
         assertEquals(List.of(), luminel.lights(listed));
-        assertNull(owner.existingGroup(key));
-        assertNull(owner.existingKeyedGroup(key));
+        assertEquals(Optional.empty(), owner.existingGroup(key));
+        assertEquals(Optional.empty(), owner.existingKeyedGroup(key));
     }
 
     @Test
@@ -121,8 +121,8 @@ class KeptGroupsTest {
         keyed.set(Map.of("lamp", LAMP));
         luminel.tick(2);
         assertEquals(List.of(), luminel.lights(group));
-        assertNull(owner.existingGroup(key), "let go as its lease ran out");
-        assertSame(keyed, owner.existingKeyedGroup(key), "the other kind, unleased, kept");
+        assertEquals(Optional.empty(), owner.existingGroup(key), "let go as its lease ran out");
+        assertSame(keyed, owner.existingKeyedGroup(key).orElseThrow(), "the other kind, unleased, kept");
         assertNotSame(group, owner.groupFor(key, level));
     }
 
@@ -132,8 +132,8 @@ class KeptGroupsTest {
         owner.groupFor(key, level).set(List.of(LAMP));
         owner.keyedGroupFor(key, level).set(Map.of("lamp", LAMP));
         luminel.leaveLevel();
-        assertNull(owner.existingGroup(key));
-        assertNull(owner.existingKeyedGroup(key));
+        assertEquals(Optional.empty(), owner.existingGroup(key));
+        assertEquals(Optional.empty(), owner.existingKeyedGroup(key));
     }
 
     @Test
@@ -143,7 +143,7 @@ class KeptGroupsTest {
         group.set(Map.of("lamp", LAMP));
         owner.forget(key);
         assertEquals(Map.of(), luminel.keyedLights(group), "gone at once");
-        assertNull(owner.existingKeyedGroup(key));
+        assertEquals(Optional.empty(), owner.existingKeyedGroup(key));
         assertNotSame(group, owner.keyedGroupFor(key, level));
     }
 
@@ -202,17 +202,17 @@ class KeptGroupsTest {
     @Test
     void aLookUpGivesTheKeysGroupAndNeverMakesOne() throws InterruptedException {
         Object key = new Object();
-        assertNull(owner.existingGroup(key), "none before groupFor");
-        assertNull(owner.existingGroup(key), "nor made by asking");
+        assertEquals(Optional.empty(), owner.existingGroup(key), "none before groupFor");
+        assertEquals(Optional.empty(), owner.existingGroup(key), "nor made by asking");
         LightGroup group = owner.groupFor(key, level);
-        assertSame(group, owner.existingGroup(key));
-        assertSame(group, onAnotherThread(() -> owner.existingGroup(key)), "any thread may ask");
-        assertNull(owner.existingGroup(new Object()), "another key has none");
+        assertSame(group, owner.existingGroup(key).orElseThrow());
+        assertSame(group, onAnotherThread(() -> owner.existingGroup(key)).orElseThrow(), "any thread may ask");
+        assertEquals(Optional.empty(), owner.existingGroup(new Object()), "another key has none");
         owner.groupFor(new ArrayList<String>(), level);
-        assertNull(owner.existingGroup(new ArrayList<String>()), "nor has an equal one");
+        assertEquals(Optional.empty(), owner.existingGroup(new ArrayList<String>()), "nor has an equal one");
         owner.forget(key);
-        assertNull(owner.existingGroup(key), "none once forgotten");
-        assertNull(owner.existingGroup(key), "and none made since");
+        assertEquals(Optional.empty(), owner.existingGroup(key), "none once forgotten");
+        assertEquals(Optional.empty(), owner.existingGroup(key), "and none made since");
     }
 
     @Test

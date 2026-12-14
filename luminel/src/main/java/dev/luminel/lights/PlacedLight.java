@@ -4,6 +4,7 @@ import dev.luminel.api.BlockBox;
 import dev.luminel.api.Light;
 import dev.luminel.api.LightHandle;
 import dev.luminel.api.PoseSource;
+import dev.luminel.api.engine.EngineSide;
 import java.util.Arrays;
 import java.util.Map;
 import java.util.Objects;
@@ -386,7 +387,7 @@ final class PlacedLight implements DrawnLight {
      */
     boolean standIn(boolean stands, long tick, StandInPlaces places) {
         boolean stood = standsFor.length > 0;
-        BlockBox box = light.standInBox();
+        BlockBox box = EngineSide.standInBox(light);
         if (stands == stood && (!stands || Arrays.equals(local, stoodAt) && Objects.equals(box, stoodBox))) {
             return standingFor != standsFor;
         }

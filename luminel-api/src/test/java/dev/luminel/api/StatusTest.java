@@ -14,7 +14,7 @@ import org.junit.jupiter.api.Test;
 
 /**
  * The status as a value a mod reads: built only on Luminel's side, its kinds copied, its most lights unknown until a
- * frame says, and statuses equal when everything they say is.
+ * frame says and while nothing draws, and statuses equal when everything they say is.
  */
 class StatusTest {
     @Test
@@ -60,8 +60,16 @@ class StatusTest {
     }
 
     @Test
+    void theMostLightsAreEmptyWhileNothingDraws() {
+        LightStatus off = new StatusBuilder().backend("depth").maxLights(256).build();
+        assertEquals(OptionalInt.empty(), off.maxLights());
+        assertEquals(new StatusBuilder().backend("depth").build(), off, "the cap given counts for nothing");
+        assertEquals(OptionalInt.of(256), new StatusBuilder().drawing(true).maxLights(256).build().maxLights());
+    }
+
+    @Test
     void fewerThanNoLightsAreHeldAtNoneAndNoBackendIsRefused() {
-        assertEquals(OptionalInt.of(0), new StatusBuilder().maxLights(-1).build().maxLights());
+        assertEquals(OptionalInt.of(0), new StatusBuilder().drawing(true).maxLights(-1).build().maxLights());
         assertThrows(NullPointerException.class, () -> new StatusBuilder().backend(null));
         assertThrows(NullPointerException.class, () -> new StatusBuilder().kinds(null));
     }
@@ -72,7 +80,8 @@ class StatusTest {
         assertEquals(shadowed, new StatusBuilder().shadows(true).backend("depth").build());
         assertEquals(shadowed.hashCode(), new StatusBuilder().shadows(true).backend("depth").build().hashCode());
         assertNotEquals(shadowed, new StatusBuilder().backend("depth").build());
-        assertNotEquals(shadowed, new StatusBuilder().backend("depth").shadows(true).maxLights(0).build());
+        LightStatus drawn = new StatusBuilder().backend("depth").drawing(true).build();
+        assertNotEquals(drawn, new StatusBuilder().backend("depth").drawing(true).maxLights(0).build());
         assertNotEquals(shadowed, new StatusBuilder().backend("depth").shadows(true).keepsFullBright(true).build());
     }
 }

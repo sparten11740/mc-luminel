@@ -78,7 +78,7 @@ class OwnerCapTest {
         assertTrue(handles.stream().noneMatch(LightHandle::removed), "no light refused");
         double farthestDrawn = drawn.stream().mapToDouble(light -> Math.hypot(light.x1(), light.z1())).max().orElse(0);
         double nearestLeft = handles.stream().filter(handle -> !handle.drawn())
-            .mapToDouble(handle -> distanceFromOrigin(handle.light())).min().orElse(0);
+            .mapToDouble(handle -> distanceFromOrigin(handle.light().orElseThrow())).min().orElse(0);
         assertTrue(farthestDrawn <= nearestLeft, farthestDrawn + " drawn, " + nearestLeft + " set aside");
         assertEquals(LightReason.SET_ASIDE, Inspection.lights(registry, null, SIDE * SIDE).rows()
             .get(SIDE * SIDE - 1).state());
@@ -120,9 +120,9 @@ class OwnerCapTest {
         assertEquals(LightRegistry.MOST_LIGHTS_PER_OWNER, settleAt(0).size());
         assertFalse(lost.drawn());
         double nearestLeft = handles.stream().filter(handle -> !handle.drawn())
-            .mapToDouble(handle -> distanceFromOrigin(handle.light())).min().orElse(0);
+            .mapToDouble(handle -> distanceFromOrigin(handle.light().orElseThrow())).min().orElse(0);
         double farthestDrawn = handles.stream().filter(LightHandle::drawn)
-            .mapToDouble(handle -> distanceFromOrigin(handle.light())).max().orElse(0);
+            .mapToDouble(handle -> distanceFromOrigin(handle.light().orElseThrow())).max().orElse(0);
         assertTrue(farthestDrawn <= nearestLeft, farthestDrawn + " drawn, " + nearestLeft + " set aside");
     }
 

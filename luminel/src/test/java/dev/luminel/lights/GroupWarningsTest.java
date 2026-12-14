@@ -150,17 +150,21 @@ class GroupWarningsTest {
     @Test
     void aLightStandingInPlacedInAPosedGroupIsLoggedOnce() {
         owner.newHandleGroup().add(LAMP.standsIn(true));
-        assertFalse(tally().standInLogged, "in world space, it stands in");
+        assertFalse(tally().posedStandInLogged, "in world space, it stands in");
+        owner.flash(LAMP.standsIn(true), 2);
+        assertFalse(tally().posedStandInLogged, "a flash is logged apart");
         owner.newHandleGroup().follow((partialTick, localToWorld) -> true).add(LAMP.standsIn(true));
-        assertTrue(tally().standInLogged);
+        assertTrue(tally().posedStandInLogged, "though a flash was logged first");
     }
 
     @Test
     void aLightStandingInFlashedIsLoggedOnce() {
         owner.flash(LAMP, 2);
-        assertFalse(tally().standInLogged);
+        assertFalse(tally().flashStandInLogged);
+        owner.newHandleGroup().follow((partialTick, localToWorld) -> true).add(LAMP.standsIn(true));
+        assertFalse(tally().flashStandInLogged, "a posed group is logged apart");
         owner.flash(LAMP.standsIn(true), 2);
-        assertTrue(tally().standInLogged);
+        assertTrue(tally().flashStandInLogged, "though a posed group was logged first");
     }
 
     @Test

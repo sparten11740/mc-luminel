@@ -12,8 +12,9 @@ import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 
 /**
- * A group's settings once Luminel has started: given on any thread until its first light and handed over with it, only
- * those given; clearing or renewing before then does nothing; after it, refused off the main thread.
+ * A group's settings once Luminel has started: given on any thread until its first light, or a keyed group's first
+ * question by key, and handed over with it, only those given; clearing or renewing before then does nothing; after it,
+ * refused off the main thread.
  */
 @Tag("startsApi")
 class SettingsBeforeFirstLightTest {
@@ -67,6 +68,20 @@ class SettingsBeforeFirstLightTest {
         assertEquals("lease 5", lastCall());
     }
 
+    @Test
+    void onceAKeyedGroupHasBeenAskedByKeyItsSettingsAreTheMainThreadsAlone() throws InterruptedException {
+        KeyedLightGroup<String> lamps = LuminelApi.owner("mymod").<String>newKeyedGroup().lease(20);
+        assertEquals(LightState.NONE, lamps.state("a"), "an empty group asked by key");
+        assertEquals("lease 20", lastCall(), "which hands its settings over, as a first light would");
+        AtomicReference<Throwable> thrown = new AtomicReference<>();
+        Thread other = new Thread(() -> settingShadowsCatching(lamps, thrown));
+        other.start();
+        other.join();
+        assertInstanceOf(IllegalStateException.class, thrown.get());
+        lamps.shadows(false);
+        assertEquals("shadows false", lastCall());
+    }
+
     /** The last call the kit was handed. */
     private String lastCall() {
         List<String> calls = luminel.calls();
@@ -95,6 +110,14 @@ class SettingsBeforeFirstLightTest {
         AtomicReference<Throwable> thrown) {
         try {
             made.set(making.get());
+        } catch (RuntimeException e) {
+            thrown.set(e);
+        }
+    }
+
+    private static void settingShadowsCatching(KeyedLightGroup<String> lamps, AtomicReference<Throwable> thrown) {
+        try {
+            lamps.shadows(false);
         } catch (RuntimeException e) {
             thrown.set(e);
         }
