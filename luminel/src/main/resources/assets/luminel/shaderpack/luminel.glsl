@@ -3,8 +3,7 @@
 //
 // License: CC0 1.0 Universal (creativecommons.org/publicdomain/zero/1.0). To the extent possible under law, Luminel's
 // authors waive all copyright and related or neighboring rights to this file, so that any shader pack may copy it
-// under whatever license the pack has. CC0 is the working assumption while the choice of license for this file is
-// still open; Luminel itself is Apache-2.0 or MIT.
+// under whatever license the pack has. Luminel itself is Apache-2.0 or MIT.
 //
 // A pack names Luminel's texture in its shaders.properties,
 //     customTexture.luminelLights = luminel:lights
@@ -12,10 +11,10 @@
 // surface's color:
 //     blockLight += luminelLight(playerPos, worldNormal) * MY_BLOCKLIGHT_SCALE;
 // playerPos is the surface's position relative to the camera in world axes and blocks, worldNormal its unit normal in
-// world axes. The light is linear RGB, Rec. 709 primaries; 1 is what a white light of intensity 1 gives a surface
-// facing it at the light, the game's brightest block light, so scale it as the pack's block light at level 15; a light
-// counting as more gives more. Without Luminel it is 0; luminelPresent() says whether Luminel hands the pack its
-// lights this frame. The texture holds at most 256 lights, and a tile lists at most 32.
+// world axes. The result is linear RGB with Rec. 709 primaries. A single white light at full intensity contributes
+// up to 0.6 per channel. A light counting as several can give more. Start with the pack's scale for level 15 block
+// light. Without Luminel the result is zero. luminelPresent() tells you whether Luminel supplies lights this frame.
+// The texture holds at most 256 lights and a tile lists at most 32.
 //
 // Needs GLSL 3.30 or newer. The marked parts are Luminel's own lighting math, copied from its renderer
 // (assets/luminel/shaders/include/lighting.glsl) by tools/include.mjs: change them there, not here.
