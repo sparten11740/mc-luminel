@@ -2,19 +2,19 @@ package dev.luminel.examples;
 
 import dev.luminel.api.LuminelApi;
 
-/** Whether this mod lights anything through Luminel. */
+/** Checks whether this client can use the integration. */
 final class LuminelCheck {
     static volatile boolean active;
 
     private LuminelCheck() {
     }
 
-    /** Called once as the client starts, with whether the loader has the mod "luminel". */
+    /** Call once at startup with the loader's result for the mod ID "luminel". */
     static void clientStarted(boolean installed) {
         active = installed && LuminelApi.atLeast(1, 0);
     }
 
-    /** Only for blocks in the world the player is in, not in copies of it drawn elsewhere, like a schematic preview. */
+    /** Skips copies of the world such as schematic previews. */
     static boolean lightsIn(Level level) {
         return active && level == Minecraft.getInstance().level;
     }

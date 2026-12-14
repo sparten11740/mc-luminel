@@ -4,29 +4,29 @@ import dev.luminel.api.LitDrawing;
 import dev.luminel.api.LitQuads;
 import dev.luminel.api.LuminelApi;
 
-/** Draws a mod's halos over Luminel's light, never under it. */
+/** Draws the mod's halos after lighting. */
 final class LuminelHalos {
     private static final double INNER = 0.5;
     private static final double OUTER = 1.5;
-    /** Luminel's call of the halos, or null where Luminel is not in use. */
+    /** The registered drawing, or null before registration. */
     private static volatile LitDrawing drawing;
 
-    /** The mod's halos: each adds its quads, at 1 - visibility(). */
+    /** Submits each halo at 1 - visibility. */
     interface Halos {
         void draw(LitQuads quads);
     }
 
-    /** Called once as the client starts, where Luminel is in use. */
+    /** Registers the halos once at client startup. */
     static void register(Halos halos) {
         drawing = LuminelApi.drawAfterLights(frame -> halos.draw(frame.beforeTranslucents()));
     }
 
-    /** Whether the mod's own render hook draws the halos this frame: whenever Luminel will not call. */
+    /** Whether the mod needs to draw the halos in its own render hook. */
     static boolean drawnInOwnPass() {
         return drawing == null || !drawing.calledThisFrame();
     }
 
-    /** A soft halo on the floor round a lamp: four strips, each at full color by the lamp and gone at the edge. */
+    /** Fades four strips from the base of the lamp to the outer edge of the halo. */
     static void floor(LitQuads quads, double x, double y, double z, int rgb, float strength) {
         int near = Math.round(96 * strength) << 24 | rgb;
         if (near >>> 24 == 0 || !quads.room(4)) {

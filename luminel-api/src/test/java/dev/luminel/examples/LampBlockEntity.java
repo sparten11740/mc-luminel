@@ -1,11 +1,11 @@
 package dev.luminel.examples;
 
-/** The parts of a lamp's block entity that deal with its light. */
+/** Client lighting for a lamp block entity. */
 class LampBlockEntity extends BlockEntity {
-    /** Made at the first client tick, and only where Luminel is in use. */
+    /** Created on the first client tick with Luminel active. */
     private LuminelLamp light;
 
-    /** From the block's client ticker. */
+    /** Updates the light from the block's client ticker. */
     void clientTick() {
         if (!LuminelCheck.lightsIn(getLevel())) {
             return;
@@ -24,7 +24,7 @@ class LampBlockEntity extends BlockEntity {
         }
     }
 
-    /** How strongly the lamp's renderer draws its own halo: whole where Luminel's light is missing. */
+    /** Returns full halo strength when the lamp has no visible light. */
     float haloStrength() {
         return light == null ? 1F : 1F - light.visibility();
     }

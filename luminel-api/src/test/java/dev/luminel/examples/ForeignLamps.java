@@ -4,11 +4,11 @@ import dev.luminel.api.LightOwner;
 import dev.luminel.api.LuminelApi;
 import dev.luminel.api.PointLight;
 
-/** Lights on block entities this mod does not own, a group each, which Luminel keeps for them. */
+/** Keeps one light group per block entity without adding a field to the block entity. */
 final class ForeignLamps {
     private static final LightOwner OWNER = LuminelApi.owner("mymod");
 
-    /** Each client tick of a lit block entity, on screen or not. */
+    /** Updates a lit block entity each client tick, even off screen. */
     static void tick(BlockEntity lamp, int rgb) {
         BlockPos pos = lamp.getBlockPos();
         OWNER.groupFor(lamp, lamp.getLevel()).lease(10)
@@ -20,7 +20,7 @@ final class ForeignLamps {
         OWNER.forget(lamp);
     }
 
-    /** How visible its light is this frame, for a halo drawn at 1 - visibility(); 0 once it is removed. */
+    /** Returns the lamp's visibility, or 0 after removal. Draw its halo at 1 - visibility. */
     static float visibility(BlockEntity lamp) {
         return OWNER.existingGroup(lamp).map(group -> group.visibility(0)).orElse(0F);
     }

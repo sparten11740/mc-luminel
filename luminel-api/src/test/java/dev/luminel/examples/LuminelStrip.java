@@ -7,24 +7,24 @@ import dev.luminel.api.SegmentLight;
 import java.util.ArrayList;
 import java.util.List;
 
-/** A light strip: one segment light for each straight run. */
+/** One segment light per straight run of the strip. */
 final class LuminelStrip {
     /** How far the light reaches from the strip, in blocks. */
     private static final float REACH = 6;
 
     private final LightGroup strip;
 
-    /** The strip's lights belong to its level: Luminel clears them as the player leaves it, for good. */
+    /** Binds the strip to its level so late ticks cannot light the next world. */
     LuminelStrip(Level level) {
         strip = LuminelApi.owner("mymod").newGroup(level).lease(20);
     }
 
-    /** One straight run: its ends, its color at each end at full brightness, and its brightness from 0 to 1. */
+    /** A straight run with a color at each end and an overall intensity from 0 to 1. */
     record Run(double x1, double y1, double z1, double x2, double y2, double z2, int startColor, int endColor,
         float brightness) {
     }
 
-    /** Each client tick: one light per run, facing out of the surface the strip lies on. */
+    /** Points every run away from its mounting surface on each client tick. */
     void tick(List<Run> runs, double nx, double ny, double nz) {
         List<Light> lights = new ArrayList<>(runs.size());
         for (Run run : runs) {
@@ -35,7 +35,7 @@ final class LuminelStrip {
         strip.set(lights);
     }
 
-    /** As the block entity is removed. */
+    /** Clears the strip when the block entity goes away. */
     void removed() {
         strip.clear();
     }

@@ -8,15 +8,15 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 
-/** A run of light pieces fed by one controller, whose pieces pass to another controller as runs split and join. */
+/** A controller can pass pieces to another controller when a run splits or joins. */
 final class LuminelRun {
     private final KeyedLightGroup<Long> run = LuminelApi.owner("mymod").<Long>newKeyedGroup().lease(20).shareKeys(true);
 
-    /** One piece of the run: the block it lies on and its color. */
+    /** A piece identified by its block, with its current color. */
     record Piece(BlockPos pos, int rgb) {
     }
 
-    /** Each client tick: a strip along each piece, kept by its block whatever order the pieces come in. */
+    /** Updates each piece by block position so the order can change between ticks. */
     void tick(List<Piece> pieces) {
         Map<Long, Light> lights = new HashMap<>();
         for (Piece piece : pieces) {
@@ -28,7 +28,7 @@ final class LuminelRun {
         run.set(lights);
     }
 
-    /** How visible the piece on that block was this frame, for a glow of the mod's own at 1 - visibility. */
+    /** Returns the piece's visibility. Draw its glow at 1 - visibility. */
     float visibility(BlockPos pos) {
         return run.visibility(pos.asLong());
     }

@@ -7,15 +7,15 @@ import dev.luminel.api.SegmentLight;
 import java.util.HashMap;
 import java.util.Map;
 
-/** The lights of a neon sign. All tubes breathe together, except a failing one that buzzes. */
+/** The sign pulses in unison except for one failing tube. */
 final class NeonSign {
     private final KeyedLightGroup<Piece> tubes = LuminelApi.owner("mymod").<Piece>newKeyedGroup().lease(20);
 
-    /** One light of the sign: the tube it belongs to and its position along that tube. */
+    /** The tube and position along it identify a light. */
     record Piece(int tube, int piece) {
     }
 
-    /** Called every client tick of the sign's block entity. Tubes breathe over 4 s, the failing one isn't eased. */
+    /** Updates the pulse each client tick. The failing tube skips smoothing. */
     void tick(BlockEntity sign, Map<Piece, SegmentLight> pieces, int failing) {
         long time = sign.getLevel().getGameTime() + 1; // the time the next frames show
         float breath = breath(time + 1); // smooth lights get there a tick late
@@ -28,17 +28,17 @@ final class NeonSign {
         tubes.set(lights);
     }
 
-    /** How bright the tubes are at a game time: they breathe between 0.5 and 1 over 4 s. */
+    /** Varies brightness between 0.5 and 1 over four seconds. */
     static float breath(long time) {
         return 0.75F + 0.25F * (float) Math.sin(Math.floorMod(time, 80) * Math.PI / 40);
     }
 
-    /** Whether the tube is out. Decided in steps of 4 ticks, so it drops out at most three times a second. */
+    /** Checks for a dropout every four ticks. */
     static boolean dropsOut(long sign, int tube, long time) {
         return noise(sign, tube, -1 - time / 4) < 0.2F;
     }
 
-    /** A number from 0 to 1, the same on every client for a sign, tube and step. Drop-outs use negative steps. */
+    /** Returns the same value from 0 to 1 on every client for this sign, tube and step. Dropouts use negative steps. */
     static float noise(long sign, int tube, long step) {
         long hash = sign * 0x9E3779B97F4A7C15L + tube * 0xC2B2AE3D27D4EB4FL + step;
         hash = (hash ^ hash >>> 30) * 0xBF58476D1CE4E5B9L;
