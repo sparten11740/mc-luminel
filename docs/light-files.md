@@ -1,19 +1,19 @@
 # Light files
 
-A resource pack, or a mod's own assets, can give blocks, items and entities colored lights without a line of Java.
-With Luminel's own renderer a block's light stands in for its game light, so a soul lantern's pool turns cyan instead
-of warm white. Listed entities, those holding a listed item and listed items on the ground carry their light with them.
-Light levels and mob spawning stay as they are.
+Give a soul lantern a pool of cyan light, make a torch light the way in your hand or let a glow squid
+light up the water around it. All three work with a JSON file in a resource pack or your mod's assets.
+Only the client sees the colors. Light levels and mob spawning stay the same.
 
-Luminel lists nothing itself. Its jar carries a resource pack, "Luminel: colored vanilla lights", for vanilla's
-glowing blocks, items and mobs, off until you turn it on under Resource Packs.
+For a ready-made set of lights, enable **Luminel: colored vanilla lights** under **Options → Resource Packs**.
+It comes with Luminel and starts off. Without a pack or mod supplying lights, nothing changes.
 
 ![Vanilla's glowing blocks lighting a white floor at night](images/block-lights.jpg)
-*The built-in pack on: a torch, soul lanterns, glowstone, a sea lantern, an end rod, froglights, amethyst and others.*
+*With the built-in pack on, a torch and a soul lantern cast different colors on the same white floor.*
 
 ## The file
 
-Put any number of files in `assets/<namespace>/luminel/lights/<name>.json`, each with any of three lists:
+Save this example as `assets/mypack/luminel/lights/lamps.json`. Choose your own namespace and file name.
+You can split your lights across files and leave out any list you don't need.
 
 ```json
 {
@@ -39,55 +39,57 @@ Put any number of files in `assets/<namespace>/luminel/lights/<name>.json`, each
 }
 ```
 
-Each key is an id, or a tag after `#`; without a namespace it is the game's own (`torch` is `minecraft:torch`). Its
-value is one light, or a list of lights of which the first that holds is taken; an empty list gives no light.
+Try lighting a wall with a soul lantern, then change its color and press **F3+T** to reload.
+The wall torch shows how to move the light off center. The end rod adds a second point to light its whole length.
+
+Use an ID such as `minecraft:torch` or a tag such as `#c:torches`. You can omit the namespace for Minecraft IDs.
+For several alternatives, put the most specific one first. In the example, a lit red or pink lamp casts
+pink light, any other lit lamp casts blue light and an unlit lamp stays dark.
 
 ## Blocks
 
-| Key | Meaning | Default |
+| Field | What to put in the file | Default |
 | --- | --- | --- |
-| `light_color` | `"#RRGGBB"`, or `[red, green, blue]` from 0 to 255. Required. | |
-| `when` | Block-state properties, each one value or a list. | every state |
-| `reach` | In blocks, up to 32. | the state's light level |
-| `intensity` | Above 0, up to 1. | 1 |
-| `at` | Where the light is in the block, `[x, y, z]` from its lowest corner. | `[0.5, 0.5, 0.5]` |
-| `to` | A second end, making the light a segment, as for a rod. | a point |
-| `facing` | A direction `[x, y, z]`; only what lies in front is lit. | every way |
-| `rotate_by` | A property such as `facing` or `axis`: `at`, `to` and `facing` are written for the block facing north (or lying along z) and turn with it. | not turned |
-| `stand_in` | Whether the light stands in for the block's game light, in Luminel's own renderer. | `true` |
-| `light_type` | `point_light` or `static_light`, read alike. | |
+| `light_color` | `"#RRGGBB"` or `[red, green, blue]` with channels from 0 to 255 | Required |
+| `when` | Block state properties. All must match. Give one value or a list of alternatives for each. | All states |
+| `reach` | Distance in blocks, up to 32 | The state's light level |
+| `intensity` | A number greater than 0 and at most 1 | 1 |
+| `at` | `[x, y, z]` measured from the block's lowest corner | `[0.5, 0.5, 0.5]` |
+| `to` | The other end of a strip of light | A single point at `at` |
+| `facing` | A direction `[x, y, z]` to light only the space in front | All directions |
+| `rotate_by` | A property such as `facing` or `axis`. Write `at`, `to` and `facing` for north or the Z axis. Luminel rotates them with the block. | No rotation |
+| `stand_in` | Let Luminel's renderer replace the block's usual light with colored light | `true` |
+| `light_type` | Luminel treats `point_light` and `static_light` alike. | Optional |
 
-Standing in, the block's game light comes back in the light's color, as bright as its brightest channel times
-`intensity`: give the color a channel at 255 to keep the block's own brightness.
+Leave out `reach` to follow the block's light level. An unlit redstone lamp then stays dark without a
+`when` condition. You can also paste block entries from Bedrock's `local_lighting.json`.
 
-A state that gives off no light and has no `reach` gets none, so an unlit redstone lamp needs no `when`. Entries
-from Bedrock's `local_lighting.json` paste in as they are.
+When a light stands in for a block, its brightest color channel and `intensity` set how much of the block's
+brightness you keep. For the full brightness, leave `intensity` at 1 and set at least one channel to 255.
 
 ## Items and entities
 
 ![Glowing mobs and torches lighting a white floor at night](images/entity-lights.jpg)
-*The built-in pack on: each mob and item lights the floor round it.*
+*A torch lights the floor both in a mob's hand and after the mob drops it.*
 
-An item's light shows while a player or mob holds it in either hand, and while it lies dropped. An entity's shows on
-every entity of its type; `"*"` is every entity without an entry of its own, for a condition such as burning. An
-entity gets one light, its own or that of what it holds, whichever reaches farther.
+An item casts light from either hand or just above the ground when dropped. A held light sits a little
+above the holder's midpoint. If a glowing mob carries a torch, Luminel compares `reach × intensity` for
+the mob and each hand. The highest value wins. Ties favor the mob, then the main hand.
+Held, dropped and entity lights add their own light. A torch in your hand can look dimmer than a placed
+torch, which can also color the game's block light.
 
-| Key | Meaning | Default |
+| Field | What to put in the file | Default |
 | --- | --- | --- |
-| `light_color` | As for blocks. Required. | |
-| `reach` | In blocks, up to 32. | an item: its block's light level; an entity: required |
-| `intensity` | Above 0, up to 1. | 1 |
-| `when` | `on_fire`, `in_water` (its eyes under water) or `glowing` (the glowing outline), each `true` or `false`, of the entity or the one holding the item. | always |
-| `at` | Entities only: `[x, y, z]` in blocks from the middle of its feet, not turned with it. | half way up |
-
-A held item's light sits a little over half way up its holder, a dropped one's just over the ground. These lights
-move, so they stand in for no game light.
+| `light_color` | Same format as for blocks | Required |
+| `reach` | Distance in blocks, up to 32 | The item's block light level. Required for entities. |
+| `intensity` | A number greater than 0 and at most 1 | 1 |
+| `when` | Set `on_fire`, `in_water` (eyes underwater) or `glowing` (outline) to `true` or `false`. For a held item these check the holder. | Always |
+| `at` | Entities only. Give `[x, y, z]` in blocks from the middle of the feet, along world axes even when the entity turns. | Halfway up |
 
 ### LambDynamicLights' files
 
-Mods and packs list their glowing items and entities for LambDynamicLights in `assets/<namespace>/dynamiclights/`.
-A light file can have Luminel read those too, as the built-in pack does, lighting what no light file lists in one
-color at the reach of its `luminance`:
+If your pack already has files under `assets/<namespace>/dynamiclights/`, add this light file to use them.
+The built-in pack does this too. Luminel uses one color for those lights and takes their reach from `luminance`.
 
 ```json
 {
@@ -96,39 +98,45 @@ color at the reach of its `luminance`:
 }
 ```
 
-Luminel reads a `match` of ids or a tag, a `luminance` that is a number or `block_self`, and the water- and
-wet-sensitive kinds, and passes over the rest. With LambDynamicLights itself installed both mods light the same torch,
-brighter and paler than either: turn off its item and entity lights, or Luminel's packs for them.
+Luminel understands a `match` with IDs or a tag, numeric and `block_self` luminance, and the water-sensitive
+and wet-sensitive kinds. It skips other rules. If a torch looks unusually pale and bright with both mods
+installed, turn off item and entity lights in one of them. Otherwise both mods light the same torch.
 
 ## Which entry wins
 
-A block, item or entity takes the entry of its own id or, failing that, of the first tag written that holds it; an
-entity with neither takes `"*"`. Between files listing the same id or tag, the higher `"priority"` wins (a whole
-number beside `format_version`, 0 unless written), then the file whose id sorts first, and the whole entry is
-replaced, not merged, so a pack can recolor another's lamp or switch it off with `[]`. LambDynamicLights' files are
-asked last.
+1. **Resolve duplicate entries.** If files name the same ID or tag, the highest `priority` wins. Put this
+   integer alongside `format_version`. It defaults to 0. Ties go to the file whose ID sorts first.
+   The winning entry replaces the entire previous entry, so `[]` switches a light off.
+2. **Choose an entry.** An exact ID wins over a tag. Otherwise the first matching tag wins. Entities
+   can fall back to `"*"`, as in the fire rule above. Luminel looks at LambDynamicLights files last.
+3. **Choose a light.** In a list, the first light whose conditions hold wins. If none match, the entry
+   gives no light.
 
 ## Mistakes
 
-Files are read with the game's resources, so F3+T picks up a change. A mistake is logged once per load with the file
-and line, and costs only the light it is in:
+After **F3+T**, look for `Light files` in the game log. Luminel reports a mistake once per load with the
+pack, file and line. In this example only the lantern entry is skipped.
 
 ```
 Light files: mypack:luminel/lights/lamps.json of the pack file/mypack, line 6: minecraft:lantern:
 "light_color" is "#RRGGBB" or [red, green, blue], each from 0 to 255; this light is passed over
 ```
 
-A file that isn't JSON, or whose `format_version` isn't 1, is skipped whole. Unknown keys are logged and passed over,
-and ids naming no block in this game are only counted.
+Invalid JSON or a `format_version` other than 1 rules out the whole file. Luminel reports and ignores
+unknown fields. It counts IDs for missing blocks without logging each one.
 
 ## Limits
 
-- Blocks are lit within about 48 to 64 blocks of the camera, at most 1,024, the nearest first, ranking below mods'
-  own lights. Blocks side by side along x that share a point light are one strip, a light a row.
-- A solid block shut in on all six sides by solid blocks of its own 16-block section gets no light.
-- Lights stand in for the nearest 256 blocks' game light; farther ones show their color over it, paler.
-- Entities are lit within 64 blocks of the camera, at most 128, the nearest first; only the nearest four cast shadows.
-- Item frames, worn armor, display entities, and blocks aboard Sable's ships or Create's contraptions are not lit.
-- Under a shader pack nothing is drawn unless the pack supports Luminel or `drawUnderShaderPacks` is on.
+- Luminel selects up to 1,024 nearby block lights, nearest first, within roughly 48 to 64 blocks of the camera.
+  Mods' own lights take priority. Adjacent blocks along X with the same point light can form one strip per row.
+- A solid block surrounded on all six sides by solid blocks in its own 16-block section casts no light.
+- The nearest 256 blocks can have their game light replaced. Farther away, the color can look paler as it
+  mixes with the original light.
+- Within 64 blocks of the camera, up to 128 entities get lights, nearest first. Only the nearest four cast shadows.
+- Item rules skip worn armor and items in frames or displays. Entity rules can still light the frame or
+  display itself. Block rules skip blocks on Sable ships and Create contraptions.
+  Mods can still [place lights aboard a ship in Java](guide.md#5-lights-that-move).
+- A shader pack needs [Luminel support](shader-packs.md) or the player's `drawUnderShaderPacks` setting.
 
-Leave out lava and other blocks that fill caves: overlapping lights cost the most.
+Start with occasional light sources such as lamps. Filling a cave with overlapping lights, for example by
+listing lava, can cost far more to draw.

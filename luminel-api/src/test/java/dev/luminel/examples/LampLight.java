@@ -4,21 +4,21 @@ import dev.luminel.api.LightGroup;
 import dev.luminel.api.LuminelApi;
 import dev.luminel.api.PointLight;
 
-/** A lamp's light through Luminel, set from the lamp's client tick. */
+/** One lamp per block entity. */
 final class LampLight {
-    private final LightGroup light = LuminelApi.owner("mymod").newGroup().lease(20);  // gone 1s after the last set
+    private final LightGroup light = LuminelApi.owner("mymod").newGroup().lease(20);
 
-    /** Each client tick of the lamp's block entity, on screen or not. */
+    /** Update the lamp even when the player is looking away. */
     void tick(double x, double y, double z) {
-        light.set(PointLight.at(x, y, z).color(0xFFAA33).reach(14));  // 0xRRGGBB, blocks
+        light.set(PointLight.at(x, y, z).color(0xFFAA33).reach(14));
     }
 
-    /** As the block entity is removed: the light fades out. */
+    /** Start fading out as soon as the block entity goes away. */
     void removed() {
         light.clear();
     }
 
-    /** Whether light is drawn on this client; the lamp draws its own halo when it is not. */
+    /** Use the mod's own glow when Luminel has no active renderer. */
     static boolean drawing() {
         return LuminelApi.drawing();
     }

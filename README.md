@@ -1,136 +1,144 @@
 # Luminel
 
-Library mod for adding colored light to Minecraft.
+Luminel brings colored light to Minecraft. A soul lantern can wash a wall in cyan, a strip of orange light can
+run the length of a corridor, and a flashlight can follow the player's aim.
 
-- Point, strip and spot lights in any color
-- Up to 256 lights at once
-- Soft shadows behind solid blocks, slabs, stairs and closed doors
-- Light through stained glass takes the glass's color
-- Water, glass, ice, particles and the player's hand are affected
-- Lights can move with entities, Sable ships and Create contraptions
-- Colored torches, lanterns and other vanilla lights from a built-in resource pack
-- Compile against one API jar, whatever Minecraft version or loader you target
-- Test your lights in plain unit tests with the test kit
+![Two pillars casting shadows across a room lit in magenta and cyan](docs/images/room.jpg)
+*Each pillar casts two shadows. Block the magenta light and the cyan light still reaches the floor.*
 
-![A room of birch planks lit by a magenta and a cyan light](docs/images/room.jpg)
-*A magenta and a cyan light in a closed room at night. Each pillar casts a shadow from both.*
-
-Luminel is client-side only. It runs on Minecraft 1.21.1, 1.21.11, 26.1.2, 26.2 and 26.3, on NeoForge or Fabric.
+**Client only · Fabric and NeoForge · Minecraft 1.21.1, 1.21.11, 26.1.2, 26.2 and 26.3**
 
 ## For players
 
-Mod settings can be found in `config/luminel.json`:
+Install the Luminel jar for your Minecraft version and loader on the client. A mod or resource pack supplies
+the lights. To see the effect in a vanilla world, turn on **Luminel: colored vanilla lights** under
+**Options → Resource Packs**. You can also aim at a wall and run `/luminel light red`. Use `/luminel clear`
+to remove the test light.
 
-- `backend`: `auto` (the default) uses Luminel's own renderer, `none` turns it off. On 1.21.1 without Iris, `veil`
-  hands the lights to Veil 4.3 or a later 4.x.
-- `shadows`: setting it to `false` will improve your FPS, but make light pass through objects
-- `translucents`: `false` leaves water, glass and ice unlit for improved FPS
-- `drawUnderShaderPacks`: `false` by default, so with an Iris shader pack on, Luminel draws nothing and mods show their
-  own fallback. Set it to `true` and Luminel paints the lights over the pack's finished picture, minus its fog and
-  bloom.
-- `maxLights`: `auto` draws as many lights as the backend can handle, 256 with Luminel's renderer. You might want fewer
-  on a slow machine.
-- `halfResolution`: above about two million pixels (1920 by 1080 and up), `auto` works out the light for every other
-  pixel only. It's cheaper and looks the same. `on` forces it, `off` turns it off. F3 tells you when it's active.
-- `fullBright`: some mods mark art that should stay as drawn, like a sign's glowing face, and by default Luminel leaves
-  it unlit. `false` lights it like everything else.
-
-In-game commands:
-
-| Command                                              | What it does                                        |
-|------------------------------------------------------|-----------------------------------------------------|
-| `/luminel status`                                    | Shows which backend is drawing and what it costs    |
-| `/luminel light <color> [reach] [intensity] [count]` | Drops a test light where you're looking, e.g. `red` |
-| `/luminel segment <color> [length] [reach]`          | Lays a test strip on the face you're looking at     |
-| `/luminel clear`                                     | Removes the test lights                             |
-| `/luminel backend <id>`                              | Switches the backend                                |
-| `/luminel shadows on\|off`                           | Turns shadows on or off                             |
-| `/luminel translucents on\|off`                      | Toggle lights for water, glass and ice              |
-| `/luminel halfres auto\|on\|off`                     | Toggle half resolution rendering                    |
-| `/luminel shaderpacks draw\|skip`                    | Toggle drawing over a shader pack                   |
-| `/luminel fullbright on\|off`                        | Toggle leaving mods' full-bright art unlit          |
-
-The last six override your settings until you restart.
+Luminel's renderer draws up to 256 lights at once. Slabs, stairs and doors cast soft shadows. Stained glass
+tints the light that passes through it. Water, ice, particles and the hand you see in first person can pick up
+the color too. The game's light levels and mob spawning stay the same.
 
 ### Colored vanilla lights
 
-Luminel comes with a resource pack, "Luminel: colored vanilla lights". It makes torches, lanterns, froglights and the
-rest of vanilla's glowing blocks shine in their own color. A torch in your hand, a blaze, a glow squid or a dropped
-lantern lights up the area around it too. Turn it on under Options, Resource Packs. Any pack can do the same for any
-block, item or entity: see [docs/light-files.md](docs/light-files.md).
+![Torches, lanterns and froglights lighting a white floor at night](docs/images/block-lights.jpg)
+*With the built-in pack on, you can tell the lanterns apart by the light they cast.*
 
-![Vanilla's glowing blocks lighting a white floor at night](docs/images/block-lights.jpg)
-*Torches, lanterns, froglights and other glowing blocks with the pack on.*
+The pack also lights the ground around a torch in your hand, a dropped lantern, a blaze or a glow squid.
+To give your own blocks, items or mobs a color, add a [light file](docs/light-files.md) to a resource pack.
 
 ### Shader packs
 
-If a pack supports Luminel, it draws the lights itself, as part of its own lighting. For Photon v1.4 and MakeUp Ultra
-Fast 9.6, install the optional Luminel for Shader Packs jar along with Luminel and Iris. Drop the pack's zip into
-`shaderpacks` and pick the "+ Luminel" copy in Iris's list. If you make a pack, adding support takes one line,
-one include and one call: see [docs/shader-packs.md](docs/shader-packs.md).
+A compatible Iris pack draws Luminel's lights as part of its own lighting, including fog and bloom. For
+**Photon v1.4** and **MakeUp Ultra Fast 9.6**, install the optional **Luminel for Shader Packs** jar alongside
+Luminel and Iris. Put the pack's zip in `shaderpacks`, start the game and select the copy ending in
+`+ Luminel` in Iris. The original zip stays intact.
+
+With other packs, Luminel steps aside by default so mods can draw their own glow. Try
+`/luminel shaderpacks draw` to add light over the finished picture. The pack's fog and bloom won't apply
+to that light. Pack authors can [add support directly](docs/shader-packs.md).
+
+### Settings
+
+Run `/luminel status` to see which renderer is active and how much time it spends lighting the scene.
+Edit `config/luminel.json` for changes you want to keep.
+
+| Setting | Default | What to change |
+| --- | --- | --- |
+| `backend` | `"auto"` | Use `"none"` to switch lighting off. On 1.21.1 without Iris, `"veil"` uses Veil 4.3 or later in the 4.x series. |
+| `maxLights` | `"auto"` | Set a positive integer to draw fewer lights in crowded scenes. |
+| `halfResolution` | `"auto"` | Above two million pixels, Luminel reduces the resolution of the lighting pass. Use `"on"` or `"off"` to compare. F3 shows when it's active. |
+| `shadows` | `true` | Set to `false` to save work at the cost of light shining through walls. |
+| `translucents` | `true` | Set to `false` to skip lighting water, glass and ice. |
+| `drawUnderShaderPacks` | `false` | Set to `true` to draw over a shader pack that lacks support. |
+| `fullBright` | `true` | Set to `false` to light surfaces that a mod marked to keep their original color, such as a glowing sign face. |
+
+### Commands
+
+| Command | Effect |
+| --- | --- |
+| `/luminel status` | Show the active renderer, light counts and timing. |
+| `/luminel light <color> [reach] [intensity] [count]` | Place a test light where you're looking. |
+| `/luminel segment <color> [length] [reach]` | Lay a strip along the face you're looking at. |
+| `/luminel clear` | Remove the test lights. |
+| `/luminel backend <id>` | Choose a renderer. |
+| `/luminel shadows on\|off` | Toggle shadows. |
+| `/luminel translucents on\|off` | Toggle lighting on water, glass and ice. |
+| `/luminel halfres auto\|on\|off` | Choose the lighting resolution. |
+| `/luminel shaderpacks draw\|skip` | Choose whether to draw over a shader pack. |
+| `/luminel fullbright on\|off` | Choose whether marked surfaces keep their original color. |
+
+The last six commands override the file until you restart the game.
 
 ## For mod developers
 
-![A corridor lit by orange and cyan strips](docs/images/strips.jpg)
-*Four strips along a corridor's edges, each one segment light.*
+![Orange and cyan strips along the edges of a corridor](docs/images/strips.jpg)
+*Each strip is one segment light, however many blocks it spans.*
 
-Compile against the API jar from Maven Central. It's the same jar for every version and loader
-([guide, section 1](docs/guide.md#1-depending-on-luminel)).
+The same Java 17 API works on every supported version and loader. Mark Luminel as **required**
+on CurseForge so the launcher installs it, and [optional in loader metadata](docs/guide.md#1-depending-on-luminel)
+so your mod can still run without it. Luminel supplies the API classes at runtime. Leave them out of your jar.
 
 ```kotlin
-dependencies { compileOnly("dev.luminel:luminel-api:1.0.0-alpha.11") }
+dependencies { compileOnly("dev.luminel:luminel-api:1.0.0-alpha.12") }
 ```
 
-List Luminel as a required dependency on your CurseForge project, so it gets installed with your mod. In your mod's
-own metadata, keep it an optional client dependency: Luminel doesn't load on servers, and without it your mod keeps
-its own glow. The [guide](docs/guide.md) has the metadata and a section for each task. Coming from Veil's lights or
-LambDynamicLights? Read [docs/migrating.md](docs/migrating.md).
-
-Here's a lamp's light, set from its block entity's client tick:
+Here's a lamp you can update from a block entity's client tick. Load this class only after you know a
+compatible version of Luminel is installed.
 
 ```java
-/** A lamp's light through Luminel, set from the lamp's client tick. */
+/** One lamp per block entity. */
 final class LampLight {
-    private final LightGroup light = LuminelApi.owner("mymod").newGroup().lease(20);  // gone 1s after the last set
+    private final LightGroup light = LuminelApi.owner("mymod").newGroup().lease(20);
 
-    /** Each client tick of the lamp's block entity, on screen or not. */
+    /** Update the lamp even when the player is looking away. */
     void tick(double x, double y, double z) {
-        light.set(PointLight.at(x, y, z).color(0xFFAA33).reach(14));  // 0xRRGGBB, blocks
+        light.set(PointLight.at(x, y, z).color(0xFFAA33).reach(14));
     }
 
-    /** As the block entity is removed: the light fades out. */
+    /** Start fading out as soon as the block entity goes away. */
     void removed() {
         light.clear();
     }
 
-    /** Whether light is drawn on this client; the lamp draws its own halo when it is not. */
+    /** Use the mod's own glow when Luminel has no active renderer. */
     static boolean drawing() {
         return LuminelApi.drawing();
     }
 }
 ```
 
-A few things that trip people up:
+A lamp behind the player can still light the wall in front of them. Minecraft can skip rendering that lamp,
+so place lights on the client thread during ticks. Each `set` renews the lease. If the chunk unloads and ticks
+stop, the light expires after 20 ticks of play. Pausing the game or freezing the level stops the clock.
+This example works without a level. In a block entity, use `newGroup(level)` to keep a late tick from lighting
+the next world. To fade a halo as this lamp brightens, use
+`1 - light.visibility(0)` for the halo's strength.
 
-- Set lights from a client tick, never from a renderer. The game skips the renderer for a block just out of view, but
-  its light still lands on what you can see.
-- Give each group a lease, so its lights go away once your code stops calling, say when a chunk unloads. Every
-  `set` renews it.
-- Don't touch Luminel's classes until the loader says `luminel` is loaded, and place lights on the client's main
-  thread.
-- Keep your own glow for when `drawing()` is false. `group.visibility(index)` tells you how visible a light is, 1 when
-  drawn whole and 0 when not, so you can fade your glow out as Luminel's fades in.
+- [Start with a lamp](docs/guide.md#2-a-lamp-block) or [move lights between groups](docs/guide.md#3-strips-and-other-groups-of-lights).
+- [Follow a moving object](docs/guide.md#5-lights-that-move). On 1.21.1, Sable ships carry their lamps automatically
+  and cast shadows. A lamp can light the dock while the deck keeps its white block light.
+- Create contraptions need a pose. Their blocks don't cast shadows. A posed lamp can look dimmer than
+  the same lamp on the ground. A later 1.x release may
+  [honor stand-in requests on posed lamps](docs/guide.md#5-lights-that-move).
+- [Test without Minecraft](docs/guide.md#14-testing-without-the-game) using `luminel-api-testkit`.
+- [Move from Veil or LambDynamicLights](docs/migrating.md).
 
 ## Building
 
-`./gradlew build` builds every version and loader and runs the tests and the repo's own checks. `node tools/audit.mjs`
-audits the jars, and `.githooks/checker RepoChecks --rules` lists what the checks look for. Gradle turns on the git
-hooks in `.githooks`, so every commit gets checked and every push builds first. Run `.githooks/gate` to build and audit
-the commit you've checked out and record it, so pushing it afterwards doesn't redo any of that.
-The tests compile every shader with glslang (`brew install glslang`); without it they skip those, and CI installs it.
+From the repository root, run `./gradlew build` to build and test every version and loader, then
+`node tools/audit.mjs` to check the jars. Use `gradlew.bat` on Windows. Install `glslangValidator`
+(`brew install glslang` on macOS) to run the shader compilation tests locally. They run in CI and skip locally
+when the tool is missing.
 
-To check a renderer change in a live client, [compare depth frame times and screenshots](docs/depth-benchmarks.md).
+Gradle enables the repository's Git hooks. Each commit runs the repository checks. Run
+`.githooks/checker RepoChecks --rules` to list them. Before a push, the hook runs `.githooks/gate` if
+the checked-out commit still needs a build and jar audit. To push a branch or tag pointing to another
+commit, check out that commit and run the gate on a clean tree first.
+
+See [the development plan](docs/plan.md), [depth benchmarks](docs/depth-benchmarks.md) and
+[API release instructions](docs/releasing.md).
 
 ## License
 
-Apache License 2.0 or MIT License, your pick: see `LICENSE-APACHE` and `LICENSE-MIT`.
+Choose the [Apache License 2.0](LICENSE-APACHE) or the [MIT License](LICENSE-MIT).

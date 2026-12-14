@@ -1,62 +1,64 @@
 # Coming from Veil's lights or LambDynamicLights
 
-This page maps what a mod does with Veil's light renderer or LambDynamicLights to Luminel's calls. The
-[guide](guide.md) has the rest: the dependency lines, leases, poses and the fallback.
+If your mod already places lights in Java, start with [the Veil call table](#from-veils-light-renderer).
+If you just want a held item or a mob to glow, you may only need [one JSON file](#from-lambdynamiclights).
+The [integration guide](guide.md) covers dependencies, client setup and what to draw when Luminel is off.
 
-Luminel gives colored point, strip and spot lights with shadows, through one API on every version and loader it
-runs on, where Veil is 1.21.1 only.
-
-What it doesn't do is write light into the game's own lighting. LambDynamicLights raises the block light the game
-draws chunks and entities with, so its light is the game's white block light, and every shader pack shows it like a
-torch's. Luminel draws over the game's picture instead, so under a shader pack nothing shows unless the pack supports
-Luminel or the player turns on `drawUnderShaderPacks`. Neither changes light levels or mob spawning. Held items and
-entities are lit from [light files](light-files.md), which a pack must list them in: Luminel lists nothing itself.
+Luminel draws colored light on the client. Light levels and mob spawning stay the same. A shader pack
+can [use Luminel's lights directly](shader-packs.md). With other packs the player can turn on
+`drawUnderShaderPacks` to add light over the finished picture. Otherwise Luminel steps aside.
 
 ## From Veil's light renderer
 
-On 1.21.1 a mod makes `PointLightData` or `AreaLightData`, hands it to
-`VeilRenderSystem.renderer().getLightRenderer().addLight(...)` and keeps the `LightRenderHandle`. Veil draws them
-only while its light buffers are on, and not at all once Iris is installed.
+For a block lamp, [set the light on every client tick](guide.md#2-a-lamp-block) and give it a lease.
+If the chunk unloads before your cleanup runs, the light still expires. For a projectile or particle,
+you may prefer to keep a handle and remove it yourself.
 
-| Veil | Luminel |
-|---|---|
-| `new PointLightData().setPosition(x, y, z).setRadius(r)` | `PointLight.at(x, y, z).reach(r)`, at most 32 |
-| `setColor(0xRRGGBB)`, `setBrightness(b)` | `color(0xRRGGBB)`, `intensity(b)` from 0 to 1, above 1 `intensity(1).countsAs(b)` |
-| `AreaLightData`, a lit quad facing one way | `SegmentLight.between(...)` along it, with `facing(...)` |
-| `SpotLightData` (Veil 4.4), or an area light used as a beam | `SpotLight.at(...).aim(...).cone(inner, outer)` |
-| `addLight(data)` | `add(light)` on a group from `owner.newHandleGroup()` with no lease, as Veil keeps a light until it's freed; or `group.set(lights)` each tick for all of a group's at once, with a lease |
-| changing the data, then `handle.markDirty()` | `handle.set(light)`, or `group.set(...)` again |
-| `handle.free()` | `handle.remove()` or `group.clear()`, or let the group's lease run out if you gave one |
-| a map of your own from a block to its handle, freed and added again as pieces come, go or change owner | a keyed group (`owner.newKeyedGroup()`) and its `set(map)`, keyed by `pos.asLong()` say, each light kept by its key, passed between groups that `shareKeys(true)` (guide, section 3) |
-| `setOcclusionEnabled(true)` | on by default; `group.shadows(false)` turns it off |
-| `enableBuffers(...)` for Veil's light buffers | nothing |
+On 1.21.1 you might pass a `PointLightData` to `VeilRenderSystem.renderer().getLightRenderer().addLight(...)`
+and keep the `LightRenderHandle`. The closest equivalent is a handle group without a lease. Add the light once,
+then replace its value whenever the lamp changes. Remove the handle when the lamp goes away.
 
-Lights are values, so build a new one instead of changing one in place. Set them from a client tick, and give a light
-that moves between ticks a pose (guide, sections 2 and 5). Luminel and Veil run side by side, Sable's Veil included:
-Luminel draws with its own renderer unless the player sets `"backend": "veil"`, which hands your lights to Veil.
+| In Veil | In Luminel |
+| --- | --- |
+| `new PointLightData().setPosition(x, y, z).setRadius(r)` | `PointLight.at(x, y, z).reach(r)`, up to 32 blocks |
+| `setColor(0xRRGGBB)` | `color(0xRRGGBB)` |
+| `setBrightness(b)` | `intensity(b)` for 0 to 1. Above 1, use `intensity(1).countsAs(b)`. |
+| A one-sided `AreaLightData` quad | Approximate it with `SegmentLight.between(...)` along the quad and `facing(...)` for the lit side. |
+| `SpotLightData` in Veil 4.4 or an area light used as a beam | `SpotLight.at(...).aim(...).cone(inner, outer)` |
+| `addLight(data)` | Call `add(light)` on a group from `owner.newHandleGroup()`. |
+| Edit the data and call `handle.markDirty()` | `handle.set(light)` with the new value |
+| `handle.free()` | `handle.remove()` for one light or `group.clear()` for all of them |
+| Your own map from block to handle | Pass a map to a [keyed group](guide.md#3-strips-and-other-groups-of-lights). Use `pos.asLong()` within the group. For `owner.groupFor` use the block entity itself. |
+| `setOcclusionEnabled(true)` | Shadows start on. `group.shadows(false)` turns them off. |
+| `enableBuffers(...)` | Luminel takes care of the buffers. |
+
+Use `shareKeys(true)` on matching keyed groups to keep a light as it moves between them.
+For motion between ticks, [give the group a pose](guide.md#5-lights-that-move).
+
+Luminel can run alongside Veil, including the copy that comes with Sable. The same API works on every
+supported version and loader. On 1.21.1 without Iris, players who want Veil to draw the lights can set
+`"backend": "veil"`. Luminel turns on Veil's light buffers automatically.
 
 ## From LambDynamicLights
 
-LambDynamicLights lights the blocks round an entity that holds or is a light source. Files in
-`assets/<namespace>/dynamiclights/item/` and `entity/` give what their `match` names a `luminance` from 0 to 15, and
-Java adds more through its `DynamicLightsInitializer`. Luminel's [light files](light-files.md) do the same with a
-color, in `assets/<namespace>/luminel/lights/`, and code is needed only for what a file cannot say.
+LambDynamicLights supplies white block light around a source. To give existing sources a warm color, keep
+your `assets/<namespace>/dynamiclights/item/` and `entity/` files and
+[enable the import](light-files.md#lambdynamiclights-files). To pick a color for each source, add
+[light files](light-files.md) under `assets/<namespace>/luminel/lights/`.
 
-| LambDynamicLights | Luminel |
-|---|---|
-| an item file: light round an entity holding the item, or the item dropped | the same file: `"luminel:item_lights": { "mymod:torch": { "light_color": "#FFB866" } }` |
-| an entity file | the same file: `"luminel:entity_lights": { "mymod:wisp": { "light_color": "#8FD8FF", "reach": 8 } }` |
-| `"luminance": 12` | `"reach": 12`; an item that is a glowing block needs none |
-| `"luminance": { "type": "block_self" }` | leave `reach` out |
-| `"water_sensitive": true`, `lambdynlights:water_sensitive` | `"when": { "in_water": false }` |
-| your existing `dynamiclights` files, unchanged | read as they are, in one color, once a light file says `"luminel:dynamiclights"` |
-| a `match` on components, an `EntityLuminance` in code | a `PointLight` set from a client tick, in a group following the entity's pose |
-| a `DynamicLightBehavior` | a light of the shape you need; `LineLightBehavior` is a `SegmentLight` |
-| `hasChanged()` | nothing: `set` the light each tick, changed or not |
-| `isRemoved()`, or `DynamicLightBehaviorManager.remove(...)` | `group.clear()`, or let the lease run out |
-| the `lambdynlights:initializer` entrypoint | none: make your owner and groups once the loader says `luminel` is loaded |
+| In LambDynamicLights | In Luminel |
+| --- | --- |
+| Item rule for a held or dropped torch | `"luminel:item_lights": { "mymod:torch": { "light_color": "#FFB866" } }` |
+| Entity rule for a wisp | `"luminel:entity_lights": { "mymod:wisp": { "light_color": "#8FD8FF", "reach": 8 } }` |
+| `"luminance": 12` | `"reach": 12` |
+| `"luminance": { "type": "block_self" }` | Leave out `reach` for a glowing block item. |
+| `"water_sensitive": true` or `lambdynlights:water_sensitive` | `"when": { "in_water": false }` |
+| A component match or an `EntityLuminance` in Java | Set a `PointLight` from a client tick and have the group follow the entity's pose. |
+| `DynamicLightBehavior` | Choose a light shape. For `LineLightBehavior` use `SegmentLight`. |
+| `hasChanged()` | Call `set` each tick, even when the light stays the same. |
+| `isRemoved()` or `DynamicLightBehaviorManager.remove(...)` | Call `group.clear()` or let the lease expire. |
+| `lambdynlights:initializer` and `DynamicLightsInitializer` | Create the owner and groups once your loader confirms a compatible Luminel is present. |
 
-A light has a color now, so give a torch-like light a warm one, such as `#FFAA55`, rather than white. With both mods
-installed, both light what both list, white under color, and Luminel warns in the log. To keep LambDynamicLights for
-clients where Luminel draws nothing, have your `EntityLuminance` return 0 while `LuminelApi.drawing()` is true, behind
-your check that Luminel is installed, so the two don't add up.
+If both mods light the same item, white light can wash out its color. Luminel logs a warning about this.
+To keep LambDynamicLights as a fallback, have your `EntityLuminance` return 0 while `LuminelApi.drawing()`
+is true. Keep that call behind your check for Luminel so clients without it still load your mod.
