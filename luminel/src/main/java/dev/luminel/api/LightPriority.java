@@ -1,15 +1,14 @@
 package dev.luminel.api;
 
 /**
- * How much a group's lights matter when more are placed than a backend can draw: lights that may be in view rank first,
- * then by priority, then by how much each adds to the picture. Groups start {@link #NORMAL}
- * ({@link AbstractLightGroup#priority}).
+ * How a group competes for places at the light cap. Lights in view come first, then higher priority, then greater
+ * contribution to the picture. These three priorities are fixed for 1.x.
  */
 public enum LightPriority {
-    /** Lights that may go first: decoration, far-off glow. */
+    /** Decoration that can give way to other lights. */
     LOW,
-    /** Most lights. */
+    /** Default for new groups. */
     NORMAL,
-    /** Lights that should stay: a player's own lamp, a light that shows something happening. */
+    /** Important cues such as the player's own lamp. */
     HIGH
 }

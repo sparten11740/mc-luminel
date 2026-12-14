@@ -1,6 +1,6 @@
 /**
- * Luminel's side of the API: the engine that owners, groups and handles hand their calls to, a group's settings as
- * given, statuses, and what starts the API. Only Luminel and its test kit use this package, never mods, and it may
- * change in any version.
+ * Internal bridge between the API and its implementations in Luminel and the test kit. Public access lets those
+ * artifacts share the bridge. It can change in any release. Integrations should use {@link dev.luminel.api} and
+ * the test kit's {@code dev.luminel.testkit} package.
  */
 package dev.luminel.api.engine;

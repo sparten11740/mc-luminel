@@ -1,10 +1,9 @@
 package dev.luminel.api;
 
 /**
- * Quads sampling one texture, from {@link LitQuads#textured}: added among that one's quads and drawn as they are, each
- * texel times the color its corners blend to. The texture is sampled linearly, without mipmaps, its edge texels held
- * past its edges. Texels are straight alpha, as a corner's {@code argb} is, and filtered as premultiplied, so a clear
- * texel adds nothing whatever its color.
+ * Quads using one texture selected by {@link LitQuads#textured}. The texture multiplies the interpolated corner
+ * color. Supply straight alpha for both. Luminel filters linearly with premultiplied alpha, clamps at the edges and
+ * uses no mipmaps. Fully transparent texels contribute no color.
  */
 public final class TexturedQuads {
     private final QuadBatch batch;
@@ -16,15 +15,15 @@ public final class TexturedQuads {
     }
 
     /**
-     * The next corner of a quad as {@link LitQuads#corner} takes it, at {@code u} across the texture and {@code v} down
-     * it, 0 to 1 from its top left; a quad's corners all sample one texture. Throws as {@code corner} does, and refuses
-     * a u or v not finite as it does a place.
+     * Adds a world-space corner. Measure texture coordinates from the top left, with {@code u} increasing right and
+     * {@code v} down from 0 to 1. Use one texture for all four corners. Returns and throws as
+     * {@link LitQuads#corner} does. Texture coordinates must also be finite.
      */
     public boolean corner(double x, double y, double z, float u, float v, int argb) {
         return batch.corner(x, y, z, u, v, argb, kind);
     }
 
-    /** The next corner as {@link #corner} takes it, but given from the camera as {@link LitQuads#cornerFromCamera}. */
+    /** Adds the same textured corner using camera-relative position as in {@link LitQuads#cornerFromCamera}. */
     public boolean cornerFromCamera(float dx, float dy, float dz, float u, float v, int argb) {
         return batch.cornerFromCamera(dx, dy, dz, u, v, argb, kind);
     }

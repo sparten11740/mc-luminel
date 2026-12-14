@@ -1,23 +1,18 @@
 package dev.luminel.api;
 
 /**
- * A light shining from one point in a cone round its aim: a flashlight, a headlight, a searchlight, built as
- * {@code SpotLight.at(x, y, z).aim(0, -1, 0).cone(20, 30).color(0xFFF4E0).reach(24)}, each step giving a new light.
- * It starts white, at full intensity, reaching {@link Light#DEFAULT_REACH}, aimed straight down, in a cone of
- * {@link #DEFAULT_INNER_ANGLE} to {@link #DEFAULT_OUTER_ANGLE} degrees; positions are as {@link Light} says, and under
- * a pose its aim turns with the pose.
+ * A beam aimed from one point. Angles run from the center to the edge, so a 30-degree outer angle makes a beam 60
+ * degrees across. A pose rotates the aim. Blocks cast shadows as they would for a point at the source.
  *
- * <p>Each cone angle is measured from the aim to the edge, so a cone of 30 degrees is 60 across: full strength within
- * the inner angle, fading to nothing at the outer, on top of the fall with distance. It lights nothing behind its aim
- * ({@link #aim}); solid blocks shadow it as a point light at its place.
+ * <p>For example, {@code SpotLight.at(x, y, z).aim(0, -1, 0).cone(20, 30).color(0xFFF4E0).reach(24)}.
  */
 @CheckReturnValue
 public final class SpotLight extends Light {
-    /** A new spot light's inner cone, in degrees from its aim. */
+    /** Initial half-angle in degrees where the edge starts to soften. */
     public static final float DEFAULT_INNER_ANGLE = atRunTime(20F);
-    /** A new spot light's outer cone, in degrees from its aim. */
+    /** Initial half-angle in degrees where the beam ends. */
     public static final float DEFAULT_OUTER_ANGLE = atRunTime(30F);
-    /** The widest outer cone, in degrees from its aim: all that lies before the light. */
+    /** Largest half-angle in degrees, covering the whole forward hemisphere. */
     public static final float MAX_ANGLE = atRunTime(90F);
     private static final Shine AIMED_DOWN = Shine.DEFAULT.aim(0, -1, 0);
 
@@ -36,64 +31,66 @@ public final class SpotLight extends Light {
         this.outerAngle = outerAngle;
     }
 
-    /** A white spot light at that position, in blocks, aimed straight down; a position not finite is refused. */
+    /** Creates a full-strength white beam aimed straight down at a finite position in blocks. */
     public static SpotLight at(double x, double y, double z) {
         return new SpotLight(coordinate(x), coordinate(y), coordinate(z), AIMED_DOWN, DEFAULT_INNER_ANGLE,
             DEFAULT_OUTER_ANGLE);
     }
 
+    /** Returns the X coordinate in blocks. */
     public double x() {
         return x;
     }
 
+    /** Returns the Y coordinate in blocks. */
     public double y() {
         return y;
     }
 
+    /** Returns the Z coordinate in blocks. */
     public double z() {
         return z;
     }
 
-    /** The angle from its aim within which it shines at full strength, in degrees. */
+    /** Returns the half-angle in degrees inside which only distance dims the beam. */
     public float innerAngle() {
         return innerAngle;
     }
 
-    /** The angle from its aim beyond which it lights nothing, in degrees. */
+    /** Returns the half-angle in degrees beyond which the beam gives no light. */
     public float outerAngle() {
         return outerAngle;
     }
 
-    /** The same light at another position, in blocks; a position not finite is refused. */
+    /** Returns a copy at a new position in blocks. Coordinates must be finite. */
     public SpotLight movedTo(double x, double y, double z) {
         return new SpotLight(coordinate(x), coordinate(y), coordinate(z), shine(), innerAngle, outerAngle);
     }
 
-    /**
-     * The same light aimed the way given, of any length; a direction of no length keeps the aim it had, and one not
-     * finite is refused.
-     */
+    /** Aims along a finite vector of any length. A zero vector keeps the current aim. */
     public SpotLight aim(double dx, double dy, double dz) {
         return new SpotLight(x, y, z, shine().aim(dx, dy, dz), innerAngle, outerAngle);
     }
 
-    /** Where it aims, a direction of unit length. */
+    /** Returns the X component of the unit aim vector. */
     public double aimX() {
         return shine().facingX;
     }
 
+    /** Returns the Y component of the unit aim vector. */
     public double aimY() {
         return shine().facingY;
     }
 
+    /** Returns the Z component of the unit aim vector. */
     public double aimZ() {
         return shine().facingZ;
     }
 
     /**
-     * The same light with another cone, in degrees from its aim: full strength within {@code innerDegrees}, nothing
-     * past {@code outerDegrees}. The outer is held to 0 and {@link #MAX_ANGLE}, the inner to 0 and the outer (equal
-     * for a hard edge); NaN and infinity are refused.
+     * Sets half-angles in degrees from the aim. The beam fades from full strength at the inner angle to zero at the
+     * outer angle. Equal angles give a hard edge. Luminel clamps the outer angle to 0 through {@link #MAX_ANGLE} and
+     * the inner angle to 0 through the resulting outer angle. Both must be finite.
      */
     public SpotLight cone(float innerDegrees, float outerDegrees) {
         if (!Float.isFinite(innerDegrees) || !Float.isFinite(outerDegrees)) {

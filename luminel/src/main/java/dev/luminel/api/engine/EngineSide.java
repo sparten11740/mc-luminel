@@ -13,14 +13,15 @@ import java.util.Objects;
 import org.joml.Matrix4fc;
 
 /**
- * What Luminel and its test kit do with the API that mods never do: start it, make a status ({@link StatusBuilder}),
- * read a group's settings and the quads a frame holds, and tell it of groups gone dark. The API's own classes do the
- * work, handed over as {@link LuminelApi} loads.
+ * Internal access to API state for the renderer and test kit. {@link LuminelApi} supplies the implementation when
+ * its class loads.
  */
 public final class EngineSide {
-    /** A corner's bytes in {@link #corners}, and where its u and v, then its color, start within them. */
+    /** Stride in bytes between consecutive corners in {@link #corners}. */
     public static final int CORNER_BYTES = atRunTime(24);
+    /** Byte offset of the two texture coordinates within a corner. */
     public static final int UV_AT = atRunTime(3 * Float.BYTES);
+    /** Byte offset of the four color channels within a corner. */
     public static final int COLOR_AT = atRunTime(5 * Float.BYTES);
     /** What the API's classes do for Luminel's side; null until they hand it over. */
     private static volatile Internals internals;
@@ -28,33 +29,42 @@ public final class EngineSide {
     private EngineSide() {
     }
 
-    /** What the API's own classes do for Luminel's side, which only they implement. */
+    /** Operations supplied by the API to the engine. Only the API implements this interface. */
     public interface Internals {
+        /** Connects the engine and transfers pending calls. */
         void start(LightEngine engine);
 
+        /** Treats the calling thread as the client thread for the next test session. */
         void restart(LightEngine running);
 
+        /** Copies the supplied fields into a new status. */
         LightStatus status(StatusBuilder built);
 
         /** Builds an empty frame from the view, camera position and partial tick. */
         LitFrame frame(Matrix4fc view, double cameraX, double cameraY, double cameraZ, float partialTick);
 
+        /** Returns the stand-in box or null if the light has none. */
         BlockBox standInBox(Light light);
 
+        /** Returns the complete quads in this batch as a read-only buffer. */
         ByteBuffer corners(LitQuads quads);
 
+        /** Returns one texture ID per quad, with null for untextured quads. */
         List<String> textures(LitQuads quads);
 
+        /** Returns this group's settings with defaults filled in. */
         GroupSettings settings(AbstractLightGroup group);
 
+        /** Releases any object association retained for the expired group. */
         void leaseRanOut(AbstractLightGroup group);
 
+        /** Releases retained groups outside the new level. Null means no current level. */
         void levelLeft(Object now);
     }
 
     /**
-     * The API's own call as {@link LuminelApi} loads; any other is refused, as {@code LuminelApi} is loaded first and
-     * hands its own over before.
+     * Installs the API's implementation during class initialization. A second installation throws
+     * {@link IllegalStateException}.
      */
     public static void handOver(Internals given) {
         Objects.requireNonNull(given, "internals");
@@ -67,18 +77,12 @@ public final class EngineSide {
         }
     }
 
-    /**
-     * Starts the API once, on the client's main thread, which alone places lights from then on, and hands the engine
-     * the calls made before.
-     */
+    /** Starts the API once on the client's main thread and transfers pending state to the engine. */
     public static void start(LightEngine engine) {
         internals().start(Objects.requireNonNull(engine, "engine"));
     }
 
-    /**
-     * Binds the running engine to the calling thread as the client's main thread, for the test kit's next session;
-     * refused for any engine but the one running.
-     */
+    /** Starts the next test session on the calling thread. Only the engine passed to {@link #start} can restart. */
     public static void restart(LightEngine running) {
         internals().restart(Objects.requireNonNull(running, "running"));
     }
@@ -88,45 +92,41 @@ public final class EngineSide {
         return internals().frame(Objects.requireNonNull(view, "view"), cameraX, cameraY, cameraZ, partialTick);
     }
 
-    /** The light's stand-in box, null for none: {@link Light#standInBox()} without an Optional, for per-light paths. */
+    /**
+     * Returns the light's stand-in box or null. Per-light rendering code can read it without creating an {@code
+     * Optional}.
+     */
     public static BlockBox standInBox(Light light) {
         return internals().standInBox(Objects.requireNonNull(light, "light"));
     }
 
     /**
-     * The corners of a batch of a frame's quads as added ({@code afterTranslucents} its own, the other two the same),
-     * whole quads only, read-only, {@link #CORNER_BYTES} each in the machine's byte order: x, y, z from the camera,
-     * then u and v, as floats; then red, green, blue and alpha as bytes, the color times its alpha, the alpha 0 for a
-     * quad that adds.
+     * Returns a read-only view of complete quads in submission order. The early blend modes share a batch. Each
+     * corner contains camera-relative XYZ and UV as native-order floats, then four RGBA bytes. RGB is premultiplied
+     * by alpha. Additive quads store zero in the alpha byte.
      */
     public static ByteBuffer corners(LitQuads quads) {
         return internals().corners(Objects.requireNonNull(quads, "quads"));
     }
 
-    /**
-     * The texture each quad of that batch samples, by the id its mod named, in the order of {@link #corners}; null for
-     * a quad without one.
-     */
+    /** Returns texture IDs in the order of {@link #corners}, with a null entry for each untextured quad. */
     public static List<String> textures(LitQuads quads) {
         return internals().textures(Objects.requireNonNull(quads, "quads"));
     }
 
-    /** The group's settings as given, over the defaults for those not given; any thread may ask. */
+    /** Returns the group's effective settings including defaults. Safe to read from any thread. */
     public static GroupSettings settings(AbstractLightGroup group) {
         return internals().settings(Objects.requireNonNull(group, "group"));
     }
 
-    /**
-     * Tells the API the group's lease ran out, taking its lights, so a group kept for a key lets the key go; on the
-     * client's main thread.
-     */
+    /** Reports expiry on the main thread so the API can release any object association for this group. */
     public static void leaseRanOut(AbstractLightGroup group) {
         internals().leaseRanOut(Objects.requireNonNull(group, "group"));
     }
 
     /**
-     * Tells the API the client left its level for {@code now}, null for none, so groups kept for keys in another level
-     * let their keys go; on the client's main thread.
+     * Reports the new client level on the main thread. Pass null when leaving without entering another level. The
+     * API releases retained groups from the old level.
      */
     public static void levelLeft(Object now) {
         internals().levelLeft(now);

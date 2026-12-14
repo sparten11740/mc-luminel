@@ -8,19 +8,20 @@ import java.util.Optional;
 import java.util.OptionalInt;
 
 /**
- * What every kind of group shares: lights a mod keeps together, ranked, moved and taken away as one, given as a list
- * ({@link LightGroup}), by key ({@link KeyedLightGroup}) or one by one with handles ({@link HandleLightGroup}). Its
- * settings are {@link #priority}, a pose to {@link #follow}, a {@link #lease}, {@link #shadows} and {@link #smooth},
- * each read back by its getter; {@link #flash} lights one for a moment, and clearing a group leaves it in use with its
- * settings.
+ * Lights that share settings and a lifetime. Choose a {@link LightGroup} for a stable list, a
+ * {@link KeyedLightGroup} for pieces that change order or a {@link HandleLightGroup} for independent lights. Allow
+ * for new group types in a default branch.
  *
- * <p>A group may be made, given settings and asked them on any thread until its first light (or a keyed group's first
- * question by key), so a field made off the client's main thread may hold {@code owner.newGroup().lease(20)};
- * clearing or renewing it before then does nothing. Its lights, and its settings and clearing after, belong to the
- * client's main thread; its getters answer on any.
+ * <p>Settings apply to the whole group. Setters return the group, so you can write
+ * {@code owner.newGroup(level).lease(20).shadows(false)}. Read the settings on any thread. You can also change them
+ * on any thread until the first accepted placement, even an empty set, or the first light query by key. After that,
+ * change settings, clear or renew on the main thread once Luminel has started. Before that first placement or query,
+ * clearing and renewing do nothing.
  *
- * <p>A group made for a level ({@link LightOwner#newGroup(Object)}) places lights only while the client is in it,
- * every call placing or clearing its lights doing nothing otherwise; once the client is in another level, for good.
+ * <p>Place and inspect lights on the client's main thread. A group bound to a level accepts placements only there.
+ * See {@link LightOwner#newGroup(Object)}. Luminel currently keeps up to 65,536 lights per mod and considers
+ * the nearest 4,096 for drawing. It refuses extra placements without throwing and logs the overflow once.
+ * Later releases may raise these limits.
  */
 public abstract sealed class AbstractLightGroup permits LightGroup, KeyedLightGroup, HandleLightGroup {
     private final LightOwner owner;
@@ -49,7 +50,7 @@ public abstract sealed class AbstractLightGroup permits LightGroup, KeyedLightGr
         this.level = level == null ? null : new WeakReference<>(level);
     }
 
-    /** The owner whose group this is. */
+    /** Returns the owner that created this group. */
     public LightOwner owner() {
         return owner;
     }
@@ -60,12 +61,14 @@ public abstract sealed class AbstractLightGroup permits LightGroup, KeyedLightGr
     }
 
     /**
-     * Lights a light for a moment, with no handle: a muzzle flash, a spark, a spell's impact. It is drawn whole at once
-     * (with shadows, once its shadow is worked out), stays that many client ticks from the first frame that draws it,
-     * then fades out over three ticks. It takes the group's pose, priority and shadows, renews its lease as every call
-     * placing a light does, and goes sooner if the group is cleared, its lease runs out or the level is left; it holds
-     * no index or key, so a set leaves it be, but counts against the mod's lights. It never stands in
-     * ({@link Light#standsIn(boolean)}). Before Luminel starts it is let go. Fewer than one tick lasts one.
+     * Places a light at full strength for at least one tick, followed by a three-tick fade. The timer can wait
+     * briefly while the renderer prepares a shadow for a selected flash. Falling outside the view or losing a
+     * place at the cap does not delay the timer.
+     *
+     * <p>A flash uses the group's pose, priority and shadow settings, renews its lease and counts toward the owner's
+     * limit. It has no index or key. Replacing the list or map leaves it alone. Clearing the group, letting the
+     * lease expire or leaving the level ends it early. Flashes never stand in for block light. Luminel drops flashes
+     * before startup.
      */
     public void flash(Light light, int ticks) {
         Objects.requireNonNull(light, "light");
@@ -76,8 +79,8 @@ public abstract sealed class AbstractLightGroup permits LightGroup, KeyedLightGr
     }
 
     /**
-     * Takes every light away, each fading out over three ticks where drawn, and removes their handles; does nothing
-     * before the first light, on any thread.
+     * Removes all lights and flashes and retires their handles. Visible lights fade over three ticks. Settings
+     * survive.
      */
     public void clear() {
         if (beforeFirstLight()) {
@@ -89,68 +92,66 @@ public abstract sealed class AbstractLightGroup permits LightGroup, KeyedLightGr
         }
     }
 
-    /** Sets how the group's lights rank when there are more than can be drawn; groups start {@code NORMAL}. */
+    /**
+     * Sets the group's rank when lights compete for space. Defaults to {@link LightPriority#NORMAL}. Null is
+     * rejected.
+     */
     public AbstractLightGroup priority(LightPriority priority) {
         Objects.requireNonNull(priority, "priority");
         return give(GroupSettings.none().priority(priority));
     }
 
     /**
-     * Has the group's lights move with the pose, asked each frame, their positions and facings in its coordinates;
-     * null puts them back in world coordinates. Lights aboard one of Sable's ships need no pose ({@link Light}); a
-     * group following one is placed by the pose alone, though lights it gives in a ship's plot coordinates still lie
-     * aboard that ship, shadowed by its blocks. Groups sharing keys pass lights kept by place ({@link LightKey}) only
-     * under the same pose object, so give the groups of one moving thing one pose.
+     * Interprets positions and directions in the pose's local coordinates each frame. Pass null to return to world
+     * coordinates. Share one pose object across groups that exchange {@link LightKey} values on the same moving
+     * object.
+     *
+     * <p>Sable ships carry their lamps automatically. A pose supplies the entire transform when present. Lights
+     * specified in ship plot coordinates can still receive shadows from the ship's blocks.
      */
     public AbstractLightGroup follow(PoseSource pose) {
         return give(GroupSettings.none().follow(pose));
     }
 
     /**
-     * Leases the group for that many client ticks (twenty a second): unless a call placing a light (a set,
-     * {@link HandleLightGroup#add}, {@link LightHandle#set} or {@link #flash}) or {@link #renew()} comes within them,
-     * its lights are taken away, and the lease starts over with whatever is placed next. Place and renew from the
-     * client tick of what holds the lights, never its renderer: the tick runs while the thing is off screen, where the
-     * game skips its renderer though its light may be in view, and stops when its chunk unloads. Only ticks the level
-     * runs count, none while the game is paused or the level frozen ({@code /tick freeze}), as its tickers stop then
-     * too. Given again, it starts over at the ticks given, never added to the last, and changes no other setting. A
-     * group has no lease until given one; fewer than one tick gives it none.
+     * Expires the group's lights after this many ticks without a placement or {@link #renew()}. Each set, addition,
+     * handle update or flash restarts the timer. Setting the lease again replaces the duration and restarts it.
+     * Values below one remove the lease. Groups start without one.
+     *
+     * <p>Renew from a client tick. A lamp behind the player can still light the wall in view even if the game skips
+     * its renderer. At 20 ticks per second, {@code lease(20)} covers a second of play. A paused game or frozen level
+     * consumes no ticks. After expiry you can place lights again.
      */
     public AbstractLightGroup lease(int ticks) {
         return give(GroupSettings.none().lease(ticks));
     }
 
-    /** Drops the group's lease, so its lights stay until taken away; as {@code lease(0)}. */
+    /** Removes the time limit as {@code lease(0)} does. The lights stay until removed or the player leaves. */
     public AbstractLightGroup noLease() {
         return give(GroupSettings.none().lease(0));
     }
 
     /**
-     * Sets whether full opaque blocks stop the group's lights; off, light passes walls to its reach. On by default,
-     * throughout a major version. A light's own block never shadows it, nor the block a lit surface belongs to, so a
-     * light inside a lamp block still lights round it. Where {@link LightStatus#shadows()} is false, lights have none.
+     * Enables shadows where {@link LightStatus#shadows()} allows them. On by default. A lamp's own block and the
+     * block being lit do not block the light. With shadows off, light can pass through walls.
      */
     public AbstractLightGroup shadows(boolean on) {
         return give(GroupSettings.none().shadows(on));
     }
 
     /**
-     * Sets whether the group's lights' color and intensity are eased between client ticks, from the last light set at
-     * each index or key in one tick to the last set in the next, so at most a tick behind. A light is eased only where
-     * it is smooth too ({@link Light#smooth(boolean)}), so one group may hold a light that flickers among lights that
-     * ease. On by default, throughout a major version. Place, facing, cone and reach are never eased, added and removed
-     * lights still fade, and lights are ranked at the cap as set. Off, each light is drawn exactly as set from the next
-     * frame, for a chase or a strobe, or, standing in, once the terrain shows its blocks
-     * ({@link Light#standsIn(boolean)}). A light moving between ticks follows a pose ({@link #follow}).
+     * Eases color and intensity between the last values set on successive ticks, up to one tick behind. Both the
+     * group and the {@link Light#smooth(boolean) light} must opt in. Both start on. Turn smoothing off for a chase
+     * or strobe. Stand-ins still need the terrain to show the emitting blocks.
+     *
+     * <p>Smoothing leaves facing, position, cone, reach, fades and ranking alone. For movement between ticks use
+     * {@link #follow}.
      */
     public AbstractLightGroup smooth(boolean on) {
         return give(GroupSettings.none().smooth(on));
     }
 
-    /**
-     * Starts the group's lease over, as every call placing a light does; nothing happens without a lease, nor, on any
-     * thread, before the first light, which starts it.
-     */
+    /** Restarts the current lease without replacing any lights. Does nothing without a lease. */
     public void renew() {
         if (beforeFirstLight()) {
             return;
@@ -158,28 +159,28 @@ public abstract sealed class AbstractLightGroup permits LightGroup, KeyedLightGr
         LuminelApi.engine().renew(this);
     }
 
-    /** How the group's lights rank at the cap, as given, or {@code NORMAL}. */
+    /** Returns the configured priority, initially {@link LightPriority#NORMAL}. */
     public LightPriority priority() {
         return settings().priority();
     }
 
-    /** The pose the group's lights follow, as given, or empty for world coordinates. */
+    /** Returns the pose passed to {@link #follow}, or an empty optional for world coordinates. */
     public Optional<PoseSource> pose() {
         return Optional.ofNullable(settings().pose());
     }
 
-    /** The group's lease in client ticks, as given, or empty where it has none. */
+    /** Returns the configured duration in ticks, or empty for no lease. This stays constant as the timer runs. */
     public OptionalInt leaseTicks() {
         int ticks = settings().leaseTicks();
         return ticks > 0 ? OptionalInt.of(ticks) : OptionalInt.empty();
     }
 
-    /** Whether full opaque blocks stop the group's lights, as given, or true. */
+    /** Whether the group requests shadows, regardless of renderer support. Defaults to true. */
     public boolean shadows() {
         return settings().shadows();
     }
 
-    /** Whether the group eases its smooth lights between ticks, as given, or true. */
+    /** Whether the group eases changes to smooth lights. Defaults to true. */
     public boolean smooth() {
         return settings().smooth();
     }

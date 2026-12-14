@@ -7,17 +7,13 @@ import java.util.Map;
 import java.util.Objects;
 
 /**
- * Where a light lies, as a key for {@link KeyedLightGroup#set}, {@link KeyedLightGroup#visibility} and
- * {@link KeyedLightGroup#continued}: equal for lights of one kind lying alike to a 64th of a block, so groups working a
- * light's place out apart, from different corners or with its ends the other way round, key it alike. A group keeps
- * its lights by place with {@code set(LightKey.byPlace(lights))}.
+ * A key for a light fixed in world coordinates or in a group's local pose. Points use position and facing. Segments
+ * use both ends in either order and the facing. Spots use position alone so you can aim them freely. Different light
+ * kinds have distinct keys.
  *
- * <p>A point keys by its place and facing, a segment by its two ends either way round and its facing, a spot by its
- * place alone, as a spot turns; color, intensity, reach, cone, standing in, share, count and smoothing are the light's
- * value, not its key. A place is read in the coordinates it is given in, a group's pose's own where it follows one, so
- * a light that moves there has a new key each time and fades out and in: key such a light yourself. A place keys as
- * its nearest 64th, so two places a hair apart may round to neighbouring 64ths and key apart; places worked out in
- * floats in world coordinates far from the origin are not exact to a 64th.
+ * <p>Coordinates and unit facing components round to the nearest 1/64. Two nearby values can land on opposite sides
+ * of a rounding boundary. Use doubles for world positions far from the origin. For a light moving in its own
+ * coordinate system, supply a stable key yourself to avoid a new fade at every move.
  */
 public final class LightKey {
     /** Steps a block that places and facings are rounded to: exact for a model's places, far above a double's error. */
@@ -69,8 +65,8 @@ public final class LightKey {
     }
 
     /**
-     * The key of where the light lies: its kind, its point or its two ends, and its facing, a spot's aim aside. Worked
-     * out once a light, so a light kept and given again costs nothing.
+     * Returns the cached place key for a non-null light, computing it on first use. Color, reach, intensity, cone,
+     * smoothing, count and stand-in settings can change without changing this key.
      */
     public static LightKey at(Light light) {
         LightKey key = Objects.requireNonNull(light, "light").placeKey;
@@ -82,11 +78,9 @@ public final class LightKey {
     }
 
     /**
-     * The lights by where each lies ({@link #at}), for a {@link KeyedLightGroup} to keep by place, so a light another
-     * group sharing keys let go where one of these lies is continued, however each group worked its place out. Lights
-     * lying alike are told apart by their order among themselves, the first keyed by {@code at}, and the group they
-     * are set in logs it once, as two lights at one place light it twice. It costs a key the first time a light is
-     * given, and a map; a null list or light is refused.
+     * Returns an unmodifiable map for {@link KeyedLightGroup#set}. Iteration follows the input list. Lights at the
+     * same place get distinct keys, with {@link #at} identifying the first. All contribute light, so the receiving
+     * group logs duplicates once. A null list or entry is rejected.
      */
     public static Map<LightKey, Light> byPlace(List<? extends Light> lights) {
         Objects.requireNonNull(lights, "lights");

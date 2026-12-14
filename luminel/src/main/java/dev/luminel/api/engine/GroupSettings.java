@@ -7,9 +7,8 @@ import java.util.stream.Collectors;
 import java.util.stream.Stream;
 
 /**
- * A group's settings as given, each null where not given, the engine holding a group to {@link #defaults()} until
- * given others; a value the group, the calls kept before Luminel starts and the engine share. Groups make theirs from
- * {@link #none()}, each wither giving one setting.
+ * Immutable group settings shared by the API, pending calls and engine. Start with {@link #none()} for a partial
+ * update. Each setter returns a copy. Apply it {@link #over over} earlier values to keep unspecified fields.
  */
 public final class GroupSettings {
     private static final GroupSettings NONE = new GroupSettings(null, false, null, null, null, null, null);
@@ -35,80 +34,82 @@ public final class GroupSettings {
         this.shareKeys = shareKeys;
     }
 
-    /** No settings given; the only settings that give none. */
+    /** Returns the shared empty update. Every setting is unspecified. */
     public static GroupSettings none() {
         return NONE;
     }
 
-    /**
-     * The settings every group starts with, the one place they are held: normal priority, world coordinates, no
-     * lease, shadows on, smooth and sharing no keys.
-     */
+    /** Returns normal priority, world coordinates, no lease, shadows and smoothing on, and key sharing off. */
     public static GroupSettings defaults() {
         return DEFAULTS;
     }
 
-    /** How the group's lights rank when there are more than can be drawn. */
+    /** Returns the priority or null if unspecified. */
     public LightPriority priority() {
         return priority;
     }
 
-    /** Whether a pose was given; {@link #pose()} is then the pose, or null for world coordinates. */
+    /** Whether the update explicitly sets or clears the pose. */
     public boolean givesPose() {
         return givesPose;
     }
 
-    /** The pose given, null for world coordinates; meaningful only where {@link #givesPose()} says one is. */
+    /** Returns the pose or null. A null pose selects world coordinates only when {@link #givesPose()} is true. */
     public PoseSource pose() {
         return pose;
     }
 
-    /** The ticks the group keeps its lights unless renewed, 0 for no lease. */
+    /** Returns the lease length in ticks, 0 to remove it or null to leave it alone. */
     public Integer leaseTicks() {
         return leaseTicks;
     }
 
-    /** Whether solid blocks stop the group's lights. */
+    /** Returns the shadow request or null if unspecified. */
     public Boolean shadows() {
         return shadows;
     }
 
-    /** Whether the group eases its smooth lights' color and intensity between client ticks. */
+    /** Returns the smoothing request or null if unspecified. */
     public Boolean smooth() {
         return smooth;
     }
 
-    /** Whether lights taken away by key pass between the group and the owner's other groups sharing keys. */
+    /** Returns the key sharing request or null if unspecified. */
     public Boolean shareKeys() {
         return shareKeys;
     }
 
+    /** Sets the priority. Null leaves priority unspecified in the returned update. */
     public GroupSettings priority(LightPriority given) {
         return new GroupSettings(given, givesPose, pose, leaseTicks, shadows, smooth, shareKeys);
     }
 
+    /** Sets the pose. Null explicitly restores world coordinates. */
     public GroupSettings follow(PoseSource given) {
         return new GroupSettings(priority, true, given, leaseTicks, shadows, smooth, shareKeys);
     }
 
-    /** A lease of that many ticks, 0 for none. */
+    /** Sets a lease in ticks. Zero or less clears the lease. */
     public GroupSettings lease(int ticks) {
         return new GroupSettings(priority, givesPose, pose, Math.max(ticks, 0), shadows, smooth, shareKeys);
     }
 
+    /** Sets whether the group requests shadows. */
     public GroupSettings shadows(boolean on) {
         return new GroupSettings(priority, givesPose, pose, leaseTicks, on, smooth, shareKeys);
     }
 
+    /** Sets whether the group interpolates changes to smooth lights. */
     public GroupSettings smooth(boolean on) {
         return new GroupSettings(priority, givesPose, pose, leaseTicks, shadows, on, shareKeys);
     }
 
+    /** Sets whether the group can exchange keyed lights with other groups of this owner. */
     public GroupSettings shareKeys(boolean on) {
         return new GroupSettings(priority, givesPose, pose, leaseTicks, shadows, smooth, on);
     }
 
-    /** These settings, with those of {@code earlier} that these do not give. */
+    /** Fills fields omitted from this update with their values from the earlier settings. */
     public GroupSettings over(GroupSettings earlier) {
         if (earlier == NONE) {
             return this;

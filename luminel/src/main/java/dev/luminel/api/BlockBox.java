@@ -1,13 +1,13 @@
 package dev.luminel.api;
 
 /**
- * The blocks between two corner blocks, both included, that a light standing in may stand in for as well as those it
- * lies in ({@link Light#standInBox(BlockBox)}): at most {@link #MAX_SIDE} a side and {@link #MAX_BLOCKS} in all.
+ * An inclusive box of blocks for {@link Light#standInBox(BlockBox)}. Use one box to cover all the emitting cells of
+ * a sign.
  */
 public final class BlockBox {
-    /** The most blocks a box runs along any axis. */
+    /** Maximum length in blocks along any one axis. */
     public static final int MAX_SIDE = Light.atRunTime(16);
-    /** The most blocks a box holds. */
+    /** Maximum number of blocks in the whole box. */
     public static final int MAX_BLOCKS = Light.atRunTime(256);
 
     private final int minX;
@@ -27,41 +27,40 @@ public final class BlockBox {
     }
 
     /**
-     * The blocks between two corner blocks, both included, given in either order. A box longer than {@link #MAX_SIDE}
-     * along an axis or holding more than {@link #MAX_BLOCKS} stands in for nothing, and the log says so once for the
-     * mod.
+     * Builds a box from opposite corner blocks in either order. Both corners count. A box exceeding
+     * {@link #MAX_SIDE} or {@link #MAX_BLOCKS} is ignored for block light replacement and logged once per mod.
      */
     public static BlockBox of(int x1, int y1, int z1, int x2, int y2, int z2) {
         return new BlockBox(Math.min(x1, x2), Math.min(y1, y2), Math.min(z1, z2), Math.max(x1, x2), Math.max(y1, y2),
             Math.max(z1, z2));
     }
 
-    /** The least block's x. */
+    /** Returns the lowest included X coordinate. */
     public int minX() {
         return minX;
     }
 
-    /** The least block's y. */
+    /** Returns the lowest included Y coordinate. */
     public int minY() {
         return minY;
     }
 
-    /** The least block's z. */
+    /** Returns the lowest included Z coordinate. */
     public int minZ() {
         return minZ;
     }
 
-    /** The most block's x. */
+    /** Returns the highest included X coordinate. */
     public int maxX() {
         return maxX;
     }
 
-    /** The most block's y. */
+    /** Returns the highest included Y coordinate. */
     public int maxY() {
         return maxY;
     }
 
-    /** The most block's z. */
+    /** Returns the highest included Z coordinate. */
     public int maxZ() {
         return maxZ;
     }

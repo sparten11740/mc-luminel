@@ -5,9 +5,8 @@ import java.util.OptionalInt;
 import java.util.Set;
 
 /**
- * What Luminel can do on this client at the moment, from {@link LuminelApi#status()}: a value to read, never made by a
- * mod. A mod with a fallback of its own (a halo, a glow texture) draws it whenever {@link #drawing()} is false. A
- * mod's tests set it through the test kit.
+ * A snapshot of what this client can draw. Read {@link LuminelApi#status()} again when choosing what to render each
+ * frame. Tests can supply a status through the test kit.
  */
 public final class LightStatus {
     /** Nothing drawn: the status before Luminel starts. */
@@ -38,79 +37,69 @@ public final class LightStatus {
     }
 
     /**
-     * The id of the backend drawing: {@code "depth"} (Luminel's own renderer), {@code "veil"} (Veil's lights),
-     * {@code "shaderpack"} (a shader pack drawing them itself) or {@code "none"}. Others may come, so a mod asks
-     * {@link #drawing()} and {@link #draws} rather than naming backends.
+     * Returns the renderer ID for diagnostics. Current values are {@code depth}, {@code veil}, {@code shaderpack}
+     * and {@code none}. New IDs can appear. Check capabilities such as {@link #draws} in rendering code.
      */
     public String backend() {
         return backend;
     }
 
-    /**
-     * Whether light is drawn at the moment: false while nothing here can draw it, or while a shader pack that does not
-     * draw Luminel's lights itself is on, unless the player asked for the lights under it.
-     */
+    /** Whether a renderer is available for lights. A shader pack without Luminel support normally turns this off. */
     public boolean drawing() {
         return drawing;
     }
 
     /**
-     * The most lights drawn at once, empty while nothing draws ({@link #drawing()}); beyond it the lights that matter
-     * least are left out. Empty until the first frame says how many the backend takes.
+     * Returns the maximum number of lights the renderer can draw at once. Empty while lighting is off or the
+     * limit is unknown. If {@link #drawing()} is true and the limit is still unknown, keep submitting lights
+     * and check again next frame.
      */
     public OptionalInt maxLights() {
         return maxLights;
     }
 
-    /** The kinds of light drawn, such as {@code PointLight.class}. */
+    /** Returns the unmodifiable set of supported shapes, such as {@code PointLight.class}. */
     public Set<Class<? extends Light>> kinds() {
         return kinds;
     }
 
-    /** Whether lights of that kind are drawn. */
+    /** Whether the renderer supports the given light shape. */
     public boolean draws(Class<? extends Light> kind) {
         return kinds.contains(kind);
     }
 
     /**
-     * Whether a shader pack draws the world. A pack declaring Luminel's contract draws the lights in its own lighting,
-     * perhaps fewer kinds ({@link #draws}) and no {@link #shadows()}. Under any other pack {@link #drawing()} is false
-     * by default, as the lights could only go over its finished picture, unless the player asks for them there.
+     * Whether a shader pack draws the world. A compatible pack draws lights itself. Other packs require the player
+     * to opt into lighting over the finished picture.
      */
     public boolean shaderPack() {
         return shaderPack;
     }
 
     /**
-     * Whether solid blocks stop light at the moment: false where the backend cannot or the player turned shadows off,
-     * and lights then pass walls. It says whether a group's {@link AbstractLightGroup#shadows} does anything.
+     * Whether this renderer and the player's settings allow shadows. When false, light can pass through walls even
+     * if the group requests shadows.
      */
     public boolean shadows() {
         return shadows;
     }
 
-    /**
-     * Whether lights told to stand in for their blocks' game light ({@link Light#standsIn(boolean)}) do at the moment:
-     * true while Luminel's own renderer draws, false under another backend or a shader pack.
-     */
+    /** Whether the renderer can replace block light for lamps that request it. See {@link Light#standsIn(boolean)}. */
     public boolean standIns() {
         return standIns;
     }
 
     /**
-     * Whether Luminel calls what mods handed {@link LuminelApi#drawAfterLights} this frame: only while its own renderer
-     * lays the light on the picture. While false, a mod draws its own glow where it always did. From the moment the
-     * level starts being drawn it is the frame's own answer, so a mod's renderer asking draws its glow once. A drawing
-     * that threw or was removed is not called whatever this says, as its {@link LitDrawing#calledThisFrame()} tells.
+     * Whether the renderer offers the pass used by {@link LuminelApi#drawAfterLights}. To choose where to draw a
+     * particular glow, use {@link LitDrawing#calledThisFrame()} because the drawing may have been removed.
      */
     public boolean afterLights() {
         return afterLights;
     }
 
     /**
-     * Whether Luminel's renderer leaves pixels at {@link LuminelApi#FULL_BRIGHT_ALPHA} as drawn once a mod
-     * {@link LightOwner#marksFullBright marks}: true while it draws outside a shader pack, unless the player turned it
-     * off. While false, keep your own way of showing that art unlit; read it each frame.
+     * Whether this renderer honors {@link LuminelApi#FULL_BRIGHT_ALPHA} when a mod opts in. Luminel's renderer
+     * supports it outside shader packs unless the player turns it off. Check each frame.
      */
     public boolean keepsFullBright() {
         return keepsFullBright;

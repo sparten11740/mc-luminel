@@ -3,13 +3,11 @@ package dev.luminel.api;
 import org.joml.Matrix4d;
 
 /**
- * Where a moving thing is this frame, for a group whose lights are given in its own coordinates
- * ({@link AbstractLightGroup#follow}): a contraption, a ship, an entity. It is asked once a frame, just before the
- * lights are drawn, so they keep up with the thing between ticks even while its own renderer is culled; the lights
- * themselves are still set and renewed from the thing's client tick. It is the one type mods implement, and it never
- * gains a method they must write.
+ * Maps a moving group's local coordinates into the world. Luminel asks just before drawing lights each frame, even
+ * when the game skips the object's own renderer. Keep setting and renewing lights on client ticks. This interface
+ * stays usable as a lambda.
  *
- * <p>A pose following an entity, hiding its lights once it is gone:
+ * <p>For example, interpolate a moving entity's position and hide its lights when it disappears.
  *
  * <pre>{@code
  * public boolean pose(float partialTick, Matrix4d localToWorld) {
@@ -23,11 +21,13 @@ import org.joml.Matrix4d;
 @FunctionalInterface
 public interface PoseSource {
     /**
-     * Writes into {@code localToWorld}, which comes as the identity, the transform from the group's coordinates in
-     * blocks to the world's, {@code partialTick} of the way from the last tick to the next; false hides the lights
-     * (they fade out) until a later frame says true. Asked on the client's main thread; a pose that throws hides its
-     * group, and the log names the mod once. A pose may change lights, such as clearing its group once its thing is
-     * gone: the change is drawn from the next frame, and until then the group and its handles read back as before.
+     * Writes the local-to-world transform in blocks into the supplied identity matrix. Use the fraction of a tick in
+     * {@code partialTick}. Return false to fade the group out until a later call returns true. If the callback throws
+     * an exception or a {@link LinkageError}, Luminel hides the group for this frame and logs the failure once
+     * per group.
+     *
+     * <p>This runs on the main thread. Light changes made here take effect next frame. Until then the group and
+     * handles report the previous values.
      */
     boolean pose(float partialTick, Matrix4d localToWorld);
 }

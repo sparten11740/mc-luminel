@@ -3,42 +3,30 @@ package dev.luminel.api;
 import java.util.Optional;
 
 /**
- * A colored light, as a value: its color as it looks on a block, intensity and reach. Each kind adds where it is: a
- * {@link PointLight} at a point, a {@link SegmentLight} along a stretch, a {@link SpotLight} in a cone. More kinds may
- * come in a minor version, so a switch over a light keeps a default. A light never changes: every setter gives a new
- * one, and a placed light changes by its handle ({@link LightHandle#set}).
+ * An immutable light. Choose a {@link PointLight} for a lamp, a {@link SegmentLight} for a strip or a
+ * {@link SpotLight} for a beam. Each change returns a value. Submit that value to the group or handle to change the
+ * picture. Include a default branch when switching on light shapes because a minor release can add more.
  *
- * <p>Color and intensity are apart, so dimming keeps the hue. Reach is a hard edge in blocks, not a light level
- * ({@link #standsInFor(int)} sets it from one). A point or segment light facing one way ({@link PointLight#facing})
- * lights only what is before it, so a strip on a wall does not light the room behind. Solid blocks stop light unless
- * its group says otherwise ({@link AbstractLightGroup#shadows}).
+ * <p>Give positions in blocks as doubles, in world coordinates or local to a group's
+ * {@link AbstractLightGroup#follow pose}. Positions in Sable ship plots follow their ship automatically unless you
+ * supply a pose. If the ship disappears, the light fades at its last visible position. Numeric inputs must be
+ * finite. NaN and infinity throw {@link IllegalArgumentException}.
  *
- * <p>Every finite number given is held to what the light takes, as each setter says; only NaN, infinity and a
- * position not finite are refused.
- *
- * <p>Positions are world coordinates in blocks, as doubles, so a light millions of blocks out stays put; in a group
- * following a pose ({@link AbstractLightGroup#follow}) they are the group's own. A position in the plot of one of
- * Sable's ships, as a block entity aboard has it, is drawn where the ship shows that block, moving with it, unless the
- * group follows a pose; once no ship holds that place the light fades out where it was last drawn.
- *
- * <p>Luminel's own renderer adds overlapping lights into the headroom left up to white, the same in any order, so many
- * lights brighten a surface without clipping. Their colors add as light does, pale where two opposite ones balance,
- * and only a channel nearly full is held back, so another light never darkens a surface. A light takes on the color of
- * what it falls on where the game's light shows it: weak on a dark surface, though nearly as strong as on white within
- * about a block of its source, and in a dark room only each surface's darkness, so textures stay and the light keeps
- * its color. Other backends, such as Veil's lights, shade in their own way.
+ * <p>Luminel's renderer adds overlapping colors in any order, limiting each channel as it approaches white. Opposite
+ * colors can mix to a pale light. Dark surfaces reflect less except very near the source. In a dark room, surface
+ * detail remains visible in the light's color. Other renderers may shade the same lights differently.
  */
 @CheckReturnValue
 public abstract sealed class Light permits PointLight, SegmentLight, SpotLight {
-    /** The farthest a light reaches, in blocks; a longer reach is cut to it. It may rise in a later version. */
+    /** Maximum reach in blocks. Later versions may raise it. */
     public static final float MAX_REACH = atRunTime(32F);
-    /** A new light's color, white, as 0xRRGGBB. */
+    /** Initial RGB color, white. */
     public static final int DEFAULT_COLOR = atRunTime(0xFFFFFF);
-    /** A new light's intensity, full. */
+    /** Initial intensity, full strength. */
     public static final float DEFAULT_INTENSITY = atRunTime(1F);
-    /** A new light's reach, in blocks. */
+    /** Initial reach in blocks. */
     public static final float DEFAULT_REACH = atRunTime(8F);
-    /** The most lights one light counts as ({@link #countsAs(float)}); a larger count is cut to it. */
+    /** Upper bound for {@link #countsAs(float)}. */
     public static final float MAX_COUNT = atRunTime(256F);
     /** The brightest block light level the game has. */
     private static final int BRIGHTEST_LEVEL = 15;
@@ -51,147 +39,145 @@ public abstract sealed class Light permits PointLight, SegmentLight, SpotLight {
         this.shine = shine;
     }
 
-    /** The color as it looks on a block, 0xRRGGBB; for a segment whose color runs along it, its first end's. */
+    /** Returns the RGB color as {@code 0xRRGGBB}. For a gradient this is the first end's color. */
     public int color() {
         return shine.color;
     }
 
-    /** How strong the light is, from 0 (off) to 1 (its color at full strength). */
+    /** Returns the strength from 0 (off) to 1 (full). */
     public float intensity() {
         return shine.intensity;
     }
 
-    /** How far the light reaches, in blocks, measured from the nearest point of the light. */
+    /** Returns the reach in blocks from the nearest point of the light. */
     public float reach() {
         return shine.reach;
     }
 
     /**
-     * The same light in another color, 0xRRGGBB; whatever is above those bits, such as an alpha, is dropped. Its light
-     * scales with this color times its intensity and falls to nothing at its reach. Its reach and, standing in, its
-     * blocks' level set its brightness already ({@link #standsInFor}), so give it its full color: a color darkened for
-     * the level is dimmed twice.
+     * Returns a light with the given RGB color. Only the low 24 bits of {@code 0xRRGGBB} count. Pass the full color
+     * even at low block levels to avoid dimming twice. Use {@link #intensity(float)} to dim it deliberately. A
+     * segment takes this color at both ends.
      */
     public abstract Light color(int rgb);
 
     /**
-     * The same light at another intensity, from 0 to 1, held to them; NaN and infinity are refused. It multiplies the
-     * color, and dims a light standing in as a darker color would ({@link #standsInFor}). At 0 it lights nothing but
-     * stays placed and keeps its place among the lights drawn, though at the cap it ranks as adding no light. For a
-     * light brighter than full, count it as more lights ({@link #countsAs(float)}).
+     * Sets the strength, clamped to 0 through 1. At zero the light stays placed and can still occupy a drawing slot,
+     * but contributes nothing to the ranking. To exceed full strength use {@link #countsAs(float)}.
      */
     public abstract Light intensity(float intensity);
 
     /**
-     * The same light with another reach in blocks, held to 0 and {@link #MAX_REACH}; NaN and infinity are refused. At
-     * 0 it stays placed but lights nothing: it is never drawn ({@link LightState#NOT_DRAWABLE}) and stands in for
-     * nothing.
+     * Sets the distance in blocks, clamped to 0 through {@link #MAX_REACH}. At zero the light stays placed but
+     * cannot draw or stand in ({@link LightState#NOT_DRAWABLE}). Call this <em>after</em> {@link #standsInFor(int)}
+     * to override the reach set by the block level.
      */
     public abstract Light reach(float blocks);
 
     /**
-     * The same light standing in, or no longer, for the game light of the light-emitting blocks it lies in: for a
-     * colored lamp whose block must give off game light (so mobs do not spawn round it) yet whose light should show in
-     * its own color, not pale over the game's warm white. The blocks are those holding its point or crossed by its
-     * stretch, one it only touches included, but not the block past a stretch's end on a face; a block giving off no
-     * light is passed over. Where the light at its full color falls as strong as their game light, Luminel takes that
-     * light out of the picture and turns what is left, round corners and on faces turned away, to the light's color
-     * at its strength. Only the picture changes: the world's light, mob spawning and what other mods read stay as the
-     * block gives them.
+     * Asks Luminel to replace the warm block light around a lamp with its own color. This changes the picture only.
+     * Mob spawning and the light levels read by other mods stay the same. Standing in defaults to off throughout
+     * 1.x. Check {@link LightStatus#standIns()} for renderer support.
      *
-     * <p>A light stands in only when told to, throughout a major version. Give it the reach of its block's level, as
-     * game light past its reach keeps its own color, and its full color ({@link #standsInFor}). Where
-     * {@link LightStatus#standIns()} is false, in a group following a pose and for a flash, the game's light is drawn
-     * as it was; one placed in a group following a pose or flashed is logged once for its mod. Aboard one of Sable's
-     * ships, its blocks' game light falls in the ship's plot, not round the ship: the light then lights the world
-     * round the ship as that light would where the ship shows its blocks, in its color at the same strength, within its
-     * reach and as far as its shadows let it; the ship's own blocks keep the game's light under it, and a stand-in box
-     * counts for nothing there. Changing it is never eased, and a light moved from block to block
-     * more than once a second stands in for nothing until it rests. Moved onto or off a block whose light changed, as
-     * a run lengthened over a block placed in the same tick, it is drawn where it was until the game's terrain shows
-     * that block, a frame or two, so it never runs ahead of the picture.
+     * <p>Use valid packed block positions throughout the light and box. X and Z range from -33,554,432 to
+     * 33,554,431 and Y from -2,048 to 2,047. The light covers emitting blocks it occupies or touches. A
+     * segment ending on a face stops there. Where the colored light is strong enough it replaces the block light.
+     * Around corners and on faces turned away, Luminel tints the remaining block light. Beyond the light's reach,
+     * the original color remains.
+     *
+     * <p>Changes to this setting take effect without smoothing. Moving between blocks more than once a second
+     * suspends replacement until the light settles. If the block's light just changed, the light can wait at its
+     * previous position for a frame or two until the terrain catches up.
+     *
+     * <p>Flashes use ordinary lighting. On a Sable ship, the emitting blocks along the light illuminate the
+     * surrounding world in the lamp's color within its reach and shadows. The ship's own blocks keep their original
+     * block light underneath. The extra {@link #standInBox(BlockBox) box} has no effect aboard.
+     *
+     * <p>A group following a pose currently uses ordinary lighting even when you request a stand-in. The lamp can
+     * look dimmer than it would on the ground. Luminel logs the request once per mod. A later 1.x release may
+     * honor it by lighting the surrounding world at the lamp's block light level, as on a ship. To keep ordinary
+     * lighting, leave this setting off or call {@code standsIn(false)} after {@link #standsInFor(int)}.
      */
     public abstract Light standsIn(boolean standsIn);
 
     /**
-     * The same light standing in ({@link #standsIn(boolean)}) for blocks giving that light level, with the level's
-     * reach: call {@link #reach(float)} after it to change that. The game's light falls a level a block, so the
-     * reach is the level in blocks. Levels above 15 are held at 15, and one of 0 or below gives a reach of 0, so the
-     * light lights nothing. At full strength it lights as their game light does, in its color, and its strength, the
-     * color's brightest channel times its intensity, scales that. So pass the light's full color; Luminel takes its
-     * brightness from the level: {@code color(0xFFAA33).standsInFor(7)} is a level-7 lamp in orange, and a color
-     * darkened for level 7 is dimmed twice. Its share ({@link #standInShare(float)}) and the lights it counts as
-     * ({@link #countsAs(float)}) multiply what it gives.
+     * Enables {@link #standsIn(boolean) block light replacement} and replaces any earlier reach with the block
+     * level, clamped to 0 through 15. To override the distance, call {@link #reach(float)} afterwards. A level of
+     * zero sets reach to zero.
+     *
+     * <p>At full strength the lamp gives the brightness of its block's own light in the chosen color. The brightest
+     * channel times intensity scales that brightness. For example, {@code color(0xFFAA33).standsInFor(7)} gives an
+     * orange level-7 lamp. Dimming the orange for level 7 would reduce brightness twice.
      */
     public abstract Light standsInFor(int level);
 
     /**
-     * The same light with another share of its blocks' game light, 0 to 1, for lights standing in for the same blocks
-     * ({@link #standsIn(boolean)}), such as a sign's tubes: where the shares of each block's lights add up to 1, they
-     * light as one light of the block's level. A share counts in every block the light stands in for. It scales the
-     * light's own light and what it takes out, not the strength that light comes back at, and ranks and eases as
-     * intensity does. It multiplies with the lights it counts as ({@link #countsAs(float)}): a share splits a block's
-     * light among lights, a count merges lights into one. It is 1 until told otherwise, held to 0 and 1, NaN and
-     * infinity refused, and kept in 255ths, any above 0 at least one.
+     * Divides a block's light among several lights. For eight equal tubes use {@code standInShare(0.125F)} on each.
+     * When shares total 1 in a block, together they light it like one lamp at that block's level.
+     *
+     * <p>The share scales this light's contribution and the amount of block light it replaces. The brightness of the
+     * replacement color still depends on color and intensity. The share multiplies with {@link #countsAs(float)} and
+     * affects ranking and smoothing like intensity.
+     *
+     * <p>Defaults to 1. Luminel clamps the share to 0 through 1. For rendering, it rounds the share to steps
+     * of 1/255 before smoothing. A positive share gets at least one step.
      */
     public abstract Light standInShare(float share);
 
     /**
-     * The same light standing in, while it does ({@link #standsIn(boolean)}), for the light-emitting blocks in a box as
-     * well as those it lies in; null for none. The game's light comes from the nearest lit block, so lights standing
-     * in for a lit area must cover all of it: a light through a sign, given the sign's box, stands in for every cell.
-     * The box must hold or touch a block the light lies in, or it is passed over, as is one past {@link BlockBox}'s
-     * limits. The light still shines from where it lies, and recolors its blocks' light as far from the box as from
-     * itself. Its share counts in every block of the box, a neighbor's lamp in it too, so give all of a sign's lights
-     * the same box. A changed box counts as a move.
+     * Includes emitting blocks throughout a box when the light stands in. Pass null to clear the box. On a sign,
+     * cover every cell so white light from uncovered cells cannot wash out the color. Give every tube the same box
+     * to split the light evenly. Each share counts in every block of its box, even a neighboring lamp.
+     *
+     * <p>The light shines from its own position and recolors block light out to its reach from the box. The box must
+     * fit {@link BlockBox}'s limits and include or touch a block occupied by the light. Otherwise Luminel ignores
+     * the box. Changing it counts as a move.
      */
     public abstract Light standInBox(BlockBox box);
 
     /**
-     * The same light counting as that many lights, from 1 to {@link #MAX_COUNT}: it lights as that many copies of it in
-     * the same place would. Its own light, what it takes out where it stands in, its rank at the cap and how it adds
-     * with other lights grow with the count, but the strength its blocks' light comes back at stays its intensity's,
-     * and shadows judge it as one light. The guide's section 9 works out one light standing for several. It is 1 until
-     * told otherwise, held to 1 and the most, NaN and infinity refused, kept in 255ths, eased as intensity is and no
-     * part of the light's key ({@link LightKey}).
+     * Makes one light contribute like several in the same place. Useful when merging distant lights. Count scales
+     * the light's contribution, ranking and amount of block light replaced. The replacement color still uses the
+     * light's intensity. Shadows still cost one light.
+     *
+     * <p>Defaults to 1. Luminel clamps the count to 1 through {@link #MAX_COUNT}. For rendering, it rounds
+     * the count to steps of 1/255 before smoothing it like intensity. Changing the count preserves the
+     * {@link LightKey}.
      */
     public abstract Light countsAs(float lights);
 
     /**
-     * The same light eased between client ticks, or not: a light is eased only where it and its group
-     * ({@link AbstractLightGroup#smooth}) are both smooth, and every light is smooth until told otherwise, throughout a
-     * major version. Not smooth, its color and intensity are drawn as set from the next frame while the group's other
-     * lights ease, and a set not smooth drops any easing under way. Smoothing is the light's value, not its key
-     * ({@link LightKey}).
+     * Enables interpolation of color and intensity when the {@link AbstractLightGroup#smooth(boolean) group} also
+     * allows it. Both settings default to on throughout 1.x. Turning this off stops interpolation in progress. It
+     * leaves the {@link LightKey} unchanged.
      *
-     * <p>Lights set in a client tick are taken as it ends, and a smooth one eases there over the next tick, so set it
-     * for a tick later than one not smooth. A block entity's ticker reads the level's game time before the tick moves
-     * it on, so the frames that follow draw it plus one: set a light not smooth for {@code getGameTime() + 1} and a
-     * smooth one for {@code getGameTime() + 2}.
+     * <p>Luminel samples updates at the end of the client tick and eases them over the next tick. To synchronize
+     * animation from a block entity ticker, sample at {@code getGameTime() + 2} with smoothing or
+     * {@code getGameTime() + 1} without it.
      */
     public abstract Light smooth(boolean on);
 
-    /** Whether the light stands in for the game light of the blocks it lies in ({@link #standsIn(boolean)}). */
+    /** Whether this light requests block light replacement, regardless of renderer support. */
     public boolean standsIn() {
         return shine.standsIn;
     }
 
-    /** The light's share of its blocks' game light, from 0 to 1 ({@link #standInShare(float)}). */
+    /** Returns the requested share of each covered block's light, initially 1. */
     public float standInShare() {
         return shine.share;
     }
 
-    /** The box the light stands in for besides the blocks it lies in, or empty ({@link #standInBox(BlockBox)}). */
+    /** Returns the extra box, or empty if none is set. */
     public Optional<BlockBox> standInBox() {
         return Optional.ofNullable(shine.box);
     }
 
-    /** How many lights it counts as, from 1 ({@link #countsAs(float)}). */
+    /** Returns the number of lights this one represents, initially 1. */
     public float countsAs() {
         return shine.count;
     }
 
-    /** Whether the light is eased between ticks while its group is smooth ({@link #smooth(boolean)}). */
+    /** Whether this light allows smoothing, initially true. */
     public boolean smooth() {
         return shine.smooth;
     }

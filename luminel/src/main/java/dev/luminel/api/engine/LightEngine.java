@@ -15,120 +15,98 @@ import java.util.Map;
 import java.util.function.Consumer;
 
 /**
- * Luminel's side of the API, which owners, groups and handles hand their calls to: what keeps them until
- * {@link EngineSide#start}, then Luminel's registry. Calls come with their arguments checked and on the client's main
- * thread, except {@link #status()}, {@link #level()}, {@link #marksFullBright} and those for the drawings after the
- * lights, which come on any thread.
+ * Internal destination for calls from owners, groups and handles. Before {@link EngineSide#start} the API buffers
+ * state. Afterwards the engine receives validated requests on the main thread. Status, current level, full-bright
+ * marks and drawing registrations can be accessed from any thread.
  */
 public interface LightEngine {
-    /** Places a light in the group, known from now on by its new handle, and starts the group's lease over. */
+    /** Associates a new handle with a light and restarts the group's lease. */
     void add(HandleLightGroup group, LightHandle handle, Light light);
 
-    /** Replaces the light of the handle and starts its group's lease over; nothing happens if it is removed. */
+    /** Updates a live handle and renews its group. Ignores removed handles. */
     void set(LightHandle handle, Light light);
 
-    /** Makes the group's lights exactly these, matched by index, and starts its lease over. */
+    /** Replaces indexed lights in list order and renews the lease. Keeps flashes. */
     void set(LightGroup group, List<? extends Light> lights);
 
     /**
-     * Makes the group's lights exactly these, each kept by its key, a new key continuing a light waiting under it, and
-     * starts its lease over; the map is an immutable copy.
+     * Replaces keyed lights from an immutable map, continues eligible waiting lights and renews the lease. Keeps
+     * flashes.
      */
     void set(KeyedLightGroup<?> group, Map<?, ? extends Light> lights);
 
-    /**
-     * Lights a light with no handle, whole, for that many ticks from the first frame drawing it, then fades it out,
-     * and starts the group's lease over.
-     */
+    /** Renews the group and places a flash. See {@link AbstractLightGroup#flash} for timing. */
     void flash(AbstractLightGroup group, Light light, int ticks);
 
-    /** The light the handle draws now, or null once it is removed. */
+    /** Returns the handle's current value or null after removal. */
     Light light(LightHandle handle);
 
-    /** Takes the light of the handle away; nothing happens if it is removed already. */
+    /** Removes a live light. Repeated calls have no effect. */
     void remove(LightHandle handle);
 
-    /**
-     * How visible the handle's light is in the frame being drawn, known while the mods' renderers run, before the
-     * frame's lights are chosen: 1 when drawn whole, 0 where it is not drawn or is removed.
-     */
+    /** Returns the fade for this frame from 0 to 1, or 0 for a removed handle. */
     float visibility(LightHandle handle);
 
-    /** How the handle's light fared in the last frame drawn, {@link LightState#NONE} once it is removed. */
+    /** Returns the last frame's result or {@link LightState#NONE} after removal. */
     LightState state(LightHandle handle);
 
-    /** Whether the last frame drawn weighed the handle's light with the box round its reach in the camera's view. */
+    /** Whether the light competed for a place in view last frame. */
     boolean inSight(LightHandle handle);
 
-    /** How visible the group's light at that index is in the frame being drawn, or 0. */
+    /** Returns the current fade for the indexed light, or 0 if absent. */
     float visibility(LightGroup group, int index);
 
-    /**
-     * How the group's light at that index fared in the last frame drawn, {@link LightState#NONE} where it has none;
-     * never {@link LightState#OTHER_LEVEL}, which the group answers itself.
-     */
+    /** Returns the indexed light's last result or {@link LightState#NONE}. The group handles level mismatches. */
     LightState state(LightGroup group, int index);
 
-    /**
-     * Whether the last frame drawn weighed the group's light at that index against the others with the box round its
-     * reach in the camera's view; false where it has none.
-     */
+    /** Whether the indexed light competed for a place in view last frame. False for a missing index. */
     boolean inSight(LightGroup group, int index);
 
     /**
-     * How visible the group's light for that key is in the frame being drawn, or, where it holds none, the light
-     * waiting under the key that its next set would continue; 0 where neither is drawn.
+     * Returns the fade of the current light or a waiting light eligible for continuation. Returns 0 if neither
+     * draws.
      */
     float visibility(KeyedLightGroup<?> group, Object key);
 
-    /** Whether the group's last set took its light for that key from those waiting under it. */
+    /** Whether the last set continued a waiting light under this key. */
     boolean continued(KeyedLightGroup<?> group, Object key);
 
-    /**
-     * How the group's light for that key fared in the last frame drawn, or where it holds none, whether one waits under
-     * the key that its next set would continue; never {@link LightState#OTHER_LEVEL}, which the group answers itself.
-     */
+    /** Returns the keyed light's last result, including eligible handoffs. The group handles level mismatches. */
     LightState state(KeyedLightGroup<?> group, Object key);
 
-    /**
-     * Whether the last frame drawn weighed the group's light for that key against the others with the box round its
-     * reach in the camera's view; false where it holds none.
-     */
+    /** Whether the keyed light competed for a place in view last frame. False for a missing key. */
     boolean inSight(KeyedLightGroup<?> group, Object key);
 
-    /** Whether the light of the handle is gone: removed, cleared, its lease run out or its level left. */
+    /** Whether removal, clearing, lease expiry or a level change has retired this handle. */
     boolean removed(LightHandle handle);
 
-    /** Takes every light of the group away. */
+    /** Removes all lights and flashes in the group. */
     void clear(AbstractLightGroup group);
 
-    /** Takes every light of the owner's groups away. */
+    /** Clears every group belonging to the owner. */
     void clear(LightOwner owner);
 
-    /** Starts the group's lease over; nothing happens if it has none. */
+    /** Restarts an existing lease. Has no effect on a group without one. */
     void renew(AbstractLightGroup group);
 
-    /** Gives the group the settings given, leaving those it does not give as they are. */
+    /** Applies the specified fields and keeps earlier values for omitted fields. */
     void settings(AbstractLightGroup group, GroupSettings given);
 
-    /** What Luminel can do at the moment; asked from any thread. */
+    /** Returns the current renderer capabilities. */
     LightStatus status();
 
-    /** Notes whether the owner's mod draws pixels marked full-bright, which the frames honour while any does. */
+    /** Records this owner's choice. Any owner opting in can enable full-bright marks. */
     void marksFullBright(LightOwner owner, boolean marks);
 
-    /**
-     * The level the client is in now, by its object, or null outside one, which a group made for a level
-     * ({@link LightOwner#newGroup(Object)}) is compared with; asked from any thread.
-     */
+    /** Returns the client level for identity checks, or null outside a level. */
     Object level();
 
-    /** Has that called each frame once Luminel's own renderer has laid its light; handed over on any thread. */
+    /** Registers a drawing for frames with an after-lights pass. */
     void afterLights(Consumer<LitFrame> drawing);
 
-    /** Whether that, handed to {@link #afterLights}, is still called: neither dropped for throwing nor stopped. */
+    /** Whether the drawing remains registered, regardless of pass availability. */
     boolean callsAfterLights(Consumer<LitFrame> drawing);
 
-    /** Stops calling that after the lights; nothing happens if it is not called. */
+    /** Unregisters the drawing if present. */
     void stopAfterLights(Consumer<LitFrame> drawing);
 }

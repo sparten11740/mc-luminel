@@ -1,12 +1,10 @@
 package dev.luminel.api;
 
 /**
- * A light along a straight stretch, its reach measured from the stretch's nearest point: a run of forty strip lights
- * is one segment light, not forty points. Built as
- * {@code SegmentLight.between(x1, y1, z1, x2, y2, z2).color(0x33AAFF).reach(6)}, each step giving a new light, it
- * starts white, at full intensity, reaching {@link Light#DEFAULT_REACH} and facing every way; positions are as
- * {@link Light} says. Both ends may be the same point, which lights as a point light does. Its color may run from
- * one end to the other ({@link #colors}).
+ * A straight strip of light. For a forty-block run you can place a single segment. Reach is measured from the
+ * nearest point along it. Set {@link #colors} for a gradient or {@link #facing} to keep the back of a wall dark.
+ *
+ * <p>For example, {@code SegmentLight.between(x1, y1, z1, x2, y2, z2).color(0x33AAFF).reach(6)}.
  */
 @CheckReturnValue
 public final class SegmentLight extends Light {
@@ -31,39 +29,43 @@ public final class SegmentLight extends Light {
         this.z2 = z2;
     }
 
-    /** A white light along the stretch between the two ends, in blocks; an end not finite is refused. */
+    /** Creates a full-strength white strip between finite endpoints in blocks. Coincident ends light like a point. */
     public static SegmentLight between(double x1, double y1, double z1, double x2, double y2, double z2) {
         return new SegmentLight(coordinate(x1), coordinate(y1), coordinate(z1), coordinate(x2), coordinate(y2),
             coordinate(z2), Shine.DEFAULT, Shine.DEFAULT.color);
     }
 
-    /** The first end. */
+    /** Returns the X coordinate of the first end in blocks. */
     public double x1() {
         return x1;
     }
 
+    /** Returns the Y coordinate of the first end in blocks. */
     public double y1() {
         return y1;
     }
 
+    /** Returns the Z coordinate of the first end in blocks. */
     public double z1() {
         return z1;
     }
 
-    /** The second end. */
+    /** Returns the X coordinate of the second end in blocks. */
     public double x2() {
         return x2;
     }
 
+    /** Returns the Y coordinate of the second end in blocks. */
     public double y2() {
         return y2;
     }
 
+    /** Returns the Z coordinate of the second end in blocks. */
     public double z2() {
         return z2;
     }
 
-    /** The same light between two other ends, in blocks; an end not finite is refused. */
+    /** Returns a copy at two new endpoints in blocks. Coordinates must be finite. */
     public SegmentLight movedTo(double x1, double y1, double z1, double x2, double y2, double z2) {
         return new SegmentLight(coordinate(x1), coordinate(y1), coordinate(z1), coordinate(x2), coordinate(y2),
             coordinate(z2), shine(), endColor);
@@ -75,7 +77,7 @@ public final class SegmentLight extends Light {
         return super.color();
     }
 
-    /** The color at the second end, 0xRRGGBB: the first end's unless the color runs ({@link #colors}). */
+    /** Returns the second end's RGB color. With a solid color it equals {@link #color()}. */
     public int endColor() {
         return endColor;
     }
@@ -87,11 +89,9 @@ public final class SegmentLight extends Light {
     }
 
     /**
-     * The same light with its color running from {@code startRgb} at the first end to {@code endRgb} at the second,
-     * 0xRRGGBB each (whatever is above those bits is dropped): each place takes the color of the stretch's point
-     * nearest it, and standing in, takes its blocks' light over in that color and as strongly. Each end eases on its
-     * own while the light is eased, and the brighter ranks the light. Veil's light for a strip facing one way draws
-     * the middle's color throughout.
+     * Sets a gradient between two {@code 0xRRGGBB} colors, ignoring higher bits. Each surface gets the color at the
+     * nearest point on the strip, including when standing in. The ends smooth independently. The brighter end
+     * determines ranking. Veil uses the midpoint color for a one-sided strip.
      */
     public SegmentLight colors(int startRgb, int endRgb) {
         return new SegmentLight(x1, y1, z1, x2, y2, z2, shine().color(startRgb), Shine.rgb(endRgb));
@@ -108,28 +108,29 @@ public final class SegmentLight extends Light {
     }
 
     /**
-     * The same light facing the direction given, of any length: it lights only what is before it, as a strip on a wall
-     * lights the room and not the wall behind. A direction of no length faces every way again; one not finite is
-     * refused.
+     * Restricts light to the space in front of this direction. The vector is normalized. Pass three zeros to shine
+     * in all directions again. Components must be finite.
      */
     public SegmentLight facing(double nx, double ny, double nz) {
         return new SegmentLight(x1, y1, z1, x2, y2, z2, shine().facing(nx, ny, nz), endColor);
     }
 
-    /** Whether the light faces one way and lights only what is before it. */
+    /** Whether a direction limits the lit side. */
     public boolean hasFacing() {
         return shine().faces();
     }
 
-    /** The facing normal, of unit length, or zero when the light faces every way. */
+    /** Returns the X component of the unit facing vector, or zero for an unrestricted light. */
     public double facingX() {
         return shine().facingX;
     }
 
+    /** Returns the Y component of the unit facing vector, or zero for an unrestricted light. */
     public double facingY() {
         return shine().facingY;
     }
 
+    /** Returns the Z component of the unit facing vector, or zero for an unrestricted light. */
     public double facingZ() {
         return shine().facingZ;
     }

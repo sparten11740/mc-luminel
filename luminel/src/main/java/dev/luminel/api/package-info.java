@@ -1,25 +1,34 @@
 /**
- * Luminel's public API: colored light for any mod, drawn by whichever backend the client in hand can run.
+ * Colored lights for Minecraft mods. Compile against {@code dev.luminel:luminel-api} on Java 17 or later.
+ * Luminel supplies the classes on the client. Leave them out of your jar and check for a compatible Luminel
+ * before loading your integration.
+ *
+ * <p>Keep one group for each lamp. Set its light from the block entity's client tick, even when the lamp is
+ * behind the player. A short lease takes care of a chunk unloading without a final tick.
  *
  * <pre>{@code
- * HandleLightGroup lamps = LuminelApi.owner("mymod").newHandleGroup();
- * LightHandle lamp = lamps.add(PointLight.at(x, y, z).color(0xFFAA33).intensity(0.8F).reach(9));
- * lamp.set(PointLight.at(x, y + 1, z).color(0xFFAA33).reach(9));
- * lamp.remove();
- * if (!LuminelApi.drawing()) {
- *     // draw the mod's own fallback: nothing on this client draws real light
- * }
+ * LightOwner mod = LuminelApi.owner("mymod");
+ * LightGroup lamp = mod.newGroup(level).lease(20);
+ *
+ * // Each client tick
+ * lamp.set(PointLight.at(x, y, z).color(0xFFAA33).standsInFor(14));
+ *
+ * // When the block entity goes away
+ * lamp.clear();
  * }</pre>
  *
- * <p>It names nothing of Minecraft's or any loader's, so one jar, {@code dev.luminel:luminel-api} (Java 17), serves
- * every version and loader; mods compile against it and never bundle it, as Luminel carries the same classes.
- * {@link dev.luminel.api.PoseSource} is the one interface mods implement and never gains a method they must write;
- * every other type is Luminel's own, final or sealed ({@link dev.luminel.api.Light}, which may gain kinds, and
- * {@link dev.luminel.api.AbstractLightGroup}, a group by list, by key or by handles). {@code dev.luminel.api.engine}
- * is Luminel's own side, which mods never touch.
+ * <p>Use {@link dev.luminel.api.LightGroup} for a stable list, {@link dev.luminel.api.KeyedLightGroup} for
+ * pieces that change order and {@link dev.luminel.api.HandleLightGroup} for lights you add and remove one
+ * at a time. See {@link dev.luminel.api.LuminelApi} for startup and threading. To keep a glow of your own,
+ * check the light's visibility and the registration returned by
+ * {@link dev.luminel.api.LuminelApi#drawAfterLights}.
  *
- * <p>While Luminel is at 1.0.0's alphas, any alpha may break anything, so a mod pins the exact alpha it was built
- * against. From 1.0.0 on, types may gain methods in a minor version, and nothing public is removed or changed within
- * a major version, {@code dev.luminel.api.engine} aside.
+ * <p>Pin the exact alpha you compile against. From 1.0.0 through 1.x, the compatibility promise covers
+ * this package and {@code dev.luminel.testkit}. Use the test kit at the same version as the API.
+ * The internal {@code dev.luminel.api.engine} bridge may change in any release.
+ *
+ * <p>Minor versions can add methods, light shapes, group types and light states. Include a default branch
+ * when switching on shapes, groups or states. {@link dev.luminel.api.LightPriority} keeps its three values
+ * throughout 1.x, and {@link dev.luminel.api.PoseSource} keeps one abstract method.
  */
 package dev.luminel.api;

@@ -4,75 +4,69 @@ import java.util.Objects;
 import java.util.Optional;
 
 /**
- * A placed light, from {@link HandleLightGroup#add}. It is removed for good once its light is removed, cleared with
- * its group or owner, its lease runs out or its level is left; a removed handle does nothing, and a mod wanting its
- * light back adds a new one.
+ * Controls one light placed by {@link HandleLightGroup#add}. Removing it, clearing the group or owner, lease expiry
+ * and leaving the level all retire the handle for good. Add a new light to get another handle.
  */
 public final class LightHandle {
     LightHandle() {
     }
 
     /**
-     * Replaces the light, to move, recolor or dim it, drawn from the next frame, its color and intensity eased over
-     * the tick while its group and the light are smooth ({@link AbstractLightGroup#smooth},
-     * {@link Light#smooth(boolean)}). It renews the group's lease, as every call placing a light does. A removed
-     * handle does nothing.
+     * Replaces the light and renews its group's lease. Color and intensity ease over a tick when both the light and
+     * group use smoothing. A retired handle ignores updates. Null is rejected.
      */
     public void set(Light light) {
         Objects.requireNonNull(light, "light");
         LuminelApi.engine().set(this, light);
     }
 
-    /** Takes the light away, fading it out over three ticks where drawn; a removed handle does nothing. */
+    /** Removes the light. If visible, it fades over three ticks. Repeated calls do nothing. */
     public void remove() {
         LuminelApi.engine().remove(this);
     }
 
-    /** The light the handle draws now, as last added or set, or empty once the handle is removed. */
+    /** Returns the last value added or set, or an empty optional once the handle is removed. */
     public Optional<Light> light() {
         return Optional.ofNullable(LuminelApi.engine().light(this));
     }
 
     /**
-     * Whether the light is drawn in this frame, {@code visibility() > 0}; a mod draws its own fallback glow while it is
-     * not. False while the light waits past the cap or is set aside among its mod's farthest, waits for its first
-     * shadow, is of a kind the backend does not draw ({@link LightStatus#draws}), while nothing draws light
-     * ({@link LuminelApi#drawing()}), before Luminel starts and once removed; true while it fades in or out.
+     * Whether {@code visibility() > 0}. This includes partial fades and excludes lights waiting for a place or a
+     * shadow.
      */
     public boolean drawn() {
         return visibility() > 0;
     }
 
     /**
-     * How visible the light is this frame, from 0 to 1: 1 when drawn whole, 0 when not drawn. It is between while the
-     * light fades in or out, by its fade alone, not its intensity, and 0 wherever {@link #drawn()} is false. Asked from
-     * a renderer, it is what Luminel draws the light at later in the same frame, so a mod draws its fallback at
-     * {@code 1 - visibility()} and nothing pops. The frame's lights are chosen after the mods' renderers, so on the
-     * frame a light joins or leaves them this is off by a frame's fade.
+     * Returns the fade for this frame from 0 (absent) to 1 (fully present), independent of intensity. Use
+     * {@code 1 - visibility()} for your own glow. Before startup, after removal or when the renderer cannot draw
+     * this light, the result is 0.
+     *
+     * <p>Luminel selects lights after mods render. When a light enters or leaves the selection, the value read in a
+     * renderer can differ from the final picture by one frame's fade.
      */
     public float visibility() {
         return LuminelApi.engine().visibility(this);
     }
 
     /**
-     * How the light fared in the last frame drawn ({@link LightState}), for logs, checks and a mod's own level of
-     * detail: a fallback is drawn by {@link #visibility()}, never by this. {@code NONE} once removed.
+     * Returns the last frame's result for diagnostics or detail selection. A removed handle reports
+     * {@link LightState#NONE}. Use {@link #visibility()} to blend a fallback.
      */
     public LightState state() {
         return LuminelApi.engine().state(this);
     }
 
     /**
-     * Whether the light was in sight in the last frame drawn: the box round its reach lay partly in the camera's view,
-     * walls aside. Lights in sight rank first at the cap, so a mod lowering its detail counts only those past the cap
-     * ({@link #state()}). False where that frame didn't weigh it against the others: new, not drawable, set aside, or
-     * removed.
+     * Whether the box around this light's reach intersected the view when ranked last frame. Walls have no effect.
+     * Returns false for a new, undrawable, set-aside or removed light that did not compete for a place.
      */
     public boolean inSight() {
         return LuminelApi.engine().inSight(this);
     }
 
-    /** Whether the light is gone, for whatever reason, so the handle does nothing more. */
+    /** Whether this handle has permanently stopped controlling a light. */
     public boolean removed() {
         return LuminelApi.engine().removed(this);
     }

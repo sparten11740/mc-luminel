@@ -18,25 +18,30 @@ import java.util.regex.Pattern;
 import org.joml.Matrix4fc;
 
 /**
- * Where a mod starts with Luminel: {@link #owner(String)} gives the mod its lights, and {@link #status()} says what
- * this client can draw; a mod with a fallback of its own draws it while {@link #drawing()} is false.
+ * Entry point for placing lights and finding out what the client can draw. Keep the {@link #owner} for your mod ID
+ * and use it to create groups. Read {@link #status()} whenever you need to choose a rendering path.
  *
- * <p>Threads: making owners and groups, setting a group before its first light, marking full-bright and reading the
- * status work on any thread. Everything else belongs to the client's main thread, which Luminel learns on the client's
- * first tick, before any level opens; from then on a call from another thread, the integrated server's included, throws
- * {@link IllegalStateException}. Calls made before then are kept, up to 4096 lights (past that a light's handle comes
- * back removed), and drawn once Luminel starts, so never on a dedicated server. Leaving a level removes every light and
- * handle; owners and groups remain.
+ * <p>On any thread you can create owners and groups, read settings and status, mark full-bright art and register
+ * drawings. You can also change a group's settings until its first accepted placement (including an empty set) or
+ * first query by key. After that, change them on the client's main thread. See {@link AbstractLightGroup}.
+ *
+ * <p>Luminel learns the main thread on the first client tick. From then on, placing, updating, inspecting or
+ * removing lights on another thread throws {@link IllegalStateException}. This includes the integrated server's
+ * thread.
+ *
+ * <p>Before startup, unbound groups keep the latest lists, maps and live handles. Across all mods, Luminel
+ * currently buffers up to 4,096 lights, settings for 4,096 groups and 4,096 drawings. Later releases may raise
+ * these limits. Extra handles come back removed. Luminel keeps each owner's latest full-bright choice and drops
+ * flashes. A level-bound group accepts placements only in its own level. Luminel never starts on a dedicated server.
  */
 public final class LuminelApi {
     /** The API's version, the mod's major.minor, held to the build's by a test; private so no mod compiles it in. */
     private static final int MAJOR = 1;
     private static final int MINOR = 0;
     /**
-     * The alpha, out of 255, that marks a pixel full-bright: where an opaque, unblended draw leaves it in the picture,
-     * Luminel's renderer leaves the pixel as drawn, unlit, once a mod {@link LightOwner#marksFullBright marks} and
-     * while {@link LightStatus#keepsFullBright()} holds. It stays 253 for all of 1.x, as mods bake it into textures and
-     * vertex colors.
+     * Alpha value for opaque, full-bright pixels that should keep their original color. Set
+     * {@link LightOwner#marksFullBright} and check {@link LightStatus#keepsFullBright()} before relying on the mark.
+     * The value stays 253 throughout 1.x so you can bake it into textures.
      */
     public static final int FULL_BRIGHT_ALPHA = Light.atRunTime(253);
     /** Through Java's own logging, as the API names nothing but Java, JOML and itself. */
@@ -61,8 +66,10 @@ public final class LuminelApi {
     }
 
     /**
-     * The owner of the mod with that id, the same for the same id; an id not 2 to 64 of a-z, 0-9, _ and -, starting
-     * with a letter, is refused. Any thread may ask at any time, so a mod may keep its owner in a static field.
+     * Returns the same owner for every call with this mod ID, even across level changes. Safe to keep in a static
+     * field.
+     *
+     * @throws IllegalArgumentException if the ID is null or fails to match {@code [a-z][a-z0-9_-]{1,63}}
      */
     public static LightOwner owner(String modId) {
         if (modId == null || !MOD_ID.matcher(modId).matches()) {
@@ -72,24 +79,23 @@ public final class LuminelApi {
         return OWNERS.computeIfAbsent(modId, LightOwner::new);
     }
 
-    /** What Luminel can do on this client at the moment; any thread may ask. */
+    /** Returns a snapshot of the active renderer and its capabilities. Any thread can ask. */
     public static LightStatus status() {
         return engine.status();
     }
 
-    /** Whether light is drawn at the moment, the short form of {@link #status()}, cheap enough to ask each frame. */
+    /** Whether the client can draw lights now. Check each frame. For a particular lamp, read its visibility. */
     public static boolean drawing() {
         return engine.status().drawing();
     }
 
     /**
-     * Has {@code drawing} called each frame once Luminel has laid its light on the picture, even with no light placed,
-     * so a glow drawn there, as the frame's {@link LitFrame#beforeTranslucents()}, lies over the light instead of being
-     * lit as a surface. It is called on the client's main thread while the handle's
-     * {@link LitDrawing#calledThisFrame()} is true, and a mod draws its glow where it always did otherwise. Any thread
-     * may hand one over at any time; one that throws is logged and not called again. Geometry that glows of itself
-     * belongs there, over the light: what a mod draws itself between the opaque world and the translucent terrain takes
-     * the translucents' light only where Luminel sees it.
+     * Registers a drawing for the pass after lighting. Use it for halos that would otherwise pick up the light a
+     * second time. When the renderer provides this pass, the drawing runs on the main thread even if no lamp is lit.
+     *
+     * <p>Register once at startup. Keep the returned handle and use {@link LitDrawing#calledThisFrame()} to choose
+     * between this pass and your own. If the drawing throws an exception or {@link LinkageError}, Luminel
+     * drops its quads for this frame, logs the failure and removes it. A null drawing is rejected.
      */
     public static LitDrawing drawAfterLights(Consumer<LitFrame> drawing) {
         Objects.requireNonNull(drawing, "drawing");
@@ -99,16 +105,18 @@ public final class LuminelApi {
     }
 
     /**
-     * Whether the Luminel running carries at least API version {@code major.minor}, for a mod supporting older Luminels
-     * to ask before calling what came later. Any thread may ask; every version is at least one below 0.
+     * Whether the installed API's major and minor numbers are at least the given pair. For example,
+     * {@code atLeast(1, 0)} accepts both 1.0 alphas and later majors. This checks a lower bound only. Use
+     * {@link #version()} for an exact alpha and loader metadata to exclude incompatible majors.
      */
     public static boolean atLeast(int major, int minor) {
         return MAJOR == major ? MINOR >= minor : MAJOR > major;
     }
 
     /**
-     * The full version of the Luminel running, such as {@code "1.0.0-alpha.7"}, read as it runs, for a mod's log or a
-     * check on an exact alpha; empty in a build that left it out. Any thread may ask.
+     * Returns the installed version including any prerelease suffix. The optional is empty if the build omitted
+     * the version. Any thread can read it. For an exact match, compare the result with
+     * {@code Optional.of(expected)} using the version string you compiled against.
      */
     public static Optional<String> version() {
         return Version.FULL;

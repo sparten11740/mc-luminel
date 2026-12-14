@@ -4,8 +4,8 @@ import dev.luminel.api.engine.LightEngine;
 import java.util.function.Consumer;
 
 /**
- * A drawing handed to {@link LuminelApi#drawAfterLights}: whether Luminel calls it this frame, so a mod draws its glow
- * in its own pass whenever it does not, and how to stop it.
+ * One registration from {@link LuminelApi#drawAfterLights}. Keep it to decide which pass draws your glow and to
+ * unregister it later.
  */
 public final class LitDrawing {
     /** What the engine holds and calls: the mod's drawing in a call of its own. */
@@ -16,21 +16,27 @@ public final class LitDrawing {
     }
 
     /**
-     * Whether Luminel calls the drawing this frame, so a mod draws its glow in its own pass exactly when it does not.
-     * True while Luminel holds the drawing and the frame's backend lays the light on the picture itself, as Luminel's
-     * own renderer does, light placed or not ({@link LightStatus#afterLights()}). The answer is the frame's own from
-     * the moment its level starts being drawn and holds until the next frame's does. False before Luminel starts on
-     * the client's first tick, while nothing draws, while another draws the lights at a moment of its own (Veil's
-     * lights, a shader pack lighting them) and under any other shader pack unless the player draws the lights over
-     * it; each may change with the next frame. False for good once the drawing throws, losing that frame's quads, or
-     * is removed. Any thread may ask, cheaply, every frame.
+     * Whether this drawing is currently registered and the active renderer has an after-lights pass. Check from your
+     * renderer each frame. When true, leave the glow to the callback. When false, draw it in your own pass. Any
+     * thread can ask.
+     *
+     * <p>This is a live check. It can return true before the callback runs, even with no lights placed. The pass is
+     * chosen when level rendering begins. Before startup, with lighting off, under Veil or while a shader pack
+     * handles lighting, this returns false.
+     *
+     * <p>Register or remove drawings outside rendering. Dispatch may already have captured the callbacks for this
+     * frame. A new drawing can miss that dispatch and a removed one can still run. The handle reports false
+     * permanently after removal, including automatic removal for an exception or {@link LinkageError}.
      */
     public boolean calledThisFrame() {
         LightEngine engine = LuminelApi.anyThread();
         return engine.status().afterLights() && engine.callsAfterLights(call);
     }
 
-    /** Stops Luminel calling the drawing, from the next frame; any thread may, and a second time does nothing. */
+    /**
+     * Unregisters this drawing. Any thread may call this repeatedly. A dispatch already in progress may still call
+     * it.
+     */
     public void remove() {
         LuminelApi.anyThread().stopAfterLights(call);
     }

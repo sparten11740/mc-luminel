@@ -8,12 +8,14 @@ import org.joml.Matrix4f;
 import org.joml.Matrix4fc;
 
 /**
- * The frame Luminel has just laid its light on, handed to {@link LuminelApi#drawAfterLights}: what is drawn now lies
- * over the light, unlit by it: quads through {@link #beforeTranslucents()} and {@link #afterTranslucents()}, or
- * anything by the mod's own code, the game's model-view matrix holding {@link #view()} meanwhile, as while block
- * entities are drawn. The batches are named for when Luminel draws them where it can choose: on 26.3 without its
- * mixin and over a shader pack's picture both come after translucent blocks, as each says. A mod's tests make one
- * with the test kit's {@code TestLuminel.newFrame}, and read back the quads its drawing added.
+ * One frame passed to {@link LuminelApi#drawAfterLights}. Submit quads inside the callback, on its thread. They
+ * appear over the lighting and stay unlit. For your own geometry the game's model-view matrix holds {@link #view()},
+ * as it does when drawing block entities.
+ *
+ * <p>In tests, create an empty frame with {@code TestLuminel.newFrame(x, y, z)} in the matching test kit.
+ *
+ * <p>Choose a batch by how the geometry should interact with water and glass. When Luminel draws over a finished
+ * shader pack image or runs on 26.3 without its mixin, both batches follow translucent blocks.
  */
 public final class LitFrame {
     /** The classes of the drawings logged for a quad that draws nothing, each said once. */
@@ -31,7 +33,7 @@ public final class LitFrame {
     private final LitQuads additiveBefore;
     private final LitQuads after;
 
-    /** A frame seen through a copy of {@code view}; Luminel and the test kit make one through the engine's side. */
+    /** Creates a frame with a copy of the given non-null view matrix and the camera's world position in blocks. */
     LitFrame(Matrix4fc view, double cameraX, double cameraY, double cameraZ, float partialTick) {
         this.view = new Matrix4f(Objects.requireNonNull(view, "view"));
         this.cameraX = cameraX;
@@ -45,54 +47,50 @@ public final class LitFrame {
         after = new LitQuads(budget, overlayBatch, false);
     }
 
-    /** The level's view: takes a place in the world, less the camera's, into view space. */
+    /** Returns the transform from camera-relative world coordinates to view space. */
     public Matrix4fc view() {
         return view;
     }
 
-    /** Where the camera is in the world, east. */
+    /** Returns the camera's world X coordinate in blocks, increasing east. */
     public double cameraX() {
         return cameraX;
     }
 
-    /** Where the camera is in the world, up. */
+    /** Returns the camera's world Y coordinate in blocks, increasing upward. */
     public double cameraY() {
         return cameraY;
     }
 
-    /** Where the camera is in the world, south. */
+    /** Returns the camera's world Z coordinate in blocks, increasing south. */
     public double cameraZ() {
         return cameraZ;
     }
 
-    /** How far the frame falls between two ticks, from 0 to 1. */
+    /** Returns the fraction of a tick between the previous and current positions, from 0 to 1. */
     public float partialTick() {
         return partialTick;
     }
 
     /**
-     * Quads blended over the picture by their alpha, drawn back to front once every mod has been called, before
-     * translucent blocks: water and glass tint them, and as they write no depth, even glass farther back covers a glow
-     * hung in mid-air. Where Luminel draws once those are drawn (26.3 without its mixin, a shader pack's picture), they
-     * go over them.
+     * Alpha-blended quads for halos that water and glass should tint. They draw back to front without writing depth,
+     * so even glass behind a floating halo can cover it.
      */
     public LitQuads beforeTranslucents() {
         return before;
     }
 
     /**
-     * Quads added to the picture, as strongly as their alpha says, drawn with {@link #beforeTranslucents()}: light that
-     * never darkens what lies behind.
+     * Adds color in proportion to alpha, so the glow can only brighten the background. Shares the batch and depth
+     * order of {@link #beforeTranslucents()}.
      */
     public LitQuads additiveBeforeTranslucents() {
         return additiveBefore;
     }
 
     /**
-     * Quads blended as {@link #beforeTranslucents()} are, but drawn once translucent blocks are: a placement preview, a
-     * selection box or a marker shows over water and stained glass, and stays hidden behind those nearer than it, as
-     * behind any block, with Fabulous graphics too. Where Luminel draws once those are drawn (26.3 without its mixin, a
-     * shader pack's picture), both batches go over them.
+     * Alpha-blended quads for previews or markers over water and glass. Nearer geometry can still hide them,
+     * including with Fabulous graphics.
      */
     public LitQuads afterTranslucents() {
         return after;

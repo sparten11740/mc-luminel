@@ -5,10 +5,8 @@ import java.util.Optional;
 import java.util.concurrent.atomic.AtomicBoolean;
 
 /**
- * A mod's share of the lights, from {@link LuminelApi#owner(String)}: it makes the mod's groups, given as a list
- * ({@link #newGroup()}), by key ({@link #newKeyedGroup()}) or by handles ({@link #newHandleGroup()}), flashes a light
- * ({@link #flash}), says whether the mod marks art full-bright ({@link #marksFullBright}) and clears every light of
- * the mod at once. The same mod id always gives the same owner, and clearing it leaves it in use.
+ * All lights belonging to one mod ID. Get the owner once with {@link LuminelApi#owner}. Create groups for lights
+ * that share a lifetime or settings. {@link #clear()} removes all the mod's lights and leaves the owner reusable.
  */
 public final class LightOwner {
     private final String modId;
@@ -24,27 +22,29 @@ public final class LightOwner {
         flashes = new LightGroup(this, null);
     }
 
-    /** The id of the mod whose lights these are. */
+    /** Returns the mod ID passed to {@link LuminelApi#owner}. */
     public String modId() {
         return modId;
     }
 
     /**
-     * A new, empty group given its lights as a list, at normal priority, in world coordinates, with no lease. Any
-     * thread may make one and give it settings until its first light; its lights, and its settings after that, belong
-     * to the client's main thread. A group the mod lets go while it still has lights and no lease keeps them until the
-     * level is left, which the log says once for the mod, so clear it first or lease it.
+     * Creates an empty list group at normal priority with no lease. Leaving the level clears its lights. The next
+     * set can light the new level. To prevent that, use {@link #newGroup(Object)}.
+     *
+     * <p>Give the group a {@link AbstractLightGroup#lease lease} or clear it before losing the last reference.
+     * Otherwise lights can remain until the player leaves the level and Luminel warns once per mod.
      */
     public LightGroup newGroup() {
         return new LightGroup(this, null);
     }
 
     /**
-     * A new, empty group as {@link #newGroup()} makes, whose lights belong to that level, the client's as the mod
-     * holds it (typed {@code Object}, as the API names nothing of the game's), compared by identity. It places lights
-     * only while the client is in that level; Luminel clears them as the client leaves it, and from then on the group
-     * places none, however often it is set. Made for an object that is not the client's level, such as an integrated
-     * server's own, it places none, and the log says so once for the mod. The level is held weakly.
+     * Creates a list group tied to the given client level. Pass the level itself. Luminel holds it weakly and
+     * compares by identity. A null level is rejected. A server level or a preview level produces no lights and a
+     * warning once per mod.
+     *
+     * <p>Placements count only while the client is in that level. Switching to another level clears the lights and
+     * retires the group, so late ticks cannot light the new world.
      */
     public LightGroup newGroup(Object level) {
         checkLevel(level);
@@ -52,28 +52,28 @@ public final class LightOwner {
     }
 
     /**
-     * A new, empty group whose lights are kept by keys of type {@code K}, with the settings and threads
-     * {@link #newGroup()} gives: for lights that come and go mid-list or pass between groups.
+     * Creates a group whose lights keep their identity by key when pieces disappear or change order. Leaving a level
+     * clears the lights. A new set can light the next level.
      */
     public <K> KeyedLightGroup<K> newKeyedGroup() {
         return new KeyedLightGroup<>(this, null);
     }
 
-    /** A new, empty group kept by key, its lights belonging to that level as {@link #newGroup(Object)} says. */
+    /** Creates a keyed group tied to a client level under the same rules as {@link #newGroup(Object)}. */
     public <K> KeyedLightGroup<K> newKeyedGroup(Object level) {
         checkLevel(level);
         return new KeyedLightGroup<>(this, level);
     }
 
     /**
-     * A new, empty group whose lights are placed one by one with handles, with the settings and threads
-     * {@link #newGroup()} gives: for lights that each live a life of their own.
+     * Creates a group for independent lights such as projectiles. Leaving a level retires its handles. Add lights
+     * again to get new handles in the next level.
      */
     public HandleLightGroup newHandleGroup() {
         return new HandleLightGroup(this, null);
     }
 
-    /** A new, empty group given its lights by handles, belonging to that level as {@link #newGroup(Object)} says. */
+    /** Creates a handle group tied to a client level under the same rules as {@link #newGroup(Object)}. */
     public HandleLightGroup newHandleGroup(Object level) {
         checkLevel(level);
         return new HandleLightGroup(this, level);
@@ -89,29 +89,26 @@ public final class LightOwner {
     }
 
     /**
-     * Lights a light for a moment, as {@link AbstractLightGroup#flash} does, in a group of the owner's own: in world
-     * coordinates, at normal priority, with shadows and no lease, so it goes as its ticks run out, the owner is cleared
-     * or the level is left.
+     * Places a temporary light in world coordinates with normal priority, shadows and no lease. See
+     * {@link AbstractLightGroup#flash} for timing. Clearing this owner or leaving the level ends it early.
      */
     public void flash(Light light, int ticks) {
         flashes.flash(light, ticks);
     }
 
     /**
-     * The group kept for that key, made for the level as {@link #newGroup(Object)} makes one the first time and the
-     * same while the key lives: for lights on what a mod cannot give a field, such as another mod's block entities.
-     * Keys are told apart by identity, never {@code equals}, and held weakly, as is the level, so the key is the object
-     * the light belongs to, the block entity or entity itself: a value, such as a number, string, enum, record, UUID or
-     * {@link LightKey}, is refused. Asked with another level than its group's, a key's group is cleared and one made
-     * for this level; a key the game lets go has its group cleared by a later call of this, {@link #existingGroup} or
-     * {@link #forget} on the main thread.
+     * Returns the list group for an object such as another mod's block entity. Pass the object first and its client
+     * level second. Both are required. Keys are compared by identity and held weakly. Numbers, strings, enums,
+     * records, UUIDs and {@link LightKey} values are rejected. A {@code BlockPos} works only when you reuse the
+     * same instance. A new object with identical coordinates gets a new group.
      *
-     * <p>Once its lease runs out or the client leaves its level, Luminel lets the group go, so nothing it holds, a pose
-     * holding the key say, keeps the key alive, and the next call makes a new group. So give its settings on every
-     * call, as {@code owner.groupFor(key, level).lease(20).set(lights)}: a lease given again renews it, never
-     * stacking, and keeps the other settings. A key holds one group of each kind, this and {@link #keyedGroupFor},
-     * side by side. Any thread may ask, but clearing a group, for another level, is the client's main thread's once the
-     * group has had a light, as {@link AbstractLightGroup#clear()} says.
+     * <p>Reapply settings each time, for example {@code owner.groupFor(entity, level).lease(20).set(lights)}. The
+     * next lookup creates a fresh group after lease expiry, a level change or {@link #forget}. Changing levels
+     * clears the old group, so do that on the main thread. Other lookups can run on any thread.
+     *
+     * <p>A later lookup or removal on the main thread clears groups whose keys were collected. A pose can keep a key
+     * alive, so use a lease or forget the object explicitly. The same object can also have a
+     * {@link #keyedGroupFor keyed group}.
      */
     public LightGroup groupFor(Object key, Object level) {
         KeptGroups.check(key);
@@ -120,8 +117,9 @@ public final class LightOwner {
     }
 
     /**
-     * The group kept by key for that key as {@link #groupFor} keeps one, beside any group by list the key holds, typed
-     * as the caller asks.
+     * Returns the keyed group for an object under the rules of {@link #groupFor}. The first argument identifies the
+     * group. The keys of type {@code K} in each map identify individual lights within it. Keep that type consistent
+     * across calls.
      */
     @SuppressWarnings("unchecked")
     public <K> KeyedLightGroup<K> keyedGroupFor(Object key, Object level) {
@@ -131,17 +129,16 @@ public final class LightOwner {
     }
 
     /**
-     * The group {@link #groupFor} keeps for that key, by identity, or empty where none is kept: it never makes one, so
-     * a renderer may ask each frame, without a level, and hears none once the key is forgotten or its group let go.
-     * Any thread may ask; a value is refused, as {@code groupFor} refuses it.
+     * Looks up the list group by object identity without creating one. Returns empty if absent. Any thread
+     * may ask with a valid {@link #groupFor} key.
      */
     public Optional<LightGroup> existingGroup(Object key) {
         return Optional.ofNullable(kept.kept(KeptGroups.check(key), LightGroup.class));
     }
 
     /**
-     * The group {@link #keyedGroupFor} keeps for that key, as {@link #existingGroup} answers for the others. Its key
-     * type is not checked: ask with the one the group was made with.
+     * Looks up the keyed group as {@link #existingGroup} does for lists. Returns empty if absent. Use the original
+     * key type for the lights. This lookup cannot check it.
      */
     @SuppressWarnings("unchecked")
     public <K> Optional<KeyedLightGroup<K>> existingKeyedGroup(Object key) {
@@ -149,9 +146,8 @@ public final class LightOwner {
     }
 
     /**
-     * Takes the key's groups away, of both kinds: their lights go at once, as {@link AbstractLightGroup#clear()} takes
-     * them and on the threads it allows, and the next {@link #groupFor} or {@link #keyedGroupFor} makes a new group.
-     * Nothing happens for a key without one; a value is refused, as {@code groupFor} refuses it.
+     * Clears and releases both groups held for this object. Missing groups are harmless. Use the same key as
+     * {@link #groupFor} and follow the thread rules of {@link AbstractLightGroup#clear}.
      */
     public void forget(Object key) {
         kept.forget(KeptGroups.check(key));
@@ -181,17 +177,18 @@ public final class LightOwner {
     }
 
     /**
-     * Says whether the mod draws surfaces marked full-bright: art it draws at full brightness with a solid or cutout
-     * render type, its alpha in the picture {@link LuminelApi#FULL_BRIGHT_ALPHA}, which Luminel's renderer then leaves
-     * as drawn instead of lighting it, wherever {@link LightStatus#keepsFullBright()} holds. Luminel honours the mark
-     * only while some mod says true, so a stray pixel at that alpha is lit as any other on a client without such a mod.
-     * False until said; any thread may call it, at any time.
+     * Tells Luminel whether this mod marks full-bright artwork. Defaults to false. Any thread can change it. While
+     * any mod opts in, a supporting renderer preserves opaque pixels marked with
+     * {@link LuminelApi#FULL_BRIGHT_ALPHA}. Check {@link LightStatus#keepsFullBright()} each frame.
      */
     public void marksFullBright(boolean marks) {
         LuminelApi.anyThread().marksFullBright(this, marks);
     }
 
-    /** Takes away every light and flash of every group of the mod, as {@link AbstractLightGroup#clear()} does. */
+    /**
+     * Removes this mod's lights and flashes from all groups. Call on the main thread. See
+     * {@link AbstractLightGroup#clear}.
+     */
     public void clear() {
         LuminelApi.engine().clear(this);
     }

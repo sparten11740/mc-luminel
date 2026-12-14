@@ -7,11 +7,11 @@ import java.util.Objects;
 import java.util.concurrent.atomic.AtomicBoolean;
 
 /**
- * A group whose lights are kept by keys of the mod's, of type {@code K} ({@link #set}), or by where each lies
- * ({@link LightKey#byPlace}), and asked after by key ({@link #visibility}, {@link #state}): for lights that come and go
- * mid-list, or pass between groups sharing keys ({@link #shareKeys}). Its settings and the threads it may be called on
- * are those every group has ({@link AbstractLightGroup}); asking by key before its first light counts as that light
- * for the threads. An {@code int} given to a question of an {@code Integer}-keyed group is a key, never an index.
+ * Lights identified by stable keys of type {@code K}. Use your own keys for moving lights or
+ * {@link LightKey#byPlace} for fixed pieces. In an integer-keyed group, an integer always names a key.
+ *
+ * <p>Keys must be non-null. The first query by key, even for a missing light, has the same effect on settings as the
+ * first placement. See {@link AbstractLightGroup} for thread rules.
  */
 public final class KeyedLightGroup<K> extends AbstractLightGroup {
     /** Whether lights lying alike in one set by place have been logged, which is done once for the group. */
@@ -23,21 +23,17 @@ public final class KeyedLightGroup<K> extends AbstractLightGroup {
     }
 
     /**
-     * Makes the group's lights exactly these, each kept by its key whatever the map's order: a key given again keeps
-     * its light, with its place, fade, stand-in blocks and shadow, taking the new value as {@link LightHandle#set}
-     * would, eased while the group and the light are smooth ({@link #smooth}); a new key fades in, a key left out is
-     * taken away, fading out, and an empty map clears the group. It renews the lease, as every call placing a light
-     * does. Keys compare by {@code equals}, so give values that never change, such as a block's packed position, a
-     * record, or where the light lies ({@link LightKey#byPlace}); a key whose hash changes after it is set is logged
-     * once for the mod.
+     * Replaces the keyed lights and renews the lease. Map order is immaterial. A retained key updates in place with
+     * its fade, stand-in blocks and shadow intact. A new light fades in. Omitted lights fade out. An empty map
+     * leaves flashes running. Use {@link #clear()} to remove those too.
      *
-     * <p>A light taken away, left out here, cleared, or by its owner or lease, stays its key's while it fades out, and
-     * at least until the next frame however many ticks pass: setting the key again then, here or, where both
-     * {@link #shareKeys share keys}, in another of the owner's groups alike in shadows and pose, continues that light
-     * ({@link #continued}). A light another group holds is never taken from it, and leaving the level keeps none.
+     * <p>Use immutable keys with stable equality and hash codes, such as packed positions or records. A changed hash
+     * can trigger a warning once per mod. Null maps, keys and lights, and distinct keys equal under {@code equals}
+     * in an identity map, are rejected before the group changes.
      *
-     * <p>It costs one look-up a key beside what {@link LightGroup#set} costs. A null map, key or light is refused,
-     * changing nothing, and so is a map holding keys equal to one another, as an {@code IdentityHashMap} may.
+     * <p>A removed light waits under its key while fading and at least until the next frame, even after a clear or
+     * lease expiry. Set the key again here or in a compatible {@link #shareKeys(boolean) sharing group} to continue
+     * it. A light still held by another group stays there. Leaving the level ends all handoffs.
      */
     public void set(Map<? extends K, ? extends Light> lights) {
         Objects.requireNonNull(lights, "lights");
@@ -60,18 +56,14 @@ public final class KeyedLightGroup<K> extends AbstractLightGroup {
         }
     }
 
-    /** Whether the group's light for that key is drawn in this frame: {@code visibility(key) > 0}. */
+    /** Whether {@code visibility(key) > 0}, including a light waiting under the key. */
     public boolean drawn(K key) {
         return visibility(key) > 0;
     }
 
     /**
-     * How visible the light is this frame, from 0 to 1: 1 when drawn whole, 0 when not drawn. That is the group's light
-     * for that key, as {@link LightHandle#visibility()} says, or where the group holds none, the light waiting under
-     * the key that its next {@link #set} would continue, so a fallback drawn at {@code 1 - visibility(key)} meets a
-     * light another group let go; 0 where neither is drawn, and for a key the group has never set, which
-     * {@code state(key) == NONE} tells apart. Asked before the group's first light, it hands Luminel the settings
-     * given, as that light would.
+     * Returns the fade from 0 to 1 for the current light or the waiting light a new set would continue. Returns 0 if
+     * neither is visible. Draw a fallback at {@code 1 - visibility(key)}. See {@link LightHandle#visibility()}.
      */
     public float visibility(K key) {
         LightEngine engine = asking(key);
@@ -79,9 +71,9 @@ public final class KeyedLightGroup<K> extends AbstractLightGroup {
     }
 
     /**
-     * How the group's light for that key fared in the last frame drawn ({@link LightState}), for logs, checks and a
-     * mod's own level of detail: a fallback is drawn by {@link #visibility}, never by this. Asked before the group's
-     * first light, it hands Luminel the settings given, as {@code visibility} does.
+     * Returns the last frame's result for this key, including {@link LightState#WAITING_UNDER_KEY} during a handoff.
+     * After leaving a bound level this returns {@link LightState#OTHER_LEVEL}. Use {@link #visibility} to blend a
+     * fallback.
      */
     public LightState state(K key) {
         LightEngine engine = asking(key);
@@ -89,11 +81,8 @@ public final class KeyedLightGroup<K> extends AbstractLightGroup {
     }
 
     /**
-     * Whether the group's light for that key was in sight in the last frame drawn: the box round its reach lay partly
-     * in the camera's view, walls aside. Lights in sight rank first at the cap, so a mod lowering its detail counts
-     * only those past the cap ({@link #state}). False where that frame didn't weigh it against the others: new, not
-     * drawable, set aside, or none. Asked before the group's first light, it hands Luminel the settings given, as
-     * {@code state} does.
+     * Whether this light's reach intersected the view when ranked last frame. Ignores walls. See
+     * {@link LightHandle#inSight()}.
      */
     public boolean inSight(K key) {
         LightEngine engine = asking(key);
@@ -114,10 +103,8 @@ public final class KeyedLightGroup<K> extends AbstractLightGroup {
     }
 
     /**
-     * Whether the group's last {@link #set} took its light for that key from those waiting under it, continuing a
-     * light taken away, here or in a group sharing keys, rather than lighting a new one; false where the group holds
-     * no light for the key, once another set follows, and once its level is left. Asked before the group's first
-     * light, it hands Luminel the settings given, as {@code state} does.
+     * Whether the last set picked up a waiting light under this key, here or from another group. A subsequent set
+     * replaces this result. Returns false for a missing light or a level the player has left.
      */
     public boolean continued(K key) {
         LightEngine engine = asking(key);
@@ -125,12 +112,10 @@ public final class KeyedLightGroup<K> extends AbstractLightGroup {
     }
 
     /**
-     * Sets whether lights the group takes away by key may be continued by the owner's other groups sharing keys, and
-     * the group may continue theirs, as {@link #set} says, so a light passed from one to another in a tick keeps its
-     * fade, stand-in blocks and shadow; a light passes only between groups alike in shadows and in following a pose or
-     * not, and by place ({@link LightKey}) only under the same pose object, as a place on one moving thing is not one
-     * on another: a key of the mod's own naming the thing, such as {@code record Aboard(UUID thing, LightKey at)},
-     * passes lights between poses.
+     * Lets this owner's groups pass a light between them without restarting its fade, block replacement or shadow.
+     * Both groups must opt in, agree on shadows and either both follow a pose or both use world coordinates. A
+     * {@link LightKey} also needs the same pose object. For a transfer between different poses, use your own key,
+     * such as {@code record Aboard(UUID thing, LightKey at)}.
      *
      * <p>Sharing is off by default. Unrelated groups can reuse a key. If either group keeps its keys private,
      * Luminel warns once per mod when the new light and the one waiting under that key share a block in the same
@@ -141,7 +126,7 @@ public final class KeyedLightGroup<K> extends AbstractLightGroup {
         return this;
     }
 
-    /** Whether the group shares keys with the owner's other groups, as given, or false. */
+    /** Whether this group opts into transfers with other groups of the same owner. Defaults to false. */
     public boolean shareKeys() {
         return settings().shareKeys();
     }

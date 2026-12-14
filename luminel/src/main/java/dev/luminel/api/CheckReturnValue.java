@@ -7,8 +7,8 @@ import java.lang.annotation.RetentionPolicy;
 import java.lang.annotation.Target;
 
 /**
- * Marks a type whose methods give a new value rather than change it, so a call whose result is dropped does nothing:
- * {@code light.reach(9);} leaves {@code light} as it was. Error Prone and IntelliJ warn of such calls.
+ * Marks methods whose results the caller needs to keep. For example, {@code light.reach(9)} alone leaves the
+ * original light unchanged. IntelliJ and Error Prone can warn about a discarded result.
  */
 @Documented
 @Retention(RetentionPolicy.CLASS)

@@ -1,39 +1,36 @@
 package dev.luminel.api;
 
 /**
- * How a light fared in the last frame drawn, for logs, checks and a mod's own level of detail
- * ({@link LightGroup#state}, {@link KeyedLightGroup#state}, {@link LightHandle#state}): drawn, or the first reason it
- * was not. A frame's lights are chosen after the mods' renderers run, so asked from one it is a frame behind
- * {@code visibility}, which a fallback is drawn by. More may come in any minor version, so a switch over it keeps a
- * default.
+ * The last frame's result for a light. Use it for diagnostics or to adjust detail. Mods render before Luminel
+ * selects lights, so this result can lag behind visibility. Use {@link LightHandle#visibility()} or the
+ * corresponding group query to fade a halo. Include a default branch for states added in later minor releases.
  */
 public enum LightState {
-    /** Chosen and drawn, as visible as {@code visibility} says: fading in or whole. */
+    /** The light is visible, including while fading in. */
     DRAWN,
-    /** Placed since the last frame drawn, which has yet to choose it or not. */
+    /** Placed since the last frame and still waiting for its first selection. */
     NEW,
-    /** Chosen, but held back until its first shadow is worked out, so it never shines through a wall. */
+    /** Selected, but waiting for its first shadow so it cannot shine through a wall. */
     WAITING_FOR_SHADOW,
-    /** Chosen, but waiting a few ticks for a place while lights leaving fade out; it fades in once one is free. */
+    /** Selected, but waiting for a slot while outgoing lights fade. The light fades in once a slot opens. */
     WAITING_FOR_PLACE,
     /**
-     * Left out for others: ranked below the most lights drawn, in sight or not, or among its mod's farthest. Each of
-     * these answers this throughout the major version, so a mod may lower its detail by it once it lasts; a state
-     * added later names only a case none here covers.
+     * Other lights ranked higher, or this light was among the owner's farthest. Both cases keep this state
+     * throughout the major version. Check whether the light is in view before reducing detail.
      */
     PAST_CAP,
     /**
-     * Placed where it cannot be drawn now: nothing draws, not its kind, its pose hides it, no ship, a reach of 0, or
-     * out of reach.
+     * The renderer is off, the shape is unsupported, the pose hides the light, its ship is missing or the light has
+     * zero reach or lies out of reach.
      */
     NOT_DRAWABLE,
-    /** Taken away and waiting under its key for a set to continue it, {@code visibility} giving its fade out. */
+    /** Removed but available for a keyed handoff. Visibility tracks its fade. */
     WAITING_UNDER_KEY,
-    /** None, as the client is in another level than the group's. */
+    /** The group belongs to another level. */
     OTHER_LEVEL,
     /**
-     * No light at the index or for the key, and none waiting: never set, gone, refused past its mod's most, or Luminel
-     * not started.
+     * No light or pending handoff at this index or key. This includes a refused placement and a query before
+     * startup.
      */
     NONE
 }

@@ -1,10 +1,9 @@
 package dev.luminel.api;
 
 /**
- * A light at one point: a lamp, a lantern, a glowing block, built as
- * {@code PointLight.at(x, y, z).color(0xFFAA33).intensity(0.8F).reach(9)}, each step giving a new light. It starts
- * white, at full intensity, reaching {@link Light#DEFAULT_REACH} and facing every way; positions are as {@link Light}
- * says.
+ * Light from a single point, such as a lantern. For example,
+ * {@code PointLight.at(x, y, z).color(0xFFAA33).intensity(0.8F).reach(9)}. Use {@link #facing} to light only one
+ * side.
  */
 @CheckReturnValue
 public final class PointLight extends Light {
@@ -19,24 +18,27 @@ public final class PointLight extends Light {
         this.z = z;
     }
 
-    /** A white light at that position, in blocks; a position not finite is refused. */
+    /** Creates a full-strength white light shining in all directions at a finite position in blocks. */
     public static PointLight at(double x, double y, double z) {
         return new PointLight(coordinate(x), coordinate(y), coordinate(z), Shine.DEFAULT);
     }
 
+    /** Returns the X coordinate in blocks. */
     public double x() {
         return x;
     }
 
+    /** Returns the Y coordinate in blocks. */
     public double y() {
         return y;
     }
 
+    /** Returns the Z coordinate in blocks. */
     public double z() {
         return z;
     }
 
-    /** The same light at another position, in blocks; a position not finite is refused. */
+    /** Returns a copy at a new position in blocks. Coordinates must be finite. */
     public PointLight movedTo(double x, double y, double z) {
         return new PointLight(coordinate(x), coordinate(y), coordinate(z), shine());
     }
@@ -57,27 +59,29 @@ public final class PointLight extends Light {
     }
 
     /**
-     * The same light facing the direction given, of any length: it lights only what is before it. A direction of no
-     * length faces every way again; one not finite is refused.
+     * Restricts light to the space in front of this direction. The vector is normalized. Pass three zeros to shine
+     * in all directions again. Components must be finite.
      */
     public PointLight facing(double nx, double ny, double nz) {
         return new PointLight(x, y, z, shine().facing(nx, ny, nz));
     }
 
-    /** Whether the light faces one way and lights only what is before it. */
+    /** Whether a direction limits the lit side. */
     public boolean hasFacing() {
         return shine().faces();
     }
 
-    /** The facing normal, of unit length, or zero when the light faces every way. */
+    /** Returns the X component of the unit facing vector, or zero for an unrestricted light. */
     public double facingX() {
         return shine().facingX;
     }
 
+    /** Returns the Y component of the unit facing vector, or zero for an unrestricted light. */
     public double facingY() {
         return shine().facingY;
     }
 
+    /** Returns the Z component of the unit facing vector, or zero for an unrestricted light. */
     public double facingZ() {
         return shine().facingZ;
     }
