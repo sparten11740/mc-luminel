@@ -115,7 +115,8 @@ This example works without a level. In a block entity, use `newGroup(level)` to 
 the next world. To fade a halo as this lamp brightens, use
 `1 - light.visibility(0)` for the halo's strength.
 
-- [Start with a lamp](docs/guide.md#2-a-lamp-block) or [move lights between groups](docs/guide.md#3-strips-and-other-groups-of-lights).
+- [Start with a lamp](docs/guide.md#2-a-lamp-block) or
+  [move lights between groups](docs/guide.md#3-strips-and-other-groups-of-lights).
 - [Follow a moving object](docs/guide.md#5-lights-that-move). On 1.21.1, Sable ships carry their lamps automatically
   and cast shadows. A lamp can light the dock while the deck keeps its white block light.
 - Create contraptions need a pose. Their blocks don't cast shadows. A posed lamp can look dimmer than
