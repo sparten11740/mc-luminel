@@ -117,9 +117,13 @@ public final class KeyedLightGroup<K> extends AbstractLightGroup {
      * {@link LightKey} also needs the same pose object. For a transfer between different poses, use your own key,
      * such as {@code record Aboard(UUID thing, LightKey at)}.
      *
-     * <p>Sharing is off by default. Unrelated groups can reuse a key. If either group keeps its keys private,
-     * Luminel warns once per mod when the new light and the one waiting under that key share a block in the same
-     * coordinate space. If both groups share keys, Luminel warns separately when their settings prevent a handoff.
+     * <p>Keys are private by default. Unrelated groups can reuse them. When sharing, give each light a key unique
+     * across your mod and keep that key as the light moves between groups.
+     *
+     * <p>If either group keeps its keys private, Luminel warns once per mod when one group omits a key from
+     * {@link #set} and another reuses it while the old light is waiting. The lights must share a block in the same
+     * coordinate space. Lights removed by {@link #clear()} or {@link LightOwner#forget} do not trigger this warning.
+     * If both groups share keys, Luminel warns separately when their settings prevent a handoff.
      */
     public KeyedLightGroup<K> shareKeys(boolean on) {
         give(GroupSettings.none().shareKeys(on));

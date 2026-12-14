@@ -329,21 +329,22 @@ public final class LightRegistry implements LightEngine {
     }
 
     /**
-     * Logs once for the owner a key one of its groups let go, still waiting, set in another where the two don't both
-     * share keys, so the light is lit anew; only where the new light shares a block with it, as elsewhere it's another.
+     * Logs once for the owner a key one of its groups let go by a set, still waiting, set in another where the two
+     * don't both share keys, so the light is lit anew; only where the new light shares a block with it, as elsewhere
+     * it's another, and not for a cleared group's light, whose object is gone.
      */
     private void noteUnshared(Group group, Object key, Light light) {
         Tally tally = tally(group.owner);
         PlacedLight other = tally.unsharedLogged ? null : tally.letGo.get(key);
-        if (other == null || other.waitingIn == null || other.group == group
+        if (other == null || other.waitingIn == null || other.clearedAway || other.group == group
             || group.sharesKeys && other.group.sharesKeys || !other.sharesABlock(group, light)) {
             return;
         }
         tally.unsharedLogged = true;
-        Luminel.LOGGER.warn("{} set the key {} in its group {} where its group {} let go of that key's light, but the"
-            + " two don't both share keys, so the light fades out as a new one fades in. Give both shareKeys(true) to"
-            + " pass lights between them; this is said once for the mod.", group.owner.modId(), key, group.number,
-            other.group.number);
+        Luminel.LOGGER.warn("{} reused key {} in group {} for a light in the same block as one dropped by group {}."
+            + " The groups do not share this key, so the new light fades in separately. If you meant to move one"
+            + " light between groups, use shareKeys(true) on both and give each light a key unique across your mod."
+            + " Logged once per mod.", group.owner.modId(), key, group.number, other.group.number);
     }
 
     /**
@@ -366,6 +367,7 @@ public final class LightRegistry implements LightEngine {
         scope.remove(key);
         tally.letGo.remove(key, placed);
         placed.waitingIn = null;
+        placed.clearedAway = false;
         fadingOut.remove(placed);
         if (group.empty()) {
             lightGroup(group);
@@ -1107,6 +1109,7 @@ public final class LightRegistry implements LightEngine {
     /** Has a light taken away wait under its key if it has one, else stand in for nothing. */
     private void letGo(PlacedLight placed) {
         if (placed.key != null) {
+            placed.clearedAway = true;
             waitUnderKey(placed);
         } else {
             standForNothing(placed);

@@ -21,11 +21,11 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
 /**
- * What the registry tells a mod once: a group let go with lights and no lease; a key one of its groups let go set in
- * another where they don't both share keys, its new light in a block of the old one's; a waiting light that can't
- * pass, the groups unlike in the way named; a light standing in placed in a posed group or flashed; and a key whose
- * hash changed after it was set, whose light is still taken away. Each is said once for the mod, and the ways that
- * are fine say nothing.
+ * What the registry tells a mod once: a group let go with lights and no lease; a key one of its groups let go by a set
+ * and set in another where they don't both share keys, its new light in a block of the old one's; a waiting light that
+ * can't pass, the groups unlike in the way named; a light standing in placed in a posed group or flashed; and a key
+ * whose hash changed after it was set, whose light is still taken away. Each is said once for the mod, and the ways
+ * that are fine say nothing.
  */
 class GroupWarningsTest {
     private static final PointLight LAMP = PointLight.at(1.5, 2.5, 3.5);
@@ -113,6 +113,22 @@ class GroupWarningsTest {
         from.set(Map.of());
         alongside.set(Map.of("b", LAMP));
         assertTrue(tally().unsharedLogged, "under the same pose");
+    }
+
+    @Test
+    void aKeyReusedWhereAClearedGroupsLightFadesSaysNothing() {
+        KeyedLightGroup<String> gone = owner.newKeyedGroup();
+        KeyedLightGroup<String> hung = owner.newKeyedGroup();
+        gone.set(Map.of("a", LAMP));
+        gone.clear();
+        hung.set(Map.of("a", LAMP));
+        assertFalse(tally().unsharedLogged, "a sign taken down, another hung in its place");
+        gone.set(Map.of("b", LAMP));
+        gone.clear();
+        gone.set(Map.of("b", LAMP));
+        gone.set(Map.of());
+        hung.set(Map.of("a", LAMP, "b", LAMP));
+        assertTrue(tally().unsharedLogged, "taken back after the clear, then let go by a set");
     }
 
     @Test

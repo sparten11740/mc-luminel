@@ -388,10 +388,15 @@ before the old group drops it, you can get two lights that crossfade unless they
 - `continued(key)` tells you whether the last `set` picked up a dropped light. It's handy in a test or a log.
 - Both groups need the same shadow setting. Either both follow a pose or neither does. Keys based on position
   also require the same pose object.
-- Groups keep their keys private by default. Two signs can each use key `0` for their first lamp. If either group
-  keeps its keys private, Luminel warns once per mod when a light and the one waiting under the same key share
-  a block in the same coordinate space. If both groups share keys, a separate warning tells you which settings
-  prevented the handoff.
+- Keys are private by default, so two signs with separate groups can each use `0` for their first lamp.
+  When moving a light between groups, use the same key in both. Each shared key must identify one light
+  across your entire mod. For example, pair the sign's ID with the lamp number. Groups that share keys
+  can pick up a matching light anywhere in the level.
+- If either group keeps its keys private, Luminel warns once per mod when one group leaves a key out of
+  `set` and another reuses it while the old light is waiting. The lights must share a block in the same
+  coordinate space. Removing a light with `clear()` or `owner.forget(sign)` skips this warning, so you
+  can replace a sign while its lights fade. If both groups share keys, a separate warning tells you
+  which settings prevented the handoff.
 
 ### Lights kept by place
 

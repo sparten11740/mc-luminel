@@ -58,6 +58,8 @@ final class PlacedLight implements DrawnLight {
     Map<Object, PlacedLight> waitingIn;
     /** Whether it is listed among the registry's lights waiting under their keys, which a frame walks. */
     boolean waitListed;
+    /** Whether it waits because its group was cleared: an object gone, not a light passing to another group. */
+    boolean clearedAway;
     private Light light;
     /**
      * The keyframe before and the latest, eased between each frame; while it doesn't ease, both as last set. The
