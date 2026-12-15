@@ -3,6 +3,8 @@ package dev.luminel.examples;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 
+import dev.luminel.api.LightGroup;
+import dev.luminel.api.LuminelApi;
 import java.io.IOException;
 import java.util.List;
 import org.junit.jupiter.api.Test;
@@ -25,5 +27,14 @@ class ReadmeExamplesTest {
         lamp.tick(1.5, 64.5, -3.5);
         lamp.removed();
         assertFalse(LampLight.drawing());
+    }
+
+    @Test
+    void theTablesLightsAreValid() {
+        LightGroup group = LuminelApi.owner("mymod").newGroup();
+        LightKinds.lamp(group, 1.5, 64.5, -3.5);
+        LightKinds.strip(group, 0, 65, 0, 4, 65, 0);
+        LightKinds.beam(group, 1.5, 66, -3.5);
+        group.clear();
     }
 }

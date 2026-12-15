@@ -65,8 +65,44 @@ The last six commands override the file until you restart the game.
 
 ## For mod developers
 
-![Orange and cyan strips along the edges of a corridor](docs/images/strips.jpg)
-*Each strip is one segment light, however many blocks it spans.*
+<table>
+<tr>
+<td><img src="docs/images/lamp.jpg" width="280" alt="Three quartz pillars cast shadows on the wall behind them"></td>
+<td>
+
+**Point light.** A lamp shines in all directions. In this example, its warm light fades to zero at 14 blocks.
+
+```java
+group.set(PointLight.at(x, y, z).color(0xFFAA33).reach(14));
+```
+
+</td>
+</tr>
+<tr>
+<td><img src="docs/images/strips.jpg" width="280" alt="Orange ceiling strips and cyan floor strips in a corridor"></td>
+<td>
+
+**Segment light.** Set the two ends of a strip. Each straight run counts as one light, even down a long corridor.
+
+```java
+group.set(SegmentLight.between(x1, y1, z1, x2, y2, z2).color(0x33DDFF));
+```
+
+</td>
+</tr>
+<tr>
+<td><img src="docs/images/spot-lights.jpg" width="280" alt="Red, green and blue beams overlap on a wall"></td>
+<td>
+
+**Spot light.** Aim the beam and set how soft its edge is. Here it starts to fade 12° off center and ends at 25°.
+
+```java
+group.set(SpotLight.at(x, y, z).aim(0, 0, -1).cone(12, 25));
+```
+
+</td>
+</tr>
+</table>
 
 The same Java 17 API works on every supported version and loader. Mark Luminel as **required**
 on CurseForge so the launcher installs it, and [optional in loader metadata](docs/guide.md#1-depending-on-luminel)
