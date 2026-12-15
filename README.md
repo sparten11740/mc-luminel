@@ -166,8 +166,8 @@ Gradle enables the repository's Git hooks. Each commit runs the repository check
 the checked-out commit still needs a build and jar audit. To push a branch or tag pointing to another
 commit, check out that commit and run the gate on a clean tree first.
 
-See [the development plan](docs/plan.md), [depth benchmarks](docs/depth-benchmarks.md) and
-[API release instructions](docs/releasing.md).
+See [the development plan](docs/plan.md), [depth benchmarks](docs/depth-benchmarks.md),
+[release instructions](docs/releasing.md) and the [changelog](CHANGELOG.md).
 
 ## License
 

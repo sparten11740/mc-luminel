@@ -44,7 +44,8 @@ Remove an item when it lands. Keep the history and the evidence for each change 
 - Keep the test kit independent of Minecraft and test frameworks. Its only dependency is the API.
   `KitContractTest` runs one script against the kit and the real engine on every node. The API tests
   compile and run the README and guide examples.
-- The [release workflow](releasing.md) uploads to Maven Central. Only the owner publishes.
+- The [publish workflow](releasing.md#the-api-and-test-kit-on-maven-central) uploads the API and test kit
+  to Maven Central. Only the owner publishes.
 
 ### Rendering
 
