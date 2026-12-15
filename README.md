@@ -1,6 +1,4 @@
-# Luminel
-
-![Luminel](docs/branding/banner.png)
+# <img src="docs/branding/icon.gif" width="48" height="48" align="absmiddle" alt=""> Luminel
 
 Luminel is a library mod that lets other mods add colored lighting to Minecraft. A soul lantern can wash a wall
 in cyan, a strip of orange light can run the length of a corridor, and a flashlight can follow the player's aim.
