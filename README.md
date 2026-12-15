@@ -136,3 +136,5 @@ See [the development plan](docs/plan.md), [depth benchmarks](docs/depth-benchmar
 ## License
 
 Choose the [Apache License 2.0](LICENSE-APACHE) or the [MIT License](LICENSE-MIT).
+
+Not an official Minecraft product. Not approved by or associated with Mojang or Microsoft.
