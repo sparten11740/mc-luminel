@@ -1,12 +1,15 @@
 name: build
 
-# Run by hand only, when the owner asks for it (Actions, Run workflow, or `gh workflow run build.yml`): this private
-# repository's Actions minutes are limited, so pushes and pull requests do not start it; before each push the build,
-# the audit and, where loading changed, the boots are run locally instead. Every node builds, and Luminel for Shader
-# Packs' jar for each loader; every jar holds only its own loader's and game version's, and every jar leaves a real
-# dedicated server of its loader starting and stopping cleanly, as a client-only library must.
+# Every push to main and every pull request, or by hand (Actions, Run workflow, or `gh workflow run build.yml`): every
+# node builds, and Luminel for Shader Packs' jar for each loader; every jar holds only its own loader's and game
+# version's, and every jar leaves a real dedicated server of its loader starting and stopping cleanly, as a client-only
+# library must. The release workflow runs it too, before anything is uploaded.
 on:
+  push:
+    branches: [main]
+  pull_request:
   workflow_dispatch:
+  workflow_call:
 
 permissions:
   contents: read

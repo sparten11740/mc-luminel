@@ -12,7 +12,7 @@ rewrite: do not edit files unless the arguments contain `fix` (see the end).
 
 The rules a machine can hold are held by `luminel-checks`: `.githooks/checker RepoChecks --rules` lists them (the
 packages' layers, the mods each package may name, mixins, the API's types, line width, javadoc on classes, nesting,
-lambdas in calls, Stonecutter, CI's trigger, and 1.21.1's shaders for Veil), the build runs them as `checkRepo`, and
+lambdas in calls, Stonecutter, and 1.21.1's shaders for Veil), the build runs them as `checkRepo`, and
 the git hooks in `.githooks` run them on what is staged and hold each commit message to its form. This review covers
 what they cannot judge. `docs/plan.md` is short: its rules bind every change, and a change that lands one of its open
 items deletes that item. The checks below apply on top of the general ones;

@@ -1,3 +1,0 @@
-name: inline
-on: [workflow_dispatch, pull_request] # planted: ci-manual
-jobs: {}

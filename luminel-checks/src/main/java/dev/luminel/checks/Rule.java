@@ -25,7 +25,6 @@ enum Rule {
     STONECUTTER_BLOCKS("stonecutter-blocks", "Every Stonecutter block opened is closed, and none is closed unopened."),
     STONECUTTER_RANGE("stonecutter-range", "A Stonecutter condition in a source tree compares only versions that "
         + "split the tree's own nodes."),
-    CI_MANUAL("ci-manual", "Every GitHub workflow is started by hand (workflow_dispatch) and by nothing else."),
     VEIL_PROTOTYPE("veil-prototype", "1.21.1's shaders and what they import declare no function without its body."),
     VEIL_WHILE("veil-while", "1.21.1's shaders and what they import hold no while loop."),
     VEIL_INCREMENT("veil-increment", "1.21.1's shaders and what they import hold no increment or decrement as a "

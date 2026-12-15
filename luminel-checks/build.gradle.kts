@@ -1,5 +1,5 @@
 // The repository's own rules, held by machine: the code's layers and the mods it may name, its style, Stonecutter's
-// blocks, the 1.21.1 shaders Veil rewrites, CI's trigger, and commit messages. The build runs RepoChecks on the
+// blocks, the 1.21.1 shaders Veil rewrites, and commit messages. The build runs RepoChecks on the
 // repository (checkRepo); the hooks in .githooks run it on what is staged and CommitMessage on each message. Its tests
 // prove every rule on planted mistakes. Plain Java on the JDK's own parser, so a hook compiles it with javac alone.
 plugins {

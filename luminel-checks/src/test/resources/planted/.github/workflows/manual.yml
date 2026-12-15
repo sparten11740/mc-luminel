@@ -1,3 +1,0 @@
-name: manual
-on: workflow_dispatch
-jobs: {}
