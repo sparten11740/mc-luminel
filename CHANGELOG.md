@@ -1,6 +1,6 @@
 # Changelog
 
-## 1.0.0 (unreleased)
+## 1.0.0 (2026-12-15)
 
 Luminel lets mods and resource packs add colored light to Minecraft. A soul lantern can cast a cyan glow
 across a room, a single strip can light a whole corridor, and a flashlight can follow your aim.

@@ -20,9 +20,8 @@ Already using Veil's lights or LambDynamicLights? See the [migration guide](migr
 
 ## 1. Depending on Luminel
 
-Add the Java 17 API to your compile classpath. The Luminel mod supplies those same classes at runtime.
-The coordinates below use Maven Central. For an unpublished alpha, use a local repository containing the
-matching API and test kit instead.
+Add the Java 17 API from Maven Central to your compile classpath. The Luminel mod supplies the same
+classes at runtime.
 
 ```kotlin
 repositories {
@@ -30,7 +29,7 @@ repositories {
 }
 
 dependencies {
-    compileOnly("dev.luminel:luminel-api:1.0.0-alpha.12")
+    compileOnly("dev.luminel:luminel-api:1.0.0")
 }
 ```
 
@@ -48,38 +47,28 @@ For NeoForge, add this entry to `neoforge.mods.toml`, replacing `mymod` with you
 [[dependencies.mymod]]
 modId = "luminel"
 type = "optional"
-versionRange = "[1.0.0-alpha.12]"
+versionRange = "[1.0.0,2-alpha)"
 ordering = "NONE"
 side = "CLIENT"
 ```
 
-For Fabric, add these fields to `fabric.mod.json`. Fabric treats `suggests` as a hint. The `breaks` entry
-enforces the pin.
+For Fabric, add these fields to `fabric.mod.json`. The `suggests` entry is a hint. The `breaks` entry
+enforces the range.
 
 ```json
-"suggests": { "luminel": "1.0.0-alpha.12" },
-"breaks": { "luminel": ["<1.0.0-alpha.12", ">1.0.0-alpha.12"] }
+"suggests": { "luminel": ">=1.0.0 <2.0.0-" },
+"breaks": { "luminel": ["<1.0.0", ">=2.0.0-"] }
 ```
 
 ### What happens if a player updates Luminel?
 
-The examples pin the exact alpha you compiled against. An alpha can change the API, and `LuminelApi.atLeast` can't
-distinguish one alpha from another. With this pin, players can leave Luminel out. Installing a different
-alpha stops the game from starting.
-
-`LuminelApi.atLeast(1, 0)` compares only the major and minor numbers. It accepts a 1.0 alpha and a
-higher major too. To check the exact build inside an integration that can safely load the API, use
-`LuminelApi.version().equals(Optional.of("1.0.0-alpha.12"))`. If the build lacks a version, the
-optional is empty and this check fails.
-
-If you'd like players to keep playing after an update, let the loader accept any version (`[0,)` on NeoForge,
-`*` with no `breaks` on Fabric). At client startup, read the installed version from
-`ModList.get().getModContainerById("luminel")` or `FabricLoader.getInstance().getModContainer("luminel")`.
-Enable your integration only if the alpha matches. Otherwise, log a warning and let your mod run without colored light.
-
-Once you build against a stable release, accept versions from the one you compiled against up to the next major
-release, excluding its prereleases. For 1.0.0, use `[1.0.0,2-alpha)` on NeoForge and `>=1.0.0 <2.0.0-` on Fabric.
+Players can leave Luminel out or install a compatible 1.x release. If you start using a newer API,
+raise the lower bound to the version you compile against. Both upper bounds exclude 2.0.0 prereleases.
 A plain upper bound of `2` on NeoForge would let `2.0.0-alpha.1` through.
+
+`LuminelApi.atLeast(1, 0)` checks only the major and minor numbers. It also accepts 1.0 alphas and later
+majors, so let the loader enforce the range. If you need to identify one exact build, use
+`LuminelApi.version().equals(Optional.of("1.0.0"))`. This returns false if the version is missing.
 
 The 1.x compatibility promise covers the types in `dev.luminel.api` and `dev.luminel.testkit`.
 It excludes the internal `dev.luminel.api.engine` subpackage, which can change in any release.
@@ -91,8 +80,8 @@ values through 1.x, and `PoseSource` stays a functional interface.
 
 ### Check once at startup
 
-Ask the loader whether Luminel is installed before calling its API. The example below assumes you pinned the alpha
-in metadata. If you check versions yourself, pass `true` only when the installed version matches.
+Ask the loader whether Luminel is installed before calling its API. The example assumes the loader
+enforces the range above. If you check versions yourself, pass `true` only for a compatible version.
 
 Keep the rest of the integration in classes you load only after this check. The second check, in `lightsIn`, keeps
 a lamp in a schematic preview from lighting up the player's world.

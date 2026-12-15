@@ -109,7 +109,7 @@ on CurseForge so the launcher installs it, and [optional in loader metadata](doc
 so your mod can still run without it. Luminel supplies the API classes at runtime. Leave them out of your jar.
 
 ```kotlin
-dependencies { compileOnly("dev.luminel:luminel-api:1.0.0-alpha.12") }
+dependencies { compileOnly("dev.luminel:luminel-api:1.0.0") }
 ```
 
 Here's a lamp you can update from a block entity's client tick. Load this class only after you know a
