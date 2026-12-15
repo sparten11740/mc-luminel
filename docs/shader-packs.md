@@ -96,20 +96,15 @@ many one-byte light indices, four per word, low byte first.
 
 ## Packs patched on the player's machine
 
-**Luminel for Shader Packs** adds support to two specific releases from Modrinth. Install the jar for your
-loader alongside Iris and Luminel, put the original zip in `shaderpacks` and start Minecraft. In Iris, select
-the copy ending in `+ Luminel`. The original zip stays intact.
+[Luminel for Shader Packs](../luminel-packs/README.md) checks the zip's SHA-256, adds the include and edits
+a few lines by exact match. The patched copy stays on the player's machine.
 
 | Pack | Release | Where the light is added | Color space | Scale | Terms |
 | --- | --- | --- | --- | --- | --- |
 | Photon | v1.4 | `get_diffuse_lighting` alongside block light | Linear Rec. 2020 | `blocklight_scale` × 2.0 | Personal changes under the pack's license |
 | MakeUp Ultra Fast | 9.6 | `realLight` in the solid and water programs | sRGB-encoded | 0.65 | LGPL 3.0 |
 
-The scales match a torch-colored Luminel light to each pack's torchlight. On macOS, turn off `SHADOW`,
-`CLOUD_SHADOWS`, `SHADOW_COLOR` and `SH_SKYLIGHT` to run Photon in Iris.
-
-If the copy is missing, check the log. Each patch checks the zip's SHA-256, adds the include and edits
-a few lines by exact match. Other releases get no copy. The patched pack stays on the player's machine.
+The scales match a torch-colored Luminel light to each pack's torchlight.
 
 ## Compatibility
 

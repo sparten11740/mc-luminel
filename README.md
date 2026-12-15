@@ -1,7 +1,9 @@
 # Luminel
 
-Luminel brings colored light to Minecraft. A soul lantern can wash a wall in cyan, a strip of orange light can
-run the length of a corridor, and a flashlight can follow the player's aim.
+Luminel is a library mod that lets other mods add colored lighting to Minecraft. A soul lantern can wash a wall
+in cyan, a strip of orange light can run the length of a corridor, and a flashlight can follow the player's aim.
+
+You can [try Luminel on its own](#for-players) with the built-in resource pack or a single command.
 
 ![Two pillars casting shadows across a room lit in magenta and cyan](docs/images/room.jpg)
 *Each pillar casts two shadows. Block the magenta light and the cyan light still reaches the floor.*
@@ -19,6 +21,8 @@ Luminel's renderer draws up to 256 lights at once. Slabs, stairs and doors cast 
 tints the light that passes through it. Water, ice, particles and the hand you see in first person can pick up
 the color too. The game's light levels and mob spawning stay the same.
 
+Using Iris? See [Luminel for Shader Packs](luminel-packs/README.md) for supported packs and setup.
+
 ### Colored vanilla lights
 
 ![Torches, lanterns and froglights lighting a white floor at night](docs/images/block-lights.jpg)
@@ -26,17 +30,6 @@ the color too. The game's light levels and mob spawning stay the same.
 
 The pack also lights the ground around a torch in your hand, a dropped lantern, a blaze or a glow squid.
 To give your own blocks, items or mobs a color, add a [light file](docs/light-files.md) to a resource pack.
-
-### Shader packs
-
-A compatible Iris pack draws Luminel's lights as part of its own lighting, including fog and bloom. For
-**Photon v1.4** and **MakeUp Ultra Fast 9.6**, install the optional **Luminel for Shader Packs** jar alongside
-Luminel and Iris. Put the pack's zip in `shaderpacks`, start the game and select the copy ending in
-`+ Luminel` in Iris. The original zip stays intact.
-
-With other packs, Luminel steps aside by default so mods can draw their own glow. Try
-`/luminel shaderpacks draw` to add light over the finished picture. The pack's fog and bloom won't apply
-to that light. Pack authors can [add support directly](docs/shader-packs.md).
 
 ### Settings
 
