@@ -17,7 +17,7 @@ For the first release, open **Namespaces → dev.luminel → Verify** in the [Ce
 Add the requested TXT record to luminel.dev's DNS and complete verification. The namespace must be verified
 for a deployment to pass validation.
 
-Under **Settings → Secrets and variables → Actions**, set four repository secrets.
+In GitHub, open **Settings → Environments → maven-central** and add these four environment secrets.
 
 | Secret | Value |
 | --- | --- |

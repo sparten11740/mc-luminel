@@ -19,6 +19,8 @@ jobs:
     # From main only, so a run picked on another branch uploads nothing.
     if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
+    # The environment holding the four secrets below.
+    environment: maven-central
     steps:
       - name: Check the secrets
         env:
@@ -34,7 +36,7 @@ jobs:
             fi
           done
           if [ -n "$missing" ]; then
-            echo "::error::Missing repository secrets:$missing. Add them in Settings, Secrets and variables, Actions" \
+            echo "::error::Missing secrets:$missing. Add them in Settings, Environments, maven-central" \
               "(docs/releasing.md)."
             exit 1
           fi
