@@ -80,6 +80,16 @@ class StandInBoxTest {
     }
 
     @Test
+    void aBoxCrossingThePackedRangeLeavesTheLightsOwnBlockAlone() {
+        PointLight high = LAMP.movedTo(1.5, 2047.5, 3.5);
+        LightHandle lamp = group.add(high.standInBox(BlockBox.of(1, 2046, 3, 1, 2047, 3)));
+        assertEquals(Set.of(BlockCells.of(1, 2046, 3), BlockCells.of(1, 2047, 3)), blocks());
+        lamp.set(high.standInBox(BlockBox.of(1, 2047, 3, 1, 2048, 3)));
+        assertEquals(Set.of(BlockCells.of(1, 2047, 3)), blocks(), "y 2048 must not wrap to y -2048");
+        assertTrue(registry.standInBoxes().isEmpty());
+    }
+
+    @Test
     void aBoxNeitherHoldingNorTouchingTheLightIsPassedOver() {
         LightHandle lamp = group.add(LAMP.movedTo(5.5, 2.5, 3.5));
         assertEquals(Set.of(BlockCells.of(5, 2, 3)), blocks());

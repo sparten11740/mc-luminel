@@ -816,9 +816,10 @@ public final class LightRegistry implements LightEngine {
         if (stands && box != null && !StandInPlaces.withinLimits(box)) {
             logBoxOnce(placed.group.owner, box);
         }
-        placed.placedStandingIn = stands;
         placed.standInAboard(aboard);
-        if (placed.standIn(stands && !aboard, ticks, standIns)) {
+        boolean settling = placed.standIn(stands && !aboard, ticks, standIns);
+        placed.placedStandingIn = settling || placed.standInBlocks().length > 0 || placed.aboardBlocks().length > 0;
+        if (settling) {
             restless.add(placed);
         } else {
             restless.remove(placed);

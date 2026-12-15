@@ -61,6 +61,36 @@ class StandInsTest {
     }
 
     @Test
+    void aLightOutsideThePackedRangeReleasesItsBlocksAndCanReturn() {
+        LightHandle lamp = group.add(LAMP);
+        lamp.set(LAMP.movedTo(1.5, 4098.5, 3.5));
+        assertTrue(blocks().isEmpty(), "y 4098 must not wrap to y 2");
+        Viewpoint eye = new Viewpoint(0, 4096, 0, 0F, 128, Sight.EVERYTHING);
+        assertFalse(registry.frame(eye, 8, LightKind.all()).get(0).placedStandingIn(), "ordinary light only");
+        lamp.set(LAMP);
+        assertEquals(Set.of(BlockCells.of(1, 2, 3)), blocks());
+    }
+
+    @Test
+    void aShipsLightCannotStandInForAnUnrelatedPlotBlock() {
+        LightHandle lamp = group.add(LAMP.movedTo(2000.5, 2.5, 3.5));
+        assertEquals(1, registry.standingInAboard());
+        lamp.set(LAMP.movedTo(2000.5, 4098.5, 3.5));
+        assertEquals(0, registry.standingInAboard());
+        assertTrue(blocks().isEmpty());
+    }
+
+    @Test
+    void thePackedRangeIncludesTheBlocksTouchedAfterTheEndsAreInset() {
+        assertEquals(Set.of(BlockCells.of(0, 2047, 0)), blocksOf(0.5, 2047.5, 0.5, 0.5, 2048, 0.5));
+        assertTrue(blocksOf(0.5, 2048, 0.5, 0.5, 2048, 0.5).isEmpty(), "a point touches the block above");
+        assertTrue(blocksOf(0.5, 0.5, 0.5, 0.5, 2049, 0.5).isEmpty(), "the second end is outside");
+        assertTrue(blocksOf(-33_554_432.5, 0, 0, -33_554_432.5, 0, 0).isEmpty());
+        double last = Integer.MAX_VALUE + 0.5;
+        assertTrue(blocksOf(0, 0, last, 0, 0, last).isEmpty(), "an inclusive int loop would wrap at the last z");
+    }
+
+    @Test
     void aStretchStandsInForTheBlocksItPassesThrough() {
         assertEquals(Set.of(BlockCells.of(0, 0, 0), BlockCells.of(1, 0, 0), BlockCells.of(2, 0, 0)),
             blocksOf(0.5, 0.5, 0.5, 2.5, 0.5, 0.5));

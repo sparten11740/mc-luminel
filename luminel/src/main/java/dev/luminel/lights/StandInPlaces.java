@@ -33,10 +33,14 @@ final class StandInPlaces {
 
     /**
      * The blocks a stretch lies in or touches, its ends given as x, y, z twice in level blocks: packed by
-     * {@link BlockCells}, ascending, so stretches in the same blocks give equal arrays.
+     * {@link BlockCells}, ascending, so stretches in the same blocks give equal arrays. Returns no blocks if
+     * the stretch after the end inset touches any block outside the packed range.
      */
     static long[] blocksOf(double[] given) {
         double[] ends = inset(given);
+        if (!held(ends)) {
+            return BlockCells.NONE;
+        }
         double length = length(ends);
         double counted = Math.min(length, MOST_STRETCH);
         int pieces = Math.max(1, (int) Math.ceil(counted));
@@ -53,8 +57,8 @@ final class StandInPlaces {
         return blocks.stream().mapToLong(Long::longValue).toArray();
     }
 
-    /** Whether every block a stretch may lie in or touch, ends as {@link #blocksOf} takes them, has a number. */
-    static boolean held(double[] ends) {
+    /** Whether every block the inset stretch can touch fits in the packed range, so the int loops cannot wrap. */
+    private static boolean held(double[] ends) {
         for (int at = 0; at < ends.length; at += 3) {
             if (!BlockCells.holds(ends[at] - TOUCH, ends[at + 1] - TOUCH, ends[at + 2] - TOUCH)
                 || !BlockCells.holds(ends[at] + TOUCH, ends[at + 1] + TOUCH, ends[at + 2] + TOUCH)) {
@@ -69,7 +73,8 @@ final class StandInPlaces {
      * holds or touches one.
      */
     static BlockBox boxOf(long[] lying, BlockBox box) {
-        if (box == null || !withinLimits(box)) {
+        if (box == null || !withinLimits(box) || !BlockCells.holds(box.minX(), box.minY(), box.minZ())
+            || !BlockCells.holds(box.maxX(), box.maxY(), box.maxZ())) {
             return null;
         }
         for (long block : lying) {

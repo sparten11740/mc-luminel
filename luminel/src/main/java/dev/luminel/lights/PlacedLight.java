@@ -149,7 +149,7 @@ final class PlacedLight implements DrawnLight {
     /** The stand-in box among the blocks it is to stand in for and among those it stands in for now, or null. */
     private BlockBox standsForBox;
     private BlockBox standingForBox;
-    /** Whether it was last placed to stand in, which it stays as it fades out. */
+    /** Whether the last placement had blocks to stand in for, even while settling. Stays set through the fade. */
     boolean placedStandingIn;
     /** The blocks it stands in for aboard a ship ({@link #aboardBlocks}), and the ends they were worked out for. */
     private long[] aboardFor = BlockCells.NONE;
@@ -362,10 +362,10 @@ final class PlacedLight implements DrawnLight {
         }
         double[] ends = new double[6];
         LightKind.of(given).ends(given, ends);
-        if (!StandInPlaces.held(ends) || !StandInPlaces.held(local)) {
+        long[] its = StandInPlaces.blocksOf(ends);
+        if (its.length == 0) {
             return false;
         }
-        long[] its = StandInPlaces.blocksOf(ends);
         for (long block : StandInPlaces.blocksOf(local)) {
             if (Arrays.binarySearch(its, block) >= 0) {
                 return true;
