@@ -17,7 +17,7 @@ import java.util.regex.Pattern;
  */
 final class ReferenceScanner extends TreePathScanner<Void, Void> {
     /** The loaders' packages, which only a platform package names. */
-    private static final List<String> LOADERS = List.of("net.neoforged.", "net.fabricmc.");
+    private static final List<String> LOADERS = List.of("net.neoforged.", "net.minecraftforge.", "net.fabricmc.");
     private static final String VEIL = "foundry.veil.";
     /** The one class that calls Veil. */
     private static final String VEIL_LIGHTS = "luminel/src/1.21.1/java/dev/luminel/render/VeilLights.java";

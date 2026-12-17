@@ -6,9 +6,9 @@ plugins {
 stonecutter active "1.21.11-neoforge"
 
 stonecutter parameters {
-    // `//? if fabric` and `//? if neoforge`, from the loader half of the node's name.
+    // Loader constants from the second half of the node's name.
     val loader = current.project.substringAfterLast('-')
-    constants.match(loader, "fabric", "neoforge")
+    constants.match(loader, "fabric", "neoforge", "forge")
     constants.put("veil", project.hasProperty("veil_version"))
 
     // 26.3 moved the GPU API to com.mojang.renderpearl.api and imports shaders with #include; sources name 1.21.11's.
@@ -33,6 +33,10 @@ stonecutter parameters {
         "#moj_import <" to "#include <",
     )
     replacements {
+        // Forge reuses only the selected vanilla hooks. Keep them in its own mixin package.
+        string(loader == "forge") {
+            replace("package dev.luminel.platform.fabric.mixin;", "package dev.luminel.platform.forge.mixin;")
+        }
         // Before the resource location factories, the same arguments went to constructors.
         listOf("fromNamespaceAndPath", "parse", "withDefaultNamespace").forEach { factory ->
             string(current.parsed < "1.21.1") {

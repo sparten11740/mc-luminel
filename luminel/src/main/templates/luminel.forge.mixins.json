@@ -1,0 +1,15 @@
+{
+  "required": false,
+  "minVersion": "0.8",
+  "package": "dev.luminel.platform.forge.mixin",
+  "compatibilityLevel": "JAVA_${java_version}",
+  "refmap": "${mod_id}.refmap.json",
+  "client": [
+    "ClientChunkCacheMixin",
+    "ClientLevelMixin",
+    "TextureManagerMixin"${tree_mixins}
+  ],
+  "injectors": {
+    "defaultRequire": 0
+  }
+}

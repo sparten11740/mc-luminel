@@ -42,13 +42,17 @@ tasks.withType<Test>().configureEach {
     systemProperty("luminel.includeCopies", includeCopies.joinToString(File.pathSeparator) { it.absolutePath })
 }
 
-// The other loader's half of dev/luminel/platform is left out.
-val loaders = setOf("fabric", "neoforge")
-val otherLoaders = (loaders - loader).map { "dev/luminel/platform/$it/**" }
+// Each loader builds only its own platform classes, plus any explicitly shared hooks.
+val loaders = setOf("fabric", "neoforge", "forge")
+val otherLoaders = (loaders - loader).map { "dev/luminel/platform/$it/" }
 val treeDir = parent!!.projectDir
 val sourceSets = the<SourceSetContainer>()
+val sharedHooks = (findProperty("sharedHooks") as? Set<*>).orEmpty()
 sourceSets.named("main") {
-    java.exclude(otherLoaders)
+    java.exclude {
+        val path = it.path
+        !it.isDirectory && path !in sharedHooks && otherLoaders.any { prefix -> path.startsWith(prefix) }
+    }
 }
 apply(from = treeDir.resolve("version-sources.gradle.kts"))
 

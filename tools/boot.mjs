@@ -29,12 +29,12 @@ const ARGS_FILE = process.platform === "win32" ? "win_args.txt" : "unix_args.txt
 const NEOFORGED_MAVEN = "https://maven.neoforged.net/releases";
 const FABRIC_API_MAVEN = "https://maven.fabricmc.net/net/fabricmc/fabric-api/fabric-api";
 
-/** A NeoForge server: its installer and the argument file it writes, which the server starts from. */
-function neoForgeServer(node) {
-  const version = node.neo_version;
-  const argsFile = `libraries/net/neoforged/neoforge/${version}/${ARGS_FILE}`;
+/** Forge and NeoForge both launch with the argument file written by the installer. */
+function installedServer(maven, path, version) {
+  const artifact = path.split("/").at(-1);
+  const argsFile = `libraries/${path}/${version}/${ARGS_FILE}`;
   return {
-    installer: `${NEOFORGED_MAVEN}/net/neoforged/neoforge/${version}/neoforge-${version}-installer.jar`,
+    installer: `${maven}/${path}/${version}/${artifact}-${version}-installer.jar`,
     argsFile,
     launch: () => [`@${argsFile}`, "nogui"],
     extraMods: [],
@@ -53,7 +53,12 @@ function fabricServer(node) {
   };
 }
 
-const SERVERS = { fabric: fabricServer, neoforge: neoForgeServer };
+const SERVERS = {
+  fabric: fabricServer,
+  neoforge: (node) => installedServer(NEOFORGED_MAVEN, "net/neoforged/neoforge", node.neo_version),
+  forge: (node) => installedServer("https://maven.minecraftforge.net", "net/minecraftforge/forge",
+    `${node.minecraft_version}-${node.forge_version}`),
+};
 
 function bootOf(name) {
   const node = nodeProperties(name);
@@ -166,6 +171,7 @@ async function prepare(boot, folder) {
 // How each loader's log lists a client-only mod: NeoForge lists it by name (which may hold spaces), version and id;
 // Fabric leaves it out.
 const LISTED = {
+  forge: { line: (id) => new RegExp(`\\b${id}-[\\w.+-]+\\.jar`), expected: true },
   neoforge: { line: (id) => new RegExp(`^\\s+\\S.* \\S+ \\(${id}\\)$`), expected: true },
   fabric: { line: (id) => new RegExp(`^\\s*- ${id} `), expected: false },
 };
@@ -193,6 +199,12 @@ async function run(boot, folder, java) {
   createInterface({ input: server.stderr }).on("line", (line) => note(line, seen, server, listedLines));
   const [exit] = await once(server, "exit");
   clearTimeout(timer);
+  // Forge 47 reports the discovered mod files at debug level.
+  const debug = join(folder, "logs", "debug.log");
+  if (boot.loader === "forge" && existsSync(debug)) {
+    const text = readFileSync(debug, "utf8");
+    listedLines.forEach((pattern, at) => { seen.listed[at] ||= pattern.test(text); });
+  }
   return { ...seen, exit };
 }
 

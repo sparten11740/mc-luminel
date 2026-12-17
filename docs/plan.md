@@ -80,7 +80,7 @@ GPU calls behind `DepthGpu` and a short shader header.
 
 ### Testing
 
-- Build all ten combinations of Minecraft and loader, boot a server on each and run a client smoke test
+- Build all combinations of Minecraft and loader, boot a server on each and run a client smoke test
   on each with backend `none` as the negative control. Review every change before committing.
   Releases require the owner's approval.
 - Verify that each check fails without its fix. Give each feature an off switch to use as a control.

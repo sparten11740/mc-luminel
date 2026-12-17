@@ -3,24 +3,23 @@
 val sourceSets = the<SourceSetContainer>()
 val tree = property("version_sources").toString()
 
-val sources = sourceSets.create(tree)
-sourceSets["main"].java.srcDir(sources.java.sourceDirectories)
-sourceSets["main"].resources.srcDir(sources.resources.sourceDirectories)
-// Small adapters for an older game sharing a renderer. Keep optional backends off the classpath without their API.
+// A renderer and its optional adapters both go through Stonecutter. Neither tree belongs to
+// every node, so switching the IDE's active version must never merge generated files back into them.
+fun attachTree(name: String) {
+    val sources = sourceSets.create(name)
+    sourceSets["main"].java.srcDir(sources.java.sourceDirectories)
+    sourceSets["main"].resources.srcDir(sources.resources.sourceDirectories)
+    tasks.named(sources.compileJavaTaskName) { enabled = false }
+    tasks.matching { it.name == "stonecutterMerge${name.replaceFirstChar(Char::uppercase)}" }.configureEach {
+        enabled = false
+    }
+}
+attachTree(tree)
+findProperty("adapter_sources")?.let { attachTree(it.toString()) }
+
+// Keep optional backends off the classpath without their API.
 if (findProperty("veil_version") == null) {
     sourceSets["main"].java.exclude("dev/luminel/render/VeilLights.java", "dev/luminel/render/VeilBackend.java")
-}
-findProperty("adapter_sources")?.let { adapter ->
-    sourceSets["main"].java.srcDir(parent!!.projectDir.resolve("src/$adapter/java"))
-}
-
-tasks.named(sources.compileJavaTaskName) {
-    enabled = false
-}
-// Switching the active node writes its sources back to src/, but a tree is not on every node: switching to 1.21.1 and
-// back would leave src/1.21.1/ as 1.21.1 had it. So trees are never merged back; every build reads them as checked in.
-tasks.matching { it.name == "stonecutterMerge${tree.replaceFirstChar(Char::uppercase)}" }.configureEach {
-    enabled = false
 }
 
 // Only the original 1.21.1 shaders can share their fill programs. A pack may replace even a single import.

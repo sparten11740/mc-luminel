@@ -27,14 +27,23 @@ const METADATA = {
     pins: (text, range) => JSON.parse(text).depends?.minecraft === range,
     clientOnly: (text) => JSON.parse(text).environment === "client",
     mixinConfigs: (text) => (JSON.parse(text).mixins ?? []).map((entry) => entry.config ?? entry),
-    foreign: ["neoforge"],
+    foreign: ["neoforge", "forge"],
   },
   neoforge: {
     file: "META-INF/neoforge.mods.toml",
     version: (text) => text.match(/^version\s*=\s*"([^"]*)"/m)?.[1],
     pins: (text, range) => minecraftRange(text) === range,
     mixinConfigs: (text) => [...text.matchAll(/^config\s*=\s*"([^"]*)"/gm)].map((match) => match[1]),
-    foreign: ["fabric"],
+    foreign: ["fabric", "forge"],
+  },
+  forge: {
+    file: "META-INF/mods.toml",
+    version: (text) => text.match(/^version\s*=\s*"([^"]*)"/m)?.[1],
+    pins: (text, range) => minecraftRange(text) === range,
+    clientOnly: (text) => /^displayTest\s*=\s*"IGNORE_ALL_VERSION"/m.test(text),
+    mixinConfigs: (text, jar) => entryText(jar, "META-INF/MANIFEST.MF")
+      .match(/^MixinConfigs: (.+)$/m)?.[1].split(",") ?? [],
+    foreign: ["fabric", "neoforge"],
   },
 };
 // The most output an unzip may give, in bytes.
@@ -151,7 +160,20 @@ function audit(node, api) {
     fault(name, `${API_VERSION} says ${entryText(jar, API_VERSION).trim()}, not ${version}`);
   }
   if (paths.includes(own.file)) {
-    auditMixins(jar, name, paths, own.mixinConfigs(entryText(jar, own.file)));
+    const configs = own.mixinConfigs(entryText(jar, own.file), jar);
+    auditMixins(jar, name, paths, configs);
+    if (loader === "forge") {
+      if (!paths.includes("pack.mcmeta")) {
+        fault(name, "missing the resource pack metadata Forge needs");
+      }
+      for (const config of configs.filter((path) => paths.includes(path))) {
+        const { refmap } = JSON.parse(entryText(jar, config));
+        const map = paths.includes(refmap) && JSON.parse(entryText(jar, refmap));
+        if (!map || !Object.keys(map.mappings ?? {}).length) {
+          fault(name, `${config} needs a populated refmap in the player jar`);
+        }
+      }
+    }
   }
   const othersMetadata = Object.entries(METADATA).filter(([other]) => other !== loader).map(([, meta]) => meta.file);
   const strays = paths.filter((path) => othersMetadata.includes(path)
