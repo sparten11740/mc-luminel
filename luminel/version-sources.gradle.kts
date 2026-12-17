@@ -6,6 +6,14 @@ val tree = property("version_sources").toString()
 val sources = sourceSets.create(tree)
 sourceSets["main"].java.srcDir(sources.java.sourceDirectories)
 sourceSets["main"].resources.srcDir(sources.resources.sourceDirectories)
+// Small adapters for an older game sharing a renderer. Keep optional backends off the classpath without their API.
+if (findProperty("veil_version") == null) {
+    sourceSets["main"].java.exclude("dev/luminel/render/VeilLights.java", "dev/luminel/render/VeilBackend.java")
+}
+findProperty("adapter_sources")?.let { adapter ->
+    sourceSets["main"].java.srcDir(parent!!.projectDir.resolve("src/$adapter/java"))
+}
+
 tasks.named(sources.compileJavaTaskName) {
     enabled = false
 }

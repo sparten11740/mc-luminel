@@ -3,7 +3,7 @@
 import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { must, REPLY_SECONDS, send } from "../blockpilot.mjs";
-import { runDir } from "../nodes.mjs";
+import { minecraftAtLeast, runDir } from "../nodes.mjs";
 import {
   CAMERA_HEIGHT, change, layPad, onPad, over, PAD_HALF, photograph, pos, read, SETTLE, STILL,
 } from "./pad.mjs";
@@ -81,7 +81,7 @@ export function testPackFolder(node, name = TEST_PACK, description = TEST_PACK_D
 export function writePackMeta(folder, description) {
   mkdirSync(folder, { recursive: true });
   writeFileSync(join(folder, "pack.mcmeta"), JSON.stringify({ pack: { description,
-    pack_format: 34, supported_formats: [34, 999], min_format: 34, max_format: 999 } }));
+    pack_format: 15, supported_formats: [15, 999], min_format: 15, max_format: 999 } }));
 }
 
 /** Writes the checks' pack into its folder with a light file of that name and text. */
@@ -154,9 +154,15 @@ function summon(center, entity, at, nbt) {
   return `server summon minecraft:${entity} ${x} ${y} ${z} {${nbt ? `${nbt},` : ""}Tags:["${TEST_TAG}"]}`;
 }
 
+/** Item stacks used a byte called Count before the component format. */
+export function itemStack(node, item) {
+  const count = minecraftAtLeast(node, "1.20.5") ? "count:1" : "Count:1b";
+  return `{id:"minecraft:${item}",${count}}`;
+}
+
 /** A dropped item that stays where it is, as an item entity's data. */
-function droppedItem(item) {
-  return `Item:{id:"minecraft:${item}",count:1},PickupDelay:32767,Age:-32768,NoGravity:1b`;
+function droppedItem(node, item) {
+  return `Item:${itemStack(node, item)},PickupDelay:32767,Age:-32768,NoGravity:1b`;
 }
 
 /** Keeps screenshots, when the run keeps them, of vanilla's glowing blocks on the pad, the built-in pack off and on. */
@@ -198,7 +204,7 @@ function photographNightScene(node, center) {
     must(node, `server difficulty easy; server fill ${floor} minecraft:white_concrete; `
       + `server fill ${pool} minecraft:water`);
     NIGHT_MOBS.forEach(({ mob, at, nbt }) => must(node, summon(center, mob, at, nbt)));
-    NIGHT_DROPPED.forEach(([item, at]) => must(node, summon(center, "item", at, droppedItem(item))));
+    NIGHT_DROPPED.forEach(([item, at]) => must(node, summon(center, "item", at, droppedItem(node, item))));
     must(node, `server tp @p ${pos(center).replaceAll(",", " ")} 180 0; ${holds("mainhand", "torch")}; `
       + `camera at ${pos(NIGHT_CAMERA.map((off, axis) => center[axis] + off))} look ${pos(over(center, 1))}; `
       + `wait ${FOUND_SETTLE}`);
@@ -311,7 +317,7 @@ function checkEntityLights(node, start) {
       "moved, its light goes with it", `redness ${change(off, moved, "moved", "r")} where it is now, `
       + `${change(off, moved, "beside", "r")} where it was`);
     must(node, `server kill @e[tag=${TEST_TAG}]`);
-    const dropped = read(node, summon(center, "item", [0, 0.2, 0], droppedItem(LISTED_ITEM)), spots);
+    const dropped = read(node, summon(center, "item", [0, 0.2, 0], droppedItem(node, LISTED_ITEM)), spots);
     expect(change(off, dropped, "beside", "b") >= MOVING_LIT,
       "a listed item dropped on the pad lights it in its color",
       `blueness ${change(off, dropped, "beside", "b")}`);

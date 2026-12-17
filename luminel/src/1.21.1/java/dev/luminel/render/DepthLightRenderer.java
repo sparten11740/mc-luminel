@@ -760,15 +760,8 @@ public final class DepthLightRenderer implements DepthGpu {
         if (near) {
             GL11.glDepthRange(NEAR_MARK, NEAR_MARK);
         }
-        if (written != Written.SCREENED) {
-            RenderSystem.disableBlend();
-        } else {
-            RenderSystem.enableBlend();
-            RenderSystem.blendFunc(GlStateManager.SourceFactor.ONE,
-                GlStateManager.DestFactor.ONE_MINUS_SRC_COLOR);
-        }
         try {
-            drawVertices(shader, QUAD_VERTICES);
+            drawVertices(shader, QUAD_VERTICES, written == Written.SCREENED);
         } finally {
             restoreAfterDraw(near);
         }
@@ -798,8 +791,16 @@ public final class DepthLightRenderer implements DepthGpu {
     }
 
     /** Draws that many vertices as triangles by a shader that places them itself, from no vertex buffer. */
-    private void drawVertices(ShaderInstance shader, int vertices) {
+    private void drawVertices(ShaderInstance shader, int vertices, boolean screened) {
         shader.apply();
+        // On 1.20.1 applying the shader can reset blending to the default in its JSON.
+        if (!screened) {
+            RenderSystem.disableBlend();
+        } else {
+            RenderSystem.enableBlend();
+            RenderSystem.blendFunc(GlStateManager.SourceFactor.ONE,
+                GlStateManager.DestFactor.ONE_MINUS_SRC_COLOR);
+        }
         if (noVertices == 0) {
             noVertices = GlStateManager._glGenVertexArrays();
         }
@@ -908,25 +909,45 @@ public final class DepthLightRenderer implements DepthGpu {
 
     /** Uploads the sorted batch, including quads with missing textures, so each run keeps its original offset. */
     private static void uploadQuads(VertexBuffer vertices, ByteBuffer corners) {
+        //? if >=1.21.1 {
         BufferBuilder builder = Tesselator.getInstance().begin(VertexFormat.Mode.QUADS,
             DefaultVertexFormat.POSITION_TEX_COLOR);
+        //?} else {
+        /*BufferBuilder builder = Tesselator.getInstance().getBuilder();
+        builder.begin(VertexFormat.Mode.QUADS, DefaultVertexFormat.POSITION_TEX_COLOR);
+        *///?}
         for (int at = 0; at < corners.limit(); at += QuadOrder.CORNER_BYTES) {
             int color = at + QuadOrder.COLOR_AT;
             int uv = at + QuadOrder.UV_AT;
+            //? if >=1.21.1 {
             builder.addVertex(corners.getFloat(at), corners.getFloat(at + Float.BYTES),
                 corners.getFloat(at + 2 * Float.BYTES)).setUv(corners.getFloat(uv), corners.getFloat(uv + Float.BYTES))
                 .setColor(corners.get(color) & BYTE, corners.get(color + 1) & BYTE, corners.get(color + 2) & BYTE,
                     corners.get(color + 3) & BYTE);
+            //?} else {
+            /*builder.vertex(corners.getFloat(at), corners.getFloat(at + Float.BYTES),
+                corners.getFloat(at + 2 * Float.BYTES)).uv(corners.getFloat(uv), corners.getFloat(uv + Float.BYTES))
+                .color(corners.get(color) & BYTE, corners.get(color + 1) & BYTE, corners.get(color + 2) & BYTE,
+                    corners.get(color + 3) & BYTE).endVertex();
+            *///?}
         }
+        //? if >=1.21.1 {
         vertices.upload(builder.buildOrThrow());
+        //?} else {
+        /*vertices.upload(builder.end());
+        *///?}
     }
 
     /** Draws a run with its texture or the white texel, using the shared buffer's index type even for small runs. */
     private static void drawRun(QuadRun run, int white, VertexFormat.IndexType indices) {
         RenderSystem.setShaderTexture(0, run.texture() == null ? white : run.texture().getId());
         ShaderInstance shader = RenderSystem.getShader();
+        //? if >=1.21.1 {
         shader.setDefaultUniforms(VertexFormat.Mode.QUADS, RenderSystem.getModelViewMatrix(),
             RenderSystem.getProjectionMatrix(), Minecraft.getInstance().getWindow());
+        //?} else {
+        /*QuadUniforms.apply(shader);
+        *///?}
         shader.apply();
         try {
             GlStateManager._drawElements(VertexFormat.Mode.QUADS.asGLMode, run.quads() * QUAD_INDICES, indices.asGLType,
@@ -1003,8 +1024,7 @@ public final class DepthLightRenderer implements DepthGpu {
         RenderSystem.viewport(0, 0, GameLight.LEVELS, GameLight.LEVELS);
         RenderSystem.disableDepthTest();
         RenderSystem.depthMask(false);
-        RenderSystem.disableBlend();
-        drawVertices(shader, TRIANGLE_VERTICES);
+        drawVertices(shader, TRIANGLE_VERTICES, false);
         RenderSystem.depthMask(true);
         RenderSystem.enableDepthTest();
         RenderSystem.viewport(x, y, width, height);

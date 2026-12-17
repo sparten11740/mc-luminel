@@ -164,8 +164,11 @@ public final class LuminelClient {
 
     /** Whether the client's level runs: not frozen, or stepping ({@code /tick step}), as its block entities tick. */
     private static boolean levelRuns() {
+        //? if >=1.21.1 {
         ClientLevel now = Minecraft.getInstance().level;
         return now == null || now.tickRateManager().runsNormally();
+        //?} else
+        /*return true;*/
     }
 
     /** Leaves the level last seen once the player is no longer in it. */
@@ -294,14 +297,24 @@ public final class LuminelClient {
      * after the level.
      */
     private static void withLevelView(Frame frame, Runnable drawing) {
+        //? if >=1.21.1 {
         Matrix4fStack modelView = RenderSystem.getModelViewStack();
         modelView.pushMatrix();
         modelView.set(frame.modelView());
+        //?} else {
+        /*var modelView = RenderSystem.getModelViewStack();
+        modelView.pushPose();
+        modelView.last().pose().set(frame.modelView());
+        *///?}
         applyModelView();
         try {
             drawing.run();
         } finally {
+            //? if >=1.21.1 {
             modelView.popMatrix();
+            //?} else {
+            /*modelView.popPose();
+            *///?}
             applyModelView();
         }
     }
@@ -560,7 +573,9 @@ public final class LuminelClient {
     private static double partialTick() {
         //? if >=1.21.11 {
         return Minecraft.getInstance().getDeltaTracker().getGameTimeDeltaPartialTick(false);
-        //?} else
-        /*return Minecraft.getInstance().getTimer().getGameTimeDeltaPartialTick(false);*/
+        //?} else if >=1.21.1 {
+        /*return Minecraft.getInstance().getTimer().getGameTimeDeltaPartialTick(false);
+        *///?} else
+        /*return Minecraft.getInstance().getFrameTime();*/
     }
 }

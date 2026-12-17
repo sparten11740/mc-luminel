@@ -14,10 +14,17 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 @Mixin(GameRenderer.class)
 abstract class GameRendererMixin {
     /** The game renderer's call to the level renderer on 1.21.1, by its full signature. */
+    //? if >=1.21.1 {
     private static final String RENDER_LEVEL = "Lnet/minecraft/client/renderer/LevelRenderer;renderLevel("
         + "Lnet/minecraft/client/DeltaTracker;ZLnet/minecraft/client/Camera;"
         + "Lnet/minecraft/client/renderer/GameRenderer;Lnet/minecraft/client/renderer/LightTexture;"
         + "Lorg/joml/Matrix4f;Lorg/joml/Matrix4f;)V";
+    //?} else {
+    /*private static final String RENDER_LEVEL = "Lnet/minecraft/client/renderer/LevelRenderer;renderLevel("
+        + "Lcom/mojang/blaze3d/vertex/PoseStack;FJZLnet/minecraft/client/Camera;"
+        + "Lnet/minecraft/client/renderer/GameRenderer;Lnet/minecraft/client/renderer/LightTexture;"
+        + "Lorg/joml/Matrix4f;)V";
+    *///?}
 
     @Inject(method = "renderLevel", require = 0,
         at = @At(value = "INVOKE", target = RENDER_LEVEL, shift = At.Shift.AFTER))

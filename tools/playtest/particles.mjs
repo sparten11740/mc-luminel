@@ -2,6 +2,7 @@
 // under a strong one stays no brighter than full daylight makes it, and particles glowing by their own light keep it.
 // Each kind is burst from the server at its own spot over the pad and seen from the west, against a black wall too
 // far east for the lights to reach.
+import { minecraftAtLeast } from "../nodes.mjs";
 import { must, mustAll, send } from "../blockpilot.mjs";
 import {
   fillBlocks, layPad, LIGHT_REACH, meanOf, onPad, over, photograph, pos, SETTLE, SPOT, STILL, tint,
@@ -147,8 +148,9 @@ function reddenedAndHeldOff(node, spot, kind) {
 
 /** White dust by a red light before it, held off and behind it. */
 function dustUnderRed(node, spot) {
-  const before = reddenedAndHeldOff(node, spot, DUST);
-  return { ...before, behind: redness(litAgainstUnlit(node, spot, DUST, light(east(spot), "red"))) };
+  const dust = minecraftAtLeast(node, "1.20.5") ? DUST : { ...DUST, particle: "minecraft:dust 1 1 1 4" };
+  const before = reddenedAndHeldOff(node, spot, dust);
+  return { ...before, behind: redness(litAgainstUnlit(node, spot, dust, light(east(spot), "red"))) };
 }
 
 /**
@@ -271,11 +273,11 @@ function glowingUnderLights(node, center) {
 }
 
 /** Whether Luminel's first pass lights opaque particles held off, drawn before it on 26.x and under Iris on 1.21.11. */
-const firstPassLightsOpaque = (node, status) => !node.startsWith("1.21.")
+const firstPassLightsOpaque = (node, status) => minecraftAtLeast(node, "26.1")
   || (status.iris && node.startsWith("1.21.11"));
 
 /** Whether Luminel's second pass lights translucent particles held off, as with 26.x's improved transparency. */
-const secondPassLightsTranslucent = (node, status) => !node.startsWith("1.21.") && status.shader_transparency;
+const secondPassLightsTranslucent = (node, status) => minecraftAtLeast(node, "26.1") && status.shader_transparency;
 
 function checkParticles(node, start, status) {
   const center = layPad(node, start);

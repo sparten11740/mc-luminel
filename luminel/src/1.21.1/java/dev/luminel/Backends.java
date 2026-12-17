@@ -2,11 +2,15 @@ package dev.luminel;
 
 import dev.luminel.backend.Backend;
 import dev.luminel.compat.InstalledMods;
+//? if veil {
 import dev.luminel.compat.Veil;
+//?}
 import dev.luminel.render.DepthLights;
 import dev.luminel.render.RegisteredLightsTexture;
 import dev.luminel.render.ShaderPackBackend;
+//? if veil {
 import dev.luminel.render.VeilBackend;
+//?}
 import java.util.List;
 import java.util.function.BooleanSupplier;
 
@@ -23,7 +27,11 @@ public final class Backends {
      * shader pack in use declares the contract.
      */
     public static List<Backend> make(InstalledMods mods, BooleanSupplier packDeclares, DepthLights ours) {
+        //? if veil {
         return List.of(new ShaderPackBackend(packDeclares, new RegisteredLightsTexture()), ours,
             new VeilBackend(Veil.of(mods)));
+        //?} else {
+        /*return List.of(new ShaderPackBackend(packDeclares, new RegisteredLightsTexture()), ours);
+        *///?}
     }
 }

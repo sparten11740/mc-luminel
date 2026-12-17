@@ -78,7 +78,11 @@ public final class FabricRendering {
     }
 
     private void keepView(WorldRenderContext context) {
+        //? if >=1.21.1 {
         modelView.set(context.positionMatrix());
+        //?} else {
+        /*modelView.set(context.matrixStack().last().pose());
+        *///?}
         cameraPos = context.camera().getPosition();
     }
 

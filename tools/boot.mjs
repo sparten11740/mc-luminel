@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// Boots each built jar, beside Luminel for Shader Packs' jar for its loader, on a real dedicated server of its loader:
+// Boots each built jar, with Luminel for Shader Packs where supported, on a real dedicated server of its loader:
 // both are client-only, so the server must start and stop cleanly, treat them as client-only and never start either's
 // client half.
 //
@@ -58,8 +58,13 @@ const SERVERS = { fabric: fabricServer, neoforge: neoForgeServer };
 function bootOf(name) {
   const node = nodeProperties(name);
   const loader = loaderOf(name);
-  return { name, loader, java: node.java_version, jars: [jarOf(name), packsJarOf(loader)],
-    server: SERVERS[loader](node) };
+  const jars = [jarOf(name)];
+  const ids = [treeProperties().mod_id];
+  if (Number(node.java_version) >= Number(packsProperties().java_version)) {
+    jars.push(packsJarOf(loader));
+    ids.push(packsProperties().mod_id);
+  }
+  return { name, loader, java: node.java_version, jars, ids, server: SERVERS[loader](node) };
 }
 
 // --- Java ------------------------------------------------------------------------------------------------------------
@@ -179,7 +184,7 @@ function note(line, seen, server, listedLines) {
 
 /** Starts a boot's server, stops it once it is up, and says what it saw. */
 async function run(boot, folder, java) {
-  const ids = [treeProperties().mod_id, packsProperties().mod_id];
+  const { ids } = boot;
   const seen = { listed: ids.map(() => false), clientStarted: false, up: false };
   const listedLines = ids.map((id) => LISTED[boot.loader].line(id));
   const server = spawn(java, boot.server.launch(), { cwd: folder, stdio: ["pipe", "pipe", "pipe"] });

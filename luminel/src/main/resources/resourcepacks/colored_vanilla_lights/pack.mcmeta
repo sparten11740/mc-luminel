@@ -1,9 +1,9 @@
 {
   "pack": {
     "description": "Colors the light of vanilla's glowing blocks, items and mobs",
-    "pack_format": 34,
-    "supported_formats": [34, 999],
-    "min_format": 34,
+    "pack_format": 15,
+    "supported_formats": [15, 999],
+    "min_format": 15,
     "max_format": 999
   }
 }

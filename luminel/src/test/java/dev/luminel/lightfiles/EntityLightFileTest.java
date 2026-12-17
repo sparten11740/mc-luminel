@@ -164,7 +164,7 @@ class EntityLightFileTest {
         assertFalse(listing.none(), "a pack listing a blaze");
         com.sun.management.ThreadMXBean threads =
             (com.sun.management.ThreadMXBean) java.lang.management.ManagementFactory.getThreadMXBean();
-        long thread = Thread.currentThread().threadId();
+        long thread = Thread.currentThread().getId();
         boolean any = false;
         for (int frame = 0; frame < 1000; frame++) {
             any |= listing.none() || EntityLightRules.NONE.none();

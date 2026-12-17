@@ -22,7 +22,7 @@ Tag the release commit with `v` followed by the exact value of `mod_version`. Fo
 `git tag v1.0.0` on that commit, then `git push origin v1.0.0`.
 
 The [release workflow](../.github/workflows/release.yml) checks the tag and looks for nonempty release notes.
-It then [builds and tests](../.github/workflows/build.yml) all ten Minecraft and loader combinations, audits
+It then [builds and tests](../.github/workflows/build.yml) all Minecraft and loader combinations, audits
 the jars and boots a dedicated server for each combination.
 
 | Version contains | CurseForge | GitHub |
@@ -31,8 +31,8 @@ the jars and boots a dedicated server for each combination.
 | `-beta` | Beta | Pre-release |
 | Neither | Release | Release |
 
-For betas and full releases, the workflow uploads the ten Luminel jars to CurseForge first.
-Every GitHub release includes those ten jars and both builds of [Luminel for Shader Packs](../luminel-packs/README.md).
+For betas and full releases, the workflow uploads the Luminel jars to CurseForge first.
+Every GitHub release includes those jars and both builds of [Luminel for Shader Packs](../luminel-packs/README.md).
 
 If a CurseForge upload fails, fix the cause and choose
 [**Re-run failed jobs**](https://docs.github.com/en/actions/how-tos/manage-workflow-runs/re-run-workflows-and-jobs)

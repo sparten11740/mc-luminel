@@ -124,10 +124,17 @@ final class MarkedPanel implements BlockEntityRenderer<JukeboxBlockEntity, Block
         for (int way = 0; way < 2; way++) {
             for (int at = 0; at < CORNERS.length; at++) {
                 float[] corner = CORNERS[way == 0 ? at : CORNERS.length - 1 - at];
+                //? if >=1.21.1 {
                 consumer.addVertex(pose, -OFF_FACE, corner[1], corner[0])
                     .setColor(color >> 16 & CHANNEL, color >> 8 & CHANNEL, color & CHANNEL, shownAlpha)
                     .setUv(corner[0], 1 - corner[1]).setOverlay(OverlayTexture.NO_OVERLAY).setLight(FULL_BRIGHT)
                     .setNormal(pose, 0, 1, 0);
+                //?} else {
+                /*consumer.vertex(pose.pose(), -OFF_FACE, corner[1], corner[0])
+                    .color(color >> 16 & CHANNEL, color >> 8 & CHANNEL, color & CHANNEL, shownAlpha)
+                    .uv(corner[0], 1 - corner[1]).overlayCoords(OverlayTexture.NO_OVERLAY).uv2(FULL_BRIGHT)
+                    .normal(pose.normal(), 0, 1, 0).endVertex();
+                *///?}
             }
         }
     }

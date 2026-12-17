@@ -10,7 +10,7 @@
 import { copyFileSync, mkdirSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { must, mustAll, REPLY_SECONDS, send } from "../blockpilot.mjs";
-import { loadingResources, testPackFolder, writePackMeta } from "./light-files.mjs";
+import { itemStack, loadingResources, testPackFolder, writePackMeta } from "./light-files.mjs";
 import {
   apart, buildRoom, CAMERA_HEIGHT, change, channels, displayState, EASED_WITHIN, FACE_CAMERA_HIGH, faceTheWall,
   FADE_BETWEEN, FADE_GONE_BY, FADE_SAMPLES, fillBlocks, gateScene, layPad, layPatch, letTheSkyIn, LIGHT_HEIGHT, LIT,
@@ -1320,7 +1320,7 @@ function checkStandInItem(node, start) {
     faceTheWall(node, center);
     fillBlocks(node, cells, `light[level=${STRIP_BLOCK_LIGHT}]`);
     must(node, `server summon minecraft:item_frame ${face - 1} ${y + 1} ${z} {Facing:4b,Fixed:1b,`
-      + `Item:{id:"minecraft:${FRAME_ITEM}",count:1}}`);
+      + `Item:${itemStack(node, FRAME_ITEM)}}`);
     must(node, `camera at ${pos([face - FRAME_CAMERA_OFF, middle[1], middle[2]])} look ${pos(middle)}`);
     const unlit = readPoints(node, `wait ${STAND_IN_SETTLE}`, points, FRAME_SPOT);
     const white = readPoints(node, `${run("add", FRAME_WHITE)}; wait ${STAND_IN_SETTLE}`, points, FRAME_SPOT);

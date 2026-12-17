@@ -66,6 +66,6 @@ class ApiCopiesTest {
 
     private static URL url(String spelt) throws MalformedURLException {
         URI uri = URI.create(spelt);
-        return "union".equals(uri.getScheme()) ? URL.of(uri, UNION) : uri.toURL();
+        return "union".equals(uri.getScheme()) ? new URL(null, uri.toString(), UNION) : uri.toURL();
     }
 }

@@ -34,6 +34,7 @@ jobs:
         with:
           distribution: temurin
           java-version: |
+            17
             21
             25
       - uses: gradle/actions/setup-gradle@8da46b539cd8fe6ab27ca75128919a18d757604c # v6.4.1
@@ -52,7 +53,7 @@ jobs:
       - name: Build every node
         run: >-
           ./gradlew build -Pluminel.packs.fetched
-          -Porg.gradle.java.installations.fromEnv=JAVA_HOME_21_X64,JAVA_HOME_25_X64
+          -Porg.gradle.java.installations.fromEnv=JAVA_HOME_17_X64,JAVA_HOME_21_X64,JAVA_HOME_25_X64
       - name: Audit the jars
         run: node tools/audit.mjs
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2

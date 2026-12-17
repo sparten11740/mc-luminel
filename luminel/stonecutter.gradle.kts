@@ -9,6 +9,7 @@ stonecutter parameters {
     // `//? if fabric` and `//? if neoforge`, from the loader half of the node's name.
     val loader = current.project.substringAfterLast('-')
     constants.match(loader, "fabric", "neoforge")
+    constants.put("veil", project.hasProperty("veil_version"))
 
     // 26.3 moved the GPU API to com.mojang.renderpearl.api and imports shaders with #include; sources name 1.21.11's.
     val renderpearl = "com.mojang.renderpearl.api"
@@ -32,6 +33,13 @@ stonecutter parameters {
         "#moj_import <" to "#include <",
     )
     replacements {
+        // Before the resource location factories, the same arguments went to constructors.
+        listOf("fromNamespaceAndPath", "parse", "withDefaultNamespace").forEach { factory ->
+            string(current.parsed < "1.21.1") {
+                replace("ResourceLocation.$factory(", "dev.luminel.Locations.$factory(")
+            }
+        }
+        string(current.parsed < "1.21.1") { replace("Math.clamp(", "dev.luminel.Bounds.clamp(") }
         movedIn263.forEach { (before, from263) ->
             string(current.parsed >= "26.3") { replace(before, from263) }
         }

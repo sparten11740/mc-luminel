@@ -39,9 +39,16 @@ public final class DebugLines {
         if (length == 0F) {
             return;
         }
+        //? if >=1.21.1 {
         consumer.addVertex(pose, (float) (x1 - camera.x), (float) (y1 - camera.y), (float) (z1 - camera.z))
             .setColor(argb).setNormal(pose, dx / length, dy / length, dz / length);
         consumer.addVertex(pose, (float) (x2 - camera.x), (float) (y2 - camera.y), (float) (z2 - camera.z))
             .setColor(argb).setNormal(pose, dx / length, dy / length, dz / length);
+        //?} else {
+        /*consumer.vertex(pose.pose(), (float) (x1 - camera.x), (float) (y1 - camera.y), (float) (z1 - camera.z))
+            .color(argb).normal(pose.normal(), dx / length, dy / length, dz / length).endVertex();
+        consumer.vertex(pose.pose(), (float) (x2 - camera.x), (float) (y2 - camera.y), (float) (z2 - camera.z))
+            .color(argb).normal(pose.normal(), dx / length, dy / length, dz / length).endVertex();
+        *///?}
     }
 }

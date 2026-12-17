@@ -3,8 +3,9 @@
 // once that geometry is.
 import { mkdirSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
+import { minecraftAtLeast } from "../nodes.mjs";
 import { must, mustAll, send } from "../blockpilot.mjs";
-import { loadingResources, testPackFolder, writePackMeta } from "./light-files.mjs";
+import { itemStack, loadingResources, testPackFolder, writePackMeta } from "./light-files.mjs";
 import {
   addLight, CAMERA_HEIGHT, change, faceTheWall, FACE_CAMERA_HIGH, fillBlocks, layPad, LIT, litShare, onFace, onPad,
   LIGHT_REACH, over, photograph, pos, read, readPicture, readPoints, SETTLE, SPOT, STILL, stillApart, SURFACE, tint,
@@ -200,7 +201,7 @@ function checkPushedGlass(node, start) {
       + `camera at ${pos([middle[0], y + PUSHED_CAMERA_HIGH, z + 0.5 + PUSHED_CAMERA_SOUTH])} look ${pos(middle)}; `
       + `${addLight("pushed", [middle[0], y + PUSHED_LIGHT_HIGH, z + 0.5 + PUSHED_LIGHT_SOUTH], "red",
         PUSHED_REACH)}; wait ${SETTLE}`);
-    must(node, `server setblock ${piston[0]} ${y} ${z - 1} minecraft:redstone_block; server tick freeze`);
+    must(node, `server setblock ${piston[0]} ${y} ${z - 1} minecraft:redstone_block; tick freeze`);
     const moving = must(node, `block ${glass.join(",")}`).id;
     const skipped = readPoints(node, "luminel:translucentskip on", spots, SPOT);
     photograph(node, "pushed-glass");
@@ -212,7 +213,7 @@ function checkPushedGlass(node, start) {
         + " pass left out of the frame and drawn in it",
       `the glass's place ${moving}; red ${skipped.glass.r} left out, ${drawn.glass.r} drawn, ${apart} apart at most`);
   } finally {
-    send(node, "?server tick unfreeze; ?luminel:translucentskip on; ?luminel:light remove pushed; "
+    send(node, "?tick unfreeze; ?luminel:translucentskip on; ?luminel:light remove pushed; "
       + `?server fill ${piston[0]} ${y} ${z - 1} ${glass[0] + 1} ${y} ${z} minecraft:air`);
   }
 }
@@ -278,9 +279,9 @@ function skipDecided(node) {
 
 /** Pushes glass east by a sticky piston at a block, powered from the west, and holds the push as it begins. */
 function pushGlass(node, [x, y, z]) {
-  must(node, `server tick unfreeze; server setblock ${x} ${y} ${z} minecraft:sticky_piston[facing=east]; `
+  must(node, `tick unfreeze; server setblock ${x} ${y} ${z} minecraft:sticky_piston[facing=east]; `
     + `server setblock ${x + 1} ${y} ${z} minecraft:white_stained_glass; wait ${SETTLE}`);
-  must(node, `server setblock ${x - 1} ${y} ${z} minecraft:redstone_block; server tick freeze`);
+  must(node, `server setblock ${x - 1} ${y} ${z} minecraft:redstone_block; tick freeze`);
   return must(node, `block ${x + 1},${y},${z}`).id;
 }
 
@@ -302,7 +303,7 @@ function checkTranslucentSkip(node, start) {
     strip].join("; ");
   try {
     must(node, `server tp @p ${start.join(" ")}; luminel:light clear; camera at ${pos(skipAt(center, SKIP_CAMERA))} `
-      + `look ${pos(skipAt(center, SKIP_LOOK))}; server tick freeze; wait ${SETTLE}`);
+      + `look ${pos(skipAt(center, SKIP_LOOK))}; tick freeze; wait ${SETTLE}`);
     const unlit = skipPicture(node, "off").picture;
     const leftOut = skipDecided(node) ? "left out" : "drawn";
     must(node, lights);
@@ -315,15 +316,15 @@ function checkTranslucentSkip(node, start) {
     const moving = pushGlass(node, piston);
     expect(moving === "moving_piston", "the glass is held as the piston pushes it", `its place holds ${moving}`);
     skipJudged(node, "glass a piston pushes beside the red light, held mid-push", unlit, null);
-    must(node, `server tick unfreeze; server fill ${piston[0] - 1} ${y} ${z + SKIP_PISTON[1]} ${piston[0] + 2} ${y} `
-      + `${z + SKIP_PISTON[1]} minecraft:air; wait ${SETTLE}; server tick freeze`);
-    must(node, `server summon minecraft:item ${skipAt(center, SKIP_ITEM).join(" ")} {Item:{id:`
-      + "\"minecraft:white_stained_glass\",count:1},NoGravity:1b,PickupDelay:32767,Tags:[\"luminel_skip\"]}");
+    must(node, `tick unfreeze; server fill ${piston[0] - 1} ${y} ${z + SKIP_PISTON[1]} ${piston[0] + 2} ${y} `
+      + `${z + SKIP_PISTON[1]} minecraft:air; wait ${SETTLE}; tick freeze`);
+    must(node, `server summon minecraft:item ${skipAt(center, SKIP_ITEM).join(" ")} {Item:`
+      + `${itemStack(node, "white_stained_glass")},NoGravity:1b,PickupDelay:32767,Tags:["luminel_skip"]}`);
     skipJudged(node, "glass dropped as an item beside the lights", unlit, null);
     must(node, "?server kill @e[type=minecraft:item,tag=luminel_skip]; luminel:light clear");
     beaconJudged(node, center);
   } finally {
-    send(node, "?server tick unfreeze; ?luminel:translucentskip on; ?luminel:light clear; "
+    send(node, "?tick unfreeze; ?luminel:translucentskip on; ?luminel:light clear; "
       + "?server kill @e[type=minecraft:item,tag=luminel_skip]; ?camera reset");
     send(node, `?server fill ${piston[0] - 1} ${y} ${piston[2]} ${piston[0] + 2} ${y} ${piston[2]} minecraft:air; `
       + `?server fill ${blocks.far[0]} minecraft:air`);
@@ -343,12 +344,12 @@ function beaconJudged(node, center) {
   try {
     fillBlocks(node, `${bx - 1} ${y} ${bz - 1} ${bx + 1} ${y} ${bz + 1}`, "iron_block");
     fillBlocks(node, `${bx} ${y + 1} ${bz} ${bx} ${y + 1} ${bz}`, "beacon");
-    must(node, `server tick unfreeze; camera at ${pos([beam[0], beam[1] - 1, beam[2] + BEACON_CAMERA_SOUTH])} `
-      + `look ${pos(over(beam, 1))}; wait ${BEACON_SETTLE}; server tick freeze; wait ${SETTLE}`);
+    must(node, `tick unfreeze; camera at ${pos([beam[0], beam[1] - 1, beam[2] + BEACON_CAMERA_SOUTH])} `
+      + `look ${pos(over(beam, 1))}; wait ${BEACON_SETTLE}; tick freeze; wait ${SETTLE}`);
     const unlit = skipPicture(node, "off").picture;
     must(node, addLight("beacon", [beam[0] + BEACON_LIGHT_EAST, beam[1], beam[2]], "ff3030"));
     skipJudged(node, "a beacon's beam passing within a light's reach, the beacon beyond it, against the sky", unlit,
-      node.startsWith("1.21.1-") ? null : "drawn", BEACON_LIT_SHARE);
+      minecraftAtLeast(node, "1.21.11") ? "drawn" : null, BEACON_LIT_SHARE);
   } finally {
     send(node, `?luminel:light remove beacon; ?server fill ${bx - 1} ${y} ${bz - 1} ${bx + 1} ${y + 1} ${bz + 1} `
       + "minecraft:air");
@@ -388,7 +389,7 @@ function checkSkipFrames(node, center) {
   const spot = [gx + 0.5, gy + 0.5, gz + 1 + SURFACE];
   const glass = `${gx} ${gy} ${gz}`;
   const read = (steps) => readPoints(node, steps, { face: spot }, FRAMES_SPOT).face;
-  const pushing = !node.startsWith("1.21.1-");
+  const pushing = minecraftAtLeast(node, "1.21.11");
   try {
     fillBlocks(node, wall, "black_concrete");
     must(node, `${addLight("frames", [gx + 0.5, y + FRAMES_LIGHT_HIGH, gz + 1 + FRAMES_LIGHT_SOUTH], "ff3030",
@@ -665,7 +666,7 @@ function checkTranslucentHalf(node, start) {
       addLight(`half${at}`, over(onPad(center, east, south), up), color));
     must(node, `${lights.join("; ")}; camera at ${pos(over(onPad(center, 0, HALF_CAMERA[1]), HALF_CAMERA[2]))} `
       + `look ${pos(over(onPad(center, 0, HALF_LOOK[1]), HALF_LOOK[2]))}; luminel:halfres on; `
-      + "luminel:translucenthalf off; server tick freeze; wait 40t");
+      + "luminel:translucenthalf off; tick freeze; wait 40t");
     const unlit = halfPicture(node, "luminel:translucents off");
     const reads = (setting) => Array.from({ length: HALF_READS },
       () => halfPicture(node, `luminel:translucents on; luminel:translucenthalf ${setting}`));
@@ -685,7 +686,7 @@ function checkTranslucentHalf(node, start) {
         + `${(compared.still * 100).toFixed(1)}% holding still; ${compared.apart} apart by more than `
         + `${HALF_APART_BY}, ${(share * 100).toFixed(3)}% of those it lights, by ${compared.most} at most`);
   } finally {
-    send(node, "?server tick unfreeze; ?luminel:translucenthalf on; ?luminel:translucents on; ?luminel:light clear; "
+    send(node, "?tick unfreeze; ?luminel:translucenthalf on; ?luminel:translucents on; ?luminel:light clear; "
       + "?luminel:halfres auto; ?camera reset");
     [...blocks].reverse().forEach(([corners]) => send(node, `?server fill ${corners} minecraft:air`));
     loadingResources(node, `luminel:packs off ${STILL_WATER_PACK}`);

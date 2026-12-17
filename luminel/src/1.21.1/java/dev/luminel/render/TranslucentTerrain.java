@@ -2,7 +2,10 @@ package dev.luminel.render;
 
 import java.util.List;
 import net.minecraft.client.renderer.RenderType;
+//? if >=1.21.1 {
 import net.minecraft.client.renderer.chunk.SectionRenderDispatcher;
+//?} else
+/*import net.minecraft.client.renderer.chunk.ChunkRenderDispatcher;*/
 import net.minecraft.world.phys.AABB;
 
 /**
@@ -15,13 +18,25 @@ import net.minecraft.world.phys.AABB;
  */
 public final class TranslucentTerrain {
     /** The sections the game draws this frame, as its renderer keeps them; null until first handed over. */
+    //? if >=1.21.1 {
     private static List<SectionRenderDispatcher.RenderSection> visible;
+    //?} else {
+    /*private static List<VisibleChunk> visible;
+
+    public interface VisibleChunk {
+        ChunkRenderDispatcher.RenderChunk luminel$chunk();
+    }
+    *///?}
 
     private TranslucentTerrain() {
     }
 
     /** Notes the sections the game is about to draw the translucent layer of, as its renderer keeps them. */
+    //? if >=1.21.1 {
     public static void drawing(List<SectionRenderDispatcher.RenderSection> sections) {
+    //?} else {
+    /*public static void drawing(List<VisibleChunk> sections) {
+    *///?}
         visible = sections;
     }
 
@@ -35,8 +50,14 @@ public final class TranslucentTerrain {
             return true;
         }
         boolean compiled = false;
+        //? if >=1.21.1 {
         for (SectionRenderDispatcher.RenderSection section : visible) {
             SectionRenderDispatcher.CompiledSection layers = section.getCompiled();
+        //?} else {
+        /*for (VisibleChunk entry : visible) {
+            var section = entry.luminel$chunk();
+            var layers = section.getCompiledChunk();
+        *///?}
             compiled |= !layers.hasNoRenderableLayers();
             AABB box = section.getBoundingBox();
             if (!layers.isEmpty(RenderType.translucent())

@@ -64,7 +64,7 @@ final class DebugScreen {
         }
         gpuUseWas = null;
     }
-    //?} else {
+    //?} else if >=1.21.1 {
     /*/^* Shows or hides the debug screen; whether it shows, as the game then times its frames. ^/
     private static boolean shown(boolean on) {
         DebugScreenOverlay overlay = Minecraft.getInstance().getDebugOverlay();
@@ -72,6 +72,11 @@ final class DebugScreen {
             overlay.toggleOverlay();
         }
         return overlay.showDebugScreen();
+    }
+    *///?} else {
+    /*private static boolean shown(boolean on) {
+        Minecraft.getInstance().options.renderDebug = on;
+        return Minecraft.getInstance().options.renderDebug;
     }
     *///?}
 }

@@ -30,7 +30,11 @@ import org.lwjgl.opengl.GL31;
  */
 public final class LightShaders {
     /** No vertex format: the vertex shader places the quad's corners from their vertex numbers alone. */
+    //? if >=1.21.1 {
     public static final VertexFormat FORMAT = VertexFormat.builder().build();
+    //?} else {
+    /*public static final VertexFormat FORMAT = new VertexFormat(com.google.common.collect.ImmutableMap.of());
+    *///?}
     /**
      * The suffixes of the first pass's shaders' names after their shader's ({@link DepthGpu.Shading}): by how they
      * read the volumes, in {@link DepthGpu.VolumeRead}'s order; and by form, whole, keeping pixels at half the

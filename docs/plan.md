@@ -133,6 +133,6 @@ GPU calls behind `DepthGpu` and a short shader header.
 
 ### Nodes
 
-- Wait for a request before adding 1.20.1 or Forge support after 1.20.1.
+- Wait for a request before adding Forge support after 1.20.1.
 - Still to play in game are the 26.2 Vulkan pipeline and entity lights on 26.x, Fabric, Sodium,
   a shader pack and Sable.

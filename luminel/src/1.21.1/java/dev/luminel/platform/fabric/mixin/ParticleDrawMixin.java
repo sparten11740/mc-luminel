@@ -15,8 +15,13 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 @Mixin(ParticleEngine.class)
 abstract class ParticleDrawMixin {
     /** The game's draw of a batch of particles by the shader set. */
+    //? if >=1.21.1 {
     private static final String DRAW = "Lcom/mojang/blaze3d/vertex/BufferUploader;drawWithShader("
         + "Lcom/mojang/blaze3d/vertex/MeshData;)V";
+    //?} else {
+    /*private static final String DRAW = "Lnet/minecraft/client/particle/ParticleRenderType;end("
+        + "Lcom/mojang/blaze3d/vertex/Tesselator;)V";
+    *///?}
     @Inject(method = "render", require = 0, at = @At(value = "INVOKE", target = DRAW))
     private void luminel$beforeDraw(CallbackInfo callback) {
         ParticleLights.beforeDraw();

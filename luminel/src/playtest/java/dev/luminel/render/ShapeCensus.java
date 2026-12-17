@@ -83,9 +83,9 @@ public final class ShapeCensus {
 
     /** A wrapping block's entry: its wrapping states and the property values they share that its other states lack. */
     private static Wrapping wrappingOf(String id, List<BlockState> wrapped) {
-        Map<String, String> shared = new HashMap<>(valuesOf(wrapped.getFirst()));
+        Map<String, String> shared = new HashMap<>(valuesOf(wrapped.get(0)));
         wrapped.forEach(state -> shared.entrySet().retainAll(valuesOf(state).entrySet()));
-        List<BlockState> all = wrapped.getFirst().getBlock().getStateDefinition().getPossibleStates();
+        List<BlockState> all = wrapped.get(0).getBlock().getStateDefinition().getPossibleStates();
         shared.entrySet().removeIf(value -> all.stream()
             .allMatch(other -> value.getValue().equals(valuesOf(other).get(value.getKey()))));
         String by = String.join(",", new TreeMap<>(shared).entrySet().stream()

@@ -1,7 +1,7 @@
 name: release
 
 # A pushed tag v<version>: checks the tag against luminel/gradle.properties and CHANGELOG.md, builds, audits and boots
-# every node (build.yml), uploads the ten Luminel jars to CurseForge, then creates the GitHub release with them and
+# every node (build.yml), uploads the Luminel jars to CurseForge, then creates the GitHub release with them and
 # Luminel for Shader Packs' jars. An alpha goes to GitHub alone, as a pre-release. Maven Central stays publish.yml's.
 on:
   push:
@@ -98,6 +98,7 @@ jobs:
       fail-fast: false
       matrix:
         include:
+          - { minecraft: 1.20.1, loader: fabric, loader-name: Fabric, java: 17, dependencies: 'fabric-api:required' }
           - { minecraft: 1.21.1, loader: neoforge, loader-name: NeoForge, java: 21, dependencies: '' }
           - { minecraft: 1.21.1, loader: fabric, loader-name: Fabric, java: 21, dependencies: 'fabric-api:required' }
           - { minecraft: 1.21.11, loader: neoforge, loader-name: NeoForge, java: 21, dependencies: '' }

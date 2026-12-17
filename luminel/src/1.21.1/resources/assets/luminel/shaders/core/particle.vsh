@@ -48,7 +48,10 @@ out vec4 vertexColor;
 void main() {
     gl_Position = ProjMat * ModelViewMat * vec4(Position, 1.0);
 
+    //? if >=1.21.1 {
     vertexDistance = fog_distance(Position, FogShape);
+    //?} else
+    /*vertexDistance = fog_distance(ModelViewMat, Position, FogShape);*/
     texCoord0 = UV0;
     vec3 view = (ModelViewMat * vec4(Position, 1.0)).xyz;
     vertexColor = Color * luminelParticleLight(texelFetch(Sampler2, UV2 / 16, 0),

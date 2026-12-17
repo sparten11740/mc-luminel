@@ -961,22 +961,28 @@ public final class PlayTestCommands {
 
     /** The light facing that way, a spot aimed there. */
     private static Light facedTo(Light light, double x, double y, double z) {
-        return switch (light) {
-            case PointLight point -> point.facing(x, y, z);
-            case SegmentLight segment -> segment.facing(x, y, z);
-            case SpotLight spot -> spot.aim(x, y, z);
-        };
+        if (light instanceof PointLight point) {
+            return point.facing(x, y, z);
+        } else if (light instanceof SegmentLight segment) {
+            return segment.facing(x, y, z);
+        } else if (light instanceof SpotLight spot) {
+            return spot.aim(x, y, z);
+        }
+        throw new IllegalArgumentException("Unknown light " + light);
     }
 
     /** A light's facing, a spot's aim, as x, y and z, or null where it faces every way. */
     private static double[] facingOf(Light light) {
-        return switch (light) {
-            case PointLight point -> point.hasFacing() ? new double[] {point.facingX(), point.facingY(),
+        if (light instanceof PointLight point) {
+            return point.hasFacing() ? new double[] {point.facingX(), point.facingY(),
                 point.facingZ()} : null;
-            case SegmentLight segment -> segment.hasFacing() ? new double[] {segment.facingX(), segment.facingY(),
+        } else if (light instanceof SegmentLight segment) {
+            return segment.hasFacing() ? new double[] {segment.facingX(), segment.facingY(),
                 segment.facingZ()} : null;
-            case SpotLight spot -> new double[] {spot.aimX(), spot.aimY(), spot.aimZ()};
-        };
+        } else if (light instanceof SpotLight spot) {
+            return new double[] {spot.aimX(), spot.aimY(), spot.aimZ()};
+        }
+        throw new IllegalArgumentException("Unknown light " + light);
     }
 
     /** The light placed by that name, or a failure naming it when there is none. */
@@ -1486,12 +1492,14 @@ public final class PlayTestCommands {
     /** A light's name and what it is, as its row gives it. */
     private static Fields describe(String name, Light light) {
         Fields fields = new Fields().put("name", name);
-        switch (light) {
-            case SegmentLight segment -> fields.put("kind", "segment")
+        if (light instanceof SegmentLight segment) {
+            fields.put("kind", "segment")
                 .put("at", List.of(segment.x1(), segment.y1(), segment.z1()))
                 .put("to", List.of(segment.x2(), segment.y2(), segment.z2()));
-            case PointLight point -> fields.put("kind", "point").put("at", List.of(point.x(), point.y(), point.z()));
-            case SpotLight spot -> fields.put("kind", "spot").put("at", List.of(spot.x(), spot.y(), spot.z()))
+        } else if (light instanceof PointLight point) {
+            fields.put("kind", "point").put("at", List.of(point.x(), point.y(), point.z()));
+        } else if (light instanceof SpotLight spot) {
+            fields.put("kind", "spot").put("at", List.of(spot.x(), spot.y(), spot.z()))
                 .put("cone", List.of((double) spot.innerAngle(), (double) spot.outerAngle()));
         }
         fields.put("color", String.format("%06x", light.color()));

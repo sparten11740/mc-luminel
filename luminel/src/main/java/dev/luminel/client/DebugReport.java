@@ -143,7 +143,7 @@ public final class DebugReport {
         String details) {
         String text = String.format(Locale.ROOT, "%s%s #%d %s%s: %s", before, row.owner(), row.group(), row.kind(),
             details, outcome(client, row));
-        return Component.literal(text).withColor(row.state().look().rgb());
+        return Component.literal(text).withStyle(style -> style.withColor(row.state().look().rgb()));
     }
 
     /** The stand-in box a light stands in for now, which it must have, in words. */
