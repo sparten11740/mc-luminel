@@ -40,19 +40,21 @@ On CurseForge, mark Luminel as **required** so the launcher installs it alongsid
 make it **optional** on the client. That lets your mod run on a dedicated server and lets players who install it
 by hand play without Luminel.
 
-For Forge on Minecraft 1.20.1, add this entry to `META-INF/mods.toml`, replacing `mymod` with your mod ID.
-Luminel 1.1.0 is the first release for this version of Minecraft.
+For Forge or NeoForge on Minecraft 1.20.1, use the Forge jar and add this entry to `META-INF/mods.toml`,
+replacing `mymod` with your mod ID. Luminel 1.2.0 supports both loaders starting at 47.1.
+If you target only Forge 47.4.28 or later, you can lower the Luminel minimum to 1.1.0.
 
 ```toml
 [[dependencies.mymod]]
 modId = "luminel"
 mandatory = false
-versionRange = "[1.1.0,2-alpha)"
+versionRange = "[1.2.0,2-alpha)"
 ordering = "NONE"
 side = "CLIENT"
 ```
 
-For NeoForge, add this entry to `neoforge.mods.toml`.
+For NeoForge on Minecraft 1.21.1 or later, add this entry to `neoforge.mods.toml`.
+On Minecraft 26.4, use `[1.2.0,2-alpha)`.
 
 ```toml
 # neoforge.mods.toml
@@ -65,7 +67,7 @@ side = "CLIENT"
 ```
 
 For Fabric, add these fields to `fabric.mod.json`. The `suggests` entry is a hint. The `breaks` entry
-enforces the range. On Minecraft 1.20.1, use `1.1.0` for both lower bounds.
+enforces the range. For both lower bounds, use `1.1.0` on Minecraft 1.20.1 and `1.2.0` on 26.4 and 26.4.1.
 
 ```json
 "suggests": { "luminel": ">=1.0.0 <2.0.0-" },
@@ -80,7 +82,7 @@ A plain upper bound of `2` on Forge or NeoForge would let `2.0.0-alpha.1` throug
 
 `LuminelApi.atLeast(1, 0)` checks only the major and minor numbers. It also accepts 1.0 alphas and later
 majors, so let the loader enforce the range. If you need to identify one exact build, use
-`LuminelApi.version().equals(Optional.of("1.1.0"))`. This returns false if the version is missing.
+`LuminelApi.version().equals(Optional.of("1.2.0"))`. This returns false if the version is missing.
 
 The 1.x compatibility promise covers the types in `dev.luminel.api` and `dev.luminel.testkit`.
 It excludes the internal `dev.luminel.api.engine` subpackage, which can change in any release.
@@ -495,8 +497,8 @@ when the server lags.
 
 The block entity ticker, game time and leases pause together when the game pauses or you use `/tick freeze`.
 A client tick listener can keep running behind the pause screen. If you use one, run at the start of the tick
-(`START_CLIENT_TICK` on Fabric, `TickEvent.ClientTickEvent` with `Phase.START` on Forge or
-`ClientTickEvent.Pre` on NeoForge). An end-of-tick listener can run after Luminel
+(`START_CLIENT_TICK` on Fabric, `TickEvent.ClientTickEvent` with `Phase.START` on Forge or NeoForge 47.1,
+and `ClientTickEvent.Pre` on newer NeoForge versions). An end-of-tick listener can run after Luminel
 and put smooth lights a tick behind.
 
 **Animating a sign.** Change intensity to make a tube flicker. Removing it and adding it back starts a fade.

@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.2.0 (2026-12-17)
+
+Luminel now supports **Minecraft 26.4** on **Fabric** and **NeoForge** (beta), and **26.4.1** on **Fabric**.
+Use Java 25. On Fabric, install Fabric Loader 0.20.0 or later and Fabric API for your Minecraft version.
+
+On **Minecraft 1.20.1**, the same **Forge jar** now loads on **Forge 47.1 or newer** and **NeoForge 47.1**.
+
 ## 1.1.0 (2026-12-17)
 
 Luminel now supports **Minecraft 1.20.1** on **Forge** and **Fabric**. Install the matching client jar
