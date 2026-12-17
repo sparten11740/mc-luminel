@@ -30,6 +30,7 @@ import org.joml.Matrix4d;
 import org.joml.Matrix4f;
 import org.joml.Vector3f;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.condition.DisabledIfEnvironmentVariable;
 
 /**
  * The uniform blocks every renderer writes and every shader reads: their sizes against the shader's std140 layout, and
@@ -259,6 +260,8 @@ class LightBlocksTest {
     }
 
     @Test
+    @DisabledIfEnvironmentVariable(named = "CI", matches = "true",
+        disabledReason = "a shared CI runner misses the time bound at random; the local gate keeps it")
     void farLightsEachInLightOfItsOwnAreJudgedApartCheaply() {
         List<Light> lights = new ArrayList<>();
         for (int at = 0; at < LightBlocks.MAX_LIGHTS; at++) {
