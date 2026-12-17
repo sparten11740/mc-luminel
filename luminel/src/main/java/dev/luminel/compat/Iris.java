@@ -18,6 +18,8 @@ import java.util.Optional;
 public final class Iris {
     /** Iris's mod id, by which the loader says whether it is there. */
     public static final String MOD_ID = "iris";
+    /** Oculus's, Iris's port to Forge 1.20.1, whose {@code provides = ["iris"]} Forge 47's mod list ignores. */
+    public static final String OCULUS_ID = "oculus";
     /** The namespace of Luminel's texture in the game's texture manager, as a pack names it: luminel:lights. */
     public static final String TEXTURE_NAMESPACE = "luminel";
     /** The texture's path in its namespace. */
@@ -79,7 +81,7 @@ public final class Iris {
 
     /** Looks Iris up once, where the mod list has it. */
     public static Iris of(InstalledMods mods) {
-        return new Iris(mods.loaded(MOD_ID));
+        return new Iris(mods.loaded(MOD_ID) || mods.loaded(OCULUS_ID));
     }
 
     /**

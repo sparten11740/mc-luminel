@@ -13,10 +13,13 @@ import net.minecraftforge.client.event.RenderLevelStageEvent;
 import net.minecraftforge.common.MinecraftForge;
 import net.minecraftforge.eventbus.api.EventPriority;
 import net.minecraftforge.eventbus.api.IEventBus;
+import org.joml.Matrix4f;
 
 /** Maps Forge 47's pose stack and stages to the OpenGL renderer. */
 final class ForgeRendering {
     private final LuminelClient client;
+    /** The level's view, kept from AFTER_SKY: at AFTER_LEVEL Forge passes the projection's pose stack instead. */
+    private final Matrix4f levelView = new Matrix4f();
 
     private ForgeRendering(LuminelClient client) {
         this.client = client;
@@ -61,12 +64,13 @@ final class ForgeRendering {
         var view = event.getPoseStack().last().pose();
         var camera = event.getCamera().getPosition();
         if (stage == RenderLevelStageEvent.Stage.AFTER_SKY) {
+            levelView.set(view);
             LevelFrame.beforeLevel(client, view, camera, event.getFrustum());
         } else if (stage == RenderLevelStageEvent.Stage.AFTER_BLOCK_ENTITIES) {
             LevelFrame.afterBlockEntities(client);
             LevelFrame.atOpaque(client, view, camera, event.getFrustum());
         } else if (stage == RenderLevelStageEvent.Stage.AFTER_LEVEL) {
-            LevelFrame.afterLevel(client, view, camera, event.getFrustum());
+            LevelFrame.afterLevel(client, levelView, camera, event.getFrustum());
         }
     }
 }
