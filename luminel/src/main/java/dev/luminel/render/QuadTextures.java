@@ -14,6 +14,7 @@ import net.minecraft.client.renderer.texture.AbstractTexture;
 import net.minecraft.client.renderer.texture.MissingTextureAtlasSprite;
 import net.minecraft.client.renderer.texture.TextureManager;
 //? if >=1.21.11 {
+//? if <26.4
 import net.minecraft.client.renderer.texture.ReloadableTexture;
 import net.minecraft.resources.Identifier;
 //?} else {
@@ -127,10 +128,15 @@ final class QuadTextures {
      * a SimpleTexture too, downloaded.
      */
     private static boolean fromPacks(AbstractTexture held) {
+        //? if >=26.4 {
+        /*// TextureManagerMixin leaves pack providers for inGame to resolve.
+        return false;
+        *///?} else {
         //? if >=1.21.11 {
         return held instanceof ReloadableTexture;
         //?} else
         /*return held instanceof SimpleTexture && !(held instanceof HttpTexture);*/
+        //?}
     }
 
     /** What the texture manager holds under an id, loading nothing; null where it is shut, which is logged once. */

@@ -2,6 +2,10 @@ package dev.luminel.playtest;
 
 import com.mojang.blaze3d.platform.NativeImage;
 import net.minecraft.client.Minecraft;
+//? if >=26.4 {
+/*import dev.luminel.render.TextureEntries;
+import net.minecraft.client.renderer.texture.TextureResources;
+*///?} else
 import net.minecraft.client.renderer.texture.DynamicTexture;
 //? if >=1.21.11 {
 import net.minecraft.resources.Identifier;
@@ -36,8 +40,15 @@ final class TexelPair {
             //? if >=1.21.11 {
             texels.setPixelABGR(0, 0, left);
             texels.setPixelABGR(1, 0, right);
+            //? if >=26.4 {
+            /*try (texels) {
+                Minecraft.getInstance().getTextureManager().registerProvider(Identifier.parse(id),
+                    new TextureEntries.Owned(TextureResources.from2dImage(() -> id, texels)));
+            }
+            *///?} else {
             Minecraft.getInstance().getTextureManager().register(Identifier.parse(id),
                 new DynamicTexture(() -> id, texels));
+            //?}
             //?} else {
             /*texels.setPixelRGBA(0, 0, left);
             texels.setPixelRGBA(1, 0, right);

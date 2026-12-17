@@ -20,6 +20,10 @@ import com.mojang.blaze3d.textures.TextureFormat;
  * manager, where Iris finds it, as it is first filled, then written whole each frame. Nearest filtering and one mip
  * level, so a pack's {@code texelFetch} reads each word as written.
  */
+//? if >=26.4 {
+/*public final class RegisteredLightsTexture implements LightsTexture {
+    private GpuTexture texture;
+*///?} else
 public final class RegisteredLightsTexture extends AbstractTexture implements LightsTexture {
     /** The texture's name in the game's texture manager, by which a pack's properties name it. */
     private static final Identifier NAME = Identifier.fromNamespaceAndPath(Iris.TEXTURE_NAMESPACE, Iris.TEXTURE_PATH);
@@ -29,6 +33,9 @@ public final class RegisteredLightsTexture extends AbstractTexture implements Li
     @Override
     public void upload(ByteBuffer contents) {
         GpuDevice device = RenderSystem.getDevice();
+        //? if >=26.4 {
+        /*if (texture == null || texture.isClosed()) {
+        *///?} else
         if (texture == null) {
             //? if <26.2 {
             texture = device.createTexture(() -> "Luminel lights", USAGE, TextureFormat.RGBA8, ShaderPackLights.WIDTH,
@@ -37,9 +44,15 @@ public final class RegisteredLightsTexture extends AbstractTexture implements Li
             /*texture = device.createTexture(() -> "Luminel lights", USAGE, GpuFormat.RGBA8_UNORM,
                 ShaderPackLights.WIDTH, ShaderPackLights.HEIGHT, 1, 1);
             *///?}
+            //? if >=26.4 {
+            /*var resources = new net.minecraft.client.renderer.texture.TextureResources(texture,
+                device.createTextureView(texture), RenderSystem.getSamplerCache().getClampToEdge(FilterMode.NEAREST));
+            Minecraft.getInstance().getTextureManager().registerProvider(NAME, new TextureEntries.Owned(resources));
+            *///?} else {
             textureView = device.createTextureView(texture);
             sampler = RenderSystem.getSamplerCache().getClampToEdge(FilterMode.NEAREST);
             Minecraft.getInstance().getTextureManager().register(NAME, this);
+            //?}
         }
         //? if <26.2 {
         device.createCommandEncoder().writeToTexture(texture, contents, NativeImage.Format.RGBA, 0, 0, 0, 0,

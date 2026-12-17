@@ -1,4 +1,4 @@
-//? if >=26.3 {
+//? if >=26.3 && <26.4 {
 /*package dev.luminel.platform.fabric.mixin;
 
 import com.mojang.blaze3d.pipeline.PipelineCache;

@@ -15,6 +15,9 @@ You can [try Luminel on its own](#for-players) with the built-in resource pack o
 | 1.20.1 | Forge 47.4.28+ or Fabric with Fabric API 0.92.12+ |
 | 1.21.1, 1.21.11, 26.1.2, 26.2 and 26.3 | NeoForge or Fabric with Fabric API |
 
+**Building from source** also supports Minecraft 26.4 on Fabric and NeoForge (beta), and 26.4.1 on Fabric.
+These builds use Java 25. Fabric requires Loader 0.20.0 or later and Fabric API for the same Minecraft version.
+
 The optional Luminel for Shader Packs mod requires Minecraft 1.21.1 or later.
 
 ## For players

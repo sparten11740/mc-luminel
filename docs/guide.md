@@ -714,7 +714,7 @@ The exact draw order depends on the player's graphics settings.
 |---|---|---|---|
 | Fast or Fancy | the opaque world, then water and glass | between the two | after water and glass |
 | Fabulous or improved transparency, 1.20.1 to 26.2 | the same | between the two | once the level is drawn |
-| Improved transparency, 26.3 | the opaque world, then water, glass and rain | between the two | after all three |
+| Improved transparency, 26.3+ | the opaque world, then water, glass and rain | between the two | after all three |
 | A shader pack, with `drawUnderShaderPacks` | the pack's finished picture | after it | right after the others |
 
 The opaque pass includes solid blocks, entities and block entities. Luminel also lights anything your mod draws

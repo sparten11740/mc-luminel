@@ -23,6 +23,10 @@ abstract class SolidPassMixin {
     private static final String TERRAIN = "Lnet/minecraft/client/renderer/chunk/ChunkSectionsToRender;renderGroup("
         + "Lnet/minecraft/client/renderer/chunk/ChunkSectionLayerGroup;"
         + "Lcom/mojang/renderpearl/api/commands/RenderPass;Lcom/mojang/renderpearl/api/textures/GpuSampler;"
+        //? if >=26.4 {
+        /^+ "Lcom/mojang/renderpearl/api/textures/GpuTextureView;"
+        + "Lnet/minecraft/client/renderer/chunk/ChunkSectionsToRender$ImprovedFogTextures;ZZ)V";
+        ^///?} else
         + "Lcom/mojang/renderpearl/api/textures/GpuTextureView;Z)V";
 
     @ModifyVariable(method = CLASSIC, require = 0, argsOnly = true, at = @At("HEAD"))

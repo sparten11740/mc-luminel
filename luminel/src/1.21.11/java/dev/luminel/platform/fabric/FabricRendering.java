@@ -54,7 +54,7 @@ public final class FabricRendering {
         // Have the game link every pipeline as its shaders load, even without a parallel driver warm-up.
         //? if <26.3 {
         LightPipelines.all().forEach(RenderPipelines::register);
-        //?} else
+        //?} else if <26.4
         /*LightPipelines.all().forEach(RenderPipelines::registerOptional);*/
         //? if <26.1 {
         ResourceLoader.get(PackType.CLIENT_RESOURCES).registerReloader(PipelineWarmUp.ID, new PipelineWarmUp());

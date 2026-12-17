@@ -20,6 +20,9 @@ import net.minecraft.resources.Identifier;
 abstract class TextureManagerMixin implements RegisteredTextures {
     @Shadow
     @Final
+    //? if >=26.4 {
+    /*private Map<?, ?> byPath;
+    *///?} else
     private Map<?, AbstractTexture> byPath;
 
     @Override
@@ -27,6 +30,9 @@ abstract class TextureManagerMixin implements RegisteredTextures {
     public AbstractTexture luminel$registered(Identifier id) {
     //?} else
     /*public AbstractTexture luminel$registered(ResourceLocation id) {*/
+        //? if >=26.4 {
+        /*return dev.luminel.render.TextureEntries.registered((TextureManager) (Object) this, byPath.get(id), id);
+        *///?} else
         return byPath.get(id);
     }
 }

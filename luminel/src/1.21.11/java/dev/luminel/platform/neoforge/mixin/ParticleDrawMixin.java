@@ -33,7 +33,11 @@ abstract class ParticleDrawMixin {
     //? if <26.3 {
     private static final String TAKES_PIPELINE =
         "Lcom/mojang/blaze3d/systems/RenderPass;setPipeline(Lcom/mojang/blaze3d/pipeline/RenderPipeline;)V";
-    //?} else {
+    //?} else if >=26.4 {
+    /*private static final String TAKES_PIPELINE = "Lcom/mojang/blaze3d/systems/RenderSystem;getCompiledPipeline("
+        + "Lcom/mojang/blaze3d/pipeline/RenderPipeline;Lcom/mojang/renderpearl/api/pipeline/RenderPassLayout$Subpass;)"
+        + "Lcom/mojang/renderpearl/api/pipeline/CompiledRenderPipeline;";
+    *///?} else {
     /*private static final String TAKES_PIPELINE = "Lcom/mojang/blaze3d/systems/RenderSystem;getCompiledPipeline("
         + "Lcom/mojang/renderpearl/api/pipeline/RenderPipeline;)"
         + "Lcom/mojang/renderpearl/api/pipeline/CompiledRenderPipeline;";

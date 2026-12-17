@@ -274,7 +274,7 @@ function skipJudged(node, scene, unlit, expected, leastLit = SKIP_LIT_SHARE) {
  * 26.3's improved transparency, whose passes draw rain, clouds and the world border with the translucents.
  */
 function skipDecided(node) {
-  return RUN.setup === PLAIN && !(node.startsWith("26.3") && must(node, "luminel:status").shader_transparency);
+  return RUN.setup === PLAIN && !(minecraftAtLeast(node, "26.3") && must(node, "luminel:status").shader_transparency);
 }
 
 /** Pushes glass east by a sticky piston at a block, powered from the west, and holds the push as it begins. */

@@ -714,7 +714,15 @@ public final class DepthLightRenderer implements DepthGpu {
         }
         return encoder.createRenderPass(() -> "Luminel depth lights", target.getColorTextureView(),
             OptionalInt.empty());
-        //?} else {
+        //?} else if >=26.4 {
+        /*var layout = PipelineLayouts.layout(pipeline);
+        boolean half = LightPipelines.keepsHalf(pipeline);
+        var color = half ? halfView : marked ? fillMarks.color(target) : target.getColorTextureView();
+        Optional<Vector4fc> cleared = half && keptCleared ? Optional.of(NOTHING_KEPT) : Optional.empty();
+        return marked ? encoder.createRenderPass(() -> "Luminel depth lights", layout, color, cleared,
+            half ? halfLight.marks(target) : fillMarks.marks(target), marksCleared)
+            : encoder.createRenderPass(() -> "Luminel depth lights", layout, color, cleared);
+        *///?} else {
         /*Optional<Vector4fc> cleared = keptCleared ? Optional.of(NOTHING_KEPT) : Optional.empty();
         if (LightPipelines.keepsHalf(pipeline)) {
             return marked ? encoder.createRenderPass(() -> "Luminel depth lights", halfView, cleared,
@@ -838,7 +846,10 @@ public final class DepthLightRenderer implements DepthGpu {
         //? if <26.2 {
         try (RenderPass drawn = device.createCommandEncoder().createRenderPass(() -> "Luminel hand light",
             handLightmapView, OptionalInt.empty())) {
-        //?} else {
+        //?} else if >=26.4 {
+        /*try (RenderPass drawn = device.createCommandEncoder().createRenderPass(() -> "Luminel hand light",
+            net.minecraft.client.renderer.RenderPassLayouts.COLOR_ONLY, handLightmapView, Optional.empty())) {
+        *///?} else {
         /*try (RenderPass drawn = device.createCommandEncoder().createRenderPass(() -> "Luminel hand light",
             handLightmapView, Optional.empty())) {
         *///?}
@@ -964,6 +975,9 @@ public final class DepthLightRenderer implements DepthGpu {
     private static GpuTextureView sampledView(AbstractTexture texture) {
         GpuTextureView view;
         try {
+            //? if >=26.4 {
+            /*view = texture.textureView();
+            *///?} else
             view = texture.getTextureView();
         } catch (IllegalStateException notMade) {
             return null;
@@ -993,7 +1007,11 @@ public final class DepthLightRenderer implements DepthGpu {
         //? if <26.2 {
         return encoder.createRenderPass(() -> "Luminel lit quads", color, OptionalInt.empty(), depth,
             OptionalDouble.empty());
-        //?} else {
+        //?} else if >=26.4 {
+        /*return encoder.createRenderPass(() -> "Luminel lit quads",
+            net.minecraft.client.renderer.RenderPassLayouts.COLOR_DEPTH, color, Optional.empty(), depth,
+            OptionalDouble.empty());
+        *///?} else {
         /*return encoder.createRenderPass(() -> "Luminel lit quads", color, Optional.empty(), depth,
             OptionalDouble.empty());
         *///?}
@@ -1043,7 +1061,9 @@ public final class DepthLightRenderer implements DepthGpu {
     private static void setPipeline(RenderPass drawn, RenderPipeline pipeline) {
         //? if <26.3 {
         drawn.setPipeline(pipeline);
-        //?} else
+        //?} else if >=26.4 {
+        /*drawn.setPipeline(RenderSystem.getCompiledPipeline(pipeline, drawn.activeSubpass()));
+        *///?} else
         /*drawn.setPipeline(RenderSystem.getCompiledPipeline(pipeline));*/
     }
 

@@ -97,6 +97,8 @@ public final class SolidPass {
     private static RenderPass reopen() {
         RenderTarget target = Minecraft.getInstance().gameRenderer.mainRenderTarget();
         reopened = RenderSystem.getDevice().createCommandEncoder().createRenderPass(() -> "Main",
+            //? if >=26.4
+            /^net.minecraft.client.renderer.RenderPassLayouts.COLOR_DEPTH,^/
             target.getColorTextureView(), Optional.empty(), target.getDepthTextureView(), OptionalDouble.empty());
         RenderSystem.bindDefaultUniforms(reopened);
         return reopened;

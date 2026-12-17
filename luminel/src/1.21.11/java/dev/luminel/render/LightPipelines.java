@@ -233,10 +233,17 @@ public final class LightPipelines {
      * opaque layer drawn before the frame's lights by those of the frame before.
      */
     public static RenderPipeline particles(RenderPipeline game, boolean beforeLights) {
+        //? if >=26.4 {
+        /*if (game == PipelineLayouts.particle(false)) {
+            return beforeLights ? PARTICLES_BEFORE_LIGHTS : OPAQUE_PARTICLES;
+        }
+        return game == PipelineLayouts.particle(true) ? TRANSLUCENT_PARTICLES : null;
+        *///?} else {
         if (game == RenderPipelines.OPAQUE_PARTICLE) {
             return beforeLights ? PARTICLES_BEFORE_LIGHTS : OPAQUE_PARTICLES;
         }
         return game == RenderPipelines.TRANSLUCENT_PARTICLE ? TRANSLUCENT_PARTICLES : null;
+        //?}
     }
 
     /** Whether a particle pipeline marks the particles it draws as lit already, for the lights' pass to leave. */
@@ -250,6 +257,9 @@ public final class LightPipelines {
      * without a pack, the camera against the frame before's.
      */
     private static RenderPipeline particles(boolean translucent, boolean beforeLights) {
+        //? if >=26.4 {
+        /*RenderPipeline.Builder builder = PipelineLayouts.particleBuilder(translucent)
+        *///?} else
         RenderPipeline.Builder builder = RenderPipeline.builder(RenderPipelines.PARTICLE_SNIPPET)
             .withLocation(Identifier.fromNamespaceAndPath(Luminel.MOD_ID, "pipeline/"
                 + (translucent ? "translucent" : "opaque") + "_particle" + (beforeLights ? "_before_lights" : "")))
@@ -366,6 +376,9 @@ public final class LightPipelines {
      * as the level's is and never written, both sides drawn, alpha left as the picture has it.
      */
     private static RenderPipeline makeQuads(boolean fogged) {
+        //? if >=26.4 {
+        /*RenderPipeline.Builder builder = PipelineLayouts.matricesAndFog()
+        *///?} else
         RenderPipeline.Builder builder = RenderPipeline.builder(RenderPipelines.MATRICES_FOG_SNIPPET)
             .withLocation(Identifier.fromNamespaceAndPath(Luminel.MOD_ID,
                 "pipeline/lit_quads" + (fogged ? "" : "_unfogged")))
@@ -382,7 +395,10 @@ public final class LightPipelines {
         /*builder.withVertexBinding(0, DefaultVertexFormat.POSITION_TEX_COLOR)
             .withPrimitiveTopology(PrimitiveTopology.QUADS);
         *///?}
-        //? if >=26.2 {
+        //? if >=26.4 {
+        /*builder.withColorTargetState(new ColorTargetState(Optional.of(PREMULTIPLIED), ColorTargetState.WRITE_COLOR))
+            .withDepthStencilState(new DepthStencilState(CompareOp.GREATER_THAN_OR_EQUAL, false));
+        *///?} else if >=26.2 {
         /*builder.withColorTargetState(new ColorTargetState(Optional.of(PREMULTIPLIED), TARGET_FORMAT,
                 ColorTargetState.WRITE_COLOR))
             .withDepthStencilState(new DepthStencilState(CompareOp.GREATER_THAN_OR_EQUAL, false));
@@ -574,11 +590,10 @@ public final class LightPipelines {
             case SHORT_OF -> DepthTestFunction.LESS_DEPTH_TEST;
         }).withColorWrite(true, kept);
         //?}
-        //? if >=26.1 && <26.2 {
+        //? if >=26.1 && <26.2 || >=26.4 {
         /*builder.withColorTargetState(new ColorTargetState(screened ? Optional.of(SCREENED) : Optional.empty(),
             kept ? ColorTargetState.WRITE_ALL : ColorTargetState.WRITE_COLOR));
-        *///?}
-        //? if >=26.2 {
+        *///?} else if >=26.2 {
         /*builder.withColorTargetState(new ColorTargetState(screened ? Optional.of(SCREENED) : Optional.empty(),
             kept ? HALF_FORMAT : TARGET_FORMAT, kept ? ColorTargetState.WRITE_ALL : ColorTargetState.WRITE_COLOR));
         *///?}

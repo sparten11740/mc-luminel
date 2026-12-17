@@ -21,6 +21,7 @@ import com.mojang.blaze3d.pipeline.DepthStencilState;
 *///?}
 //? if >=26.2 {
 /*import com.mojang.blaze3d.pipeline.BindGroupLayout;
+import com.mojang.blaze3d.GpuFormat;
 import org.joml.Vector4fc;
 *///?}
 
@@ -157,8 +158,8 @@ class LightPipelinesTest {
                 assertTrue(LightPipelines.fillsHalf(fill) && !blended(fill) && !writesAlpha(fill)
                     && depthTest(fill).equals("greater, unwritten"), name);
                 //? if >=26.2 {
-                /*assertEquals(LightPipelines.HALF_FORMAT, colorTarget(kept).format(), kept.getLocation().toString());
-                assertEquals(LightPipelines.TARGET_FORMAT, colorTarget(fill).format(), name);
+                /*assertEquals(LightPipelines.HALF_FORMAT, format(kept), kept.getLocation().toString());
+                assertEquals(LightPipelines.TARGET_FORMAT, format(fill), name);
                 *///?}
             }
         }
@@ -167,7 +168,7 @@ class LightPipelinesTest {
             && !LightPipelines.keepsHalf(composite) && !blended(composite) && !writesAlpha(composite)
             && depthTest(composite).equals("every pixel, written"), name);
         //? if >=26.2
-        /*assertEquals(LightPipelines.TARGET_FORMAT, colorTarget(composite).format(), name);*/
+        /*assertEquals(LightPipelines.TARGET_FORMAT, format(composite), name);*/
         assertTranslucentHalfWritesWhatItsTargetsHold();
         long keeping = LightPipelines.all().stream().filter(LightPipelines::keepsHalf).count();
         assertEquals((DepthGpu.Shading.values().length + 1 + 2 * SPLIT_SHADINGS.size())
@@ -212,6 +213,11 @@ class LightPipelinesTest {
         RenderPipeline far = split.get(1);
         for (RenderPipeline pipeline : split) {
             String name = pipeline.getLocation().toString();
+            //? if >=26.4 {
+            /*GpuFormat color = half ? LightPipelines.HALF_FORMAT : LightPipelines.TARGET_FORMAT;
+            assertEquals(List.of(color, GpuFormat.D32_FLOAT),
+                PipelineLayouts.layout(pipeline).attachmentFormats(), name);
+            *///?}
             assertTrue(LightPipelines.drawsAgainstMarks(pipeline) && !blended(pipeline)
                 && LightPipelines.keepsHalf(pipeline) == half && writesAlpha(pipeline) == half
                 && defines(pipeline).contains(ShaderContract.HALF_LIGHT_DEFINE) == half, name);
@@ -259,8 +265,8 @@ class LightPipelinesTest {
                 && LightPipelines.samplers(composite).equals(Set.copyOf(ShaderContract.translucentCompositeSamplers()))
                 && blended(LightPipelines.translucents(reads)), name);
             //? if >=26.2 {
-            /*assertEquals(LightPipelines.HALF_FORMAT, colorTarget(kept).format(), kept.getLocation().toString());
-            assertEquals(LightPipelines.TARGET_FORMAT, colorTarget(composite).format(), name);
+            /*assertEquals(LightPipelines.HALF_FORMAT, format(kept), kept.getLocation().toString());
+            assertEquals(LightPipelines.TARGET_FORMAT, format(composite), name);
             *///?}
         }
     }
@@ -325,6 +331,17 @@ class LightPipelinesTest {
         //?} else
         /*return colorTarget(pipeline).writeAlpha();*/
     }
+    //? if >=26.4 {
+
+    /*private static GpuFormat format(RenderPipeline pipeline) {
+        return PipelineLayouts.layout(pipeline).attachmentFormats().getFirst();
+    }
+    *///?} else if >=26.2 {
+
+    /*private static GpuFormat format(RenderPipeline pipeline) {
+        return colorTarget(pipeline).format();
+    }
+    *///?}
     //? if >=26.1 && <26.3 {
 
     /*private static ColorTargetState colorTarget(RenderPipeline pipeline) {

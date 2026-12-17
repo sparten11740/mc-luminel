@@ -45,7 +45,24 @@ stonecutter parameters {
         }
         string(current.parsed < "1.21.1") { replace("Math.clamp(", "dev.luminel.Bounds.clamp(") }
         movedIn263.forEach { (before, from263) ->
-            string(current.parsed >= "26.3") { replace(before, from263) }
+            // RenderPipeline moved back to Blaze3D in 26.4.
+            val movedBack = before == "com.mojang.blaze3d.pipeline.RenderPipeline" && current.parsed >= "26.4"
+            string(current.parsed >= "26.3" && !movedBack) { replace(before, from263) }
+        }
+        // The adapter exists only on 26.4+. Never reverse this package move on the older loader hooks.
+        if (current.parsed >= "26.4") {
+            string(true) {
+                replace("package dev.luminel.platform.shared.mixin;", "package dev.luminel.platform.$loader.mixin;")
+            }
+        }
+        string(current.parsed >= "26.4") {
+            replace("net.minecraft.client.renderer.RenderPipelines;",
+                "net.minecraft.client.renderer.pipeline.RenderPipelines;")
+            replace("AbstractTexture", "TextureHandle")
+            replace("core/screenquad", "core/screentriangle")
+            replace("net.minecraft.commands.SharedSuggestionProvider;",
+                "net.minecraft.commands.suggestions.SuggestionContext;")
+            replace("SharedSuggestionProvider.suggest(", "SuggestionContext.suggest(")
         }
     }
 }

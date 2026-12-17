@@ -24,10 +24,12 @@ import dev.luminel.render.PassTiming;
 import dev.luminel.render.ShadingCounts;
 import java.util.List;
 import java.util.Locale;
+import java.util.function.Supplier;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.player.LocalPlayer;
+//? if <26.4 || !neoforge
 import net.minecraft.commands.SharedSuggestionProvider;
 import net.minecraft.core.Direction;
 import net.minecraft.network.chat.Component;
@@ -90,14 +92,21 @@ public final class LuminelCommand<S> {
         dispatcher.register(new LuminelCommand<>(client, feedback).tree());
     }
 
+    /** NeoForge validates the client's suggestions when it merges the command trees at login. */
+    private static <S> SuggestionProvider<S> suggestions(Supplier<Stream<String>> names) {
+        //? if >=26.4 && neoforge {
+        /*return new LocalSuggestions(names).toBrigadier();
+        *///?} else
+        return (context, builder) -> SharedSuggestionProvider.suggest(names.get(), builder);
+    }
+
     /** The command's words and arguments, each running its part. */
     private LiteralArgumentBuilder<S> tree() {
-        SuggestionProvider<S> colors =
-            (context, builder) -> SharedSuggestionProvider.suggest(Colors.names(), builder);
-        SuggestionProvider<S> backends = (context, builder) -> SharedSuggestionProvider.suggest(
-            Stream.concat(Stream.of(ClientConfig.AUTO), client.selector().ids().stream()), builder);
-        SuggestionProvider<S> owners = (context, builder) -> SharedSuggestionProvider.suggest(Stream.concat(
-            Stream.of(CAP), Inspection.owners(client.registry()).stream().map(Inspection.OwnerRow::owner)), builder);
+        SuggestionProvider<S> colors = suggestions(() -> Colors.names().stream());
+        SuggestionProvider<S> backends = suggestions(() ->
+            Stream.concat(Stream.of(ClientConfig.AUTO), client.selector().ids().stream()));
+        SuggestionProvider<S> owners = suggestions(() -> Stream.concat(
+            Stream.of(CAP), Inspection.owners(client.registry()).stream().map(Inspection.OwnerRow::owner)));
         return literal(Luminel.MOD_ID)
             .then(literal("light")
                 .then(argument("color", StringArgumentType.word()).suggests(colors)

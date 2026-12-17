@@ -19,6 +19,10 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 @Mixin(DebugEntrySystemSpecs.class)
 abstract class DebugScreenMixin {
     /** The group Luminel's line is shown in, apart from the system's lines. */
+    //? if >=26.4 {
+    /*private static final net.minecraft.client.gui.components.debug.DebugGroup GROUP =
+        net.minecraft.client.gui.components.debug.DebugGroup.Builder.titleless().build();
+    *///?} else
     private static final Identifier GROUP = Identifier.fromNamespaceAndPath(Luminel.MOD_ID, "lights");
 
     @Inject(method = "display", require = 0, at = @At("TAIL"))

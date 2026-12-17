@@ -11,7 +11,9 @@ import net.minecraft.client.renderer.culling.Frustum;
 import net.minecraft.resources.Identifier;
 import net.neoforged.bus.api.IEventBus;
 import net.neoforged.neoforge.client.event.ExtractLevelRenderStateEvent;
+//? if <26.4
 import net.neoforged.neoforge.client.event.RegisterDebugEntriesEvent;
+//? if <26.4
 import net.neoforged.neoforge.client.event.RegisterRenderPipelinesEvent;
 import net.neoforged.neoforge.client.event.RenderLevelStageEvent;
 import net.neoforged.neoforge.common.NeoForge;
@@ -55,9 +57,13 @@ public final class NeoForgeRendering {
     /** Wires the client's drawing to the game's render events, where this version draws. */
     public static void wire(IEventBus modBus, LuminelClient client) {
         NeoForgeRendering rendering = new NeoForgeRendering(client);
+        //? if <26.4
         modBus.addListener(rendering::registerPipelines);
         //? if <26.3
         modBus.addListener(NeoForgeRendering::warmUpPipelines);
+        //? if >=26.4 {
+        /*DebugEntry.register(modBus, DEBUG_ENTRY, client);
+        *///?} else
         modBus.addListener(rendering::registerDebugEntry);
         NeoForge.EVENT_BUS.addListener(rendering::keepFrustum);
         //? if <26.1
@@ -73,6 +79,7 @@ public final class NeoForgeRendering {
         NeoForge.EVENT_BUS.addListener(RenderLevelStageEvent.AfterLevel.class, rendering::afterLevel);
     }
 
+    //? if <26.4 {
     private void registerPipelines(RegisterRenderPipelinesEvent event) {
         //? if <26.3 {
         LightPipelines.all().forEach(event::registerPipeline);
@@ -93,6 +100,8 @@ public final class NeoForgeRendering {
             displayer.addToGroup(DEBUG_ENTRY, DebugReport.debugScreenLine(client)));
         event.includeInProfile(DEBUG_ENTRY, DebugScreenProfile.DEFAULT, DebugScreenEntryStatus.IN_OVERLAY);
     }
+
+    //?}
 
     /** Keeps the frustum and hands over the moment before the level is drawn, seen through the camera's rotation. */
     private void keepFrustum(ExtractLevelRenderStateEvent event) {

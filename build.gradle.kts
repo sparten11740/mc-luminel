@@ -3,8 +3,8 @@ plugins {
     id("net.neoforged.moddev") version "2.0.148" apply false
     id("net.neoforged.moddev.legacyforge") version "2.0.148" apply false
     // The remapping Loom for the obfuscated 1.21.x, the plain one for 26.1 on; loom-back-compat picks per node.
-    id("net.fabricmc.fabric-loom-remap") version "1.19.1" apply false
-    id("net.fabricmc.fabric-loom") version "1.19.1" apply false
+    id("net.fabricmc.fabric-loom-remap") version "1.19.7" apply false
+    id("net.fabricmc.fabric-loom") version "1.19.7" apply false
     id("dev.kikugie.loom-back-compat") version "0.4.3" apply false
     // Uploads the API and its test kit to Maven Central's portal.
     id("com.vanniktech.maven.publish.base") version "0.37.0" apply false
