@@ -37,7 +37,7 @@ import org.joml.Matrix4fc;
 public final class LuminelApi {
     /** The API's version, the mod's major.minor, held to the build's by a test; private so no mod compiles it in. */
     private static final int MAJOR = 1;
-    private static final int MINOR = 1;
+    private static final int MINOR = 2;
     /**
      * Alpha value for opaque, full-bright pixels that should keep their original color. Set
      * {@link LightOwner#marksFullBright} and check {@link LightStatus#keepsFullBright()} before relying on the mark.
