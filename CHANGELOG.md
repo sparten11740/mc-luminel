@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.2.1 (2026-12-17)
+
+On **Minecraft 1.20.1** with **Forge or NeoForge**, Luminel now detects shader packs enabled through **Oculus**.
+By default, Luminel no longer draws its lights over the pack. To turn that lighting back on until you restart
+Minecraft, run `/luminel shaderpacks draw`.
+
 ## 1.2.0 (2026-12-17)
 
 Luminel now supports **Minecraft 26.4** on **Fabric** and **NeoForge** (beta), and **26.4.1** on **Fabric**.
