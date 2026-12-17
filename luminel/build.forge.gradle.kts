@@ -63,7 +63,7 @@ legacyForge.addModdingDependenciesTo(playtest)
 val generateModMetadata = tasks.register<ProcessResources>("generateModMetadata") {
     val properties = modMetadata + mapOf(
         "loader_version_range" to prop("loader_version_range"),
-        "forge_version" to prop("forge_version"),
+        "forge_version_range" to prop("forge_version_range"),
         "minecraft_version_range" to prop("minecraft_version_range"),
         "java_version" to prop("java_version"),
     )
