@@ -40,7 +40,19 @@ On CurseForge, mark Luminel as **required** so the launcher installs it alongsid
 make it **optional** on the client. That lets your mod run on a dedicated server and lets players who install it
 by hand play without Luminel.
 
-For NeoForge, add this entry to `neoforge.mods.toml`, replacing `mymod` with your mod ID.
+For Forge on Minecraft 1.20.1, add this entry to `META-INF/mods.toml`, replacing `mymod` with your mod ID.
+Luminel 1.1.0 is the first release for this version of Minecraft.
+
+```toml
+[[dependencies.mymod]]
+modId = "luminel"
+mandatory = false
+versionRange = "[1.1.0,2-alpha)"
+ordering = "NONE"
+side = "CLIENT"
+```
+
+For NeoForge, add this entry to `neoforge.mods.toml`.
 
 ```toml
 # neoforge.mods.toml
@@ -53,7 +65,7 @@ side = "CLIENT"
 ```
 
 For Fabric, add these fields to `fabric.mod.json`. The `suggests` entry is a hint. The `breaks` entry
-enforces the range.
+enforces the range. On Minecraft 1.20.1, use `1.1.0` for both lower bounds.
 
 ```json
 "suggests": { "luminel": ">=1.0.0 <2.0.0-" },
@@ -63,12 +75,12 @@ enforces the range.
 ### What happens if a player updates Luminel?
 
 Players can leave Luminel out or install a compatible 1.x release. If you start using a newer API,
-raise the lower bound to the version you compile against. Both upper bounds exclude 2.0.0 prereleases.
-A plain upper bound of `2` on NeoForge would let `2.0.0-alpha.1` through.
+raise the lower bound to the version you compile against. The upper bounds exclude 2.0.0 prereleases.
+A plain upper bound of `2` on Forge or NeoForge would let `2.0.0-alpha.1` through.
 
 `LuminelApi.atLeast(1, 0)` checks only the major and minor numbers. It also accepts 1.0 alphas and later
 majors, so let the loader enforce the range. If you need to identify one exact build, use
-`LuminelApi.version().equals(Optional.of("1.0.0"))`. This returns false if the version is missing.
+`LuminelApi.version().equals(Optional.of("1.1.0"))`. This returns false if the version is missing.
 
 The 1.x compatibility promise covers the types in `dev.luminel.api` and `dev.luminel.testkit`.
 It excludes the internal `dev.luminel.api.engine` subpackage, which can change in any release.
@@ -108,7 +120,7 @@ final class LuminelCheck {
 
 Call `clientStarted` once from your loader's client entry point.
 
-- **NeoForge** — In `FMLClientSetupEvent`, call `LuminelCheck.clientStarted(ModList.get().isLoaded("luminel"))`.
+- **Forge and NeoForge** — In `FMLClientSetupEvent`, call `LuminelCheck.clientStarted(ModList.get().isLoaded("luminel"))`.
 - **Fabric** — In your `ClientModInitializer`, call
   `LuminelCheck.clientStarted(FabricLoader.getInstance().isModLoaded("luminel"))`.
 
@@ -483,7 +495,8 @@ when the server lags.
 
 The block entity ticker, game time and leases pause together when the game pauses or you use `/tick freeze`.
 A client tick listener can keep running behind the pause screen. If you use one, run at the start of the tick
-(`START_CLIENT_TICK` on Fabric or `ClientTickEvent.Pre` on NeoForge). An end-of-tick listener can run after Luminel
+(`START_CLIENT_TICK` on Fabric, `TickEvent.ClientTickEvent` with `Phase.START` on Forge or
+`ClientTickEvent.Pre` on NeoForge). An end-of-tick listener can run after Luminel
 and put smooth lights a tick behind.
 
 **Animating a sign.** Change intensity to make a tube flicker. Removing it and adding it back starts a fade.
@@ -700,7 +713,7 @@ The exact draw order depends on the player's graphics settings.
 | Graphics | Luminel's light | `beforeTranslucents()` | `afterTranslucents()` |
 |---|---|---|---|
 | Fast or Fancy | the opaque world, then water and glass | between the two | after water and glass |
-| Fabulous or improved transparency, 1.21.1 to 26.2 | the same | between the two | once the level is drawn |
+| Fabulous or improved transparency, 1.20.1 to 26.2 | the same | between the two | once the level is drawn |
 | Improved transparency, 26.3 | the opaque world, then water, glass and rain | between the two | after all three |
 | A shader pack, with `drawUnderShaderPacks` | the pack's finished picture | after it | right after the others |
 

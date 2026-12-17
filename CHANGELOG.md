@@ -1,5 +1,16 @@
 # Changelog
 
+## 1.1.0 (2026-12-17)
+
+Luminel now supports **Minecraft 1.20.1** on **Forge** and **Fabric**. Install the matching client jar
+with Java 17 and either Forge 47.4.28 or newer, or Fabric with Fabric API 0.92.12 or newer.
+
+To try it, enable **Luminel: colored vanilla lights** under **Options → Resource Packs** and hold a soul
+torch near a wall. You can also aim at a wall and run `/luminel light red`, then `/luminel clear`.
+
+The Java API remains compatible with 1.0.0. The optional Luminel for Shader Packs add-on still requires
+Minecraft 1.21.1 or later.
+
 ## 1.0.0 (2026-12-15)
 
 Luminel lets mods and resource packs add colored light to Minecraft. A soul lantern can cast a cyan glow

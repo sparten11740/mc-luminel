@@ -8,10 +8,13 @@ You can [try Luminel on its own](#for-players) with the built-in resource pack o
 ![Two pillars casting shadows across a room lit in magenta and cyan](docs/images/room.jpg)
 *Each pillar casts two shadows. Block the magenta light and the cyan light still reaches the floor.*
 
-**Client only · Fabric and NeoForge · Minecraft 1.21.1, 1.21.11, 26.1.2, 26.2 and 26.3**
+**Luminel 1.1.0 · Client only**
 
-**Minecraft 1.20.1** builds from source on Java 17 for Forge 47.4.29 or newer and Fabric with Fabric API 0.92.12
-or newer. Run `./gradlew :luminel:1.20.1-forge:build` or `./gradlew :luminel:1.20.1-fabric:build`.
+| Minecraft | Loaders |
+| --- | --- |
+| 1.20.1 | Forge 47.4.28+ or Fabric with Fabric API 0.92.12+ |
+| 1.21.1, 1.21.11, 26.1.2, 26.2 and 26.3 | NeoForge or Fabric with Fabric API |
+
 The optional Luminel for Shader Packs mod requires Minecraft 1.21.1 or later.
 
 ## For players
