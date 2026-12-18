@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.2.2 (2026-12-18)
+
+On **Minecraft 1.20.1** with **Forge, NeoForge or Fabric**, the screen could go almost black for a few frames
+when a mod drew a glow while the HUD and a Luminel light were visible. This is now fixed.
+Minecraft 1.21.1 and later were unaffected.
+
 ## 1.2.1 (2026-12-17)
 
 On **Minecraft 1.20.1** with **Forge or NeoForge**, Luminel now detects shader packs enabled through **Oculus**.
