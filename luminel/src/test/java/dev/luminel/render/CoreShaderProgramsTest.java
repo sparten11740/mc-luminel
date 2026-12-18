@@ -2,6 +2,7 @@ package dev.luminel.render;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.junit.jupiter.api.Assumptions.assumeTrue;
 
 import com.google.gson.JsonElement;
@@ -74,6 +75,22 @@ class CoreShaderProgramsTest {
      * Each first pass's fragment shader defines what its shader names ({@link DepthGpu.Shading#defines}) and what its
      * reading of the volumes and its form add, and nothing else, as the 1.21.11 tree's pipelines do.
      */
+    /**
+     * Each program blends as the game's 1.20.1 core shaders all do or not at all, as GameBlend can only put back a
+     * cached mode that differs from the game's in whether it blends.
+     */
+    @Test
+    void eachProgramBlendsAsTheGameDoesOrNot() throws IOException {
+        assumeTrue(ShaderDeclarations.programsInJson(), "core shader programs are 1.21.1's");
+        JsonElement game = JsonParser.parseString(
+            "{\"func\": \"add\", \"srcrgb\": \"srcalpha\", \"dstrgb\": \"1-srcalpha\"}");
+        for (String program : PROGRAMS) {
+            JsonElement blend = JsonParser.parseString(ShaderDeclarations.coreFile(program + ".json")).getAsJsonObject()
+                .get("blend");
+            assertTrue(blend == null || blend.equals(game), program + " blends " + blend);
+        }
+    }
+
     @Test
     void eachFirstPassDefinesItsShadersDefines() throws IOException {
         assumeTrue(ShaderDeclarations.programsInJson(), "core shader programs are 1.21.1's");

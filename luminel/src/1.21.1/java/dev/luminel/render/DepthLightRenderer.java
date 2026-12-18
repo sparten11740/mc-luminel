@@ -793,7 +793,7 @@ public final class DepthLightRenderer implements DepthGpu {
     /** Draws that many vertices as triangles by a shader that places them itself, from no vertex buffer. */
     private void drawVertices(ShaderInstance shader, int vertices, boolean screened) {
         shader.apply();
-        // On 1.20.1 applying the shader can reset blending to the default in its JSON.
+        GameBlend.restore();
         if (!screened) {
             RenderSystem.disableBlend();
         } else {
@@ -878,8 +878,6 @@ public final class DepthLightRenderer implements DepthGpu {
             RenderSystem.setShaderFogStart(Float.MAX_VALUE);
         }
         RenderSystem.setShader(LightShaders::quads);
-        RenderSystem.enableBlend();
-        RenderSystem.blendFunc(GlStateManager.SourceFactor.ONE, GlStateManager.DestFactor.ONE_MINUS_SRC_ALPHA);
         RenderSystem.enableDepthTest();
         RenderSystem.depthFunc(GL11.GL_LEQUAL);
         RenderSystem.depthMask(false);
@@ -949,6 +947,9 @@ public final class DepthLightRenderer implements DepthGpu {
         /*QuadUniforms.apply(shader);
         *///?}
         shader.apply();
+        GameBlend.restore();
+        RenderSystem.enableBlend();
+        RenderSystem.blendFunc(GlStateManager.SourceFactor.ONE, GlStateManager.DestFactor.ONE_MINUS_SRC_ALPHA);
         try {
             GlStateManager._drawElements(VertexFormat.Mode.QUADS.asGLMode, run.quads() * QUAD_INDICES, indices.asGLType,
                 (long) run.first() * QUAD_INDICES * indices.bytes);

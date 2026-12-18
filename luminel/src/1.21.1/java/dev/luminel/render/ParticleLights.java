@@ -40,12 +40,16 @@ public final class ParticleLights {
         RenderSystem.setShader(() -> ours);
     }
 
-    /** Once the batch is drawn: the game's shader again, for whatever draws next by the shader set. */
+    /**
+     * Once the batch is drawn: the game's shader and blend mode again, for whatever draws next by the shader set; each
+     * batch of particles sets its own blending.
+     */
     public static void afterDraw() {
         if (replaced != null) {
             ShaderInstance game = replaced;
             replaced = null;
             RenderSystem.setShader(() -> game);
+            GameBlend.restore();
         }
     }
 

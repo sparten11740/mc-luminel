@@ -2,7 +2,6 @@
     "vertex": "luminel:lit_quads",
     "fragment": "luminel:lit_quads",
     "attributes": ["Position", "UV0", "Color"],
-    "blend": { "func": "add", "srcrgb": "1", "dstrgb": "1-srcalpha" },
     "samplers": [
         { "name": "Sampler0" }
     ],

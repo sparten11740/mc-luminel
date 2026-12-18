@@ -3,7 +3,7 @@
 import { must, send } from "../blockpilot.mjs";
 import {
   addLight, apart, CAMERA_HEIGHT, change, EASED_WITHIN, FADE_BETWEEN, FADE_GONE_BY, FADE_SAMPLES, layPad, LIGHT_HEIGHT,
-  LIT, onPad, over, PART_WAY, photograph, pos, read, sampledTints, SETTLE, SPOT, STILL, SURFACE, tint,
+  LIT, onPad, over, PART_WAY, photograph, pos, read, sampledTints, SETTLE, shownRgb, SPOT, STILL, SURFACE, tint,
 } from "./pad.mjs";
 import { expect, INSIDE_PACK, loggedSince, logMark, packBlooms } from "./run.mjs";
 
@@ -14,6 +14,8 @@ const MOVE_OFF = 3;
 const GLOW_HEIGHT = 0.02;
 const GLOW_SEEN = 20;
 const GLOW_OVER = 6;
+// How far east and west of the pad's middle a glow lies and the spot read beside it with the HUD on, in blocks.
+const HUD_GLOW_OFF = 2;
 // How much bluer (its blue less its red) the pad must read under a blue glow above a red than under a red above a blue,
 // each added nearest first: drawn back to front, the alpha squared of the 510 between them (+62), and as much redder
 // drawn in the order added.
@@ -463,6 +465,37 @@ function checkSpot(node, start, status) {
       + `${blooms ? ` (its pool's bloom, below ${Math.round(besideBelow)})` : ""}; aimed sideways, under ${turned}`);
 }
 
+/**
+ * With the HUD on, as players play, the game's vignette blends over the frame its own way after a light and a mod's
+ * glow are drawn: its quads drawn before translucents, and as overlay quads at the level's end under Fabulous.
+ */
+function checkGlowHud(node, start) {
+  const center = layPad(node, start);
+  const spots = { beside: onPad(center, HUD_GLOW_OFF), under: onPad(center, -HUD_GLOW_OFF) };
+  const glowAt = pos(over(onPad(center, -HUD_GLOW_OFF), GLOW_HEIGHT));
+  const graphics = must(node, "option graphicsMode").value;
+  try {
+    // Overlay quads as a spectator, whose hand the game leaves undrawn between the level's end and the HUD.
+    const seen = [["", "fancy", "creative"], [" blend=overlay", "fabulous", "spectator"]].map(([blend, mode, as]) => {
+      send(node, `?server gamemode ${as} @a`);
+      const bare = read(node, `option graphicsMode ${mode}; ${addLight("hud", over(center, LIGHT_HEIGHT), "red")}; `
+        + "option hud on", spots);
+      const glowed = read(node, `luminel:glow over ${glowAt}${blend}`, spots);
+      send(node, "?luminel:glow off; ?luminel:light remove hud");
+      return { mode, kept: apart(bare.beside, glowed.beside) <= STILL,
+        shown: tint(glowed.under, "r") - tint(bare.under, "r") >= GLOW_SEEN,
+        says: `${mode}: beside ${shownRgb(bare.beside)}, with the glow ${shownRgb(glowed.beside)}; under it `
+          + `${shownRgb(bare.under)}, with it ${shownRgb(glowed.under)}` };
+    });
+    expect(seen.every(({ kept, shown }) => kept && shown),
+      "with the HUD on, a mod's glow shows and leaves the pad beside it as it was, overlay quads under Fabulous too",
+      seen.map(({ says }) => says).join("; "));
+  } finally {
+    send(node, `?luminel:glow off; ?luminel:light remove hud; ?option hud off; ?option graphicsMode ${graphics}; `
+      + "?server gamemode creative @a");
+  }
+}
+
 export const CHECKS = [
   { name: "moves", needs: ["drawing"], run: checkMoves,
     about: "a light moved lights where it is now and no longer where it was" },
@@ -470,6 +503,9 @@ export const CHECKS = [
   { name: "glow", needs: ["drawing", "after-lights"], run: checkGlow,
     about: "a mod's glow drawn as quads from the announced moment crosses with its light without a flash, and the "
       + "nearer of two covers the farther" },
+  { name: "glow-hud", needs: ["drawing", "after-lights"], run: checkGlowHud,
+    about: "with the HUD on, a mod's glow shows and leaves the pad beside it as it was, overlay quads under Fabulous "
+      + "too, the game's vignette drawn its own way" },
   { name: "textured-glow", needs: ["drawing", "after-lights"], run: checkTexturedGlow,
     about: "a mod's textured glow over a red light shows its texels tinted by its color, as every kind of quad, a"
       + " resource pack's texture too, covered by a nearer square, hidden by a nearer block, faded by fog, a clear"
