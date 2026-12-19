@@ -180,6 +180,10 @@ float luminelFalloff(float distanceSquared, float reach) {
 // their lengths, the cosine squared is (hs^2 e.e + he^2 s.s + 2 hs he p) / (2 p (p + s.e)).
 float luminelStretchLambert(vec3 normal, vec3 toStart, vec3 along, float lengthSquared) {
     float startHeight = dot(normal, toStart);
+    // A point's closed form is the cosine; a tile's pixels walk the same lights, so this hardly diverges.
+    if (lengthSquared <= 0.0) {
+        return startHeight > 0.0 ? min(startHeight * inversesqrt(dot(toStart, toStart)), 1.0) : 0.0;
+    }
     float endHeight = startHeight + dot(normal, along);
     float startSquared = dot(toStart, toStart);
     float startAlong = dot(toStart, along);
