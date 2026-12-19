@@ -1,0 +1,29 @@
+[[images]]
+file = "images/01-Two colors, two shadows.jpg"
+title = "A room bathed in cyan and magenta"
+description = "A room lit by Luminel through magenta and cyan point lights. The pillars blocking the light cast soft shadows."
+
+[[images]]
+file = "images/02-Vanilla lights after dark.jpg"
+title = "Vanilla lights"
+description = "The built-in resource pack can be applied to give light-emitting vanilla blocks such as torches, lanterns and froglights their own colors."
+
+[[images]]
+file = "images/03-Lights on the move.jpg"
+title = "Moving lights"
+description = "With the built-in resource pack enabled, colored lights move with their entities."
+
+[[images]]
+file = "images/04-Four lights, one long corridor.jpg"
+title = "A long corridor lit by segment lights"
+description = "Both the orange and the cyan strips are segment lights running all the way to the end of the corridor."
+
+[[images]]
+file = "images/05-Where three beams meet.jpg"
+title = "Where three beams meet"
+description = "Red, green and blue spotlights cast on a wall. The colors are blended where they overlap."
+
+[[images]]
+file = "images/06-Light on water and glass.jpg"
+title = "Translucents"
+description = "Comparison of lighting without (left) and with (right) handling of translucents."
