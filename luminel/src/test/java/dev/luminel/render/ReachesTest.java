@@ -55,6 +55,18 @@ class ReachesTest {
         assertFalse(Reaches.of(List.of(), AS_SET).meet(-1e9, -1e9, -1e9, 1e9, 1e9, 1e9));
     }
 
+    @Test
+    void aFrameTakenAfterAnotherReachesThroughItsOwnBoxesAlone() {
+        Reaches reaches = Reaches.of(List.of(new TestLight(0, 64, 0, 0, 64, 0, 2),
+            new TestLight(20, 64, 20, 20, 64, 20, 2)), AS_SET);
+        reaches.take(List.of(new TestLight(40, 64, 0, 40, 64, 0, 2)), AS_SET);
+        assertTrue(reaches.meet(39, 63, -1, 41, 65, 1), "round the new light");
+        assertFalse(reaches.meet(19, 63, 19, 21, 65, 21), "round a light of the frame before");
+        assertArrayEquals(new double[] {38, 62, -2, 42, 66, 2}, reaches.all(), "the box holding the new light alone");
+        reaches.take(List.of(), AS_SET);
+        assertFalse(reaches.meet(-1e9, -1e9, -1e9, 1e9, 1e9, 1e9), "none taken");
+    }
+
     /** A light as a backend is handed it, facing every way. */
     private record TestLight(double x1, double y1, double z1, double x2, double y2, double z2, float reach,
         BlockBox standInBox) implements DrawnLight {

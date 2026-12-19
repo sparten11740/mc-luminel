@@ -136,6 +136,7 @@ public final class DepthLights implements Backend {
     private SecondPass secondPass = SecondPass.NONE;
     /** The lights of the frame whose second pass is to come, for whether anything it lights lies within reach. */
     private Reaches translucentReaches;
+    private final Reaches reaches = new Reaches();
     /** Whether ships' blocks stop light where the version's shader reads them; the play tests hold it off. */
     private boolean shipShadowsOn = true;
     /** Whether the lights are fogged as the game fogged the surfaces they light; the play tests hold it off. */
@@ -426,7 +427,7 @@ public final class DepthLights implements Backend {
             gpu.translucentClock().forget();
             return;
         }
-        translucentReaches = gameDrawsTerrain && translucentSkip ? Reaches.of(lights, heldEnds) : null;
+        translucentReaches = gameDrawsTerrain && translucentSkip ? reaches.take(lights, heldEnds) : null;
         depthCopied = !gpu.copiesDepthBeforeTranslucents();
         if (depthCopied && !translucentsWithinReach()) {
             leaveOutTranslucents();
