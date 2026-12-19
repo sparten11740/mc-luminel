@@ -62,6 +62,9 @@ jobs:
     uses: ./.github/workflows/upload.yml
     with:
       tag: ${{ github.ref_name }}
+    secrets:
+      CURSEFORGE_TOKEN: ${{ secrets.CURSEFORGE_TOKEN }}
+      MODRINTH_TOKEN: ${{ secrets.MODRINTH_TOKEN }}
 
   # Publishes last, once every upload has gone through, or straight after the build for an alpha, which has none.
   github-release:

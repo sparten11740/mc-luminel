@@ -7,6 +7,12 @@ on:
       tag:
         type: string
         required: true
+    # The caller must forward these names even when the values live in the release environment.
+    secrets:
+      CURSEFORGE_TOKEN:
+        required: true
+      MODRINTH_TOKEN:
+        required: true
   workflow_dispatch:
     inputs:
       tag:
