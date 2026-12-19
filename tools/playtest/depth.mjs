@@ -90,8 +90,11 @@ function time(node, report, scene, mode, lights, shader) {
     runs.push(sample);
     console.log(`  ${key}  ${frames} frames  ${frame.avg} ms avg  ${frame.p95} ms p95  ${fps.avg} fps`);
   }
-  check(node, report, mode, lights, shader);
-  report.timings[key] = { lights, shader: status.shader, shadows: status.shadows, runs };
+  // The pass's own GPU time over its last 120 frames, steadier than the whole frame's.
+  const { pass } = check(node, report, mode, lights, shader);
+  const gpu = Number(/^pass ([\d.]+) ms avg/.exec(pass)?.[1] ?? NaN);
+  console.log(`  ${key}  pass ${Number.isFinite(gpu) ? gpu + " ms" : "untimed"}`);
+  report.timings[key] = { lights, shader: status.shader, shadows: status.shadows, runs, pass, gpu };
 }
 
 function grids(node, [x, y, z], report) {
