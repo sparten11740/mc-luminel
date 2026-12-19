@@ -54,7 +54,7 @@ public final class SolidPass {
         draw();
         return reopen();
     }
-
+    //? if <26.4 || !fabric {
     /^* The solid part's end with the solid pass closed, as under improved transparency. ^/
     public static void atSolid() {
         DepthLightRenderer.drawnBeforeTranslucents();
@@ -62,7 +62,7 @@ public final class SolidPass {
             draw();
         }
     }
-
+    //?}
     /^* The translucent terrain drawn in the pass opened at the solid part's end: lights it, in that pass's place. ^/
     public static RenderPass afterTranslucentTerrain(RenderPass open) {
         if (open != reopened || !client.awaitsTranslucents()) {
@@ -103,5 +103,18 @@ public final class SolidPass {
         RenderSystem.bindDefaultUniforms(reopened);
         return reopened;
     }
+    //? if >=26.4 && fabric {
+
+    /^*
+     * Fabric's only chance to draw with Improved Transparency comes after the solid pass closes. Even an
+     * empty registry needs a frame to discover the first light from a resource pack.
+     ^/
+    public static void atSolid() {
+        DepthLightRenderer.drawnBeforeTranslucents();
+        if (client != null && frame != null && !client.shaderPackInUse()) {
+            draw();
+        }
+    }
+    //?}
 }
 *///?}

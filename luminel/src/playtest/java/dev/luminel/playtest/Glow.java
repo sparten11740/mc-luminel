@@ -1,8 +1,10 @@
 package dev.luminel.playtest;
 
 import dev.luminel.api.LightHandle;
+import dev.luminel.api.LitDrawing;
 import dev.luminel.api.LitFrame;
 import dev.luminel.api.LitQuads;
+import dev.luminel.api.LuminelApi;
 
 /**
  * A mod's own glow as the play tests draw one: translucent squares on the pad, red unless told, as strong as the
@@ -21,7 +23,8 @@ final class Glow {
     private static final double ABOVE = 1;
 
     private final ScriptLights lights;
-    private boolean on;
+    /** Register only while visible. An idle callback would keep frames running in tests of pack lights alone. */
+    private LitDrawing drawing;
     private double x;
     private double y;
     private double z;
@@ -83,16 +86,25 @@ final class Glow {
         texture = look.texture();
         this.rgb = rgb;
         this.above = above;
-        on = true;
+        if (drawing == null) {
+            drawing = LuminelApi.drawAfterLights(this::afterLights);
+        }
     }
 
     void hide() {
-        on = false;
+        if (drawing != null) {
+            drawing.remove();
+            drawing = null;
+        }
+    }
+
+    boolean announced() {
+        return drawing != null && drawing.calledThisFrame();
     }
 
     /** The moment after the lights: adds the glow's quads to the frame. */
-    void afterLights(LitFrame frame) {
-        if (!on) {
+    private void afterLights(LitFrame frame) {
+        if (drawing == null) {
             return;
         }
         LitQuads quads = blend.of(frame);

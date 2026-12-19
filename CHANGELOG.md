@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.2.4 (2026-12-19)
+
+Fixed missing colored light from resource packs on **Fabric** for **Minecraft 26.4 and 26.4.1**.
+With **Improved Transparency** enabled, the built-in **Luminel: colored vanilla lights** pack and
+other packs now light up blocks, items and entities even when no other mod is drawing a light.
+
 ## 1.2.3 (2026-12-19)
 
 Fixed a crash on **Fabric** for **Minecraft 26.4 and 26.4.1** when Luminel drew a light with

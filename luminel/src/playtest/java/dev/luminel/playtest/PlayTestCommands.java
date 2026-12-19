@@ -15,7 +15,6 @@ import dev.luminel.LuminelClient;
 import dev.luminel.api.BlockBox;
 import dev.luminel.api.Light;
 import dev.luminel.api.LightStatus;
-import dev.luminel.api.LitDrawing;
 import dev.luminel.api.LuminelApi;
 import dev.luminel.api.PointLight;
 import dev.luminel.api.SegmentLight;
@@ -116,8 +115,6 @@ public final class PlayTestCommands {
     private final ScriptLights lights = new ScriptLights();
     /** The glow luminel:glow draws, as a mod draws its own. */
     private final Glow glow = new Glow(lights);
-    /** The glow's drawing after the lights, handed over as the commands are made. */
-    private final LitDrawing glowDrawing = LuminelApi.drawAfterLights(glow::afterLights);
     /** The debug screen luminel:debugscreen shows and hides. */
     private final DebugScreen debugScreen = new DebugScreen();
     /** The frames by light shader since luminel:shadings last answered, which no status read cuts. */
@@ -1439,7 +1436,7 @@ public final class PlayTestCommands {
             glow.show(at.x(), at.y(), at.z(), args.option("light"), quads, glowLook(args),
                 glowColor(args, "color", Glow.RED), glowColor(args, "above", null));
         }
-        return Result.ok(new Fields().put("where", where).put("announced", glowDrawing.calledThisFrame()));
+        return Result.ok(new Fields().put("where", where).put("announced", glow.announced()));
     }
 
     /** How a glow is drawn, as its options ask. */
