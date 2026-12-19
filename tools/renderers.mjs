@@ -32,13 +32,14 @@ const EARLY_WINDOW = "earlyWindowControl";
 // Mute the game during play tests and keep its idle cap off (30 frames a second after a minute without input,
 // 10 after ten minutes), so a long run measures the same way throughout.
 const PLAY_OPTIONS = { inactivityFpsLimit: '"minimized"', soundCategory_master: "0.0" };
-// Graphics settings and their options.txt entries. From 26.2 playtest.gradle.kts requests Vulkan at launch.
+// Graphics settings and their options.txt entries. From 26.2 playtest.gradle.kts requests the graphics API at launch.
 // Fabulous uses the graphics mode on 1.21.1 and improved transparency from 1.21.11, which a preset would otherwise set.
 // Semi Blocking rebuilds sections changed by the player immediately. Fully Blocking includes every section near the
 // camera. Sodium ignores prioritizeChunkUpdates.
 export const GRAPHICS = {
   fabulous: { graphicsMode: "2", graphicsPreset: '"custom"', improvedTransparency: "true" },
   vulkan: {},
+  opengl: {},
   semiblocking: { prioritizeChunkUpdates: "1" },
   blocking: { prioritizeChunkUpdates: "2" },
 };

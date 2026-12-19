@@ -8,18 +8,18 @@ import org.lwjgl.opengl.GLCapabilities;
 import org.lwjgl.opengl.NVTextureBarrier;
 
 /**
- * The OpenGL driver's texture barrier, after which a pass may read the color it draws into at its own pixel, as the
- * light pass reads the scene, so none is copied: OpenGL 4.5's, or the ARB's or NVIDIA's extension.
+ * Returns an OpenGL barrier for reading the scene in place, or null to copy it. From 26.4, RenderPearl rejects
+ * sampling a render pass attachment even when the OpenGL driver supports a texture barrier.
  */
 final class TextureBarrier {
     private TextureBarrier() {
     }
 
-    /**
-     * The barrier of the context current on this thread, or null where its driver has none; the log says once which,
-     * so a player's log tells whether the main color is read in place or copied.
-     */
     static Runnable find() {
+        //? if >=26.4 {
+        /*Luminel.LOGGER.info("The light pass copies the main color because RenderPearl forbids sampling its target");
+        return null;
+        *///?} else {
         GLCapabilities driver = GL.getCapabilities();
         Runnable barrier = null;
         String which = null;
@@ -39,9 +39,9 @@ final class TextureBarrier {
             Luminel.LOGGER.info("The light pass's main color is read in place behind {} texture barrier", which);
         }
         return barrier;
+        //?}
     }
 
-    /** None on a device of another backend than OpenGL, which the log says once. */
     static Runnable none(String backend) {
         Luminel.LOGGER.info("The light pass's main color is copied: the device is {}'s", backend);
         return null;

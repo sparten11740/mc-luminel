@@ -21,11 +21,11 @@
 // whatever the window's size (auto, as players have it, by default), and --moon-yield off keeps the sky's light whole
 // under the lights (wall-gradient's control). --renderer plays under
 // a setup of tools/renderers.mjs (sodium, iris:<pack>, ...) and --mods with other mods it pins (sable, create, veil),
-// put into the run folder for the run and taken out once the client has closed; --graphics sets fabulous (Fabulous
-// graphics, 26.3's improved transparency), vulkan, semiblocking or blocking (the chunk updates the game builds at once)
-// in the run's options.txt likewise, where every run holds off the
-// game's frame cap for a window no one plays, and on NeoForge the early loading window, which hangs on a dialog while
-// the display sleeps. --shots keeps a screenshot of each lit scene in a folder. The checks play in a fresh flat world,
+// put into the run folder for the run and taken out once the client has closed. From 26.2, --graphics vulkan or
+// opengl selects the API at launch and checks the client's choice. The other --graphics settings go in options.txt
+// for the run, including fabulous (Improved Transparency on 26.3+), semiblocking and blocking (chunk updates).
+// Every run disables the idle frame cap and NeoForge's early loading window, which hangs while the display sleeps.
+// --shots keeps a screenshot of each lit scene in a folder. The checks play in a fresh flat world,
 // deleted once every check held. The exit code is 0 when every check held or was skipped, 1 when one failed, and 2
 // when a game could not be started or reached; a client the run started is quit, or else its Gradle run interrupted
 // and ended, once it cannot be reached, does not close on quitting, or the run is stopped.
@@ -343,12 +343,12 @@ function midnight(node) {
   }
 }
 
-/** Check the graphics the client actually chose, since it can fall back to OpenGL after requesting Vulkan. */
+/** Check the graphics the client actually chose, since either API can fall back to the other. */
 function graphicsOn(node) {
-  if (RUN.graphics.includes("vulkan")) {
+  if (RUN.graphicsApi) {
     const backend = logLines(node).findLast((line) => line.includes("Using graphics backend "));
-    if (!backend?.includes("Using graphics backend Vulkan")) {
-      throw new Error(`the run asked for Vulkan, but ${backend ?? "the client logged no graphics backend"}`);
+    if (!backend?.includes(`Using graphics backend ${RUN.graphicsApi}`)) {
+      throw new Error(`asked for ${RUN.graphicsApi}, but ${backend ?? "the client logged no graphics backend"}`);
     }
   }
   if (RUN.graphics.includes("fabulous") && must(node, "luminel:status").shader_transparency !== true) {
@@ -673,13 +673,19 @@ async function main() {
   }
   const clientProperties = [blockpilotJar ? `-Pluminel.blockpilotJar=${blockpilotJar}`
     : `-Pluminel.blockpilot=${BLOCKPILOT_VERSION}`];
-  if (RUN.graphics.includes("vulkan")) {
+  const apis = ["Vulkan", "OpenGL"].filter((api) => RUN.graphics.includes(api.toLowerCase()));
+  if (apis.length > 1) {
+    console.error("--graphics takes only one of vulkan and opengl");
+    return 2;
+  }
+  RUN.graphicsApi = apis[0];
+  if (RUN.graphicsApi) {
     const unsupported = nodesPlayed.filter((node) => !minecraftAtLeast(node, "26.2"));
     if (unsupported.length) {
-      console.error(`Vulkan needs Minecraft 26.2 or newer. Unsupported nodes: ${unsupported.join(", ")}`);
+      console.error(`Selecting a graphics API requires 26.2+. Unsupported nodes: ${unsupported.join(", ")}`);
       return 2;
     }
-    clientProperties.push("-Pluminel.vulkan");
+    clientProperties.push(`-Pluminel.${RUN.graphicsApi.toLowerCase()}`);
   }
   const unreached = [];
   for (const node of nodesPlayed) {

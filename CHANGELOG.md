@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.2.6 (2026-12-19)
+
+Fixed a crash when Luminel drew a light using **OpenGL** on **Minecraft 26.4** (Fabric and NeoForge)
+and **26.4.1** (Fabric). The crash could happen with **Improved Transparency** on or off.
+Vulkan and earlier Minecraft versions are unaffected.
+
 ## 1.2.5 (2026-12-19)
 
 Luminel now supports **Minecraft 26.1 and 26.1.1** on **Fabric** and **NeoForge** (beta).

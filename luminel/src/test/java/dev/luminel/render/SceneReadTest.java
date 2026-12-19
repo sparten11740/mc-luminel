@@ -1,6 +1,7 @@
 package dev.luminel.render;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.io.IOException;
@@ -45,6 +46,13 @@ class SceneReadTest {
     /** A GLSL function's first line: its name. */
     private static final Pattern FUNCTION = Pattern.compile("^\\w[\\w\\s]*?\\s(\\w+)\\s*\\([^;{]*\\)\\s*\\{",
         Pattern.MULTILINE);
+
+    //? if >=26.4 {
+    /*@Test
+    void renderPearlRequiresACopyEvenOnOpenGL() {
+        assertNull(TextureBarrier.find());
+    }
+    *///?}
 
     @Test
     void everyReadOfTheSceneIsThePixelsOwnTexel() throws IOException, URISyntaxException {

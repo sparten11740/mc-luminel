@@ -360,7 +360,7 @@ public final class DepthLightRenderer implements DepthGpu {
     }
     *///?}
 
-    /** In place behind the driver's texture barrier where it has one, the copy freed; else copied. */
+    /** Read in place only where the game and driver both allow it. Otherwise take a copy before opening the pass. */
     @Override
     public void readyScene(Frame frame) {
         dropStaleOverlayColor(frame.target());
@@ -373,8 +373,8 @@ public final class DepthLightRenderer implements DepthGpu {
     }
 
     /**
-     * The driver's texture barrier, looked up once, or null for none: from 26.2 only on OpenGL's device, whose calls
-     * are issued at once, so the barrier falls between the draws it parts; Vulkan's has no context to issue it in.
+     * Look up the barrier once. Only OpenGL can issue one between draws, and only before 26.4 can the pass
+     * sample its own color attachment. A null barrier selects the scene copy.
      */
     private Runnable textureBarrier() {
         if (!barrierLookedUp) {

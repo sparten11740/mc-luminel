@@ -157,8 +157,8 @@ public interface DepthGpu {
     void write(ShaderContract.Block block, ByteBuffer written);
 
     /**
-     * Readies the target's color for the pass to read, which may read what it draws into only at its own pixel and
-     * behind a texture barrier: read in place where the driver has one, else copied.
+     * Readies the target's color for the pass to sample. Reading in place requires the game's permission, a
+     * texture barrier and a shader that reads only its own pixel. Otherwise the pass reads a copy.
      */
     void readyScene(Frame frame);
 

@@ -31,10 +31,12 @@ tasks.named("check") {
     dependsOn(playtest.classesTaskName)
 }
 
-// The game can ignore the preference in options.txt. Request Vulkan on the test client's command line.
-if (providers.gradleProperty("luminel.vulkan").isPresent) {
+// The game can ignore the preference in options.txt. Request the graphics API on the test client's command line.
+val requestedApis = listOf("vulkan", "opengl").filter { providers.gradleProperty("luminel.$it").isPresent }
+require(requestedApis.size <= 1) { "Choose one graphics API for the test client" }
+requestedApis.singleOrNull()?.let { api ->
     tasks.withType<JavaExec>().matching { it.name == "runClient" }.configureEach {
         // Append after the loader's own arguments. NeoForge takes its main class from the first one.
-        argumentProviders.add(CommandLineArgumentProvider { listOf("--graphicsBackend", "vulkan") })
+        argumentProviders.add(CommandLineArgumentProvider { listOf("--graphicsBackend", api) })
     }
 }
