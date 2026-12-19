@@ -1,6 +1,6 @@
 # Releasing Luminel
 
-Pushing a version tag starts the [mod release](#the-mod-on-curseforge-and-github). Publishing the
+Pushing a version tag starts the [mod release](#the-mod-on-curseforge-modrinth-and-github). Publishing the
 [API and test kit to Maven Central](#the-api-and-test-kit-on-maven-central) is a separate, manual step.
 
 ## Prepare the release
@@ -13,30 +13,70 @@ Pushing a version tag starts the [mod release](#the-mod-on-curseforge-and-github
    sections within the notes.
 3. Commit the changes and push to `main`. Check the build and get the owner's approval before publishing.
 
-## The mod on CurseForge and GitHub
+## The mod on CurseForge, Modrinth and GitHub
 
-Under **Settings → Environments → release** in GitHub, set `CURSEFORGE_TOKEN` as a secret and
-`CURSEFORGE_PROJECT_ID` as a variable.
+Configure **Settings → Environments → release** in GitHub.
+
+| Platform | Secret | Variable |
+| --- | --- | --- |
+| CurseForge | `CURSEFORGE_TOKEN` | `CURSEFORGE_PROJECT_ID` (numeric) |
+| Modrinth | `MODRINTH_TOKEN` | `MODRINTH_PROJECT_ID` (eight-character project ID) |
+
+Give the Modrinth token `VERSION_CREATE`, `VERSION_READ`, `PROJECT_READ` and `PROJECT_WRITE` for uploads,
+duplicate checks on private projects and page updates. Set the token first. Setting the project ID enables
+automatic uploads and page sync. While the ID is unset, tag releases continue to CurseForge and GitHub.
 
 Tag the release commit with `v` followed by the exact value of `mod_version`. For 1.0.0, run
-`git tag v1.0.0` on that commit, then `git push origin v1.0.0`.
+`git tag v1.0.0` on that commit, then `git push origin v1.0.0`. Use three numeric components.
+An optional `-alpha` or `-beta` suffix can include a number, as in `v1.2.5-beta.2` or `v1.2.5-beta2`.
 
 The [release workflow](../.github/workflows/release.yml) checks the tag and looks for nonempty release notes.
 It then [builds and tests](../.github/workflows/build.yml) all Minecraft and loader combinations, audits
 the jars and boots a dedicated server for each combination.
 
-| Version contains | CurseForge | GitHub |
+| Version suffix | CurseForge and configured Modrinth | GitHub |
 | --- | --- | --- |
 | `-alpha` | No upload | Pre-release |
 | `-beta` | Beta | Pre-release |
 | Neither | Release | Release |
 
-For betas and full releases, the workflow uploads the Luminel jars to CurseForge first.
+For betas and full releases, GitHub waits for all platform uploads to succeed. Each Modrinth version
+has a unique number such as `1.2.4+26.4-fabric`. Fabric builds require Fabric API on both platforms.
 Every GitHub release includes those jars and both builds of [Luminel for Shader Packs](../luminel-packs/README.md).
 
-If a CurseForge upload fails, fix the cause and choose
+### Retry a failed upload or add an existing release to one platform
+
+If a tag release is still missing from GitHub, fix the cause and choose
 [**Re-run failed jobs**](https://docs.github.com/en/actions/how-tos/manage-workflow-runs/re-run-workflows-and-jobs)
-on the original run. Successful uploads stay in place. GitHub creates the release once the remaining uploads succeed.
+on the original run. Each platform and jar has its own job, so successful uploads stay in place.
+
+For a published GitHub release, open **Actions → Upload release jars → Run workflow** on `main`.
+Choose one platform, enter the release tag and specify one build such as `26.4-fabric` or type `all`.
+For example, to add all of 1.2.4 to Modrinth, run
+
+```sh
+gh workflow run upload.yml --ref main -f platform=modrinth -f tag=v1.2.4 -f node=all
+```
+
+The [upload workflow](../.github/workflows/upload.yml) accepts manual runs only on `main`. It reuses the
+original GitHub jars and notes, including builds since retired from `main`. It reads each build's properties
+from the release tag. An unrecognized Luminel jar or missing build metadata stops the run before any upload.
+The other platform, GitHub release, shader-pack add-on and Maven Central stay unchanged.
+
+Uploads for the same platform, tag and build run one at a time. Modrinth skips an existing version with
+matching loaders and game versions. **CurseForge can upload duplicates.** Select only missing builds there.
+
+### Update the Modrinth project page
+
+Changes under [docs/modrinth](modrinth/) on `main` sync the project text and gallery independently of releases.
+To run the [page workflow](../.github/workflows/modrinth.yml) by hand, choose **Actions → Sync Modrinth page**
+on `main` and select `project`, `gallery` or `both`. Page updates queue so a gallery request preserves a
+pending text update.
+
+- Edit `description.md` for the Markdown page and `summary.txt` for the short listing.
+- List images and captions in `gallery/gallery.toml` in display order. The first image is featured.
+  Keep paths stable for caption edits. To replace an image, give it a new path and title.
+  The workflow leaves unlisted images in place. Remove obsolete images manually on Modrinth.
 
 ## The API and test kit on Maven Central
 

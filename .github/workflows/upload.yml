@@ -1,0 +1,113 @@
+name: Upload release jars
+run-name: Upload ${{ inputs.tag }} to ${{ inputs.platform || 'configured platforms' }} (${{ inputs.node || 'all' }})
+
+on:
+  workflow_call:
+    inputs:
+      tag:
+        type: string
+        required: true
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: Existing GitHub release tag (for example v1.2.4)
+        type: string
+        required: true
+      platform:
+        description: Upload only to this platform
+        type: choice
+        options: [modrinth, curseforge]
+        required: true
+      node:
+        description: Enter a build like 26.4-fabric or all (CurseForge cannot skip duplicates)
+        type: string
+        required: true
+
+permissions:
+  contents: read
+
+jobs:
+  plan:
+    if: >-
+      (github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main') ||
+      (github.event_name == 'push' && github.ref == format('refs/tags/{0}', inputs.tag))
+    runs-on: ubuntu-latest
+    environment: release
+    outputs:
+      matrix: ${{ steps.plan.outputs.matrix }}
+      release-type: ${{ steps.plan.outputs.release-type }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          # A manual run reads the original build properties from the release tag.
+          fetch-depth: ${{ github.event_name == 'workflow_dispatch' && '0' || '1' }}
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 24
+      - name: Select builds and fetch the original assets on manual runs
+        id: plan
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ inputs.tag }}
+          PLATFORM: ${{ inputs.platform }}
+          BUILD_NODE: ${{ inputs.node }}
+          MODRINTH_PROJECT_ID: ${{ vars.MODRINTH_PROJECT_ID }}
+        run: node tools/upload.mjs
+      - if: github.event_name == 'workflow_dispatch'
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: published
+          path: dist/
+          if-no-files-found: error
+
+  # A failed Modrinth upload can be retried without repeating the CurseForge upload for the same jar.
+  upload:
+    name: ${{ matrix.platform }} (${{ matrix.node }})
+    needs: plan
+    concurrency:
+      group: upload-${{ matrix.platform }}-${{ inputs.tag }}-${{ matrix.node }}
+      cancel-in-progress: false
+    runs-on: ubuntu-latest
+    environment: release
+    strategy:
+      fail-fast: false
+      matrix: ${{ fromJSON(needs.plan.outputs.matrix) }}
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: ${{ github.event_name == 'workflow_dispatch' && 'published' || 'jars' }}
+          path: dist
+      - if: github.event_name != 'workflow_dispatch'
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: release-notes
+          path: dist
+      - if: matrix.platform == 'curseforge'
+        uses: sparten11740/mod-publish-actions/curseforge/upload@49f3d9c95e771ad087a5dea2a4b05dff39889447 # v1
+        with:
+          token: ${{ secrets.CURSEFORGE_TOKEN }}
+          project-id: ${{ vars.CURSEFORGE_PROJECT_ID }}
+          file: dist/${{ matrix.file }}
+          display-name: ${{ matrix.title }}
+          game-versions: ${{ matrix.minecraft }}
+          loaders: ${{ matrix.loaders }}
+          java-versions: ${{ matrix.java }}
+          environment: client
+          release-type: ${{ needs.plan.outputs.release-type }}
+          changelog-file: dist/release-notes.md
+          dependencies: ${{ matrix.dependencies }}
+      - if: matrix.platform == 'modrinth'
+        uses: sparten11740/mod-publish-actions/modrinth/upload@0740874673fd4889db8cd7d1e5d140e41cdef79b
+        with:
+          token: ${{ secrets.MODRINTH_TOKEN }}
+          project-id: ${{ vars.MODRINTH_PROJECT_ID }}
+          file: dist/${{ matrix.file }}
+          version-number: ${{ matrix.number }}
+          display-name: ${{ matrix.title }}
+          game-versions: ${{ matrix.minecraft }}
+          loaders: ${{ matrix.loaders }}
+          environment: client
+          release-type: ${{ needs.plan.outputs.release-type }}
+          changelog-file: dist/release-notes.md
+          dependencies: ${{ matrix.dependencies }}

@@ -1,0 +1,67 @@
+name: Sync Modrinth page
+
+on:
+  push:
+    branches: [main]
+    paths: ['docs/modrinth/**']
+  workflow_dispatch:
+    inputs:
+      section:
+        description: Which part of the project page to update
+        type: choice
+        options: [both, project, gallery]
+        required: true
+
+permissions:
+  contents: read
+
+concurrency:
+  group: modrinth-page
+  # A gallery-only dispatch must not replace a waiting project update.
+  queue: max
+
+jobs:
+  configured:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    environment: release
+    outputs:
+      enabled: ${{ steps.check.outputs.enabled }}
+    steps:
+      - id: check
+        env:
+          PROJECT_ID: ${{ vars.MODRINTH_PROJECT_ID }}
+        run: |
+          if [[ -z "$PROJECT_ID" && "$GITHUB_EVENT_NAME" == push ]]; then
+            echo "::notice::Set MODRINTH_PROJECT_ID in the release environment to enable page sync."
+          elif [[ ! "$PROJECT_ID" =~ ^[a-zA-Z0-9]{8}$ ]]; then
+            echo "::error::Set MODRINTH_PROJECT_ID to the eight-character project ID in the release environment."
+            exit 1
+          else
+            echo "enabled=true" >> "$GITHUB_OUTPUT"
+          fi
+
+  sync:
+    needs: configured
+    if: needs.configured.outputs.enabled == 'true'
+    runs-on: ubuntu-latest
+    environment: release
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          sparse-checkout: docs/modrinth
+      - if: inputs.section != 'gallery'
+        uses: sparten11740/mod-publish-actions/modrinth/project@0740874673fd4889db8cd7d1e5d140e41cdef79b
+        with:
+          token: ${{ secrets.MODRINTH_TOKEN }}
+          project-id: ${{ vars.MODRINTH_PROJECT_ID }}
+          description-file: docs/modrinth/description.md
+          summary-file: docs/modrinth/summary.txt
+      - if: inputs.section != 'project'
+        uses: sparten11740/mod-publish-actions/modrinth/gallery@0740874673fd4889db8cd7d1e5d140e41cdef79b
+        with:
+          token: ${{ secrets.MODRINTH_TOKEN }}
+          project-id: ${{ vars.MODRINTH_PROJECT_ID }}
+          gallery-file: docs/modrinth/gallery/gallery.toml
+          remove-missing: 'false'

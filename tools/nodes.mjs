@@ -130,9 +130,13 @@ export function median(values) {
   return sorted.length % 2 ? sorted[mid] : (sorted[mid - 1] + sorted[mid]) / 2;
 }
 
-/** A gradle.properties file as a map. */
 function readProperties(file) {
-  const lines = readFileSync(file, "utf8").split("\n").filter((line) => line.includes("=") && !line.startsWith("#"));
+  return parseProperties(readFileSync(file, "utf8"));
+}
+
+/** A gradle.properties file from the working tree or a release tag, as a map. */
+export function parseProperties(text) {
+  const lines = text.split("\n").filter((line) => line.includes("=") && !line.startsWith("#"));
   const pairs = lines.map((line) => [line.slice(0, line.indexOf("=")), line.slice(line.indexOf("=") + 1)]);
   return Object.fromEntries(pairs.map(([key, value]) => [key.trim(), value.trim()]));
 }
