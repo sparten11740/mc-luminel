@@ -40,6 +40,15 @@ class PassTimingTest {
     }
 
     @Test
+    void onMacOsAReadingStoppedTimesNoMoreFrames() {
+        PassTiming timing = new PassTiming(true);
+        timing.read(START);
+        timing.stopReading();
+        assertFalse(timing.times(START + SECOND), "untimed once the reading stops");
+        assertFalse(timing.settles(START + SECOND), "and never settled");
+    }
+
+    @Test
     void aStatusBeforeAnyFrameIsTimedSaysToAskAgainWhereReadingStartsTheTimer() {
         assertEquals("pass not timed yet", new PassTiming(false).notTimedYet("pass"));
         assertEquals("pass not timed yet: on macOS it is timed for 30 s after each status; ask again",

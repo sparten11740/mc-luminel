@@ -135,7 +135,7 @@ public final class PlayTestCommands {
     public static void register(LuminelClient client) {
         PlayTestCommands commands = new PlayTestCommands(client);
         MarkedPanel.register();
-        DepthCapture.register(HELP_GROUP, () -> client.depthLights().forgetPassTimes());
+        DepthCapture.register(HELP_GROUP, client);
         BlockpilotApi.register(Luminel.MOD_ID, CommandSpec.query("status", (context, args) -> commands.status())
             .group(HELP_GROUP)
             .help("which backend draws and how: the one drawing, whether it draws, the one that would draw were the"

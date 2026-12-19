@@ -37,6 +37,11 @@ public final class PassTiming {
         readAt = now;
     }
 
+    /** Ends the reading, so on macOS no frame is timed or settled until the times are read again. */
+    public void stopReading() {
+        read = false;
+    }
+
     /** Whether a frame due to be timed now is timed. */
     public boolean times(long now) {
         return !settlingDriver || reading(now);

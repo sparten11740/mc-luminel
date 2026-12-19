@@ -1,23 +1,32 @@
 package dev.luminel.playtest;
 
 import com.mojang.blaze3d.pipeline.RenderTarget;
+import dev.blockpilot.api.Args;
 import dev.blockpilot.api.BlockpilotApi;
 import dev.blockpilot.api.CommandException;
 import dev.blockpilot.api.CommandSpec;
 import dev.blockpilot.api.Fields;
 import dev.blockpilot.api.Result;
 import dev.luminel.Luminel;
+import dev.luminel.LuminelClient;
+import dev.luminel.render.PassTiming;
 import java.lang.reflect.Field;
 import net.minecraft.client.Minecraft;
 import org.lwjgl.opengl.GL11;
 
 /** The display a depth benchmark measures, and a repeatable lightmap for its paused screenshots. */
 final class DepthCapture {
-    private DepthCapture() {
+    private final LuminelClient client;
+    /** The frames being clocked, or null. */
+    private FrameClock clock;
+
+    private DepthCapture(LuminelClient client) {
+        this.client = client;
     }
 
-    /** Registers the commands; forgetTimes forgets the light passes' GPU times. */
-    static void register(String group, Runnable forgetTimes) {
+    /** Registers the commands. */
+    static void register(String group, LuminelClient client) {
+        DepthCapture capture = new DepthCapture(client);
         BlockpilotApi.register(Luminel.MOD_ID, CommandSpec.query("display", (context, args) -> display())
             .group(group)
             .help("the main target in pixels and the OpenGL driver, after luminel:window has settled")
@@ -30,10 +39,21 @@ final class DepthCapture {
             .group(group)
             .help("while paused, redraw the lightmap without random block light flicker until ticks resume")
             .example("luminel:steady"));
-        BlockpilotApi.register(Luminel.MOD_ID, CommandSpec.query("forgettimes", (context, args) -> forget(forgetTimes))
+        BlockpilotApi.register(Luminel.MOD_ID, CommandSpec.query("forgettimes", (context, args) -> capture.forget())
             .group(group)
             .help("forget the light passes' GPU times, so the status's next pass time covers only later frames")
             .example("luminel:forgettimes"));
+        BlockpilotApi.register(Luminel.MOD_ID, CommandSpec.query("frameclock", (context, args) -> capture.clock(args))
+            .group(group)
+            .keyword("op", "start", "stop")
+            .help("from the next frame clocks each frame by the wall clock, with the light pass's GPU timer stopped"
+                + " till the next status, in place of any luminel:work or luminel:watch: on macOS a timer query makes"
+                + " a frame wait for the GPU; stop answers the frames and their times")
+            .field("frames", "the frames clocked, at most 10000")
+            .field("avg_ms", "the frames' average time in milliseconds")
+            .field("p95_ms", "the 95th percentile of their times")
+            .field("max_ms", "the longest frame's time")
+            .example("luminel:frameclock start"));
     }
 
     private static Result display() throws CommandException {
@@ -70,9 +90,22 @@ final class DepthCapture {
         return Result.ok(new Fields());
     }
 
-    private static Result forget(Runnable forgetTimes) {
-        forgetTimes.run();
+    private Result forget() {
+        client.depthLights().forgetPassTimes();
         return Result.ok(new Fields());
+    }
+
+    private Result clock(Args args) {
+        if (args.word("op").equals("start")) {
+            PassTiming.GAME.stopReading();
+            clock = new FrameClock();
+            client.watchFrames(clock);
+            return Result.ok(new Fields().put("frames", 0));
+        }
+        client.watchFrames(null);
+        Fields summary = clock == null ? new Fields().put("frames", 0) : clock.summary();
+        clock = null;
+        return Result.ok(summary);
     }
 
     private static Field field(Object owner, String name) throws ReflectiveOperationException {

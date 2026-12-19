@@ -14,6 +14,7 @@ const SWITCH = { full: "off", half: "on" };
 const SETTLE = "wait 65t";
 const BUFFER = "wait 10t";
 const GPU_WINDOW = "wait 160t";
+const CLOCK_WINDOW = "wait 100t";
 
 /** Refuse to mix a dedicated measurement with other checks, or write over a previous result. */
 export function depthRun(options, named, node) {
@@ -93,6 +94,11 @@ function time(node, report, scene, mode, lights, shader) {
     console.log(`  ${key}  ${frames} frames  ${frame.avg} ms avg  ${frame.p95} ms p95  ${fps.avg} fps`
       + `  gpu ${gpu?.avg ?? "-"} ms`);
   }
+  // The frames' time with no GPU timer running: perf's makes each frame wait for the GPU, and so does the pass's.
+  const clock = must(node, `luminel:frameclock start; ${CLOCK_WINDOW}; luminel:frameclock stop`, 60);
+  const untimed = { frames: clock.frames, avg: clock.avg_ms, p95: clock.p95_ms, max: clock.max_ms };
+  console.log(`  ${key}  untimed ${untimed.frames} frames  ${untimed.avg?.toFixed(3)} ms avg`
+    + `  ${untimed.p95?.toFixed(3)} ms p95`);
   // The pass's own GPU time, steadier than the whole frame's, taken apart from perf, whose timer query keeps the
   // pass's from opening, over this workload's frames alone: the timer keeps one a quarter second, its last 120. A
   // status first, as macOS times the pass only for a while after one.
@@ -100,7 +106,7 @@ function time(node, report, scene, mode, lights, shader) {
   const { pass } = check(node, report, mode, lights, shader);
   const gpu = Number(/^pass ([\d.]+) ms avg/.exec(pass)?.[1] ?? NaN);
   console.log(`  ${key}  pass ${Number.isFinite(gpu) ? gpu + " ms" : "untimed"}`);
-  report.timings[key] = { lights, shader: status.shader, shadows: status.shadows, runs, pass, gpu };
+  report.timings[key] = { lights, shader: status.shader, shadows: status.shadows, runs, untimed, pass, gpu };
 }
 
 function grids(node, [x, y, z], report) {
