@@ -28,10 +28,10 @@ import net.minecraft.client.renderer.state.level.CameraRenderState;
 /**
  * The wiring into Fabric's render events, handing {@link LevelFrame} its moments: as the level's render state is
  * extracted, where the view, camera and frustum are kept; once the opaque terrain and entities are drawn, so entities
- * are lit and water draws over a lit floor (on 26.3 once the main render pass has closed, for a frame its mixin's
- * moments inside that pass left undrawn); once the translucent terrain is drawn, before 26.3 (1.21.11's only such
- * moment being the end of its main pass); and once the whole level is drawn, through
- * {@code mixin.GameRendererMixin}.
+ * are lit and water draws over a lit floor (from 26.3 the mixin draws at the end of the solid part, with a
+ * fallback after the main render pass closes); once the translucent terrain is drawn, before 26.3 (1.21.11's
+ * only such moment being the end of its main pass); and once the whole level is drawn, through the mixin
+ * {@code GameRendererMixin}.
  */
 public final class FabricRendering {
     /** The wiring the mixin reaches, once the client has started. */
@@ -76,8 +76,8 @@ public final class FabricRendering {
         //? if >=26.1 && <26.3 {
         /*LevelRenderEvents.AFTER_SOLID_FEATURES.register(context -> rendering.atOpaque());
         LevelRenderEvents.AFTER_TRANSLUCENT_TERRAIN.register(context -> client.afterTranslucents());
-        *///?}
-        //? if >=26.3 {
+        *///?} else if >=26.4 {
+        /*rendering.wireAfterPass();*///?} else if >=26.3 {
         /*LevelRenderEvents.END_MAIN.register(context -> rendering.atOpaque());
         *///?}
         wired = rendering;
@@ -113,4 +113,15 @@ public final class FabricRendering {
     private void atOpaque() {
         LevelFrame.atOpaque(client, modelView, cameraPos, cullFrustum);
     }
+    //? if >=26.4 {
+
+    /*private void wireAfterPass() {
+        // END_MAIN now runs with the pass open. With improved transparency, executeOit draws the lights next.
+        LevelRenderEvents.AFTER_RENDER_PASS.register(context -> {
+            if (!client.depthLights().shaderTransparency()) {
+                atOpaque();
+            }
+        });
+    }
+    *///?}
 }
