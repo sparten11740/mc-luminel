@@ -473,25 +473,28 @@ function checkGlowHud(node, start) {
   const center = layPad(node, start);
   const spots = { beside: onPad(center, HUD_GLOW_OFF), under: onPad(center, -HUD_GLOW_OFF) };
   const glowAt = pos(over(onPad(center, -HUD_GLOW_OFF), GLOW_HEIGHT));
-  const graphics = must(node, "option graphicsMode").value;
+  // From 1.21.11 the game names its graphics otherwise; there the overlay quads play at the run's graphics.
+  const graphics = must(node, "option").rows.find(({ key }) => key === "graphicsMode")?.value;
+  const setGraphics = (mode) => (graphics ? `option graphicsMode ${mode}; ` : "");
   try {
     // Overlay quads as a spectator, whose hand the game leaves undrawn between the level's end and the HUD.
     const seen = [["", "fancy", "creative"], [" blend=overlay", "fabulous", "spectator"]].map(([blend, mode, as]) => {
       send(node, `?server gamemode ${as} @a`);
-      const bare = read(node, `option graphicsMode ${mode}; ${addLight("hud", over(center, LIGHT_HEIGHT), "red")}; `
+      const bare = read(node, `${setGraphics(mode)}${addLight("hud", over(center, LIGHT_HEIGHT), "red")}; `
         + "option hud on", spots);
       const glowed = read(node, `luminel:glow over ${glowAt}${blend}`, spots);
       send(node, "?luminel:glow off; ?luminel:light remove hud");
-      return { mode, kept: apart(bare.beside, glowed.beside) <= STILL,
+      return { kept: apart(bare.beside, glowed.beside) <= STILL,
         shown: tint(glowed.under, "r") - tint(bare.under, "r") >= GLOW_SEEN,
-        says: `${mode}: beside ${shownRgb(bare.beside)}, with the glow ${shownRgb(glowed.beside)}; under it `
-          + `${shownRgb(bare.under)}, with it ${shownRgb(glowed.under)}` };
+        says: `${blend ? "overlay" : "quads"}: beside ${shownRgb(bare.beside)}, with the glow `
+          + `${shownRgb(glowed.beside)}; under it ${shownRgb(bare.under)}, with it ${shownRgb(glowed.under)}` };
     });
     expect(seen.every(({ kept, shown }) => kept && shown),
       "with the HUD on, a mod's glow shows and leaves the pad beside it as it was, overlay quads under Fabulous too",
       seen.map(({ says }) => says).join("; "));
   } finally {
-    send(node, `?luminel:glow off; ?luminel:light remove hud; ?option hud off; ?option graphicsMode ${graphics}; `
+    const graphicsBack = graphics ? `?${setGraphics(graphics)}` : "";
+    send(node, `?luminel:glow off; ?luminel:light remove hud; ?option hud off; ${graphicsBack}`
       + "?server gamemode creative @a");
   }
 }
