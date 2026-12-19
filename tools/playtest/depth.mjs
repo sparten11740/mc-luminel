@@ -85,11 +85,13 @@ function time(node, report, scene, mode, lights, shader) {
   const runs = [];
   for (let i = 0; i < report.samples; i++) {
     const { summary } = must(node, `perf ${SECONDS}s lum${Date.now()}`, 120);
-    const { frames, fps, frame_ms: frame } = summary.client;
-    const sample = { frames, fps, frame, seconds: summary.duration_s };
+    // perf times each whole frame on the GPU too (gpu_ms), and waits for it, so frame ms is about CPU plus GPU.
+    const { frames, fps, frame_ms: frame, gpu_ms: gpu } = summary.client;
+    const sample = { frames, fps, frame, gpu, seconds: summary.duration_s };
     checkSample(sample, key);
     runs.push(sample);
-    console.log(`  ${key}  ${frames} frames  ${frame.avg} ms avg  ${frame.p95} ms p95  ${fps.avg} fps`);
+    console.log(`  ${key}  ${frames} frames  ${frame.avg} ms avg  ${frame.p95} ms p95  ${fps.avg} fps`
+      + `  gpu ${gpu?.avg ?? "-"} ms`);
   }
   // The pass's own GPU time, steadier than the whole frame's, taken apart from perf, whose timer query keeps the
   // pass's from opening, over this workload's frames alone: the timer keeps one a quarter second, its last 120. A
