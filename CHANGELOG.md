@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.2.3 (2026-12-19)
+
+Fixed a crash on **Fabric** for **Minecraft 26.4 and 26.4.1** when Luminel drew a light with
+**Improved Transparency** enabled. You can now turn the setting on while a light is visible.
+
 ## 1.2.2 (2026-12-18)
 
 On **Minecraft 1.20.1** with **Forge, NeoForge or Fabric**, the screen could go almost black for a few frames

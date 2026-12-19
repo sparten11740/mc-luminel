@@ -67,7 +67,8 @@ side = "CLIENT"
 ```
 
 For Fabric, add these fields to `fabric.mod.json`. The `suggests` entry is a hint. The `breaks` entry
-enforces the range. For both lower bounds, use `1.1.0` on Minecraft 1.20.1 and `1.2.0` on 26.4 and 26.4.1.
+enforces the range. On Minecraft 1.20.1, use `1.1.0` for both lower bounds. On 26.4 and 26.4.1, use `1.2.3`
+for both to avoid a crash with Improved Transparency enabled.
 
 ```json
 "suggests": { "luminel": ">=1.0.0 <2.0.0-" },
