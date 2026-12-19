@@ -2,15 +2,17 @@ package dev.luminel.lights;
 
 import java.util.ArrayList;
 import java.util.Collections;
+import java.util.Comparator;
 import java.util.List;
 import java.util.PriorityQueue;
 
 /**
  * The frame's ranking of the lights that may be drawn: those in sight first, then higher priority, then the larger
  * contribution, then the one gathered first; and the best few of many, found by keeping the best so far in a heap
- * rather than ranking them all.
+ * rather than ranking them all, or all of them sorted where all fit.
  */
 final class Ranking {
+    private static final Comparator<PlacedLight> BEST_FIRST = Ranking::compare;
     /** The best lights so far, the worst of them on top, to be pushed out by a better one. */
     private final PriorityQueue<PlacedLight> kept = new PriorityQueue<>((a, b) -> compare(b, a));
     private final List<PlacedLight> best = new ArrayList<>();
@@ -20,6 +22,11 @@ final class Ranking {
         kept.clear();
         best.clear();
         if (most <= 0) {
+            return best;
+        }
+        if (lights.size() <= most) {
+            best.addAll(lights);
+            best.sort(BEST_FIRST);
             return best;
         }
         for (int at = 0; at < lights.size(); at++) {
