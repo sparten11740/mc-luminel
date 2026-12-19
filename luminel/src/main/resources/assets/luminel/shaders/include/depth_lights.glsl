@@ -1330,13 +1330,13 @@ vec4 keptColor(ivec2 pixel, vec4 kept) {
     return vec4(shown + kept.rgb * luminelHalfShare(shown, keptShare(code)), 1.0);
 }
 
-#ifdef TRANSLUCENT
 // Whether a kept pixel round a pixel, those past base by no more than odd, was lit; where none was, nothing adds.
 bool keptLit(ivec2 base, ivec2 odd, ivec2 keptSize) {
     for (int at = 0; at < 4; at++) {
         ivec2 offset = ivec2(at % 2, at / 2);
         if (all(lessThanEqual(offset, odd)) && all(lessThan(base + offset, keptSize))) {
-            if (int(texelFetch(HalfLightSampler, base + offset, 0).a + 0.5) != 0) {
+            int code = int(texelFetch(HalfLightSampler, base + offset, 0).a + 0.5);
+            if (code != 0 && code != LUMINEL_HALF_LEFT_CODE) {
                 return true;
             }
         }
@@ -1344,6 +1344,7 @@ bool keptLit(ivec2 base, ivec2 odd, ivec2 keptSize) {
     return false;
 }
 
+#ifdef TRANSLUCENT
 // Whether any of those kept pixels counts for a pixel at a view-space position with that normal, facing along an
 // axis (halfWeight), none lit: the pixel is then let go, as nothing adds, rather than shaded whole.
 bool keptCounts(ivec2 base, ivec2 odd, ivec2 keptSize, vec3 position, vec3 normal, int axis, float tolerance) {
@@ -1379,18 +1380,21 @@ vec4 composite(ivec2 pixel, out bool fill) {
     if (all(equal(odd, ivec2(0)))) {
         return keptColor(pixel, texelFetch(HalfLightSampler, base, 0));
     }
-    if (halfLeftAsDrawn(pixel)) {
+    vec3 position = viewPosition(pixel, depth);
+    ivec2 keptSize = textureSize(HalfLightSampler, 0);
+    bool lit = keptLit(base, odd, keptSize);
+    // Before the normal: with no kept pixel round it lit nothing adds, and with no light in its tile and bin the fill
+    // finds none.
+    if (!lit && !luminelAnyLight(luminelLightsAt(position), 0) || halfLeftAsDrawn(pixel)) {
         discard;
     }
-    vec3 position = viewPosition(pixel, depth);
     mat4 viewToWorld = luminelViewToWorld();
     bool facesAxis;
     vec3 normal = shadingNormal(pixel, depth, position, viewToWorld, LUMINEL_HALF_BLOCK_FACES, facesAxis);
     int axis = luminelAxisOf(mat3(viewToWorld) * normal, facesAxis);
     float tolerance = LUMINEL_HALF_PLANE_LEAST + LUMINEL_HALF_PLANE_SHARE * length(position);
-    ivec2 keptSize = textureSize(HalfLightSampler, 0);
 #ifdef TRANSLUCENT
-    if (!keptLit(base, odd, keptSize)) {
+    if (!lit) {
         fill = !keptCounts(base, odd, keptSize, position, normal, axis, tolerance);
         if (!fill) {
             discard;

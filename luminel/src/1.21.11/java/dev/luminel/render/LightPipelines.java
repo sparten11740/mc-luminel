@@ -114,8 +114,8 @@ public final class LightPipelines {
     /**
      * The pipelines of the first pass at half the resolution, by the frame's shader: keeping every other pixel of every
      * other row in the half target, all four channels written as they are; putting them together into the main color,
-     * unblended, as that writes each pixel's finished color, one pipeline for every shader, as it reads no light,
-     * volume nor game light, writing the marks' depth, cleared first, every pixel passing; and shading whole,
+     * unblended, as that writes each pixel's finished color, one pipeline for every shader, as it reads no light's
+     * place, volume nor game light, writing the marks' depth, cleared first, every pixel passing; and shading whole,
      * unblended, the pixels it marked, where the quad lies past their mark.
      */
     private static final Map<DepthGpu.Shading, Variants> HALF = byShading("_half",
@@ -123,8 +123,7 @@ public final class LightPipelines {
     private static final RenderPipeline HALF_COMPOSITE = pipeline("_composite",
         List.of(ShaderContract.HALF_COMPOSITE_DEFINE), samplers(ShaderContract.compositeSamplers(),
             ShaderContract.LIGHTMAP_SAMPLER, ShaderContract.STEADY_LIGHTMAP_SAMPLER, ShaderContract.GAME_LIGHT_SAMPLER,
-            ShaderContract.VOLUME_SAMPLER, ShaderContract.TILE_SAMPLER, ShaderContract.SURFACE_SAMPLER,
-            ShaderContract.SURFACE_PALETTE_SAMPLER),
+            ShaderContract.VOLUME_SAMPLER, ShaderContract.SURFACE_SAMPLER, ShaderContract.SURFACE_PALETTE_SAMPLER),
         Marks.WRITTEN);
     private static final Map<DepthGpu.Shading, Variants> FILL = byShading("_fill",
         List.of(ShaderContract.HALF_FILL_DEFINE));

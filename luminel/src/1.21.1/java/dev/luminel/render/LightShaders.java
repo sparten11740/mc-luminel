@@ -57,7 +57,7 @@ public final class LightShaders {
     public static final List<ResourceLocation> FIRST_PASS = firstPassShaders();
     /**
      * The shader putting the pixels kept at half the resolution together, one for every first pass, as it reads no
-     * light, volume nor game light; and the blocks it reads, the frame's and the quad's.
+     * light's place, volume nor game light; and the blocks it reads, the frame's and the quad's.
      */
     public static final ResourceLocation COMPOSITE = ResourceLocation.fromNamespaceAndPath(Luminel.MOD_ID,
         "depth_lights_composite");
