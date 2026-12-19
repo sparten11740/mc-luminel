@@ -56,6 +56,18 @@ export function nodeProperties(node) {
   return readProperties(join(nodeDir(node), "gradle.properties"));
 }
 
+/** Supported Minecraft releases, oldest first, with the matching Fabric API or NeoForge for each server boot. */
+export function supportedReleases(properties) {
+  const releases = [properties];
+  for (const [key, version] of Object.entries(properties)) {
+    const match = /^(fabric_api_version|neo_version)\.(\d+\.\d+(?:\.\d+)?)$/.exec(key);
+    if (match) {
+      releases.push({ ...properties, minecraft_version: match[2], [match[1]]: version });
+    }
+  }
+  return releases.sort((a, b) => a.minecraft_version.localeCompare(b.minecraft_version, "en", { numeric: true }));
+}
+
 /** Whether a node's Minecraft version is the one given or later, as "26.3" against 26.2 or 1.21.11. */
 export function minecraftAtLeast(node, version) {
   const have = nodeProperties(node).minecraft_version.split(".").map(Number);

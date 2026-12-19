@@ -13,7 +13,7 @@ import { spawnSync } from "node:child_process";
 import { existsSync, readdirSync } from "node:fs";
 import { basename, join } from "node:path";
 import { apiJar, heldPatches, jarOf, loaderOf, nodeProperties, nodes, PACKS_LOADERS, packsDevJarOf, packsJarOf,
-  packsProperties, ROOT, treeProperties } from "./nodes.mjs";
+  packsProperties, ROOT, supportedReleases, treeProperties } from "./nodes.mjs";
 
 const LIBS = join(ROOT, "build", "libs");
 const DEVLIBS = join(ROOT, "build", "devlibs");
@@ -32,14 +32,14 @@ const METADATA = {
   neoforge: {
     file: "META-INF/neoforge.mods.toml",
     version: (text) => text.match(/^version\s*=\s*"([^"]*)"/m)?.[1],
-    pins: (text, range) => minecraftRange(text) === range,
+    pins: (text, range) => dependencyRange(text, "minecraft") === range,
     mixinConfigs: (text) => [...text.matchAll(/^config\s*=\s*"([^"]*)"/gm)].map((match) => match[1]),
     foreign: ["fabric", "forge"],
   },
   forge: {
     file: "META-INF/mods.toml",
     version: (text) => text.match(/^version\s*=\s*"([^"]*)"/m)?.[1],
-    pins: (text, range) => minecraftRange(text) === range,
+    pins: (text, range) => dependencyRange(text, "minecraft") === range,
     clientOnly: (text) => /^displayTest\s*=\s*"IGNORE_ALL_VERSION"/m.test(text),
     mixinConfigs: (text, jar) => entryText(jar, "META-INF/MANIFEST.MF")
       .match(/^MixinConfigs: (.+)$/m)?.[1].split(",") ?? [],
@@ -61,10 +61,10 @@ function fault(jar, what) {
   failures.push(`${jar}: ${what}`);
 }
 
-/** The versionRange of the minecraft dependency in a neoforge.mods.toml. */
-function minecraftRange(toml) {
-  const block = toml.split("[[dependencies.").find((part) => /modId\s*=\s*"minecraft"/.test(part)) ?? "";
-  return block.match(/versionRange\s*=\s*"([^"]*)"/)?.[1];
+/** The versionRange of a dependency in Forge or NeoForge metadata. */
+function dependencyRange(toml, id) {
+  const block = toml.split("[[dependencies.").slice(1).find((part) => part.match(/modId\s*=\s*"([^"]*)"/)?.[1] === id);
+  return block?.match(/versionRange\s*=\s*"([^"]*)"/)?.[1];
 }
 
 /** Lists a jar or reads one entry as bytes. Windows ships bsdtar, which reads ZIP files too. */
@@ -105,6 +105,27 @@ function auditMetadata(jar, name, paths, own, version, range) {
   }
   if (own.clientOnly && !own.clientOnly(text)) {
     fault(name, `${own.file} does not mark the library client-only`);
+  }
+}
+
+/** Dedicated servers skip client dependencies. Check the jar against the versions we publish and boot. */
+function auditSharedJar(name, loader, text, properties) {
+  const releases = supportedReleases(properties);
+  if (releases.length === 1) {
+    return;
+  }
+  const first = releases[0];
+  const from = first.minecraft_version;
+  const to = releases.at(-1).minecraft_version;
+  const fabric = loader === "fabric";
+  const range = fabric ? `>=${from} <=${to}` : `[${from},${to}]`;
+  if (properties.minecraft_version_range !== range) {
+    fault(name, `expected Minecraft ${range} for the advertised versions`);
+  }
+  const required = fabric ? JSON.parse(text).depends?.["fabric-api"] : dependencyRange(text, "neoforge");
+  const expected = fabric ? `>=${first.fabric_api_version.split("+")[0]}` : `[${first.neo_version},)`;
+  if (required !== expected) {
+    fault(name, `expected ${fabric ? "Fabric API" : "NeoForge"} ${expected} for Minecraft ${from}, found ${required}`);
   }
 }
 
@@ -153,14 +174,17 @@ function audit(node, api) {
   const paths = entries(jar);
   const own = METADATA[loader];
   const version = treeProperties().mod_version;
-  auditMetadata(jar, name, paths, own, version, nodeProperties(node).minecraft_version_range);
+  const properties = nodeProperties(node);
+  auditMetadata(jar, name, paths, own, version, properties.minecraft_version_range);
   if (!paths.includes(API_VERSION)) {
     fault(name, `lacks ${API_VERSION}, which LuminelApi.version() reads`);
   } else if (entryText(jar, API_VERSION).trim() !== version) {
     fault(name, `${API_VERSION} says ${entryText(jar, API_VERSION).trim()}, not ${version}`);
   }
   if (paths.includes(own.file)) {
-    const configs = own.mixinConfigs(entryText(jar, own.file), jar);
+    const text = entryText(jar, own.file);
+    auditSharedJar(name, loader, text, properties);
+    const configs = own.mixinConfigs(text, jar);
     auditMixins(jar, name, paths, configs);
     if (loader === "forge") {
       if (!paths.includes("pack.mcmeta")) {

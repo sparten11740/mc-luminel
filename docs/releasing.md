@@ -44,6 +44,11 @@ For betas and full releases, GitHub waits for all platform uploads to succeed. E
 has a unique number such as `1.2.4+26.4-fabric`. Fabric builds require Fabric API on both platforms.
 Every GitHub release includes those jars and both builds of [Luminel for Shader Packs](../luminel-packs/README.md).
 
+The two `26.1.2` builds cover Minecraft 26.1, 26.1.1 and 26.1.2. Each loader publishes one jar.
+The extra `fabric_api_version.<minecraft>` and `neo_version.<minecraft>` entries in the build's
+`gradle.properties` supply the additional game versions for both platforms and the corresponding
+dependencies for each server boot. Keep them in sync with the jar's Minecraft and dependency ranges.
+
 ### Retry a failed upload or add an existing release to one platform
 
 If a tag release is still missing from GitHub, fix the cause and choose

@@ -1,4 +1,4 @@
-version 1.2.4
+version 1.2.5
 public final class dev.luminel.testkit.TestLuminel {
   public <K extends java.lang.Object> dev.luminel.testkit.TestLuminel inSight(dev.luminel.api.KeyedLightGroup<K>, K, boolean);
   public <K extends java.lang.Object> dev.luminel.testkit.TestLuminel state(dev.luminel.api.KeyedLightGroup<K>, K, dev.luminel.api.LightState);

@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.2.5 (2026-12-19)
+
+Luminel now supports **Minecraft 26.1 and 26.1.1** on **Fabric** and **NeoForge** (beta).
+Use the **26.1.2 jar** for your loader on all three versions. Install the matching Fabric API or
+NeoForge for your Minecraft version.
+
 ## 1.2.4 (2026-12-19)
 
 Fixed missing colored light from resource packs on **Fabric** for **Minecraft 26.4 and 26.4.1**.

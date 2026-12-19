@@ -6,8 +6,8 @@
 //   node tools/boot.mjs [node...]
 //   node tools/boot.mjs --matrix
 //
-// With no node named, every node boots. --matrix prints the nodes and their Java versions as a GitHub Actions matrix.
-// Servers are kept in build/boot/<node>/, each boot with a fresh world and mods folder. Java comes from
+// Each node boots on all Minecraft releases its jar serves. --matrix lists one GitHub Actions job per build node.
+// Servers are kept in build/boot/<minecraft>-<loader>/, each boot with a fresh world and mods folder. Java comes from
 // JAVA_HOME_<version>_*, ~/.gradle/jdks or macOS's java_home. Exits 0 when every boot held, 1 when one failed.
 import { spawn, spawnSync } from "node:child_process";
 import { createHash } from "node:crypto";
@@ -15,10 +15,11 @@ import { once } from "node:events";
 import { closeSync, copyFileSync, existsSync, mkdirSync, openSync, readdirSync, readFileSync, rmSync, writeFileSync }
   from "node:fs";
 import { homedir } from "node:os";
-import { basename, join } from "node:path";
+import { basename, join, resolve } from "node:path";
 import { createInterface } from "node:readline";
+import { fileURLToPath } from "node:url";
 import { CLIENT_STARTED, downloadTo, jarOf, loaderOf, nodeProperties, nodes as allNodes, PACKS_STARTED, packsJarOf,
-  packsProperties, ROOT, treeProperties } from "./nodes.mjs";
+  packsProperties, ROOT, supportedReleases, treeProperties } from "./nodes.mjs";
 
 const BOOTS = join(ROOT, "build", "boot");
 // How long a server may take to start, the first time fetching the game, in seconds.
@@ -60,16 +61,20 @@ const SERVERS = {
     `${node.minecraft_version}-${node.forge_version}`),
 };
 
-function bootOf(name) {
-  const node = nodeProperties(name);
+/** Keep the same jars for every release of the node, with separate server installs and worlds. */
+export function bootsOf(name) {
+  const properties = nodeProperties(name);
   const loader = loaderOf(name);
   const jars = [jarOf(name)];
   const ids = [treeProperties().mod_id];
-  if (Number(node.java_version) >= Number(packsProperties().java_version)) {
+  if (Number(properties.java_version) >= Number(packsProperties().java_version)) {
     jars.push(packsJarOf(loader));
     ids.push(packsProperties().mod_id);
   }
-  return { name, loader, java: node.java_version, jars, ids, server: SERVERS[loader](node) };
+  return supportedReleases(properties).map((node) => ({
+    name: `${node.minecraft_version}-${loader}`, loader, java: node.java_version, jars, ids,
+    server: SERVERS[loader](node),
+  }));
 }
 
 // --- Java ------------------------------------------------------------------------------------------------------------
@@ -247,7 +252,7 @@ async function main() {
     return 0;
   }
   const failed = [];
-  for (const item of nodes.map(bootOf)) {
+  for (const item of nodes.flatMap(bootsOf)) {
     try {
       if (!(await boot(item))) {
         failed.push(item.name);
@@ -263,4 +268,6 @@ async function main() {
   return failed.length === 0 ? 0 : 1;
 }
 
-process.exit(await main());
+if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
+  process.exit(await main());
+}

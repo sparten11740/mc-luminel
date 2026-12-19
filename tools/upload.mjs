@@ -1,16 +1,17 @@
 // Plan one job per destination and jar. A manual run uses the assets and notes from an existing GitHub release.
 import { execFileSync } from "node:child_process";
 import { appendFileSync, mkdirSync, writeFileSync } from "node:fs";
-import { loaderOf, nodeProperties, nodes, parseProperties, ROOT } from "./nodes.mjs";
+import { loaderOf, nodeProperties, nodes, parseProperties, ROOT, supportedReleases } from "./nodes.mjs";
 
 const LOADERS = { fabric: "Fabric", forge: "Forge", neoforge: "NeoForge" };
 
 function jar(version, node, properties) {
-  const { minecraft_version: minecraft, java_version: java } = properties;
+  const { minecraft_version, java_version: java } = properties;
   const loader = loaderOf(node);
-  if (!Object.hasOwn(LOADERS, loader) || node !== `${minecraft}-${loader}` || !/^\d+$/.test(java)) {
+  if (!Object.hasOwn(LOADERS, loader) || node !== `${minecraft_version}-${loader}` || !/^\d+$/.test(java)) {
     throw new Error(`Invalid build properties for ${node} in v${version}`);
   }
+  const minecraft = supportedReleases(properties).map((release) => release.minecraft_version).join(", ");
   const number = `${version}+${node}`;
   // NeoForge on 1.20.1 reports Forge 47.1. The original 1.1.0 jar required a newer Forge.
   const shared = node === "1.20.1-forge" && properties.forge_version_range === "[47.1,)";

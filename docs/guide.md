@@ -54,7 +54,7 @@ side = "CLIENT"
 ```
 
 For NeoForge on Minecraft 1.21.1 or later, add this entry to `neoforge.mods.toml`.
-On Minecraft 26.4, use `[1.2.0,2-alpha)`.
+On Minecraft 26.1 and 26.1.1, use `[1.2.5,2-alpha)`. On 26.4, use `[1.2.0,2-alpha)`.
 
 ```toml
 # neoforge.mods.toml
@@ -67,8 +67,9 @@ side = "CLIENT"
 ```
 
 For Fabric, add these fields to `fabric.mod.json`. The `suggests` entry is a hint. The `breaks` entry
-enforces the range. On Minecraft 1.20.1, use `1.1.0` for both lower bounds. On 26.4 and 26.4.1, use `1.2.4`
-for both to avoid crashes and missing resource pack lights with Improved Transparency enabled.
+enforces the range. For both lower bounds, use `1.1.0` on Minecraft 1.20.1 and `1.2.5` on 26.1 and 26.1.1.
+On 26.4 and 26.4.1, use `1.2.4` for both to avoid crashes and missing resource pack lights with
+Improved Transparency enabled.
 
 ```json
 "suggests": { "luminel": ">=1.0.0 <2.0.0-" },

@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { nodes, parseProperties } from "./nodes.mjs";
+import { bootsOf } from "./boot.mjs";
+import { jarOf, nodeProperties, nodes, parseProperties } from "./nodes.mjs";
 import { plan, releaseType } from "./upload.mjs";
 
 const tag = "v1.2.4";
@@ -47,6 +48,48 @@ test("automatic uploads keep CurseForge and add a separate Modrinth job per jar 
   const both = plan({ tag, projectId }).include;
   assert.deepEqual(both, [...existing, ...existing.map((job) => ({ ...job, platform: "modrinth" }))]);
   assert.equal(new Set(existing.map((job) => job.number)).size, nodes().length);
+});
+
+test("one 26.1.2 jar per loader covers three releases on both platforms", () => {
+  const jobs = plan({ tag: "v1.2.5", projectId }).include.filter((job) => /^26\.1[.-]/.test(job.node));
+  assert.equal(jobs.length, 4);
+  for (const loader of ["fabric", "neoforge"]) {
+    const node = `26.1.2-${loader}`;
+    const uploads = jobs.filter((job) => job.node === node);
+    assert.deepEqual(uploads.map((job) => job.platform), ["curseforge", "modrinth"]);
+    for (const job of uploads) {
+      assert.equal(job.minecraft, "26.1, 26.1.1, 26.1.2");
+      assert.equal(job.file, `luminel-1.2.5+${node}.jar`);
+    }
+  }
+});
+
+test("each 26.1 server uses the same jar for its loader and matching dependencies", () => {
+  const versions = ["26.1", "26.1.1", "26.1.2"];
+  for (const loader of ["fabric", "neoforge"]) {
+    const node = `26.1.2-${loader}`;
+    const boots = bootsOf(node);
+    assert.deepEqual(boots.map((boot) => boot.name), versions.map((mc) => `${mc}-${loader}`));
+    for (const [index, { jars, server }] of boots.entries()) {
+      assert.equal(jars[0], jarOf(node));
+      const mc = versions[index];
+      if (loader === "fabric") {
+        assert.ok(server.launcher.includes(`/loader/${mc}/`));
+        assert.ok(server.extraMods[0].endsWith(`+${mc}.jar`));
+      } else {
+        assert.ok(server.installer.includes(`/neoforge/${mc === "26.1" ? "26.1.0" : mc}.`));
+      }
+    }
+  }
+});
+
+test("a retry advertises only the Minecraft versions supported at that tag", () => {
+  const node = "26.1.2-fabric";
+  const assets = [{ name: `luminel-1.2.4+${node}.jar` }];
+  const options = { ...manual, release: { ...release, assets } };
+  const old = { minecraft_version: "26.1.2", java_version: "25" };
+  assert.equal(plan(options, () => old).include[0].minecraft, "26.1.2");
+  assert.equal(plan(options, () => nodeProperties(node)).include[0].minecraft, "26.1, 26.1.1, 26.1.2");
 });
 
 test("a manual upload only sends the chosen platform the Luminel jars in that release", () => {
