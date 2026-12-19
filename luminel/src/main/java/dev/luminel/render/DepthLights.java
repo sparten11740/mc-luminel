@@ -389,8 +389,7 @@ public final class DepthLights implements Backend {
      * frees the copies of the main target once nothing has been drawn for a few seconds.
      */
     private void forgetTimes() {
-        gpu.clock().forget();
-        gpu.translucentClock().forget();
+        forgetPassTimes();
         drawCost.clear();
         if (copies.freeNow(System.nanoTime())) {
             gpu.releaseCopies();
@@ -1060,6 +1059,12 @@ public final class DepthLights implements Backend {
         halfResolution = when;
         drewHalf = false;
         drewTranslucentHalf = false;
+    }
+
+    /** Forgets both passes' GPU times, so the next report covers only the frames drawn from now on. */
+    public void forgetPassTimes() {
+        gpu.clock().forget();
+        gpu.translucentClock().forget();
     }
 
     /** When the first pass shades at half the resolution. */

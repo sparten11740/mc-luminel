@@ -16,7 +16,8 @@ final class DepthCapture {
     private DepthCapture() {
     }
 
-    static void register(String group) {
+    /** Registers the commands; forgetTimes forgets the light passes' GPU times. */
+    static void register(String group, Runnable forgetTimes) {
         BlockpilotApi.register(Luminel.MOD_ID, CommandSpec.query("display", (context, args) -> display())
             .group(group)
             .help("the main target in pixels and the OpenGL driver, after luminel:window has settled")
@@ -29,6 +30,10 @@ final class DepthCapture {
             .group(group)
             .help("while paused, redraw the lightmap without random block light flicker until ticks resume")
             .example("luminel:steady"));
+        BlockpilotApi.register(Luminel.MOD_ID, CommandSpec.query("forgettimes", (context, args) -> forget(forgetTimes))
+            .group(group)
+            .help("forget the light passes' GPU times, so the status's next pass time covers only later frames")
+            .example("luminel:forgettimes"));
     }
 
     private static Result display() throws CommandException {
@@ -62,6 +67,11 @@ final class DepthCapture {
         } catch (ReflectiveOperationException e) {
             throw new CommandException("lightmap", e.toString());
         }
+        return Result.ok(new Fields());
+    }
+
+    private static Result forget(Runnable forgetTimes) {
+        forgetTimes.run();
         return Result.ok(new Fields());
     }
 

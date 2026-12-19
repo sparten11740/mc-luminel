@@ -13,6 +13,7 @@ import { withFarSurfaces } from "./shading.mjs";
 const SWITCH = { full: "off", half: "on" };
 const SETTLE = "wait 65t";
 const BUFFER = "wait 10t";
+const GPU_WINDOW = "wait 160t";
 
 /** Refuse to mix a dedicated measurement with other checks, or write over a previous result. */
 export function depthRun(options, named, node) {
@@ -90,7 +91,10 @@ function time(node, report, scene, mode, lights, shader) {
     runs.push(sample);
     console.log(`  ${key}  ${frames} frames  ${frame.avg} ms avg  ${frame.p95} ms p95  ${fps.avg} fps`);
   }
-  // The pass's own GPU time over its last 120 frames, steadier than the whole frame's.
+  // The pass's own GPU time, steadier than the whole frame's, taken apart from perf, whose timer query keeps the
+  // pass's from opening, over this workload's frames alone: the timer keeps one a quarter second, its last 120. A
+  // status first, as macOS times the pass only for a while after one.
+  must(node, `luminel:status; luminel:forgettimes; ${GPU_WINDOW}`);
   const { pass } = check(node, report, mode, lights, shader);
   const gpu = Number(/^pass ([\d.]+) ms avg/.exec(pass)?.[1] ?? NaN);
   console.log(`  ${key}  pass ${Number.isFinite(gpu) ? gpu + " ms" : "untimed"}`);
