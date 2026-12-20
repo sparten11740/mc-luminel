@@ -18,8 +18,10 @@ import java.util.function.Predicate;
  * {@link Sight} first, then by group priority, then by what each adds to the picture (luminance times intensity, any
  * share of its blocks' light and the lights it counts as, times reach squared over square distance, the reach out from
  * any box it stands in for, by the light as set rather than as eased), those drawn last frame favored so lights near
- * the cap do not trade places. A light of a kind the backend does not draw is never chosen, and is dropped at once
- * when the backend changes, so a mod reading the status draws its fallback for it.
+ * the cap do not trade places. A light left out that outranks the worst chosen, unfavored, for {@link #DUE_TICKS} on
+ * end is favored too, so a still scene ends with the same lights whatever came before. A light of a kind the backend
+ * does not draw is never chosen, and is dropped at once when the backend changes, so a mod reading the status draws
+ * its fallback for it.
  *
  * <p>Lights fade in and out over {@link #FADE_TICKS}, and a newly chosen one takes a place only once one is free, so
  * the backend never draws more than it takes and no light pops in or out; only a flash starts at full strength. A light
@@ -29,8 +31,10 @@ import java.util.function.Predicate;
 final class Selection {
     /** Ticks a light takes to fade fully in or out. */
     static final float FADE_TICKS = 3F;
-    /** How many times more a light drawn last frame counts in the ranking than one that was not. */
+    /** How many times more a light drawn last frame, or due, counts in the ranking than one that was not. */
     static final double DRAWN_FAVOR = 1.5;
+    /** How long a light left out must outrank the worst chosen before it is favored as if drawn, in ticks. */
+    static final float DUE_TICKS = 20F;
     /** The least square distance the ranking divides by, in square blocks, so a light at the camera ranks finitely. */
     private static final double NEAREST_SQUARED = 1;
     /** How much each channel of a color counts towards how bright it looks, as Rec. 709 weighs them. */
@@ -80,6 +84,7 @@ final class Selection {
         for (int at = 0; at < best.size(); at++) {
             best.get(at).chosen = true;
         }
+        press(best, maxLights, elapsedTicks, frame);
         takeOver(best, view.partialTick());
         float step = elapsedTicks / FADE_TICKS;
         fade(step, kinds);
@@ -122,14 +127,15 @@ final class Selection {
     private void gather(Collection<Group> groups, Viewpoint view, Set<Class<? extends Light>> kinds, long frame) {
         for (Group group : groups) {
             if (group.place(view.partialTick(), ships, frame, false)) {
-                considerEach(group.playing, view, kinds);
+                considerEach(group.playing, view, kinds, frame);
             }
         }
     }
 
-    private void considerEach(List<PlacedLight> lights, Viewpoint view, Set<Class<? extends Light>> kinds) {
+    private void considerEach(List<PlacedLight> lights, Viewpoint view, Set<Class<? extends Light>> kinds,
+        long frame) {
         for (int at = 0; at < lights.size(); at++) {
-            consider(lights.get(at), view, kinds);
+            consider(lights.get(at), view, kinds, frame);
         }
     }
 
@@ -137,7 +143,7 @@ final class Selection {
      * Measures a light and gathers it unless it is unplaced, of a kind the backend does not draw, of no reach, or out
      * of reach.
      */
-    private void consider(PlacedLight light, Viewpoint view, Set<Class<? extends Light>> kinds) {
+    private void consider(PlacedLight light, Viewpoint view, Set<Class<? extends Light>> kinds, long frame) {
         Light set = light.light();
         if (!light.placed || !kinds.contains(set.getClass()) || !reaches(set)) {
             return;
@@ -150,11 +156,35 @@ final class Selection {
             return;
         }
         light.look(view);
-        double favor = light.drawn ? DRAWN_FAVOR : 1;
-        light.contribution = Math.max(luminance(set.color()), luminance(LightKind.of(set).endColor(set)))
-            * PlacedLight.drawnIntensity(set) * lit * lit / Math.max(light.distanceSquared, NEAREST_SQUARED) * favor;
+        light.merit = Math.max(luminance(set.color()), luminance(LightKind.of(set).endColor(set)))
+            * PlacedLight.drawnIntensity(set) * lit * lit / Math.max(light.distanceSquared, NEAREST_SQUARED);
+        light.contribution = light.merit * (light.drawn || due(light, frame) ? DRAWN_FAVOR : 1);
         light.gathered = candidates.size();
         candidates.add(light);
+    }
+
+    /** Whether a light left out outranked the worst chosen for {@link #DUE_TICKS} up to the frame before. */
+    private static boolean due(PlacedLight light, long frame) {
+        return light.pressedFrame == frame - 1 && light.pressedTicks >= DUE_TICKS;
+    }
+
+    /**
+     * Times each light left out that outranks the worst of the {@code most} chosen, unfavored, or is chosen and waits
+     * for a place: once it has for {@link #DUE_TICKS} on end it is favored as the lights drawn are, so it takes the
+     * place of one it outranks and keeps it while that one fades out.
+     */
+    private void press(List<PlacedLight> best, int most, float elapsedTicks, long frame) {
+        if (best.isEmpty() || best.size() < most) {
+            return;
+        }
+        PlacedLight worst = best.get(best.size() - 1);
+        for (int at = 0; at < candidates.size(); at++) {
+            PlacedLight light = candidates.get(at);
+            if (!light.drawn && (light.chosen || Ranking.outranks(light, worst))) {
+                light.pressedTicks = (light.pressedFrame == frame - 1 ? light.pressedTicks : 0F) + elapsedTicks;
+                light.pressedFrame = frame;
+            }
+        }
     }
 
     /** Whether a light reaches anywhere, so a backend may draw it: a reach of 0 never reaches the shader. */

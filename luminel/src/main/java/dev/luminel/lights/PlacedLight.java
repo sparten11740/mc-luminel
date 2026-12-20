@@ -132,9 +132,16 @@ final class PlacedLight implements DrawnLight {
     float fade;
     /** The light taken away whose place and fade it took over this frame ({@link #tookOver}), or null. */
     PlacedLight tookOver;
-    /** Its square distance from the camera this frame, in square blocks, and how much it adds to the picture. */
+    /**
+     * Its square distance from the camera this frame, in square blocks, how much it adds to the picture, and that as
+     * ranked, favored while drawn or due ({@link Selection#DUE_TICKS}).
+     */
     double distanceSquared;
+    double merit;
     double contribution;
+    /** How long it has outranked the worst light chosen without a place, in ticks, as of that frame. */
+    float pressedTicks;
+    long pressedFrame = Long.MIN_VALUE;
     /** Whether any of its reach may be in sight this frame. */
     boolean inSight;
     /** Its place among the frame's candidates as they were gathered, which breaks a tie in their ranking. */

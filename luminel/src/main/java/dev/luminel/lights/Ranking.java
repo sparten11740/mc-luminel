@@ -57,13 +57,22 @@ final class Ranking {
 
     /** Below 0 when {@code a} ranks above {@code b}, above 0 when below; 0 only for the same light. */
     static int compare(PlacedLight a, PlacedLight b) {
+        return compare(a, b, a.contribution, b.contribution);
+    }
+
+    /** Whether {@code a} ranks above {@code b} by what each adds to the picture, neither favored. */
+    static boolean outranks(PlacedLight a, PlacedLight b) {
+        return compare(a, b, a.merit, b.merit) < 0;
+    }
+
+    private static int compare(PlacedLight a, PlacedLight b, double aAdds, double bAdds) {
         if (a.inSight != b.inSight) {
             return a.inSight ? -1 : 1;
         }
         if (a.group.priority != b.group.priority) {
             return b.group.priority.compareTo(a.group.priority);
         }
-        int byContribution = Double.compare(rankable(b.contribution), rankable(a.contribution));
+        int byContribution = Double.compare(rankable(bAdds), rankable(aAdds));
         return byContribution != 0 ? byContribution : Integer.compare(a.gathered, b.gathered);
     }
 

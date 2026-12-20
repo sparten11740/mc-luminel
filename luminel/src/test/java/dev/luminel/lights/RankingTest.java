@@ -2,12 +2,14 @@ package dev.luminel.lights;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 
+import dev.luminel.api.LightHandle;
 import dev.luminel.api.LightOwner;
 import dev.luminel.api.LightPriority;
 import dev.luminel.api.LuminelApi;
 import dev.luminel.api.PointLight;
 import dev.luminel.api.SegmentLight;
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.Comparator;
 import java.util.List;
 import java.util.Random;
@@ -129,6 +131,89 @@ class RankingTest {
         for (int tick = 0; tick < 8; tick++) {
             assertEquals(Set.of(10.0), xs(TestEngine.tickAndFrame(registry, 1)));
         }
+    }
+
+    @Test
+    void aLightALittleBetterTakesThePlaceOnceItHasBeenBetterForASecond() {
+        owner.newHandleGroup().add(PointLight.at(10, 0, 0).reach(8));
+        for (int tick = 0; tick < 4; tick++) {
+            TestEngine.tickAndFrame(registry, 1);
+        }
+        owner.newHandleGroup().add(PointLight.at(9, 0, 0).reach(8));
+        for (int tick = 0; tick < Selection.DUE_TICKS - 1; tick++) {
+            assertEquals(Set.of(10.0), xs(TestEngine.tickAndFrame(registry, 1)), "tick " + tick);
+        }
+        for (int tick = 0; tick < 8; tick++) {
+            TestEngine.tickAndFrame(registry, 1);
+        }
+        assertEquals(Set.of(9.0), xs(TestEngine.tickAndFrame(registry, 1)));
+    }
+
+    @Test
+    void aLightOnlyNowAndThenBetterNeverTakesThePlace() {
+        owner.newHandleGroup().add(PointLight.at(10, 0, 0).reach(8));
+        for (int tick = 0; tick < 4; tick++) {
+            TestEngine.tickAndFrame(registry, 1);
+        }
+        LightHandle rival = owner.newHandleGroup().add(PointLight.at(9, 0, 0).reach(8));
+        for (int tick = 0; tick < 10 * Selection.DUE_TICKS; tick++) {
+            rival.set(PointLight.at(9, 0, 0).reach(8).intensity(tick % 10 < 8 ? 1F : 0.5F));
+            assertEquals(Set.of(10.0), xs(TestEngine.tickAndFrame(registry, 1)), "tick " + tick);
+        }
+    }
+
+    @Test
+    void lightsComingInAnyOrderEndAsTheSameLights() {
+        List<double[]> places = field(new Random(5));
+        List<Set<Double>> ends = new ArrayList<>();
+        for (int order = 0; order < 3; order++) {
+            LightRegistry fresh = TestEngine.freshRegistry();
+            List<double[]> shuffled = new ArrayList<>(places);
+            Collections.shuffle(shuffled, new Random(order));
+            placeInTurn(fresh, LuminelApi.owner("order" + order), shuffled);
+            ends.add(settled(fresh, 64));
+        }
+        assertEquals(64, ends.get(0).size());
+        assertEquals(ends.get(0), ends.get(1));
+        assertEquals(ends.get(0), ends.get(2));
+    }
+
+    @Test
+    void lightsComeBackToTheSameAfterTheCapGoesDownAndUp() {
+        placeInTurn(registry, owner, field(new Random(6)));
+        Set<Double> before = settled(registry, 64);
+        settled(registry, 16);
+        assertEquals(before, settled(registry, 64));
+    }
+
+    /** Places the lights forty at a time, four ticks apart, as a base built or a world loading brings them in. */
+    private static void placeInTurn(LightRegistry registry, LightOwner owner, List<double[]> places) {
+        for (int at = 0; at < places.size(); at += 40) {
+            places.subList(at, Math.min(at + 40, places.size())).forEach(place -> owner.newHandleGroup()
+                .add(PointLight.at(place[0], place[1], place[2]).reach(15).color((int) place[3])));
+            for (int tick = 0; tick < 4; tick++) {
+                TestEngine.tickAndFrame(registry, 64);
+            }
+        }
+    }
+
+    /** Lights scattered over a floor round the camera, four colors, as {x, y, z, color}; their xs all differ. */
+    private static List<double[]> field(Random random) {
+        int[] colors = {0xFFAA55, 0x55FFFF, 0x99FF66, 0xFF66CC};
+        List<double[]> places = new ArrayList<>();
+        for (int at = 0; at < 300; at++) {
+            places.add(new double[] {random.nextDouble() * 80 - 40 + at * 1e-6, -2 - random.nextInt(3),
+                random.nextDouble() * 80 - 40, colors[at % colors.length]});
+        }
+        return places;
+    }
+
+    /** The lights drawn once the frames have run on for two {@link Selection#DUE_TICKS} at that cap, by x. */
+    private static Set<Double> settled(LightRegistry registry, int maxLights) {
+        for (int tick = 0; tick < 2 * Selection.DUE_TICKS; tick++) {
+            TestEngine.tickAndFrame(registry, maxLights);
+        }
+        return xs(TestEngine.tickAndFrame(registry, maxLights));
     }
 
     @Test

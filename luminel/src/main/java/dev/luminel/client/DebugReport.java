@@ -70,9 +70,9 @@ public final class DebugReport {
         }
         List<Component> lines = new ArrayList<>();
         lines.add(Component.literal(String.format(Locale.ROOT, "Lights%s around the cap of %d, %d of %d ranked,"
-            + " backend %s; lights drawn last frame count %s times:", owner == null ? "" : " of " + owner,
-            ranking.cap(), ranking.inside().size() + ranking.past().size(), ranking.asked(), backend,
-            ranking.drawnFavor())));
+            + " backend %s; lights drawn last frame, or better than the last inside for a second, count %s times:",
+            owner == null ? "" : " of " + owner, ranking.cap(), ranking.inside().size() + ranking.past().size(),
+            ranking.asked(), backend, ranking.drawnFavor())));
         ranking.inside().forEach(row -> lines.add(rankedLine(client, row)));
         lines.add(Component.literal("--- the backend's cap of " + ranking.cap() + " ---"));
         ranking.past().forEach(row -> lines.add(rankedLine(client, row)));
