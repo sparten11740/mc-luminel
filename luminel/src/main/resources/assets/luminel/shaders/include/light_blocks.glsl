@@ -348,10 +348,25 @@ int luminelDepthBin(vec3 position) {
     return clamp(int(log2(1.0 + max(-position.z, 0.0) * scale.x) * scale.y), 0, Frame[LUMINEL_BINS_ROW].z);
 }
 
+// How many of a word's bits below bit `at` are set, as GLSL before 4.00 has no bitCount.
+int luminelBitsBelow(int bits, int at) {
+    int below = bits & ~(-1 << at);
+    below -= below >> 1 & 0x55555555;
+    below = (below & 0x33333333) + (below >> 2 & 0x33333333);
+    below = (below + (below >> 4)) & 0x0F0F0F0F;
+    below += below >> 8;
+    return (below + (below >> 16)) & 63;
+}
+
 // The lights a pixel at a view-space position tries: those its tile and its depth's bin both hold, among them every
-// light that can reach it.
+// light that can reach it; where its bin is cut into cells, those its tile's cell holds, a row of cells for each bin
+// cut past the tiles' (render.TiledLights.cellsWord). A cell's words its bin's set leaves empty are never read.
 LuminelLightWords luminelLightsAt(vec3 position) {
-    return luminelTileWords(position, LUMINEL_BINS_ROW + 1 + luminelDepthBin(position) * LUMINEL_SET_ROWS);
+    int bin = luminelDepthBin(position);
+    LuminelLightWords lights = luminelTileWords(position, LUMINEL_BINS_ROW + 1 + bin * LUMINEL_SET_ROWS);
+    int cut = Frame[LUMINEL_BINS_ROW].w;
+    lights.tile.y += (cut >> bin & 1) * (luminelBitsBelow(cut, bin) + 1) * Frame[10].y;
+    return lights;
 }
 
 // How much of each channel of a light the blocks let reach a place, lit what the light gives it there: all without

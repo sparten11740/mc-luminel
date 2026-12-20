@@ -222,7 +222,7 @@ class OwnBlocksTest {
         OwnBlocks table = new OwnBlocks();
         table.frame(written(List.of(strip), List.of(ends(strip))), CAMERA[0], CAMERA[1], CAMERA[2]);
         ByteBuffer frame = ByteBuffer.allocate(3 * Integer.BYTES).order(ByteOrder.LITTLE_ENDIAN);
-        table.writeFrame(frame);
+        table.writeFrame(frame, TiledLights.HEIGHT);
         assertEquals(List.of(TiledLights.HEIGHT, TiledLights.WIDTH, 1), List.of(frame.getInt(0), frame.getInt(4),
             frame.getInt(8)), "the table's first row, its slots and the most probes a key takes");
         ByteBuffer texels = ByteBuffer.allocate(TiledLights.BYTES + table.slots() * Integer.BYTES)

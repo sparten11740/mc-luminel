@@ -44,10 +44,10 @@ public final class DepthLights implements Backend {
     /** How many tiles' textures the frames write in turn: as many as frames the GPU may have in hand at once. */
     private static final int TILE_TEXTURES = 3;
     /**
-     * The tiles' textures' rows as first made: the tiles', and room for a table of 4096 slots of the blocks lights
-     * standing in lie in ({@link OwnBlocks}), made anew for a larger one.
+     * The tiles' textures' rows as first made: the most the tiles and their cells take, and room for a table of 4096
+     * slots of the blocks lights standing in lie in ({@link OwnBlocks}), made anew for a larger one.
      */
-    private static final int TILE_ROWS = TiledLights.HEIGHT + 16;
+    private static final int TILE_ROWS = TiledLights.MOST_ROWS + 16;
     private final DepthGpu gpu;
     /**
      * What handing each lit frame to the GPU cost the processor: the uploads, the copies and the passes' calls, where a
@@ -115,7 +115,7 @@ public final class DepthLights implements Backend {
     private final FrameRing<DepthGpu.Texture> tileTextures = new FrameRing<>(TILE_TEXTURES);
     private DepthGpu.Texture tileTexture;
     private final WrittenBytes tilesWritten = new WrittenBytes();
-    /** The tiles' textures' rows: the tiles', then as many as the blocks lights standing in lie in have taken. */
+    /** The tiles' textures' rows: the tiles' and cells' most, then as many as the own blocks' table has taken. */
     private int tileRows = TILE_ROWS;
     /** The two grids' textures, and the grid last uploaded into each, so that a grid made anew is uploaded whole. */
     private DepthGpu.Texture gameLightTexture;
@@ -641,12 +641,12 @@ public final class DepthLights implements Backend {
     }
 
     /**
-     * Writes the rows this frame's tiles and their lists take, and the table of the blocks its lights standing in lie
+     * Writes the rows this frame's tiles and their cells take, and the table of the blocks its lights standing in lie
      * in after them, into the next of the tiles' textures, made anew with rows enough when the table outgrows them;
      * none where they are as last written.
      */
     private void uploadTiles() {
-        int rows = TiledLights.HEIGHT + ownBlocks.rows();
+        int rows = tiled.rows() + ownBlocks.rows();
         if (rows > tileRows) {
             tileTextures.clear(DepthLights::close);
             tileTexture = null;
@@ -1002,6 +1002,14 @@ public final class DepthLights implements Backend {
     }
 
     /**
+     * Has a pixel read its tile's set cut to its depth's bin from the next frame, as players have it, or its tile's
+     * whole set, always while the bins are held whole.
+     */
+    public void depthCells(boolean on) {
+        tiled.cutIntoCells(on);
+    }
+
+    /**
      * Has each light's clear box reach into the whole layers of solid blocks beside it from the next frame, as
      * players have it, or stop at its clear cells' middles.
      */
@@ -1009,9 +1017,13 @@ public final class DepthLights implements Backend {
         volumes.reachIntoSolid(on);
     }
 
-    /** Whether the bins of depth hold the lights apart, and how many held any in the frame last lit, for the status. */
+    /**
+     * Whether the bins of depth hold the lights apart, how many held any in the frame last lit and how many it cut into
+     * cells, and what cutting has cost the CPU of late, for the status.
+     */
     public String binsSummary() {
-        return (depthBinsOn ? "on, " : "off, ") + tiled.binsHolding() + " of " + DepthBins.COUNT + " holding lights";
+        return (depthBinsOn ? "on, " : "off, ") + tiled.binsHolding() + " of " + DepthBins.COUNT
+            + " holding lights and " + tiled.binsCut() + " cut into cells last frame, cutting " + tiled.cellsCost();
     }
 
     /**
@@ -1082,10 +1094,14 @@ public final class DepthLights implements Backend {
         drewTranslucentHalf = false;
     }
 
-    /** Forgets both passes' GPU times, so the next report covers only the frames drawn from now on. */
+    /**
+     * Forgets both passes' GPU times and what cutting into cells cost, so the next report covers only the frames drawn
+     * from now on.
+     */
     public void forgetPassTimes() {
         gpu.clock().forget();
         gpu.translucentClock().forget();
+        tiled.cellsCost().clear();
     }
 
     /** When the first pass shades at half the resolution. */

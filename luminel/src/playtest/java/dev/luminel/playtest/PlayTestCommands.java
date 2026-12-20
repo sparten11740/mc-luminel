@@ -206,8 +206,9 @@ public final class PlayTestCommands {
                 + " luminel:shadings last answered, and how many of them at half the resolution where any were; this"
                 + " read leaves them counting")
             .field("bins", "whether a pixel of Luminel's own renderer tries only the lights its depth's bin holds of"
-                + " those its tile lists (on) or every one (off, as luminel:zbins off holds it), and how many of the"
-                + " bins held any light in the frame last lit")
+                + " those its tile lists (on) or every one (off, as luminel:zbins off holds it), how many of the"
+                + " bins held any light in the frame last lit, how many it cut into cells (luminel:zcells), and what"
+                + " cutting has cost the CPU of late, its upload left out")
             .field("sable", "whether Sable's ships are read: Sable installed beside a companion Luminel reads, and"
                 + " reading them has not failed")
             .field("ships", "how many of Sable's ships the last frame saw near the camera, at most "
@@ -488,6 +489,14 @@ public final class PlayTestCommands {
                 + " light, as before the bins, so that the two can be seen to draw alike")
             .field("setting", "on or off, as asked")
             .example("luminel:zbins off"));
+        BlockpilotApi.register(Luminel.MOD_ID, CommandSpec.query("zcells", commands::depthCells)
+            .group(HELP_GROUP)
+            .keyword("setting", ON, OFF)
+            .help("from the next frame has a pixel of Luminel's own renderer read its tile's set cut to its depth's"
+                + " bin, as players have it, or its tile's whole set, cut by the bin alone, as before the cells, so"
+                + " that the two can be seen to draw alike and be timed apart")
+            .field("setting", "on or off, as asked")
+            .example("luminel:zcells off"));
         BlockpilotApi.register(Luminel.MOD_ID, CommandSpec.query("texels", commands::texels)
             .group(HELP_GROUP)
             .keyword("setting", ONCE, EACH)
@@ -1188,6 +1197,13 @@ public final class PlayTestCommands {
     private Result depthBins(CommandContext context, Args args) {
         boolean on = args.word("setting").equals(ON);
         client.depthLights().depthBins(on);
+        return Result.ok(new Fields().put("setting", on ? ON : OFF));
+    }
+
+    /** What luminel:zcells answers: a pixel reads its tile's set cut to its depth's bin, or its tile's whole. */
+    private Result depthCells(CommandContext context, Args args) {
+        boolean on = args.word("setting").equals(ON);
+        client.depthLights().depthCells(on);
         return Result.ok(new Fields().put("setting", on ? ON : OFF));
     }
 

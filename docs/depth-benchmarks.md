@@ -67,6 +67,10 @@ the same way.
 node tools/playtest.mjs --node 1.21.11-neoforge --depth-run build/stress-before --samples 3 --stress
 ```
 
+Add `--cells` to also run the base with `luminel:zcells` off and on. It times both off, on, on, off, twice, at each
+resolution; checks the paused pictures match pixel for pixel; and writes `cells.txt`. Both settings run the same
+shader, so for a decision, also compare against a build of the commit before.
+
 ## Interpret the results
 
 ### Frame times

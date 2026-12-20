@@ -166,11 +166,11 @@ final class OwnBlocks {
     }
 
     /**
-     * Writes the frame block's last three ints: the row of the tiles' texture the table starts at, its slots and the
-     * most probes a key takes.
+     * Writes the frame block's last three ints: the row of the tiles' texture the table starts at, {@code firstRow},
+     * past the tiles' ({@link TiledLights#rows}), its slots and the most probes a key takes.
      */
-    void writeFrame(ByteBuffer into) {
-        into.putInt(TiledLights.HEIGHT).putInt(slots).putInt(mostProbes);
+    void writeFrame(ByteBuffer into, int firstRow) {
+        into.putInt(firstRow).putInt(slots).putInt(mostProbes);
     }
 
     /** Writes the table's texels from the buffer's position on, after the tiles' rows; how many rows they are. */

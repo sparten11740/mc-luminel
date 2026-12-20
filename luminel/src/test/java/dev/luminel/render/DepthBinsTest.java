@@ -85,7 +85,7 @@ class DepthBinsTest {
     void theShaderFindsAPixelsBinAsTheyAreWritten() {
         bins.add(7, 20F, 21F);
         ByteBuffer rows = ByteBuffer.allocate(DepthBins.BYTES).order(ByteOrder.nativeOrder());
-        bins.write(rows);
+        bins.write(rows, 0);
         assertEquals(DepthBins.BYTES, rows.position());
         float scale = rows.getFloat(0);
         float perDoubling = rows.getFloat(4);
@@ -199,7 +199,15 @@ class DepthBinsTest {
         return walked;
     }
 
-    private static String shader(String name) throws IOException {
+    @Test
+    void theCellsCutALightWithABoxAsFarAsTheShaderMeasuresTheBoxsReach() throws IOException {
+        assertTrue(shader("occlusion.glsl").contains("const float LUMINEL_VOLUME_LIFT = 0.5 - 1.0 / 64.0;\n"));
+        assertEquals(0.5F - 1F / 64F, LightVolume.BOB_MARGIN + TiledLights.BOX_SLACK,
+            "the ball's margin and the slack");
+    }
+
+    /** An include of the light shaders, as the jar holds it. */
+    static String shader(String name) throws IOException {
         try (InputStream in = DepthBinsTest.class.getResourceAsStream("/assets/luminel/shaders/include/" + name)) {
             assertNotNull(in, name + " is in the jar");
             return new String(in.readAllBytes(), StandardCharsets.UTF_8);

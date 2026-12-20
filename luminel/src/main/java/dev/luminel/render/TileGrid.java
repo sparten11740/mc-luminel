@@ -163,12 +163,12 @@ class TileGrid {
     }
 
     /** The column a slope across falls in, held to the grid. */
-    private int column(float slope) {
+    int column(float slope) {
         return place(slope, leastX, mostX, columns);
     }
 
     /** The row a slope up falls in, held to the grid. */
-    private int row(float slope) {
+    int row(float slope) {
         return place(slope, leastY, mostY, rows);
     }
 

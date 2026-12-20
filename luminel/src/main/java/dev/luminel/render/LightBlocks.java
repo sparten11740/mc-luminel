@@ -336,7 +336,7 @@ public final class LightBlocks {
         entries.writeMask(into);
         tiled.writeBins(into);
         into.putFloat(planeSnap);
-        ownBlocks.writeFrame(into);
+        ownBlocks.writeFrame(into, tiled.rows());
         for (int light = 0; light < MAX_LIGHTS; light += Integer.BYTES) {
             into.putInt(parts[light] | parts[light + 1] << Byte.SIZE | parts[light + 2] << 2 * Byte.SIZE
                 | parts[light + 3] << 3 * Byte.SIZE);
@@ -452,6 +452,7 @@ public final class LightBlocks {
         noteSurfaces(light, at, camera, texel, lightsInto.getFloat(start + REACH_AT));
         entries.write(shadowsInto, light);
         tiled.bin(index, nearDepth[at], farDepth[at], takenOver >= 0);
+        tiled.cut(index, volumes[at], (boxes[2 * index] & BOX_HELD) != 0);
     }
 
     /**

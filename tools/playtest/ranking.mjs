@@ -253,7 +253,7 @@ function binsJudged(node, center, where, shaders) {
       + `${pos(over(onPad(center, 3, 2), 0.04))} color=60c8ff reach=${BINS_REACH} facing=0,1,0 standin=on`);
     binsRead(node, `${where}, a light standing in`, shaders[1], unlit);
   } finally {
-    send(node, "?luminel:light clear; ?luminel:zbins on; ?luminel:halfres auto; ?camera reset");
+    send(node, "?luminel:light clear; ?luminel:zbins on; ?luminel:zcells on; ?luminel:halfres auto; ?camera reset");
     blocks.forEach(([corners]) => send(node, `?server fill ${corners} minecraft:air`));
   }
 }
@@ -283,37 +283,47 @@ function binsLights(center) {
 }
 
 /**
- * Reads the frame with the bins held whole and with them in turn, at full and half the resolution, and holds the two
- * alike, pixel by pixel: unlit, the frame without the lights.
+ * Reads the frame with the bins held whole, with them and with them cut into cells in turn, at full and half the
+ * resolution, and holds the whole and the uncut each alike with the cells, pixel by pixel: unlit, the frame without
+ * the lights.
  */
 function binsRead(node, scene, shader, unlit) {
   for (const half of ["off", "on"]) {
     send(node, `luminel:halfres ${half}`);
-    const frames = { off: [], on: [] };
+    const frames = { off: [], uncut: [], on: [] };
     for (let at = 0; at < BINS_READS; at++) {
-      frames.off.push(binsPicture(node, "off"));
-      frames.on.push(binsPicture(node, "on"));
+      Object.entries(frames).forEach(([setting, read]) => read.push(binsPicture(node, setting)));
     }
     const pictures = (setting) => frames[setting].map((frame) => frame.picture);
-    const compared = stillApart(pictures("off"), pictures("on"));
     const lit = litShare(unlit, pictures("on")[0]);
     const said = (setting, key) => [...new Set(frames[setting].map((frame) => frame[key]))].join("/");
     const holding = Math.min(...frames.on.map((frame) => Number(frame.bins.split(" ")[1])));
-    const held = said("off", "shader") === shader && said("on", "shader") === shader
-      && said("off", "bins").startsWith("off, 32 of") && frames.on.every((frame) => frame.bins.startsWith("on,"))
-      && holding >= BINS_HOLDING && compared.apart === 0 && compared.still >= BINS_STILL && lit >= BINS_LIT_SHARE;
-    expect(held, `${scene}, at ${half === "on" ? "half" : "full"} resolution, the depth bins draw the frame as every`
-      + " light the tiles list did, pixel by pixel",
-    `${said("off", "shader")} against ${said("on", "shader")}; bins ${said("off", "bins")} against `
-      + `${said("on", "bins")}; of the ${(compared.still * 100).toFixed(1)}% of pixels holding still in both's frames, `
-      + `${compared.apart} differ, by ${compared.most} at most; the lights move ${(lit * 100).toFixed(0)}% of `
-      + `${compared.width} by ${compared.height}`);
+    const cut = Math.min(...frames.on.map((frame) => Number(/(\d+) cut into cells/.exec(frame.bins)?.[1] ?? 0)));
+    const ran = Object.keys(frames).every((setting) => said(setting, "shader") === shader)
+      && said("off", "bins").startsWith("off, 32 of") && / 0 cut into cells /.test(said("off", "bins"))
+      && frames.uncut.every((frame) => frame.bins.startsWith("on,") && / 0 cut into cells /.test(frame.bins))
+      && frames.on.every((frame) => frame.bins.startsWith("on,")) && holding >= BINS_HOLDING && cut >= 1
+      && lit >= BINS_LIT_SHARE;
+    for (const [setting, against] of [["off", "every light the tiles list"], ["uncut", "the bins uncut"]]) {
+      const compared = stillApart(pictures(setting), pictures("on"));
+      expect(ran && compared.apart === 0 && compared.still >= BINS_STILL, `${scene}, at `
+        + `${half === "on" ? "half" : "full"} resolution, the depth bins cut into cells draw the frame as ${against} `
+        + "did, pixel by pixel",
+      `${said(setting, "shader")} against ${said("on", "shader")}; bins ${said(setting, "bins")} against `
+        + `${said("on", "bins")}; of the ${(compared.still * 100).toFixed(1)}% of pixels holding still in both's `
+        + `frames, ${compared.apart} differ, by ${compared.most} at most; the lights move ${(lit * 100).toFixed(0)}% `
+        + `of ${compared.width} by ${compared.height}`);
+    }
   }
 }
 
+/** Each setting binsRead reads: the bins held whole, the bins uncut and the bins cut into cells, as players have it. */
+const BINS_SETTINGS = { off: "luminel:zbins off", uncut: "luminel:zbins on; luminel:zcells off",
+  on: "luminel:zbins on; luminel:zcells on" };
+
 /** The middle of the frame once the bins are set so and the picture has settled, and the status's shader and bins. */
 function binsPicture(node, setting) {
-  const { file } = must(node, `luminel:zbins ${setting}; wait ${SETTLE}; screenshot 1280 hud=off crop=${BINS_CROP}`);
+  const { file } = must(node, `${BINS_SETTINGS[setting]}; wait ${SETTLE}; screenshot 1280 hud=off crop=${BINS_CROP}`);
   const status = must(node, "luminel:status");
   return { picture: readPicture(file), shader: status.shader, bins: status.bins };
 }
@@ -326,8 +336,9 @@ export const CHECKS = [
   { name: "screen", smoke: true, needs: ["drawing", "own-renderer"], run: checkScreen,
     about: "the screen is read from the projection the level is drawn through, a light wholly past its side left out" },
   { name: "z-bins", needs: ["drawing", "own-pass"], run: checkBins,
-    about: "a scene of lights at every depth, drawn by each pixel's depth bin, reads as every light its tile lists"
-      + " drew, pixel by pixel, under the moon and in the dark, with and without a light standing in" },
+    about: "a scene of lights at every depth, drawn by each pixel's depth bin cut into cells, reads as every light its"
+      + " tile lists and the bins uncut drew, pixel by pixel, under the moon and in the dark, with and without a light"
+      + " standing in" },
   { name: "debug", needs: ["drawing"], run: checkDebug,
     about: "the debugging commands name a light past the backend's cap, list the ranking around the cap, count an"
       + " owner's lights, toggle the overlay, hold half the resolution and say whether it is in use" },

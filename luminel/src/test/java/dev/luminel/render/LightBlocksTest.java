@@ -1069,7 +1069,7 @@ class LightBlocksTest {
 
     /** The tiles' texture as written. */
     private static ByteBuffer texture(TiledLights tiled) {
-        ByteBuffer texels = ByteBuffer.allocate(TiledLights.BYTES);
+        ByteBuffer texels = ByteBuffer.allocate(tiled.rows() * TiledLights.WIDTH * TiledLights.TEXEL_BYTES);
         tiled.writeTexture(texels);
         return texels.flip();
     }

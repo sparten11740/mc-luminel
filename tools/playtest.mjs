@@ -9,7 +9,7 @@
 //     [--surface-grid off] [--face-normals off] [--half-res on|off|auto] [--moon-yield off]
 //     [--shots <folder>] [--blockpilot-jar <jar>] [--list] [check...]
 //
-//   node tools/playtest.mjs --depth-run <new-folder> [--node <node>] [--samples <count>] [--stress]
+//   node tools/playtest.mjs --depth-run <new-folder> [--node <node>] [--samples <count>] [--stress [--cells]]
 //
 // --node plays one node (by default the checked-in one), --nodes all every node Blockpilot has a jar for; --smoke
 // plays only the smoke checks and naming checks only those; --list names every check and what it plays. A client is
@@ -139,6 +139,7 @@ const OPTIONS = {
   "depth-run": { type: "string" },
   samples: { type: "string" },
   stress: { type: "boolean" },
+  cells: { type: "boolean" },
   "blockpilot-jar": { type: "string" },
   list: { type: "boolean" },
 };
@@ -394,7 +395,7 @@ function backToStart(node, [x, y, z], backend, moonWhole) {
     + `luminel:smooth on; `
     + `luminel:facenormals ${RUN.faceNormals}; luminel:coarsedepth off; luminel:halfres ${RUN.halfRes}; `
     + `luminel:moonyield ${moonWhole ? "off" : RUN.moonYield}; luminel:skypath auto; luminel:shipstandins on; `
-    + `luminel:zbins on; luminel:texels once; luminel:marks off; `
+    + `luminel:zbins on; luminel:zcells on; luminel:texels once; luminel:marks off; `
     + `server tp @p ${x} ${y} ${z} 0 0; wait 5t`);
 }
 
@@ -668,8 +669,8 @@ async function main() {
       console.error(error.message);
       return 2;
     }
-  } else if (options.samples !== undefined || options.stress) {
-    console.error("--samples and --stress need --depth-run");
+  } else if (options.samples !== undefined || options.stress || options.cells) {
+    console.error("--samples, --stress and --cells need --depth-run");
     return 2;
   }
   const clientProperties = [blockpilotJar ? `-Pluminel.blockpilotJar=${blockpilotJar}`

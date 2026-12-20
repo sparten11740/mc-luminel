@@ -66,6 +66,16 @@ final class DepthBins {
         return (int) Math.min(COUNT - 1, Math.floor(edges));
     }
 
+    /** The depth in front of the camera a bin starts at, in blocks; a bin ends where the next starts. */
+    static float start(int bin) {
+        return (float) (NEAR_DEPTH * (Math.pow(2, bin / (double) PER_DOUBLING) - 1));
+    }
+
+    /** Whether every bin holds every light, as the play tests' control has it. */
+    boolean whole() {
+        return whole;
+    }
+
     /** The lights a bin holds, a word of them, from 0. */
     int word(int bin, int word) {
         return whole ? firstLights(lights, word) : words[bin * WORDS + word];
@@ -92,10 +102,11 @@ final class DepthBins {
 
     /**
      * Writes the frame block's rows for the bins: (1 / {@link #NEAR_DEPTH}, {@link #PER_DOUBLING}, the last bin as
-     * an int, 0), then each bin's set, its eight words in two rows.
+     * an int, {@code cells} as {@link TiledLights#cellsWord} gives it), then each bin's set, its eight words in two
+     * rows.
      */
-    void write(ByteBuffer into) {
-        into.putFloat(1F / NEAR_DEPTH).putFloat(PER_DOUBLING).putInt(COUNT - 1).putInt(0);
+    void write(ByteBuffer into, int cells) {
+        into.putFloat(1F / NEAR_DEPTH).putFloat(PER_DOUBLING).putInt(COUNT - 1).putInt(cells);
         for (int bin = 0; bin < COUNT; bin++) {
             for (int word = 0; word < WORDS; word++) {
                 into.putInt(word(bin, word));

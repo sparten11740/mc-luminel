@@ -1418,8 +1418,8 @@ vec4 composite(ivec2 pixel, out bool fill) {
     vec3 position = viewPosition(pixel, depth);
     ivec2 keptSize = textureSize(HalfLightSampler, 0);
     bool lit = keptLit(base, odd, keptSize);
-    // Before the normal: with no kept pixel round it lit nothing adds, and with no light in its tile and bin the fill
-    // finds none.
+    // Before the normal: with no kept pixel round it lit nothing adds, and with no light in its tile and bin, or its
+    // cell where cut, the fill finds none.
     if (!lit && !luminelAnyLight(luminelLightsAt(position), 0) || halfLeftAsDrawn(pixel)) {
         discard;
     }
