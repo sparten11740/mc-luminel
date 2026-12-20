@@ -3,6 +3,7 @@ package dev.luminel.render;
 import dev.luminel.api.BlockBox;
 import dev.luminel.lights.DrawnLight;
 import java.nio.ByteBuffer;
+import java.util.Arrays;
 import java.util.List;
 import java.util.function.BiConsumer;
 import java.util.function.ToDoubleFunction;
@@ -230,7 +231,13 @@ public final class LightBlocks {
         void into(DrawnLight light, double[] ends);
     }
 
-    private final LightVolume volume = new LightVolume();
+    /** Each of the frame's lights' volume, as measured. */
+    private final LightVolume[] volumes = volumes();
+    /**
+     * The lights listed by tile, by their places among the frame's lights, under their depth: the depth's float bits
+     * above, which order as the depths do, the place below.
+     */
+    private final long[] byDepth = new long[MAX_LIGHTS];
     /** A light's facing in view space, and a spot light's aim, as it is measured and written. */
     private final Vector3f facing = new Vector3f();
     private final Vector3f aim = new Vector3f();
@@ -278,6 +285,14 @@ public final class LightBlocks {
     private int farLights;
     private final int[] farTexels = new int[MAX_LIGHTS];
     private final float[] farBoxes = new float[MAX_LIGHTS * BOX_FLOATS];
+
+    private static LightVolume[] volumes() {
+        LightVolume[] made = new LightVolume[MAX_LIGHTS];
+        for (int at = 0; at < MAX_LIGHTS; at++) {
+            made[at] = new LightVolume();
+        }
+        return made;
+    }
 
     private static Vector3f[] vectors() {
         Vector3f[] made = new Vector3f[MAX_LIGHTS];
@@ -345,7 +360,8 @@ public final class LightBlocks {
      * Writes the lights' block, and each light's entry from {@code entries} in the same place in the shadows' block,
      * for the lights with anything within reach in front of the camera and inside the screen's side planes where it is
      * known, at most {@link #MAX_LIGHTS}, laid out in {@code tiled} over the screen and in its bins of depth: those
-     * reaching round the camera first; how many it wrote. A light is four vec4s in view space:
+     * reaching round the camera first, the rest nearest first, so a bin's lights share few of the tiles' words; how
+     * many it wrote. A light is four vec4s in view space:
      * (one end, reach), (other end, inner cone's cosine), (color times intensity and fade, the lightmap texel from
      * {@code gameLight}, plus {@link #ABOARD_SHIP} aboard a ship and, unless {@code standInTakenOver} is negative, as
      * for a light not placed standing in, {@link #STANDS_IN} times its marks for standing in), (facing, zero for
@@ -366,8 +382,10 @@ public final class LightBlocks {
         farTexelsDiffer = false;
         farLights = 0;
         int round = 0;
+        int listedCount = 0;
         for (int at = 0; at < lights.size(); at++) {
             DrawnLight light = lights.get(at);
+            LightVolume volume = volumes[at];
             double[] drawnAt = worldEnds[at];
             ends.into(light, drawnAt);
             boolean onScreen = measure(volume, light, drawnAt, modelView, camera, viewFirst[at], viewSecond[at], aim);
@@ -384,7 +402,8 @@ public final class LightBlocks {
             nearDepth[at] = volume.nearDepth();
             farDepth[at] = volume.depth();
             if (listed[at]) {
-                tiled.addListed(volume);
+                float middle = (nearDepth[at] + farDepth[at]) / 2;
+                byDepth[listedCount++] = (long) Float.floatToIntBits(middle) << Integer.SIZE | at;
             } else if (onScreen) {
                 roundCamera[round++] = at;
                 tiled.addRoundCamera();
@@ -396,11 +415,12 @@ public final class LightBlocks {
             write(lightsInto, shadowsInto, entries, modelView, camera, lights.get(roundCamera[at]), roundCamera[at],
                 written++, tiled, gameLight, standInTakenOver, aboard);
         }
-        for (int at = 0; at < lights.size(); at++) {
-            if (listed[at]) {
-                write(lightsInto, shadowsInto, entries, modelView, camera, lights.get(at), at, written++, tiled,
-                    gameLight, standInTakenOver, aboard);
-            }
+        Arrays.sort(byDepth, 0, listedCount);
+        for (int place = 0; place < listedCount; place++) {
+            int at = (int) byDepth[place];
+            tiled.addListed(volumes[at]);
+            write(lightsInto, shadowsInto, entries, modelView, camera, lights.get(at), at, written++, tiled,
+                gameLight, standInTakenOver, aboard);
         }
         tiled.lay(screen);
         surfacesAlike = !aboardShip && (!farTexelsDiffer || farLightsKeepApart());

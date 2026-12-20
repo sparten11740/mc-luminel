@@ -35,8 +35,8 @@ import org.junit.jupiter.api.condition.DisabledIfEnvironmentVariable;
 /**
  * The uniform blocks every renderer writes and every shader reads: their sizes against the shader's std140 layout, and
  * what goes where, from the frame's header to each light in view space, taken from the camera in doubles, its shadows'
- * entry at the same place, and the quad over the lights' volumes, the lights round the camera first; a writer reused
- * from frame to frame writes as a fresh one would.
+ * entry at the same place, and the quad over the lights' volumes, the lights round the camera first, the rest nearest
+ * first; a writer reused from frame to frame writes as a fresh one would.
  */
 class LightBlocksTest {
     /** A row of the frame's block in bytes: an ivec4. */
@@ -680,6 +680,16 @@ class LightBlocksTest {
         assertEquals(volume.depth(), quad.getFloat(16), CLOSE);
         assertEquals(0F, quad.getFloat(20), "a light ahead covers part of the screen");
         assertEquals(1F, quad.getFloat(24), "a quad to draw");
+    }
+
+    @Test
+    void theLightsTheTilesListAreWrittenNearestFirst() {
+        ByteBuffer lights = buffer(LightBlocks.LIGHTS_BYTES);
+        assertEquals(3, write(lights, new TiledLights(), List.of(point(40, 0, 0), point(20, 0, 0), point(30, 1, 0)),
+            light -> OPEN_SKY));
+        assertVec(VIEW.transformPosition(new Vector3f(20, 0, 0)), lights, 0);
+        assertVec(VIEW.transformPosition(new Vector3f(30, 1, 0)), lights, LightBlocks.LIGHT_BYTES);
+        assertVec(VIEW.transformPosition(new Vector3f(40, 0, 0)), lights, 2 * LightBlocks.LIGHT_BYTES);
     }
 
     @Test
