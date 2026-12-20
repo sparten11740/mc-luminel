@@ -53,7 +53,7 @@ Edit `config/luminel.json` for changes you want to keep.
 | --- | --- | --- |
 | `backend` | `"auto"` | Use `"none"` to switch lighting off. On 1.21.1 without Iris, `"veil"` uses Veil 4.3 or later in the 4.x series. |
 | `maxLights` | `"auto"` | Set a positive integer to draw fewer lights in crowded scenes. |
-| `halfResolution` | `"auto"` | Above two million pixels, Luminel reduces the resolution of the lighting pass. Use `"on"` or `"off"` to compare. F3 shows when it's active. |
+| `halfResolution` | `"auto"` | Luminel works out the light at half resolution to save GPU time. Textures, edges and lamp faces stay sharp. Use `"off"` to compare. |
 | `shadows` | `true` | Set to `false` to save work at the cost of light shining through walls. |
 | `translucents` | `true` | Set to `false` to skip lighting water, glass and ice. |
 | `drawUnderShaderPacks` | `false` | Set to `true` to draw over a shader pack that lacks support. |
@@ -70,7 +70,7 @@ Edit `config/luminel.json` for changes you want to keep.
 | `/luminel backend <id>` | Choose a renderer. |
 | `/luminel shadows on\|off` | Toggle shadows. |
 | `/luminel translucents on\|off` | Toggle lighting on water, glass and ice. |
-| `/luminel halfres auto\|on\|off` | Choose the lighting resolution. |
+| `/luminel halfres auto\|off` | Choose the lighting resolution. |
 | `/luminel shaderpacks draw\|skip` | Choose whether to draw over a shader pack. |
 | `/luminel fullbright on\|off` | Choose whether marked surfaces keep their original color. |
 

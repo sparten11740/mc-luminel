@@ -536,8 +536,8 @@ public final class PlayTestCommands {
             .group(HELP_GROUP)
             .keyword("setting", ON, OFF, AUTO)
             .help("from the next frame has Luminel's own renderer shade its lights at half the resolution, every other"
-                + " pixel of every other row, giving the rest the light of those round them, or at full, or at half"
-                + " only past two million pixels, as players have it")
+                + " pixel of every other row, giving the rest the light of those round them, or at full; auto shades"
+                + " at half, as players have it")
             .field("setting", "on, off or auto, as asked")
             .example("luminel:halfres on"));
         BlockpilotApi.register(Luminel.MOD_ID, CommandSpec.query("marks", commands::marks)

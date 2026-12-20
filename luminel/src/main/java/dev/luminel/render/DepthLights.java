@@ -351,7 +351,7 @@ public final class DepthLights implements Backend {
         uploadSurfaces(surfaceGrid);
         DepthGpu.Shading shading = without != null ? standInShading(taken, alike)
             : moonYields ? DepthGpu.Shading.SKY_YIELD : DepthGpu.Shading.PLAIN;
-        boolean half = halfResolution.at(frame.target().width, frame.target().height);
+        boolean half = halfResolution.shadesHalf();
         DepthGpu.Pass pass = new DepthGpu.Pass(volumeTexture, tileTexture, gameLightTexture, without, surfaceTexture,
             paletteTexture, volumes.read(), shading, without != null && split, half);
         gpu.clock().begin();

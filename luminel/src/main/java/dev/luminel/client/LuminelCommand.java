@@ -313,10 +313,7 @@ public final class LuminelCommand<S> {
         return 1;
     }
 
-    /**
-     * Shades our renderer's lights at half the resolution past about two million pixels, always or never, until the
-     * game restarts.
-     */
+    /** Shades our renderer's lights at half the resolution (auto or on) or at full (off), until the game restarts. */
     private int halfResolution(CommandContext<S> context, HalfResolution when) {
         client.depthLights().halfResolution(when);
         String held = when.name().toLowerCase(Locale.ROOT);

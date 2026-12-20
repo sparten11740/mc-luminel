@@ -179,21 +179,24 @@ const runs = (places, first, last) => places.length === last - first + 1
   && places.every((place, at) => place === first + at);
 
 /**
- * /luminel halfres holds half the resolution on, and /luminel status says it is in use while lights are lit at half and
- * not once none is lit; put back as it was afterwards.
+ * Switches /luminel halfres off, then auto, with lights lit: the status says half is not in use, then in use, and not
+ * in use once none is lit. Puts the setting back.
  */
 function checkHalfResolution(node, backend) {
   const before = String(must(node, "luminel:status").half_res).split(",")[0];
   try {
-    const held = chat(node, `luminel halfres on; wait ${SETTLE}`);
+    const toOff = chat(node, `luminel halfres off; wait ${SETTLE}`);
+    const off = halfSaid(node);
+    const toAuto = chat(node, `luminel halfres auto; wait ${SETTLE}`);
     const lit = halfSaid(node);
     must(node, `luminel:light clear; wait ${SETTLE}`);
     const unlit = halfSaid(node);
     const litWanted = backend === "depth" ? "in use" : "not in use";
-    expect(Boolean(held[0]?.startsWith("Half resolution on")) && lit.startsWith(`half resolution on, ${litWanted}`)
-      && unlit.startsWith("half resolution on, not in use"),
-      "/luminel halfres holds half the resolution on, and /luminel status says whether it is in use now",
-      `${held[0]}; lit: ${lit}; nothing lit: ${unlit}`);
+    expect(Boolean(toOff[0]?.startsWith("Half resolution off") && toAuto[0]?.startsWith("Half resolution auto"))
+      && off.startsWith("half resolution off, not in use") && lit.startsWith(`half resolution auto, ${litWanted}`)
+      && unlit.startsWith("half resolution auto, not in use"),
+      "/luminel halfres off shades at full and auto at half, and /luminel status says whether half is in use now",
+      `${toOff[0]}; ${toAuto[0]}; lit off: ${off}; lit auto: ${lit}; nothing lit: ${unlit}`);
   } finally {
     send(node, `?luminel:halfres ${before}`);
   }
@@ -341,5 +344,5 @@ export const CHECKS = [
       + " standing in" },
   { name: "debug", needs: ["drawing"], run: checkDebug,
     about: "the debugging commands name a light past the backend's cap, list the ranking around the cap, count an"
-      + " owner's lights, toggle the overlay, hold half the resolution and say whether it is in use" },
+      + " owner's lights, toggle the overlay, switch half the resolution off and to auto, and say when it is in use" },
 ];

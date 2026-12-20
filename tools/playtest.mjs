@@ -17,18 +17,17 @@
 // --keep. --backend holds the backend's pick for the run (none is the negative control), --ship-shadows off holds
 // Sable ships' shadows off, --game-fog off draws the lights unfogged (game-fog's control), --surface-grid off reads
 // surfaces' colors off the picture alone (dim-wall's control), and --face-normals off keeps every normal as rebuilt
-// from the depth (hatching's control), and --half-res holds our renderer to shading at half the resolution or full
-// whatever the window's size (auto, as players have it, by default), and --moon-yield off keeps the sky's light whole
-// under the lights (wall-gradient's control). --renderer plays under
-// a setup of tools/renderers.mjs (sodium, iris:<pack>, ...) and --mods with other mods it pins (sable, create, veil),
-// put into the run folder for the run and taken out once the client has closed. From 26.2, --graphics vulkan or
-// opengl selects the API at launch and checks the client's choice. The other --graphics settings go in options.txt
-// for the run, including fabulous (Improved Transparency on 26.3+), semiblocking and blocking (chunk updates).
-// Every run disables the idle frame cap and NeoForge's early loading window, which hangs while the display sleeps.
-// --shots keeps a screenshot of each lit scene in a folder. The checks play in a fresh flat world,
-// deleted once every check held. The exit code is 0 when every check held or was skipped, 1 when one failed, and 2
-// when a game could not be started or reached; a client the run started is quit, or else its Gradle run interrupted
-// and ended, once it cannot be reached, does not close on quitting, or the run is stopped.
+// from the depth (hatching's control), and --half-res holds our renderer to shading at half the resolution or full (by
+// default auto, at half as players have it), and --moon-yield off keeps the sky's light whole under the lights
+// (wall-gradient's control). --renderer plays under a setup of tools/renderers.mjs (sodium, iris:<pack>, ...) and
+// --mods with other mods it pins (sable, create, veil), put into the run folder for the run and taken out once the
+// client has closed. From 26.2, --graphics vulkan or opengl selects the API at launch and checks the client's choice.
+// The other --graphics settings go in options.txt for the run, including fabulous (Improved Transparency on 26.3+),
+// semiblocking and blocking (chunk updates). Every run disables the idle frame cap and NeoForge's early loading window,
+// which hangs while the display sleeps. --shots keeps a screenshot of each lit scene in a folder. The checks play in a
+// fresh flat world, deleted once every check held. The exit code is 0 when every check held or was skipped, 1 when one
+// failed, and 2 when a game could not be started or reached; a client the run started is quit, or else its Gradle run
+// interrupted and ended, once it cannot be reached, does not close on quitting, or the run is stopped.
 import { spawn, spawnSync } from "node:child_process";
 import { existsSync, mkdirSync } from "node:fs";
 import { basename, resolve } from "node:path";

@@ -26,8 +26,8 @@ import java.util.Locale;
  * @param translucents         whether a second pass lights water, glass and ice; true by default
  * @param maxLights            the most lights drawn at once, from 1; "auto" in the file ({@link #BACKENDS_CAP} here)
  *                             for as many as the backend takes
- * @param halfResolution       "auto" to shade our renderer's lights at half the resolution past about two million
- *                             pixels, "on" always, "off" never
+ * @param halfResolution       "auto" or "on" to shade our renderer's lights at half the resolution, "off" at full;
+ *                             "auto" by default
  * @param fullBright           whether our renderer leaves art a mod marks full-bright as drawn; true by default
  */
 public record ClientConfig(String backend, boolean drawUnderShaderPacks, boolean shadows, boolean translucents,
