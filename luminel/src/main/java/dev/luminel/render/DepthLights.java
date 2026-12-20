@@ -12,8 +12,10 @@ import dev.luminel.lights.RecentCost;
 import dev.luminel.render.ShaderContract.Block;
 import java.nio.ByteBuffer;
 import java.nio.ByteOrder;
+import java.util.EnumMap;
 import java.util.List;
 import java.util.Locale;
+import java.util.Map;
 import java.util.Set;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.ClientLevel;
@@ -92,6 +94,8 @@ public final class DepthLights implements Backend {
     private final ByteBuffer shadowsBlock = block(Block.SHADOWS);
     private final ByteBuffer shipShadowsBlock = block(Block.SHIP_SHADOWS);
     private ByteBuffer tileTexels = tileTexels(TILE_ROWS);
+    /** What each block was last written with, so an unchanged one is not written again. */
+    private final Map<Block, WrittenBytes> blocksWritten = new EnumMap<>(Block.class);
     private final QuadOrder quadOrder = new QuadOrder();
     /** Mods' quads drawn a hair nearer than they lie, so one exactly on a face wins against it. */
     private final QuadDepthPull quadPull = new QuadDepthPull();
@@ -105,11 +109,12 @@ public final class DepthLights implements Backend {
     private int volumeWidth;
     private int volumeHeight;
     /**
-     * The tiles' textures, written every frame, three in turn as the uniform blocks are, so a frame never writes the
-     * one an earlier frame's pass may still read; and this frame's.
+     * The tiles' textures, three in turn as the uniform blocks are, so a frame never writes the one an earlier frame's
+     * pass may still read; the one written last, which the pass reads, null for none; and the texels written into it.
      */
     private final FrameRing<DepthGpu.Texture> tileTextures = new FrameRing<>(TILE_TEXTURES);
     private DepthGpu.Texture tileTexture;
+    private final WrittenBytes tilesWritten = new WrittenBytes();
     /** The tiles' textures' rows: the tiles', then as many as the blocks lights standing in lie in have taken. */
     private int tileRows = TILE_ROWS;
     /** The two grids' textures, and the grid last uploaded into each, so that a grid made anew is uploaded whole. */
@@ -581,9 +586,9 @@ public final class DepthLights implements Backend {
     }
 
     /**
-     * Writes the frame's block and the quad's, and hands the GPU every block, the lights' as written already; the pass
-     * leaves particles marked as lit alone only where {@code markedParticles} says any were drawn, and is split by
-     * distance where {@code split} says.
+     * Writes the frame's block and the quad's, and hands the GPU every block that changed, the lights' as written
+     * already; the pass leaves particles marked as lit alone only where {@code markedParticles} says any were drawn,
+     * and is split by distance where {@code split} says.
      */
     private void writeBlocks(Frame frame, int count, boolean markedParticles, boolean split) {
         int scene = (gameFogOn && !frame.shaderPack() ? LightBlocks.SCENE_FOGGED : 0)
@@ -596,13 +601,13 @@ public final class DepthLights implements Backend {
             gpu.depthZeroToOne(), gpu.farDepth(), frame.shadows(), scene, frame.modelView(), frame.cameraPos(),
             faceShade(false), faceShade(true), tiled, volumes, gpu.facts().planeSnap(), ownBlocks);
         tiled.writeQuad(quadBlock.clear());
-        gpu.write(Block.FRAME, frameBlock.flip());
-        gpu.write(Block.LIGHTS, lightsBlock.flip());
-        gpu.write(Block.QUAD, quadBlock.flip());
-        gpu.write(Block.SHADOWS, shadowsBlock.flip());
+        write(Block.FRAME, frameBlock.flip());
+        write(Block.LIGHTS, lightsBlock.flip());
+        write(Block.QUAD, quadBlock.flip());
+        write(Block.SHADOWS, shadowsBlock.flip());
         if (gpu.shipShadows()) {
             volumes.writeShipEntries(shipShadowsBlock.clear());
-            gpu.write(Block.SHIP_SHADOWS, shipShadowsBlock.flip());
+            write(Block.SHIP_SHADOWS, shipShadowsBlock.flip());
         }
     }
 
@@ -628,22 +633,35 @@ public final class DepthLights implements Backend {
         volumes.upload(volumeTexture::write);
     }
 
+    /** Hands the GPU a block, unless it holds the same already. */
+    private void write(Block block, ByteBuffer bytes) {
+        if (blocksWritten.computeIfAbsent(block, unwritten -> new WrittenBytes()).changes(bytes)) {
+            gpu.write(block, bytes);
+        }
+    }
+
     /**
      * Writes the rows this frame's tiles and their lists take, and the table of the blocks its lights standing in lie
-     * in after them, into the next of the tiles' textures, made anew with rows enough when the table outgrows them.
+     * in after them, into the next of the tiles' textures, made anew with rows enough when the table outgrows them;
+     * none where they are as last written.
      */
     private void uploadTiles() {
         int rows = TiledLights.HEIGHT + ownBlocks.rows();
         if (rows > tileRows) {
             tileTextures.clear(DepthLights::close);
+            tileTexture = null;
+            tilesWritten.forget();
             tileRows = rows;
             tileTexels = tileTexels(rows);
         }
-        tileTexture = tileTextures.next(() -> gpu.texture("Luminel light tiles", TiledLights.WIDTH, tileRows,
-            false));
         tileTexels.clear();
         int written = tiled.writeTexture(tileTexels) + ownBlocks.writeTexture(tileTexels);
-        tileTexture.write(0, 0, TiledLights.WIDTH, written, tileTexels.flip());
+        if (!tilesWritten.changes(tileTexels.flip())) {
+            return;
+        }
+        tileTexture = tileTextures.next(() -> gpu.texture("Luminel light tiles", TiledLights.WIDTH, tileRows,
+            false));
+        tileTexture.write(0, 0, TiledLights.WIDTH, written, tileTexels);
     }
 
     /**
@@ -780,6 +798,7 @@ public final class DepthLights implements Backend {
         paletteTexture = null;
         volumeTexture = null;
         tileTexture = null;
+        tilesWritten.forget();
         gameLightTexture = null;
         withoutTexture = null;
         standInsDrawn = false;
@@ -789,6 +808,7 @@ public final class DepthLights implements Backend {
         leaveLevel();
         forgetTimes();
         gpu.release();
+        blocksWritten.clear();
     }
 
     /** Drops the grids, the stand-ins and the volumes of the level the player has left. */

@@ -23,6 +23,10 @@ import java.util.EnumMap;
 import java.util.List;
 import java.util.Map;
 import java.util.OptionalDouble;
+//? if <26.3 {
+import java.util.EnumSet;
+import java.util.Set;
+//?}
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.renderer.MappableRingBuffer;
 import net.minecraft.client.renderer.texture.AbstractTexture;
@@ -111,9 +115,10 @@ public final class DepthLightRenderer implements DepthGpu {
     /** What the marks are cleared to before each frame at half: none, the shader's {@code LUMINEL_HALF_NO_MARK}. */
     static final double NOTHING_MARKED = 1.0;
 
-    /** The camera the opaque particles drawn before the lights are drawn from as that block is written. */
+    /** The camera the opaque particles drawn before the lights are drawn from as that block is written, and last. */
     private final ByteBuffer particleCameraBytes = ByteBuffer.allocateDirect(ShaderContract.PARTICLE_CAMERA_BYTES)
         .order(ByteOrder.nativeOrder());
+    private final WrittenBytes particleCameraWritten = new WrittenBytes();
     //? if <26.3 {
     /** The block of the camera the opaque particles are drawn from, three deep; null until first written. */
     private MappableRingBuffer particleCamera;
@@ -165,8 +170,8 @@ public final class DepthLightRenderer implements DepthGpu {
     /** Whether the copy holds the depth of the translucents' own target this frame, for the overlay quads. */
     private boolean translucentDepthKept;
     //? if <26.3 {
-    /** Whether the blocks' buffers were drawn from since they were written, and so rotate before the next write. */
-    private boolean drawnFrom;
+    /** The blocks whose buffers were drawn from since they were written, each to rotate before its next write. */
+    private final Set<Block> drawnFrom = EnumSet.noneOf(Block.class);
     //?} else {
     /*/^* Whether the lights go on before the game's translucent geometry, not once its main pass has closed. ^/
     private static boolean beforeTranslucents;
@@ -351,21 +356,19 @@ public final class DepthLightRenderer implements DepthGpu {
     @Override
     public void write(Block block, ByteBuffer written) {
         //? if <26.3 {
-        if (drawnFrom) {
-            drawnFrom = false;
-            uniforms.values().forEach(MappableRingBuffer::rotate);
+        MappableRingBuffer ring = uniforms.computeIfAbsent(block, DepthLightRenderer::buffer);
+        if (drawnFrom.remove(block)) {
+            ring.rotate();
         }
         //?}
         //? if <26.2 {
         CommandEncoder encoder = RenderSystem.getDevice().createCommandEncoder();
-        MappableRingBuffer ring = uniforms.computeIfAbsent(block, DepthLightRenderer::buffer);
         try (GpuBuffer.MappedView view = encoder.mapBuffer(ring.currentBuffer(), false, true)) {
             view.data().put(written);
         }
         //?}
         //? if >=26.2 && <26.3 {
-        /*MappableRingBuffer ring = uniforms.computeIfAbsent(block, DepthLightRenderer::buffer);
-        try (GpuBufferSlice.MappedView view = ring.currentBuffer().map(false, true)) {
+        /*try (GpuBufferSlice.MappedView view = ring.currentBuffer().map(false, true)) {
             view.data().put(written);
         }
         *///?}
@@ -712,7 +715,7 @@ public final class DepthLightRenderer implements DepthGpu {
             drawQuad(drawn);
         }
         //? if <26.3
-        drawnFrom = true;
+        drawnFrom.addAll(Block.WITHOUT_SHIPS);
     }
 
     /**
@@ -894,12 +897,18 @@ public final class DepthLightRenderer implements DepthGpu {
         return true;
     }
 
-    /** Written for the opaque particles drawn before the lights' pass, which then take the frame before's lights. */
+    /**
+     * Written for the opaque particles drawn before the lights' pass, which then take the frame before's lights; not
+     * again while the camera holds still.
+     */
     @Override
     public void particlesSeenFrom(double x, double y, double z) {
         ParticleLights.beforeLights();
         ByteBuffer camera = particleCameraBytes.clear().putFloat((float) x).putFloat((float) y).putFloat((float) z)
             .putFloat(0F).flip();
+        if (!particleCameraWritten.changes(camera)) {
+            return;
+        }
         //? if <26.3 {
         if (particleCamera == null) {
             particleCamera = new MappableRingBuffer(() -> "Luminel particle camera", UNIFORM_USAGE,
@@ -1158,12 +1167,15 @@ public final class DepthLightRenderer implements DepthGpu {
         if (particleCamera != null) {
             particleCamera.close();
             particleCamera = null;
+            particleCameraWritten.forget();
         }
         //? if <26.3 {
         uniforms.values().forEach(MappableRingBuffer::close);
         //?} else
         /*uniforms.values().forEach(GpuBuffer::close);*/
         uniforms.clear();
+        //? if <26.3
+        drawnFrom.clear();
     }
 
     private void closeHandLightmap() {

@@ -153,7 +153,10 @@ public interface DepthGpu {
     /** Makes a texture, read with linear filtering between its texels or texel by texel. */
     Texture texture(String label, int width, int height, boolean linear);
 
-    /** Writes a uniform block for this frame's pass, as far as {@code written} holds it. */
+    /**
+     * Writes a uniform block for this frame's pass, as far as {@code written} holds it; a block a frame leaves
+     * unwritten is drawn as last written.
+     */
     void write(ShaderContract.Block block, ByteBuffer written);
 
     /**

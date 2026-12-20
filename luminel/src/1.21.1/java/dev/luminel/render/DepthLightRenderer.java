@@ -206,7 +206,7 @@ public final class DepthLightRenderer implements DepthGpu {
         return made;
     }
 
-    /** The buffer is given its full size again each frame, so the driver need not wait for the last frame's read. */
+    /** The buffer is given its full size again each write, so the driver need not wait for the last frame's read. */
     @Override
     public void write(Block block, ByteBuffer written) {
         if (uniforms[block.ordinal()] == 0) {
