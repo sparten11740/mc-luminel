@@ -634,7 +634,7 @@ public final class DepthLights implements Backend {
     }
 
     /** Hands the GPU a block, unless it holds the same already. */
-    private void write(Block block, ByteBuffer bytes) {
+    void write(Block block, ByteBuffer bytes) {
         if (blocksWritten.computeIfAbsent(block, unwritten -> new WrittenBytes()).changes(bytes)) {
             gpu.write(block, bytes);
         }
@@ -645,7 +645,7 @@ public final class DepthLights implements Backend {
      * in after them, into the next of the tiles' textures, made anew with rows enough when the table outgrows them;
      * none where they are as last written.
      */
-    private void uploadTiles() {
+    void uploadTiles() {
         int rows = tiled.rows() + ownBlocks.rows();
         if (rows > tileRows) {
             tileTextures.clear(DepthLights::close);
@@ -662,6 +662,11 @@ public final class DepthLights implements Backend {
         tileTexture = tileTextures.next(() -> gpu.texture("Luminel light tiles", TiledLights.WIDTH, tileRows,
             false));
         tileTexture.write(0, 0, TiledLights.WIDTH, written, tileTexels);
+    }
+
+    /** The tiles' texture the pass reads: the one last written, or null for none. */
+    DepthGpu.Texture tileTexture() {
+        return tileTexture;
     }
 
     /**
