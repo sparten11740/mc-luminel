@@ -30,6 +30,14 @@ public final class LightVolume {
     private float mostY;
     private float nearDepth;
     private float depth;
+    /**
+     * The ball the light reaches, where its volume is one (a point light's or a spot light's): its middle across, up
+     * and in front of the camera, in blocks, and its radius with the margin; a radius of 0 for none.
+     */
+    private float ballX;
+    private float ballY;
+    private float ballDepth;
+    private float ballRadius;
     /** The middle of the sphere round a spot light's cone, kept, as lights are measured each frame. */
     private final Vector3f coneMiddle = new Vector3f();
 
@@ -44,6 +52,11 @@ public final class LightVolume {
         if (firstDepth + radius <= 0F && secondDepth + radius <= 0F) {
             return false;
         }
+        boolean ball = first.x() == second.x() && first.y() == second.y() && firstDepth == secondDepth;
+        ballX = first.x();
+        ballY = first.y();
+        ballDepth = firstDepth;
+        ballRadius = ball ? radius : 0F;
         nearDepth = Math.min(firstDepth, secondDepth) - radius;
         depth = Math.max(firstDepth, secondDepth) + radius;
         wholeScreen = nearDepth < NEAREST_DEPTH;
@@ -70,6 +83,26 @@ public final class LightVolume {
         }
         coneMiddle.set(aim).mul(radius).add(apex);
         return measure(coneMiddle, coneMiddle, radius);
+    }
+
+    /** The middle of the ball the light reaches, across, as {@link #ballRadius} says. */
+    float ballX() {
+        return ballX;
+    }
+
+    /** The middle of that ball, up. */
+    float ballY() {
+        return ballY;
+    }
+
+    /** The middle of that ball, in front of the camera. */
+    float ballDepth() {
+        return ballDepth;
+    }
+
+    /** The radius of the ball the light reaches, margin included, or 0 where its volume is no ball (a segment's). */
+    float ballRadius() {
+        return ballRadius;
     }
 
     /** Whether the light reaches round the camera, or near the plane through the eye, and covers the whole screen. */

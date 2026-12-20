@@ -8,6 +8,7 @@ import java.nio.ByteBuffer;
 import java.nio.ByteOrder;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Random;
 import org.joml.Vector3f;
 import org.junit.jupiter.api.Test;
 
@@ -41,17 +42,31 @@ class TiledLightsTest {
     }
 
     @Test
-    void everyPlaceOfALightsVolumeListsIt() {
+    void everyPlaceALightReachesListsIt() {
         tiled.clear();
         listed(new Vector3f(-20, 3, -30), 4);
-        LightVolume light = listed(new Vector3f(4, -2, -25), 7);
+        Vector3f middle = new Vector3f(4, -2, -25);
+        listed(middle, 7);
         listed(new Vector3f(9, 9, -40), 5);
         tiled.lay(UNKNOWN);
-        for (int step = 0; step <= 100; step++) {
-            float x = light.leastX() + (light.mostX() - light.leastX()) * step / 100F;
-            float y = light.leastY() + (light.mostY() - light.leastY()) * (100 - step) / 100F;
-            assertTrue(lightsAt(x, y).contains(1), "listed at slopes " + x + ", " + y);
+        Random random = new Random(11);
+        for (int place = 0; place < 2000; place++) {
+            Vector3f at = new Vector3f(random.nextFloat(-1, 1), random.nextFloat(-1, 1), random.nextFloat(-1, 1));
+            if (at.lengthSquared() <= 1) {
+                at.mul(7 + LightVolume.BOB_MARGIN).add(middle);
+                assertTrue(lightsAt(at.x / -at.z, at.y / -at.z).contains(1), "listed at " + at);
+            }
         }
+    }
+
+    @Test
+    void aBallLeavesTheCornersOfItsRectangleOut() {
+        tiled.clear();
+        LightVolume ball = listed(new Vector3f(4, -2, -25), 7);
+        tiled.lay(UNKNOWN);
+        assertEquals(List.of(0), lightsAt(middleX(ball), (ball.leastY() + ball.mostY()) / 2F));
+        assertEquals(List.of(), lightsAt(ball.leastX(), ball.leastY()));
+        assertEquals(List.of(), lightsAt(ball.mostX(), ball.mostY()));
     }
 
     @Test

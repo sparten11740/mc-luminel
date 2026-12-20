@@ -32,9 +32,12 @@ public final class TiledLights {
 
     private final TileGrid tiles = new TileGrid(COLUMNS, ROWS, LightBlocks.MAX_LIGHTS);
     private final TileGrid.Coverage coverage = this::cover;
-    /** A light covers a single rectangle, so a tile holds its bit exactly where its row and column both do. */
-    private final int[] columns = new int[COLUMNS * DepthBins.WORDS];
-    private final int[] rows = new int[ROWS * DepthBins.WORDS];
+    /**
+     * The lights whose tiles along a row start, and end, at each tile, a bit a light by tile and word: a light covers
+     * one span of each of its rows, so a tile holds its bit from the span's start through its end.
+     */
+    private final int[] starts = new int[COLUMNS * ROWS * DepthBins.WORDS];
+    private final int[] ends = new int[COLUMNS * ROWS * DepthBins.WORDS];
     private final DepthBins bins = new DepthBins();
     /** The lights placed standing in, a bit a light, as {@code luminelStandsIn} tells them by their color. */
     private final int[] standingIn = new int[DepthBins.WORDS];
@@ -105,8 +108,8 @@ public final class TiledLights {
 
     /** Lists each light in the tiles it reaches, once every light is added, over the screen where it is known. */
     public void lay(ScreenBounds screen) {
-        Arrays.fill(columns, 0);
-        Arrays.fill(rows, 0);
+        Arrays.fill(starts, 0);
+        Arrays.fill(ends, 0);
         tiles.lay(screen, coverage);
     }
 
@@ -114,11 +117,9 @@ public final class TiledLights {
         int light = roundCamera + listedIndex;
         int word = light / DepthBins.WORD_BITS;
         int bit = 1 << (light % DepthBins.WORD_BITS);
-        for (int x = left; x <= right; x++) {
-            columns[x * DepthBins.WORDS + word] |= bit;
-        }
-        for (int y = bottom; y <= top; y++) {
-            rows[y * DepthBins.WORDS + word] |= bit;
+        for (int row = bottom; row <= top; row++) {
+            starts[(row * COLUMNS + left) * DepthBins.WORDS + word] |= bit;
+            ends[(row * COLUMNS + right) * DepthBins.WORDS + word] |= bit;
         }
     }
 
@@ -184,12 +185,13 @@ public final class TiledLights {
     }
 
     private void writeRow(int row) {
-        int rowStart = row * DepthBins.WORDS;
-        int at = row * WIDTH;
-        for (int column = 0; column < COLUMNS; column++) {
-            int start = column * DepthBins.WORDS;
-            for (int word = 0; word < DepthBins.WORDS; word++) {
-                tileWords[at++] = roundCameraWords[word] | (rows[rowStart + word] & columns[start + word]);
+        int rowStart = row * COLUMNS * DepthBins.WORDS;
+        for (int word = 0; word < DepthBins.WORDS; word++) {
+            int within = 0;
+            for (int at = rowStart + word; at < rowStart + COLUMNS * DepthBins.WORDS; at += DepthBins.WORDS) {
+                within |= starts[at];
+                tileWords[at] = roundCameraWords[word] | within;
+                within &= ~ends[at];
             }
         }
     }
