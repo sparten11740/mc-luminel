@@ -10,7 +10,6 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.client.renderer.texture.AbstractTexture;
 import net.minecraft.resources.Identifier;
 //? if <26.2 {
-import com.mojang.blaze3d.platform.NativeImage;
 import com.mojang.blaze3d.textures.TextureFormat;
 //?} else
 /*import com.mojang.blaze3d.GpuFormat;*/
@@ -54,12 +53,6 @@ public final class RegisteredLightsTexture extends AbstractTexture implements Li
             Minecraft.getInstance().getTextureManager().register(NAME, this);
             //?}
         }
-        //? if <26.2 {
-        device.createCommandEncoder().writeToTexture(texture, contents, NativeImage.Format.RGBA, 0, 0, 0, 0,
-            ShaderPackLights.WIDTH, ShaderPackLights.HEIGHT);
-        //?} else {
-        /*device.createCommandEncoder().writeToTexture(texture, contents, 0, 0, 0, 0, ShaderPackLights.WIDTH,
-            ShaderPackLights.HEIGHT);
-        *///?}
+        DepthLightRenderer.write(texture, 0, 0, ShaderPackLights.WIDTH, ShaderPackLights.HEIGHT, contents);
     }
 }
