@@ -835,7 +835,7 @@ public final class DepthLightRenderer implements DepthGpu {
 
     /**
      * Binds the lights' blocks as last written, the pass's textures and the steady lightmap a pipeline adding the
-     * lights names.
+     * lights names; before 26.3 the blocks count as drawn from, so their next write rotates past what this read.
      */
     private void bindLights(RenderPass drawn, RenderPipeline pipeline, Pass pass) {
         for (Block block : Block.LIT_POINTS) {
@@ -844,6 +844,8 @@ public final class DepthLightRenderer implements DepthGpu {
             //?} else
             /*drawn.setUniform(block.shaderName(), uniforms.get(block));*/
         }
+        //? if <26.3
+        drawnFrom.addAll(Block.LIT_POINTS);
         for (String sampler : ShaderContract.particleSamplers()) {
             bind(drawn, pipeline, sampler, pass.particleTexture(sampler));
         }
