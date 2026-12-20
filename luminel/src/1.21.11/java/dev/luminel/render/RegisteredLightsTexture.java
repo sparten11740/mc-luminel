@@ -53,6 +53,6 @@ public final class RegisteredLightsTexture extends AbstractTexture implements Li
             Minecraft.getInstance().getTextureManager().register(NAME, this);
             //?}
         }
-        DepthLightRenderer.write(texture, 0, 0, ShaderPackLights.WIDTH, ShaderPackLights.HEIGHT, contents);
+        DepthLightRenderer.writeTexels(texture, 0, 0, ShaderPackLights.WIDTH, ShaderPackLights.HEIGHT, contents);
     }
 }

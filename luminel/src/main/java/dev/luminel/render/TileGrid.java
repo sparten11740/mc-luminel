@@ -16,8 +16,8 @@ class TileGrid {
     private static final int SPAN_FLOATS = 4;
     /** Floats a light's ball takes: its middle across, up and in front, and its radius, 0 for none. */
     private static final int BALL_FLOATS = 4;
-    /** How far past a row's slopes up a ball's are taken in it, against the floats' rounding, in view slopes. */
-    private static final double ROW_SLACK = 1e-5;
+    /** How far past a tile's edges a ball's span is taken, against the floats' rounding, in view slopes. */
+    private static final double SLACK = 1e-5;
 
     private final int columns;
     private final int rows;
@@ -102,16 +102,16 @@ class TileGrid {
         double leftmostV = y * (x * spans[at] + d) / (k - y * y);
         double rightmostV = y * (x * spans[at + 2] + d) / (k - y * y);
         for (int row = firstRow; row <= lastRow; row++) {
-            double low = row == 0 ? spans[at + 1] : Math.max(rowSlope(row) - ROW_SLACK, spans[at + 1]);
-            double high = row == rows - 1 ? spans[at + 3] : Math.min(rowSlope(row + 1) + ROW_SLACK, spans[at + 3]);
+            double low = row == 0 ? spans[at + 1] : Math.max(rowSlope(row) - SLACK, spans[at + 1]);
+            double high = row == rows - 1 ? spans[at + 3] : Math.min(rowSlope(row + 1) + SLACK, spans[at + 3]);
             double leftV = Math.clamp(leftmostV, low, Math.max(low, high));
             double rightV = Math.clamp(rightmostV, low, Math.max(low, high));
             double left = across(x, y, d, k, leftV, -1);
             // Mostly both are held to one edge of the band, the row wholly above or below the ellipse's widest.
             double right = rightV == leftV ? (2 * x * (y * leftV + d)) / (k - x * x) - left
                 : across(x, y, d, k, rightV, 1);
-            int first = Math.max(column((float) (left - ROW_SLACK)), firstColumn);
-            int last = Math.min(column((float) (right + ROW_SLACK)), lastColumn);
+            int first = Math.max(column((float) (left - SLACK)), firstColumn);
+            int last = Math.min(column((float) (right + SLACK)), lastColumn);
             coverage.cover(light, first, Math.max(first, last), row, row);
         }
     }

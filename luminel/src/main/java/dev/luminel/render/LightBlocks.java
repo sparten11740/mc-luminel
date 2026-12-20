@@ -235,7 +235,8 @@ public final class LightBlocks {
     private final LightVolume[] volumes = volumes();
     /**
      * The lights listed by tile, by their places among the frame's lights, under their depth: the depth's float bits
-     * above, which order as the depths do, the place below.
+     * above, which order as the depths do since a listed light lies past {@link LightVolume#NEAREST_DEPTH}, the place
+     * below.
      */
     private final long[] byDepth = new long[MAX_LIGHTS];
     /** A light's facing in view space, and a spot light's aim, as it is measured and written. */

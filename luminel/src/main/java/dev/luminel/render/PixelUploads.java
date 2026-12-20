@@ -11,14 +11,19 @@ import org.lwjgl.opengl.GL21C;
  * still read makes a driver such as macOS's wait for that pass first.
  */
 final class PixelUploads {
+    private static final int TEXEL_BYTES = 4;
     /** The buffer every write goes through, made at the first; OpenGL's one context holds it for the session. */
     private static int buffer;
 
     private PixelUploads() {
     }
 
-    /** Writes into the texture bound to {@code GL_TEXTURE_2D}, its rows as the caller's unpack state lays them. */
+    /** Writes into the texture bound to {@code GL_TEXTURE_2D}, its rows packed, as the caller's unpack state says. */
     static void write(int x, int y, int width, int height, ByteBuffer texels) {
+        if (texels.remaining() < width * height * TEXEL_BYTES) {
+            // GL would refuse it without a word and keep the old texels.
+            throw new IllegalArgumentException(texels.remaining() + " bytes for " + width + "x" + height + " texels");
+        }
         if (buffer == 0) {
             buffer = GL15C.glGenBuffers();
         }

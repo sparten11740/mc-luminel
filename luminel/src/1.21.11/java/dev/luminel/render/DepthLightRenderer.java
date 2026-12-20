@@ -115,9 +115,10 @@ public final class DepthLightRenderer implements DepthGpu {
     /** What the marks are cleared to before each frame at half: none, the shader's {@code LUMINEL_HALF_NO_MARK}. */
     static final double NOTHING_MARKED = 1.0;
 
-    /** The camera the opaque particles drawn before the lights are drawn from as that block is written, and last. */
+    /** The camera the opaque particles drawn before the lights are drawn from, as its block is written. */
     private final ByteBuffer particleCameraBytes = ByteBuffer.allocateDirect(ShaderContract.PARTICLE_CAMERA_BYTES)
         .order(ByteOrder.nativeOrder());
+    /** The camera that block was last written with. */
     private final WrittenBytes particleCameraWritten = new WrittenBytes();
     //? if <26.3 {
     /** The block of the camera the opaque particles are drawn from, three deep; null until first written. */
@@ -200,7 +201,7 @@ public final class DepthLightRenderer implements DepthGpu {
 
         @Override
         public void write(int x, int y, int width, int height, ByteBuffer texels) {
-            DepthLightRenderer.write(texture, x, y, width, height, texels);
+            writeTexels(texture, x, y, width, height, texels);
         }
 
         @Override
@@ -218,7 +219,7 @@ public final class DepthLightRenderer implements DepthGpu {
      * Writes RGBA8 texels through a buffer the GPU copies from in order, so no pass in flight reading the texture is
      * waited for; before 26.2 a texture NeoForge's dev validation wraps is written from memory, as the game writes.
      */
-    static void write(GpuTexture texture, int x, int y, int width, int height, ByteBuffer texels) {
+    static void writeTexels(GpuTexture texture, int x, int y, int width, int height, ByteBuffer texels) {
         //? if <26.2 {
         if (!(texture instanceof GlTexture held)) {
             RenderSystem.getDevice().createCommandEncoder().writeToTexture(texture, texels, NativeImage.Format.RGBA, 0,
