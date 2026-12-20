@@ -29,12 +29,15 @@ import net.minecraft.client.renderer.texture.AbstractTexture;
 import org.joml.Matrix4f;
 import org.joml.Matrix4fc;
 //? if <26.2 {
+import com.mojang.blaze3d.opengl.GlStateManager;
+import com.mojang.blaze3d.opengl.GlTexture;
 import com.mojang.blaze3d.platform.NativeImage;
 import com.mojang.blaze3d.textures.TextureFormat;
 import com.mojang.blaze3d.vertex.VertexFormat;
 import java.util.OptionalInt;
 import org.joml.Vector3f;
 import org.joml.Vector4f;
+import org.lwjgl.opengl.GL11;
 //?} else {
 /*import com.mojang.blaze3d.GpuFormat;
 import com.mojang.blaze3d.PrimitiveTopology;
@@ -169,6 +172,9 @@ public final class DepthLightRenderer implements DepthGpu {
     private static boolean beforeTranslucents;
     *///?}
 
+    /** A texel of the renderer's textures, in bytes. */
+    private static final int TEXEL_BYTES = 4;
+
     /** An RGBA8 texture with its view, and how the pass samples it. */
     private static final class Rgba8 implements Texture {
         private final GpuTexture texture;
@@ -189,11 +195,7 @@ public final class DepthLightRenderer implements DepthGpu {
 
         @Override
         public void write(int x, int y, int width, int height, ByteBuffer texels) {
-            CommandEncoder encoder = RenderSystem.getDevice().createCommandEncoder();
-            //? if <26.2 {
-            encoder.writeToTexture(texture, texels, NativeImage.Format.RGBA, 0, 0, x, y, width, height);
-            //?} else
-            /*encoder.writeToTexture(texture, texels, 0, 0, x, y, width, height);*/
+            DepthLightRenderer.write(texture, x, y, width, height, texels);
         }
 
         @Override
@@ -205,6 +207,30 @@ public final class DepthLightRenderer implements DepthGpu {
         GpuSampler sampler() {
             return RenderSystem.getSamplerCache().getClampToEdge(filter);
         }
+    }
+
+    /**
+     * Writes RGBA8 texels through a buffer the GPU copies from in order, so no pass in flight reading the texture is
+     * waited for; before 26.2 a texture NeoForge's dev validation wraps is written from memory, as the game writes.
+     */
+    static void write(GpuTexture texture, int x, int y, int width, int height, ByteBuffer texels) {
+        //? if <26.2 {
+        if (!(texture instanceof GlTexture held)) {
+            RenderSystem.getDevice().createCommandEncoder().writeToTexture(texture, texels, NativeImage.Format.RGBA, 0,
+                0, x, y, width, height);
+            return;
+        }
+        GlStateManager._bindTexture(held.glId());
+        GlStateManager._pixelStore(GL11.GL_UNPACK_ROW_LENGTH, width);
+        GlStateManager._pixelStore(GL11.GL_UNPACK_SKIP_ROWS, 0);
+        GlStateManager._pixelStore(GL11.GL_UNPACK_SKIP_PIXELS, 0);
+        GlStateManager._pixelStore(GL11.GL_UNPACK_ALIGNMENT, TEXEL_BYTES);
+        PixelUploads.write(x, y, width, height, texels);
+        //?} else {
+        /*CommandEncoder encoder = RenderSystem.getDevice().createCommandEncoder();
+        GpuBufferSlice staged = encoder.transientMemory().uploadStaging(texels, TEXEL_BYTES, GpuBuffer.USAGE_COPY_SRC);
+        encoder.copyBufferToTexture(staged, 0, 0, width, height, texture, x, y, width, height, 0, 0);
+        *///?}
     }
 
     /** A copy of a target's color for a pass to read, since a pass cannot read what it writes; null until taken. */

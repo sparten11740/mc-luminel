@@ -133,8 +133,7 @@ public final class DepthLightRenderer implements DepthGpu {
             GlStateManager._pixelStore(GL11.GL_UNPACK_SKIP_ROWS, 0);
             GlStateManager._pixelStore(GL11.GL_UNPACK_SKIP_PIXELS, 0);
             GlStateManager._pixelStore(GL11.GL_UNPACK_ALIGNMENT, TEXEL_BYTES);
-            GL11.glTexSubImage2D(GL11.GL_TEXTURE_2D, 0, x, y, width, height, GL11.GL_RGBA, GL11.GL_UNSIGNED_BYTE,
-                texels);
+            PixelUploads.write(x, y, width, height, texels);
             GlStateManager._bindTexture(0);
         }
 
