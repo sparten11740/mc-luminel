@@ -8,8 +8,8 @@ import java.util.PriorityQueue;
 
 /**
  * The frame's ranking of the lights that may be drawn: those in sight first, then higher priority, then the larger
- * contribution, then the one gathered first; and the best few of many, found by keeping the best so far in a heap
- * rather than ranking them all, or all of them sorted where all fit.
+ * contribution, then the one placed first along x, y and z, then the one gathered first; and the best few of many,
+ * found by keeping the best so far in a heap rather than ranking them all, or all of them sorted where all fit.
  */
 final class Ranking {
     private static final Comparator<PlacedLight> BEST_FIRST = Ranking::compare;
@@ -73,7 +73,21 @@ final class Ranking {
             return b.group.priority.compareTo(a.group.priority);
         }
         int byContribution = Double.compare(rankable(bAdds), rankable(aAdds));
-        return byContribution != 0 ? byContribution : Integer.compare(a.gathered, b.gathered);
+        return byContribution != 0 ? byContribution : byPlace(a, b);
+    }
+
+    /** Between lights adding alike, the one placed first along x, y then z, whatever order they came in. */
+    private static int byPlace(PlacedLight a, PlacedLight b) {
+        int byX = Double.compare(a.x1(), b.x1());
+        if (byX != 0) {
+            return byX;
+        }
+        int byY = Double.compare(a.y1(), b.y1());
+        if (byY != 0) {
+            return byY;
+        }
+        int byZ = Double.compare(a.z1(), b.z1());
+        return byZ != 0 ? byZ : Integer.compare(a.gathered, b.gathered);
     }
 
     /** A contribution to rank by: one that is not a finite number, from a light placed nowhere, ranks last. */

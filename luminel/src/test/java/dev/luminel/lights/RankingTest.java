@@ -23,7 +23,7 @@ import org.junit.jupiter.api.Test;
  * then priority, then what each adds to the picture (luminance times intensity, any share of its blocks' light and the
  * lights it counts as, times reach squared over distance squared, the reach out from any box it stands in for), a light
  * already drawn keeping its place against one a little better. The best few match a full sort, ties going to the light
- * gathered first.
+ * placed first along x, y and z, then to the one gathered first.
  */
 class RankingTest {
     /** Sight of everything ahead of the camera, which looks along positive x from the origin. */
@@ -214,6 +214,19 @@ class RankingTest {
             TestEngine.tickAndFrame(registry, maxLights);
         }
         return xs(TestEngine.tickAndFrame(registry, maxLights));
+    }
+
+    @Test
+    void ofTwoLightsAddingAlikeTheSameIsDrawnWhicheverCameFirst() {
+        for (double[][] order : new double[][][] {{{4, 0, 3}, {3, 0, 4}}, {{3, 0, 4}, {4, 0, 3}}}) {
+            LightRegistry fresh = TestEngine.freshRegistry();
+            LightOwner placing = LuminelApi.owner("mymod");
+            for (double[] place : order) {
+                placing.newHandleGroup().add(PointLight.at(place[0], place[1], place[2]));
+                TestEngine.tickAndFrame(fresh, 1);
+            }
+            assertEquals(Set.of(3.0), settled(fresh, 1), "the one placed first along x");
+        }
     }
 
     @Test
