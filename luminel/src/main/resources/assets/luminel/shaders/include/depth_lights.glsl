@@ -84,7 +84,7 @@ struct Lit {
     vec3 surface;
     // luminelNearSource of that surface and its block.
     vec2 nearSource;
-    // Whether a light worked the surface out again (onSurface).
+    // Whether a light worked the surface out again (onSurface); on a light's own block, whether one will (addStandIns).
     bool surfaceRedone;
     // What the lights are screened into: the scene, less stand-in blocks' game light as far as their lights cover it.
     vec3 base;
@@ -802,6 +802,28 @@ void growEach(inout Lit lit, StandIn sum, LuminelLightWords lights, int first, b
     }
 }
 
+#ifdef SURFACE_PER_LIGHT
+// Whether a light growEach adds on a light's own block (not standing in, delivering) hangs in other light than the
+// first (surfaceKey).
+bool ownBlockSurfaceRedone(Lit lit, LuminelLightWords lights, int first) {
+    for (int word = first / LUMINEL_WORD_BITS; word < luminelWords(); word++) {
+        for (int bits = luminelWordFrom(lights, word, first); bits != 0; bits &= bits - 1) {
+            int light = word * LUMINEL_WORD_BITS + luminelLowestBit(bits);
+            vec4 color = Lights[light * 4 + 2];
+            if (luminelStandsIn(color) || surfaceKey(color, lit) == lit.hangsIn) {
+                continue;
+            }
+            float distanceSquared;
+            vec3 one = delivered(light, lit, distanceSquared);
+            if (max(max(one.r, one.g), one.b) > 0.0) {
+                return true;
+            }
+        }
+    }
+    return false;
+}
+#endif
+
 // Shades each of a stand-in pixel's lights from the first in reach on (lights, first) once for its sums (sumStandIn),
 // counted as luminelCounted tells it; each caller passes it as a literal, so an uncounted frame's counts fold to 1.
 void sumEachStandIn(inout Lit lit, inout StandIn sum, LuminelLightWords lights, int first, bool counted) {
@@ -907,10 +929,25 @@ void addAboard(inout Lit lit, inout LuminelGameLights gameLight, LuminelFaceLaye
 }
 #endif
 
+// Shades each of a stand-in pixel's lights from the first in reach on (lights, first) once for its sums, sets its base
+// from them where one stands in (standIns, standInBase) and grows them by it; false where they cannot be (grownWhole).
+bool grownFromSums(inout Lit lit, inout StandIn sum, bool standIns, LuminelGameLights gameLight,
+    LuminelLightWords lights, int first) {
+    if (luminelCounted()) {
+        sumEachStandIn(lit, sum, lights, first, true);
+    } else {
+        sumEachStandIn(lit, sum, lights, first, false);
+    }
+    if (standIns) {
+        lit.base = standInBase(lit, sum, gameLight);
+    }
+    return grownWhole(lit, sum.shown);
+}
+
 // Lights a pixel of a stand-in frame from the first of its lights in reach on (lights, first), standIns whether one
-// stands in: each light shaded once, or again where the sums cannot be grown whole or the pixel is on a light's own
-// block, which is told first where one stands in. Where the sky yields every pixel reads the game's light that way,
-// for the sky's part of its scene.
+// stands in: each light shaded once for the sums, and again where they cannot be grown whole; on a light's own block,
+// which is told first where one stands in, only the second time. Where the sky yields every pixel reads the game's
+// light that way, for the sky's part of its scene.
 void addStandIns(inout Lit lit, inout StandIn sum, bool standIns, LuminelLightWords lights, int first,
     mat4 viewToWorld) {
     LuminelGameLights gameLight = LuminelGameLights(vec4(0.0), vec3(0.0), vec3(0.0), vec3(0.0), vec3(0.0));
@@ -935,17 +972,15 @@ void addStandIns(inout Lit lit, inout StandIn sum, bool standIns, LuminelLightWo
     // Worked out for the first light in reach. Without SURFACE_PER_LIGHT the frame holds no light aboard a ship and
     // every light reaching where the grid's light fades hangs in the same light, so every light shows on it alike.
     surfaceUnder(Lights[first * 4 + 2], lit);
-    if (luminelCounted()) {
-        sumEachStandIn(lit, sum, lights, first, true);
-    } else {
-        sumEachStandIn(lit, sum, lights, first, false);
+    // On a light's own block the sums go unused; with SURFACE_PER_LIGHT a walk of the keys picks growEach's loop.
+#ifdef SURFACE_PER_LIGHT
+    if (sum.onLightsBlock) {
+        lit.surfaceRedone = ownBlockSurfaceRedone(lit, lights, first);
     }
-    if (standIns && !sum.onLightsBlock) {
-        lit.base = standInBase(lit, sum, gameLight);
-    }
+#endif
     bool grown = false;
     if (!sum.onLightsBlock) {
-        grown = grownWhole(lit, sum.shown);
+        grown = grownFromSums(lit, sum, standIns, gameLight, lights, first);
     }
     if (!grown) {
         growEach(lit, sum, lights, first, false);

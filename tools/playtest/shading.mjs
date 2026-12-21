@@ -150,6 +150,8 @@ const TEXELS_READS = 2;
 const TEXELS_STILL = 0.5;
 const TEXELS_LIT_SHARE = 0.05;
 const TEXELS_STRIP = 5;
+// The surfaces check's glowstone, with a light standing in inside it, lies this far east and south of the center.
+const OWN_BLOCK = [-1, 1];
 // The surfaces check's second strip, fading in: its color, the seconds a frame is given to settle with the game
 // paused, as waits in ticks cannot run then, and the game to go on once let go, and how many times it is placed to
 // catch its fade, which a stall as its shader is first compiled can let get away before the pause.
@@ -174,6 +176,8 @@ const OWN_WALL_OUT = 3;
 // light lighting it hangs this far south of it.
 const OWN_NEAR = [2, 0];
 const OWN_NEAR_OUT = 1.5;
+// The part of the frame farOwnBlocks reads, the wall's face alone.
+const OWN_WALL_CROP = "0.47,0.47,0.53,0.53";
 
 /**
  * A blue lamp in a closed room of red wool, east of the start: how much bluer the floor under it turns, and its
@@ -618,11 +622,13 @@ function checkTexels(node, start) {
 /**
  * Draws the texels check's scene with a light standing in, under the moon and in the dark, at full and half the
  * resolution, with a stand-in pixel's surface worked out once and for each light in turn: working it out once, as the
- * lights there show on every surface alike, moves no pixel holding still both ways.
+ * lights there show on every surface alike, moves no pixel holding still both ways. A light's own block holds so near
+ * the camera; past where the grid's light fades, its faces lit by lights hanging in other light read apart.
  */
 function checkSurfaces(node, start) {
   underTheMoonAndInTheDark(node, start, surfacesJudged);
   farSurfaces(node, start);
+  farOwnBlocks(node, start);
 }
 
 /**
@@ -640,6 +646,16 @@ function farSurfaces(node, start) {
       ways: [["each", "stand-in per light"], ["whole", "stand-in"]],
       claim: "the once variant drawing the whole frame draws the far patch apart" });
   });
+}
+
+/**
+ * Reads the own-blocks scene's far wall per light and whole once, paused: its faces must read apart, since the lights
+ * there hang in other light.
+ */
+function farOwnBlocks(node, start) {
+  withOwnBlocks(node, start, () => readApart(node, "a far light's own blocks in other light", { command: "surfaces",
+    crop: OWN_WALL_CROP, ways: [["each", "stand-in per light"], ["whole", "stand-in"]],
+    claim: "worked out for each light, their faces read apart from the once variant's" }));
 }
 
 /**
@@ -776,7 +792,35 @@ function surfacesJudged(node, center, where, shaders) {
       { command: "surfaces", paused: true, ways: [["each", "stand-in fading per light"], ["once", "stand-in fading"]],
         claim: "a stand-in pixel's surface worked out once while a light standing in fades draws the frame as worked"
           + " out for each light" }));
+    pausedOwnBlock(node, center, () => readBothWays(node, `${where}, a light's own block near the camera`, unlit,
+      { command: "surfaces", paused: true, ways: [["each", `${shaders[1]} per light`], ["once", shaders[1]]],
+        claim: "a stand-in pixel's surface worked out once draws a light's own block, lit by lights standing in for"
+          + " none, as worked out for each light" }));
   });
+}
+
+/**
+ * Places the surfaces check's glowstone with a light standing in inside it, lit by the texels scene's lights, and
+ * pauses the game for read. Its check holds both variants alike there but can't tell which of growEach's loops ran.
+ */
+function pausedOwnBlock(node, center, read) {
+  const [x, y, z] = center.map(Math.floor);
+  const [east, south] = OWN_BLOCK;
+  const block = `${x + east} ${y} ${z + south}`;
+  try {
+    fillBlocks(node, `${block} ${block}`, "glowstone");
+    const { paused } = must(node, `luminel:light add own ${pos([x + east + 0.5, y + 0.5, z + south + 0.5])} `
+      + `color=60c8ff reach=${STRIP_BLOCK_LIGHT} standin=on; wait ${SETTLE}; luminel:pause on`);
+    const standsIn = must(node, "luminel:lights").rows.find((row) => row.name === "own")?.stands_in_for;
+    expect(paused && standsIn === 1, "the game pauses, holding still the light block a light stands in for",
+      `paused ${paused}, standing in for ${standsIn} blocks`);
+    read();
+  } finally {
+    send(node, "?luminel:pause off");
+    sleep(PAUSED_SETTLE_SECONDS);
+    send(node, "?luminel:light remove own");
+    send(node, `?server fill ${block} ${block} minecraft:air`);
+  }
 }
 
 /**
@@ -903,13 +947,14 @@ function readBothWays(node, scene, unlit, way) {
 
 /**
  * Reads the frame each of two ways in turn at full resolution, the game paused, and holds that some of the pixels
- * holding still each way differ from one way to the other: way as readBothWays's.
+ * holding still each way differ from one way to the other: way as readBothWays's, way.crop what of the frame is read.
  */
 function readApart(node, scene, way) {
   send(node, "luminel:halfres off");
   const frames = [[], []];
   for (let at = 0; at < TEXELS_READS; at++) {
-    way.ways.forEach(([setting], index) => frames[index].push(settledPicture(node, way.command, setting, true)));
+    way.ways.forEach(([setting], index) => frames[index].push(settledPicture(node, way.command, setting, true,
+      way.crop)));
   }
   const compared = stillApart(frames[0].map((frame) => frame.picture), frames[1].map((frame) => frame.picture));
   const drawn = frames.map((each) => [...new Set(each.map((frame) => frame.shader))].join("/"));
@@ -919,15 +964,15 @@ function readApart(node, scene, way) {
 }
 
 /**
- * The middle of the frame once a play-test command has set a way and the picture has settled, and its shader; with the
- * game paused, settled for a while in seconds.
+ * The middle of the frame, or the crop given, once a play-test command has set a way and the picture has settled, and
+ * its shader; with the game paused, settled for a while in seconds.
  */
-function settledPicture(node, command, setting, paused = false) {
+function settledPicture(node, command, setting, paused = false, crop = TEXELS_CROP) {
   must(node, paused ? `luminel:${command} ${setting}` : `luminel:${command} ${setting}; wait ${SETTLE}`);
   if (paused) {
     sleep(PAUSED_SETTLE_SECONDS);
   }
-  const { file } = must(node, `screenshot 1280 hud=off crop=${TEXELS_CROP}`);
+  const { file } = must(node, `screenshot 1280 hud=off crop=${crop}`);
   return { picture: readPicture(file), shader: must(node, "luminel:status").shader };
 }
 
@@ -963,7 +1008,7 @@ export const CHECKS = [
       + " block, pixel by pixel, under the moon and in the dark, with and without a light standing in" },
   { name: "surfaces", needs: ["drawing", "own-pass", "stand-ins"], run: checkSurfaces,
     about: "a stand-in pixel's surface worked out once, where the frame's lights show on every surface alike, draws"
-      + " the frame as worked out for each light, pixel by pixel, under the moon and in the dark, and with a light"
-      + " standing in held part-way through its fade; and so near the camera in a frame split by distance, whose"
-      + " far lights hang in other light" },
+      + " the frame as worked out for each light, pixel by pixel, under the moon and in the dark, with a light"
+      + " standing in held part-way through its fade and on a light's own block; and so near the camera in a frame"
+      + " split by distance, whose far lights hang in other light, which a far light block's faces show apart" },
 ];
