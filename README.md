@@ -53,7 +53,7 @@ Edit `config/luminel.json` for changes you want to keep.
 | --- | --- | --- |
 | `backend` | `"auto"` | Use `"none"` to switch lighting off. On 1.21.1 without Iris, `"veil"` uses Veil 4.3 or later in the 4.x series. |
 | `maxLights` | `"auto"` | Set a positive integer to draw fewer lights in crowded scenes. |
-| `halfResolution` | `"auto"` | Luminel works out the light at half resolution to save GPU time. Textures, edges and lamp faces stay sharp. Use `"off"` to compare. |
+| `halfResolution` | `"auto"` | Luminel works out the light at half resolution to save GPU time. Edges and lamp faces stay sharp. In dim colored light, textures can look a little soft. Use `"off"` to compare. |
 | `shadows` | `true` | Set to `false` to save work at the cost of light shining through walls. |
 | `translucents` | `true` | Set to `false` to skip lighting water, glass and ice. |
 | `drawUnderShaderPacks` | `false` | Set to `true` to draw over a shader pack that lacks support. |
