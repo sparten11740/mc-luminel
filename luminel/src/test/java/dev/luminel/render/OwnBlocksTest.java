@@ -296,8 +296,8 @@ class OwnBlocksTest {
         return table.holds(x - CAMERA_BLOCK[0], y - CAMERA_BLOCK[1], z - CAMERA_BLOCK[2], kind);
     }
 
-    /** A frame's lights written, each with the ends it is drawn at. */
-    private static OwnBlocks.Written written(List<DrawnLight> lights, List<double[]> ends) {
+    /** A frame's lights written, each with the ends it is drawn at; DepthLightsWritesTest's too. */
+    static OwnBlocks.Written written(List<DrawnLight> lights, List<double[]> ends) {
         return drawnAt -> {
             for (int at = 0; at < lights.size(); at++) {
                 drawnAt.accept(lights.get(at), ends.get(at));

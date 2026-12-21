@@ -352,7 +352,7 @@ public final class DepthLights implements Backend {
         }
         writeBlocks(frame, count, markedParticles, split);
         uploadVolumes();
-        uploadTiles();
+        uploadTiles(tiled, ownBlocks);
         uploadSurfaces(surfaceGrid);
         boolean half = halfResolution.shadesHalf();
         DepthGpu.Pass pass = new DepthGpu.Pass(volumeTexture, tileTexture, gameLightTexture, without, surfaceTexture,
@@ -644,21 +644,21 @@ public final class DepthLights implements Backend {
     }
 
     /**
-     * Writes the rows this frame's tiles and their cells take, and the table of the blocks its lights standing in lie
-     * in after them, into the next of the tiles' textures, made anew with rows enough when the table outgrows them;
-     * none where they are as last written.
+     * Writes the rows this frame's {@code tiles} and their cells take, and its {@code table} after them, into the next
+     * of the tiles' textures; none where they are as last written. Both must be the frame's: the shader finds the table
+     * at the row the frame's block names. The textures are made anew when the table outgrows them, with rows for it and
+     * the most the tiles take.
      */
-    void uploadTiles() {
-        int rows = tiled.rows() + ownBlocks.rows();
-        if (rows > tileRows) {
+    void uploadTiles(TiledLights tiles, OwnBlocks table) {
+        if (tiles.rows() + table.rows() > tileRows) {
             tileTextures.clear(DepthLights::close);
             tileTexture = null;
             tilesWritten.forget();
-            tileRows = rows;
-            tileTexels = tileTexels(rows);
+            tileRows = TiledLights.MOST_ROWS + table.rows();
+            tileTexels = tileTexels(tileRows);
         }
         tileTexels.clear();
-        int written = tiled.writeTexture(tileTexels) + ownBlocks.writeTexture(tileTexels);
+        int written = tiles.writeTexture(tileTexels) + table.writeTexture(tileTexels);
         if (!tilesWritten.changes(tileTexels.flip())) {
             return;
         }
