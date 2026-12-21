@@ -69,9 +69,12 @@ GPU calls behind `DepthGpu` and a short shader header.
 - Preserve the look. Use falloff 16 and brightness 0.6, let moonlight give way to lights and keep
   recoloring tied to reach. Use soft, block-sized shadow edges. Trace real block shapes and keep
   partially filled cells open.
-- On 1.21.1, keep shaders compatible with Veil's GLSL processor. The `quiet` check requires rows of
-  ints or floats in uniform blocks, function bodies with declarations, no `while` loops and no
-  conditionals inside sums. Tests preprocess each core shader under every set of defines and resolve calls.
+- On 1.21.1, keep the core particle program and what it imports compatible with Veil's GLSL processor.
+  The light shaders load outside the game's core shaders, so the processor leaves them alone. But as
+  each one loads, Veil still warns of any uniform-block member that isn't a row of ints or floats. So
+  every 1.21.1 shader keeps its blocks that way. The `quiet` check requires rows of ints or floats in
+  uniform blocks, function bodies with declarations, no `while` loops and no conditionals inside sums.
+  Tests preprocess each core shader under every set of defines and resolve calls.
 - Extend the [shader pack contract](shader-packs.md) by adding words so older includes keep reading
   newer textures. Keep `luminel.glsl` available under CC0.
 - For [light files](light-files.md) in format 1, report and skip unknown fields, count unknown IDs and
@@ -111,8 +114,8 @@ GPU calls behind `DepthGpu` and a short shader header.
 
 ### Rendering
 
-- In a real 1920 × 1080 window, the measured ranges exceed the budgets above. They run from 0.25 to
-  0.48 ms for 16 lights, 1.0 to 1.25 ms for 64 and 2.9 to 4.1 ms for 256.
+- Before 1.3.0, on the M1 Max in a real 1920 x 1080 window, the measured ranges exceeded the budgets
+  above. They ran from 0.25 to 0.48 ms for 16 lights, 1.0 to 1.25 ms for 64 and 2.9 to 4.1 ms for 256.
 - Investigate the surface grid read, the 0.075 ms cost of the 5 December near-source change, the glass
   wall's 3.5 ms second pass, the lectern's side read and the strip room's shading.
 - With Fabulous graphics on 1.21.11, reading the items target in place hid a mod's overlay over water
