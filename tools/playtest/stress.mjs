@@ -28,6 +28,8 @@ const FLOOR_LIGHTS = { northWest: "verdant_froglight", northEast: "ochre_froglig
   southWest: "pearlescent_froglight", southEast: "shroomlight" };
 const POST_LIGHTS = { west: "waxed_exposed_copper_bulb[lit=true]", east: "waxed_weathered_copper_bulb[lit=true]" };
 const PILLAR_TOPS = { north: "glowstone", south: "jack_o_lantern" };
+// An item frame's Facing towards west and south.
+const [FACING_WEST, FACING_SOUTH] = [4, 3];
 // How long the lights may take to be placed, their volumes built and their blocks' light worked out, in seconds.
 const SETTLE_SECONDS = 120;
 // The most blocks a fill may change.
@@ -38,6 +40,30 @@ const at = (middle, offset) => offset.map((v, axis) => middle[axis] + v).join(" 
 
 /** A box from the base's middle, as a fill or clone names it. */
 const box = (middle, least, most) => `${at(middle, least)} ${at(middle, most)}`;
+
+/** The base's middle, from the run's start. */
+const baseMiddle = (start) => [Math.floor(start[0]) - BASE_WEST, Math.floor(start[1]), Math.floor(start[2])];
+
+/**
+ * Hangs entities on lamps in the base withStressBase builds from `start` and has `read` do its readings. An armor stand
+ * stands on a floor light and an item frame hangs on the west face of that cell's glowing pillar, a few blocks from the
+ * camera. Another item frame hangs on the north wall's westmost glowstone, across the base. Then takes them away.
+ */
+export function withLampEntities(node, start, read) {
+  const middle = baseMiddle(start);
+  const [west, south] = [-BASE_HALF + CELL, -BASE_HALF + 6 * CELL];
+  const frame = (offset, facing) => `server summon minecraft:item_frame ${at(middle, offset)} `
+    + `{Facing:${facing}b,Fixed:1b,Item:{id:"minecraft:apple",count:1}}`;
+  try {
+    must(node, [`server summon minecraft:armor_stand ${at(middle, [west + FLOOR_STEP / 2 + 0.5, 0,
+      south + 3 * FLOOR_STEP / 2 + 0.5])} {NoGravity:1b}`,
+    frame([west + CELL / 2 - 1, 0, south + CELL / 2], FACING_WEST),
+    frame([-BASE_HALF + FLOOR_STEP / 2, WALL_ROWS[0][0], -BASE_HALF], FACING_SOUTH), "wait 40t"].join("; "));
+    read();
+  } finally {
+    send(node, "?server kill @e[type=minecraft:armor_stand]; ?server kill @e[type=minecraft:item_frame]");
+  }
+}
 
 /** One cell at the base's north-west corner, then copies of it doubling east and then south till the base is full. */
 function buildCells(node, middle) {
@@ -137,7 +163,7 @@ function clear(node, middle) {
  * `shader`. Its steps thin the base till `thinned` draws and turn the pack off; the base goes after.
  */
 export function withStressBase(node, start, { drawn, shader, thinned }, measure) {
-  const middle = [Math.floor(start[0]) - BASE_WEST, Math.floor(start[1]), Math.floor(start[2])];
+  const middle = baseMiddle(start);
   try {
     must(node, `server tp @p ${at(middle, PLAYER)}; wait 100t`);
     buildCells(node, middle);

@@ -9,7 +9,7 @@ import { withStripRoom } from "./diagnostics.mjs";
 import { fillBlocks, pos, readPicture, stillApart, volumesAtWork } from "./pad.mjs";
 import { logLines, OWN_RENDERER } from "./run.mjs";
 import { withFarSurfaces, withOwnBlocks } from "./shading.mjs";
-import { withStressBase } from "./stress.mjs";
+import { withLampEntities, withStressBase } from "./stress.mjs";
 
 // The window's size in pixels; luminel:window takes screen points, two pixels a point on a Retina screen, one on most
 // others.
@@ -19,6 +19,21 @@ const SETTLE = "wait 65t";
 const BUFFER = "wait 10t";
 const GPU_WINDOW = "wait 160t";
 const CLOCK_WINDOW = "wait 100t";
+// The play-test switches a stress run can time off and on in one build, keyed by their option. Each names its command.
+// With warm, the GPU first warms for WARM_MINUTES, so its clocks settle before the first timing. Scenes are read too,
+// each set up round its reading. The rest adds to the lines: to the header, to a resolution's timings and to a paused
+// reading.
+const SWITCHES = {
+  cells: { command: "zcells", header: "; the CPU's ms a frame cutting into cells and drawing (uploads in), mean",
+    timed: cellsTimed, pictured: cellsPictured },
+  ownskip: { command: "ownskip", warm: true, scenes: { entities: withLampEntities } },
+};
+const A_B_B_A = ["off", "on", "on", "off", "off", "on", "on", "off"];
+const WARM_MINUTES = 3;
+// The share of pixels that must hold still each way for a paused reading to tell the two apart.
+const SWITCH_STILL = 0.99;
+// Halves of the frame, each copied texel for texel: a screenshot of the whole frame is scaled to 1280 wide.
+const HALVES = [["l", "0,0,0.5,1"], ["r", "0.5,0,1,1"]];
 
 /** Refuse to mix a dedicated measurement with other checks, or write over a previous result. */
 export function depthRun(options, named, node) {
@@ -36,14 +51,16 @@ export function depthRun(options, named, node) {
   if (!minecraftAtLeast(node, "1.21.11")) {
     throw new Error("--depth-run requires the split pipelines from Minecraft 1.21.11 onwards");
   }
-  if (options.cells && !options.stress) {
-    throw new Error("--cells times the stress base, with --stress");
+  const switches = Object.keys(SWITCHES).filter((option) => options[option]);
+  if (switches.length && !options.stress) {
+    const flags = switches.map((option) => `--${option}`).join(" and ");
+    throw new Error(`${flags} ${switches.length > 1 ? "time" : "times"} the stress base, with --stress`);
   }
   mkdirSync(dirname(folder), { recursive: true });
   mkdirSync(folder);
-  const [stress, cells] = [Boolean(options.stress), Boolean(options.cells)];
+  const stress = Boolean(options.stress);
   return { name: "depth-run", fresh: true, run: (client, start, status, startup) =>
-    capture(client, start, { folder, samples, startup, stress, cells }) };
+    capture(client, start, { folder, samples, startup, stress, switches }) };
 }
 
 /** Launch can include Gradle work. The optional warm-up measures elapsed time through the final completion poll. */
@@ -53,7 +70,7 @@ function launch(node, startup) {
   return { readyMs: startup, warmUp: match ? { programs: Number(match[1]), seconds: Number(match[2]) } : null };
 }
 
-function capture(node, start, { folder, samples, startup, stress, cells }) {
+function capture(node, start, { folder, samples, startup, stress, switches }) {
   const origin = [0.5, start[1], 0.5];
   mustAll(node, "option enableVsync off; option maxFps 260");
   const [width, height] = PIXELS;
@@ -70,7 +87,7 @@ function capture(node, start, { folder, samples, startup, stress, cells }) {
     blockpilot: treeProperties().blockpilot_release, ...stress && { suite: "stress" }, timings: {}, pictures: {} };
   console.log(`  ${display.renderer}, ${display.width} x ${display.height}, ready in ${startup} ms`);
   if (stress) {
-    measureBase(node, folder, report, origin, cells);
+    measureBase(node, folder, report, origin, switches);
   } else {
     if (samples) {
       grids(node, origin, report);
@@ -82,6 +99,11 @@ function capture(node, start, { folder, samples, startup, stress, cells }) {
       photograph(node, folder, report, "own");
     });
   }
+  save(folder, report);
+}
+
+/** Writes the run's report, once. */
+function save(folder, report) {
   writeFileSync(join(folder, "run.json"), JSON.stringify(report, null, 2) + "\n", { flag: "wx" });
   console.log(`  saved ${folder}`);
 }
@@ -188,16 +210,14 @@ function measureRoom(node, folder, report, { center, strips, place }) {
  * The dense base timed lit by its blocks' lights, then thinned to fewer than a frame draws and photographed, then
  * photographed in the game's light alone.
  */
-function measureBase(node, folder, report, origin, cells) {
+function measureBase(node, folder, report, origin, switches) {
   const { stress: { lights, shader }, thinned } = STRESS_SCENES;
   withStressBase(node, origin, { drawn: lights, shader, thinned }, (status, { thin, unlit }) => {
     console.log(`  stress  ${status.lights} lights placed, ${status.drawn} drawn; ${status.block_lights}`);
     if (report.samples) {
       MODES.forEach((mode) => time(node, report, "stress", mode, lights, shader));
     }
-    if (cells) {
-      measureCells(node, folder, report, lights, shader);
-    }
+    switches.forEach((option) => measureSwitch(node, folder, report, { lights, shader, origin }, option));
     thin();
     photographPaused(node, folder, report, "thinned", STRESS_SCENES);
     unlit();
@@ -206,71 +226,127 @@ function measureBase(node, folder, report, origin, cells) {
 }
 
 /**
- * Times the base at each resolution with luminel:zcells off, on, on and off, twice, if samples are asked, and reads it
- * paused with the cells off and on, two frames each, at each resolution; into cells.txt.
+ * Times the base at each resolution with a play-test switch off, on, on and off, twice, if samples are asked, and reads
+ * it paused off and on at each resolution, then in each of the switch's scenes; writes <option>.txt. If any reading
+ * differs off to on or holds too few pixels still to tell, it saves the report so far and fails.
  */
-function measureCells(node, folder, report, lights, shader) {
-  const cells = { timings: [], pictures: {} };
-  report.cells = cells;
+function measureSwitch(node, folder, report, base, option) {
+  const { command, warm, scenes = {} } = SWITCHES[option];
+  const run = { timings: [], pictures: {} };
+  report[option] = run;
   try {
-    for (const mode of report.samples ? MODES : []) {
-      for (const setting of ["off", "on", "on", "off", "off", "on", "on", "off"]) {
-        must(node, `luminel:zcells ${setting}`);
-        cells.timings.push({ mode, cells: setting,
-          ...timed(node, report, `stress-${mode}-cells-${setting}`, mode, lights, shader) });
+    if (warm && report.samples) {
+      must(node, `luminel:${command} off; luminel:halfres on`);
+      for (let minute = 0; minute < WARM_MINUTES; minute++) {
+        must(node, "wait 1200t", 90);
       }
     }
+    for (const mode of report.samples ? MODES : []) {
+      for (const setting of A_B_B_A) {
+        must(node, `luminel:${command} ${setting}`);
+        run.timings.push({ mode, setting,
+          ...timed(node, report, `stress-${mode}-${option}-${setting}`, mode, base.lights, base.shader) });
+      }
+    }
+    readSwitch(node, folder, report, base, option, "");
+    for (const [name, scene] of Object.entries(scenes)) {
+      scene(node, base.origin, () => readSwitch(node, folder, report, base, option, `${name}-`));
+    }
+  } finally {
+    send(node, `?luminel:pause off; ?luminel:${command} on; ?luminel:halfres auto`);
+  }
+  const lines = switchLines(option, run);
+  writeFileSync(join(folder, `${option}.txt`), lines.join("\n") + "\n");
+  lines.forEach((line) => console.log(`  ${line}`));
+  const apart = Object.entries(run.pictures).filter(([, p]) => p.apart > 0 || p.still < SWITCH_STILL);
+  if (apart.length) {
+    save(folder, report);
+    throw new Error(`luminel:${command} off and on drew apart, or too few pixels held still, in `
+      + apart.map(([key]) => key).join(", "));
+  }
+}
+
+/**
+ * Reads the base paused with a switch off and on, two frames each, at each resolution, into its run's pictures under
+ * `prefix` and the resolution.
+ */
+function readSwitch(node, folder, report, { lights, shader }, option, prefix) {
+  const { command, pictured = () => "" } = SWITCHES[option];
+  try {
     must(node, "luminel:pause on");
     for (const mode of MODES) {
       must(node, `luminel:halfres ${SWITCH[mode]}`);
       const read = (setting) => {
-        must(node, `luminel:zcells ${setting}`);
+        must(node, `luminel:${command} ${setting}`);
         sleep(0.5);
         must(node, "luminel:steady");
         const status = check(node, report, mode, lights, shader);
-        return [1, 2].map((n) => {
-          const file = join(folder, `cells-${mode}-${setting}-${n}.png`);
-          copyFileSync(must(node, "screenshot 1920 hud=off").file, file);
-          return { picture: readPicture(file), bins: status.bins };
-        });
+        const frames = [1, 2].map((n) => HALVES.map(([side, crop]) => {
+          const file = join(folder, `${option}-${prefix}${mode}-${setting}-${n}-${side}.png`);
+          copyFileSync(must(node, `screenshot ${PIXELS[0] / 2} hud=off crop=${crop}`).file, file);
+          return readPicture(file);
+        }));
+        return { status, frames };
       };
       const [off, on] = [read("off"), read("on")];
-      const compared = stillApart(off.map((r) => r.picture), on.map((r) => r.picture));
-      const cut = (reads) => Number(/(\d+) cut into cells/.exec(reads[0].bins)?.[1] ?? NaN);
-      cells.pictures[mode] = { still: compared.still, apart: compared.apart, most: compared.most,
-        cut: [off, on].map(cut) };
+      const halves = [0, 1].map((side) => stillApart(off.frames.map((frame) => frame[side]),
+        on.frames.map((frame) => frame[side])));
+      report[option].pictures[prefix + mode] = { still: (halves[0].still + halves[1].still) / 2,
+        apart: halves[0].apart + halves[1].apart, most: Math.max(halves[0].most, halves[1].most),
+        note: pictured(off.status, on.status) };
     }
   } finally {
-    send(node, "?luminel:pause off; ?luminel:zcells on; ?luminel:halfres auto");
+    send(node, "?luminel:pause off");
   }
-  const lines = cellsSummary(cells);
-  writeFileSync(join(folder, "cells.txt"), lines.join("\n") + "\n");
-  lines.forEach((line) => console.log(`  ${line}`));
 }
 
-/** The cells run's lines: each resolution's pass off and on, mean (min-max), and the pictures. */
-export function cellsSummary({ timings, pictures }) {
-  const fixed = (n, places = 2) => (Number.isFinite(n) ? n.toFixed(places) : "-");
-  const lines = ["luminel:zcells off and on, A B B A twice in one build: the light pass's GPU ms, mean (min-max); the"
-    + " CPU's ms a frame cutting into cells and drawing (uploads in), mean"];
-  const mean = (ms) => ms.reduce((sum, v) => sum + v, 0) / ms.length;
-  for (const mode of MODES.filter((m) => timings.some((t) => t.mode === m))) {
-    const [off, on] = ["off", "on"].map((setting) => {
-      const runs = timings.filter((t) => t.mode === mode && t.cells === setting);
+/** A switch's lines: each resolution's pass off and on, mean (min-max), and its paused readings. */
+function switchLines(option, { timings, pictures }) {
+  const { command, header = "", timed: timedNote = () => "" } = SWITCHES[option];
+  const fixed = (n) => n.toFixed(2);
+  const modes = MODES.filter((m) => timings.some((t) => t.mode === m));
+  const lines = modes.length ? [`luminel:${command} off and on, A B B A twice in one build: the light pass's GPU ms, `
+    + `mean (min-max)${header}`] : [];
+  for (const mode of modes) {
+    const [off, on] = ["off", "on"].map((setting) => timings.filter((t) => t.mode === mode && t.setting === setting));
+    if (![...off, ...on].every((t) => Number.isFinite(t.gpu))) {
+      lines.push(`stress ${mode}: untimed`);
+      continue;
+    }
+    const [a, b] = [off, on].map((runs) => {
       const ms = runs.map((t) => t.gpu);
-      const cpu = (text, pattern) => mean(runs.map((t) => Number(pattern.exec(t[text])?.[1] ?? NaN)));
-      return { mean: mean(ms), min: Math.min(...ms), max: Math.max(...ms),
-        cutting: cpu("bins", /cutting ([\d.]+) ms/), drawing: cpu("pass", /draw ([\d.]+) ms/) };
+      return { mean: mean(ms), min: Math.min(...ms), max: Math.max(...ms) };
     });
-    lines.push(`stress ${mode}: off ${fixed(off.mean)} (${fixed(off.min)}-${fixed(off.max)}), on ${fixed(on.mean)} `
-      + `(${fixed(on.min)}-${fixed(on.max)}), on/off ${fixed(on.mean / off.mean)}; CPU cutting `
-      + `${fixed(on.cutting, 3)}, drawing off ${fixed(off.drawing, 3)}, on ${fixed(on.drawing, 3)}`);
+    const ranges = b.max < a.min || a.max < b.min ? "ranges apart" : "ranges overlap";
+    lines.push(`stress ${mode}: off ${fixed(a.mean)} (${fixed(a.min)}-${fixed(a.max)}), on ${fixed(b.mean)} `
+      + `(${fixed(b.min)}-${fixed(b.max)}), on/off ${fixed(b.mean / a.mean)}, ${ranges}${timedNote(off, on)}`);
   }
-  for (const [mode, p] of Object.entries(pictures)) {
-    lines.push(`paused ${mode}: of the ${(p.still * 100).toFixed(1)}% of pixels holding still, ${p.apart} differ off `
-      + `to on, by ${p.most} at most; bins cut ${p.cut[0]} against ${p.cut[1]}`);
+  for (const [key, p] of Object.entries(pictures)) {
+    lines.push(`paused ${key}: of the ${(p.still * 100).toFixed(1)}% of pixels holding still, ${p.apart} differ off `
+      + `to on, by ${p.most} at most${p.note}`);
   }
   return lines;
+}
+
+/** What a resolution's cells timings add: the CPU's ms a frame cutting into cells and drawing, uploads in, mean. */
+function cellsTimed(off, on) {
+  const cpu = (runs, text, pattern) => {
+    const ms = mean(runs.map((t) => Number(pattern.exec(t[text])?.[1] ?? NaN)));
+    return Number.isFinite(ms) ? ms.toFixed(3) : "-";
+  };
+  return `; CPU cutting ${cpu(on, "bins", /cutting ([\d.]+) ms/)}, drawing off `
+    + `${cpu(off, "pass", /draw ([\d.]+) ms/)}, on ${cpu(on, "pass", /draw ([\d.]+) ms/)}`;
+}
+
+/** What a paused cells reading adds: the bins cut off and on. */
+function cellsPictured(off, on) {
+  const cut = (status) => /(\d+) cut into cells/.exec(status.bins)?.[1] ?? "-";
+  return `; bins cut ${cut(off)} against ${cut(on)}`;
+}
+
+/** The mean of some numbers. */
+function mean(values) {
+  return values.reduce((sum, v) => sum + v, 0) / values.length;
 }
 
 /** photograph with the game paused, so the lights' flicker and the world hold still. */

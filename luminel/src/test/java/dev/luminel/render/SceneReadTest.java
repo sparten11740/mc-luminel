@@ -88,10 +88,13 @@ class SceneReadTest {
         String ready = body(renderer, "public boolean ready(Frame frame) {");
         String surfaces = body(renderer, "private void readSurfaces(");
         String half = body(renderer, "private void drawHalf(");
+        String drawnBy = body(renderer, "public DepthGpu.Shading drawnBy(");
         for (String shader : List.of("LightShaders.firstPass(", "LightShaders.half(")) {
-            assertEquals(count(renderer, shader), count(firstPass, shader) + count(ready, shader),
-                "1.21.1 draws by " + shader + ") in its first pass alone, the sampler kept with the shader");
+            assertEquals(count(renderer, shader), count(firstPass, shader) + count(ready, shader)
+                + count(drawnBy, shader), "1.21.1 draws by " + shader + ") in its first pass alone, the sampler kept"
+                + " with the shader");
         }
+        assertEquals(0, count(drawnBy, "setSampler("), "drawnBy asks only whether a shader loaded, binding nothing");
         String offShader = "setSampler(ShaderContract.SCENE_SAMPLER, 0);";
         int drawn = firstPass.indexOf("draw(frame.target(), pass, shader,");
         assertTrue(drawn >= 0 && firstPass.indexOf("shader." + offShader) > drawn,

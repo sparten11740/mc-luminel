@@ -9,7 +9,8 @@
 //     [--surface-grid off] [--face-normals off] [--half-res on|off|auto] [--moon-yield off]
 //     [--shots <folder>] [--blockpilot-jar <jar>] [--list] [check...]
 //
-//   node tools/playtest.mjs --depth-run <new-folder> [--node <node>] [--samples <count>] [--stress [--cells]]
+//   node tools/playtest.mjs --depth-run <new-folder> [--node <node>] [--samples <count>]
+//     [--stress [--cells] [--ownskip]]
 //
 // --node plays one node (by default the checked-in one), --nodes all every node Blockpilot has a jar for; --smoke
 // plays only the smoke checks and naming checks only those; --list names every check and what it plays. A client is
@@ -139,6 +140,7 @@ const OPTIONS = {
   samples: { type: "string" },
   stress: { type: "boolean" },
   cells: { type: "boolean" },
+  ownskip: { type: "boolean" },
   "blockpilot-jar": { type: "string" },
   list: { type: "boolean" },
 };
@@ -381,9 +383,9 @@ function awaitHeld(node, backend) {
  * Puts everything back as every check starts: no test lights, glow or overlay, the backend as the run asks, lights
  * drawn under a shader pack, shadows on, ships' shadows, the game's fog, the surface grid, block faces' normals and the
  * sky's yield as the run asks (the moon's light whole for a check that asks it), the sky path, lights standing in
- * aboard ships, the depth bins, the game light's texels read once for the blocks sharing them, the depth read as it
- * is, translucents, particles and the hand lit, smoothing on, the test owner marking nothing full-bright, the player's
- * own camera and the player where they joined, at midnight.
+ * aboard ships, the depth bins, the game light's texels read once for the blocks sharing them, a light's own block
+ * skipping the lights standing in, the depth read as it is, translucents, particles and the hand lit, smoothing on,
+ * the test owner marking nothing full-bright, the player's own camera and the player where they joined, at midnight.
  */
 function backToStart(node, [x, y, z], backend, moonWhole) {
   send(node, "?luminel:light clear; ?luminel:glow off; ?cmd luminel debug off; ?camera reset");
@@ -394,7 +396,7 @@ function backToStart(node, [x, y, z], backend, moonWhole) {
     + `luminel:smooth on; `
     + `luminel:facenormals ${RUN.faceNormals}; luminel:coarsedepth off; luminel:halfres ${RUN.halfRes}; `
     + `luminel:moonyield ${moonWhole ? "off" : RUN.moonYield}; luminel:skypath auto; luminel:shipstandins on; `
-    + `luminel:zbins on; luminel:zcells on; luminel:texels once; luminel:marks off; `
+    + `luminel:zbins on; luminel:zcells on; luminel:texels once; luminel:ownskip on; luminel:marks off; `
     + `server tp @p ${x} ${y} ${z} 0 0; wait 5t`);
 }
 
@@ -668,8 +670,8 @@ async function main() {
       console.error(error.message);
       return 2;
     }
-  } else if (options.samples !== undefined || options.stress || options.cells) {
-    console.error("--samples, --stress and --cells need --depth-run");
+  } else if (options.samples !== undefined || options.stress || options.cells || options.ownskip) {
+    console.error("--samples, --stress, --cells and --ownskip need --depth-run");
     return 2;
   }
   const clientProperties = [blockpilotJar ? `-Pluminel.blockpilotJar=${blockpilotJar}`

@@ -176,6 +176,8 @@ public final class DepthLights implements Backend {
     private boolean depthBinsOn = true;
     /** Whether neighbors in the game light's grids sharing a texel share its read; the play tests read every one. */
     private boolean texelsShared = true;
+    /** Whether a pixel on a light's own block skips the lights standing in; the play tests shade it with them. */
+    private boolean ownSkipOn = true;
     /** How a stand-in frame works a pixel's surface out: as players have it, or as a play test holds it. */
     private SurfaceWork surfaceWork = SurfaceWork.ONCE;
     /** The shader the frame last lit was drawn by, null before any, and whether it drew split, for the status. */
@@ -340,7 +342,10 @@ public final class DepthLights implements Backend {
         boolean alike = surfaceWork == SurfaceWork.WHOLE || surfaceWork == SurfaceWork.ONCE && blocks.surfacesAlike();
         boolean split = surfaceWork == SurfaceWork.ONCE && !alike && blocks.surfacesAlikeNear();
         DepthGpu.Texture without = withoutFor(taken);
-        if (without != null) {
+        DepthGpu.Shading shading = without != null ? standInShading(taken, alike)
+            : moonYields ? DepthGpu.Shading.SKY_YIELD : DepthGpu.Shading.PLAIN;
+        // Only for a shader standing lights in: the half composite lets go own-block pixels a fallback's fill lights.
+        if (gpu.drawnBy(shading).standsIn()) {
             ownBlocks.frame(drawnAt -> blocks.forEachWritten(taken, drawnAt), camera.x, camera.y, camera.z);
         } else {
             ownBlocks.none();
@@ -349,8 +354,6 @@ public final class DepthLights implements Backend {
         uploadVolumes();
         uploadTiles();
         uploadSurfaces(surfaceGrid);
-        DepthGpu.Shading shading = without != null ? standInShading(taken, alike)
-            : moonYields ? DepthGpu.Shading.SKY_YIELD : DepthGpu.Shading.PLAIN;
         boolean half = halfResolution.shadesHalf();
         DepthGpu.Pass pass = new DepthGpu.Pass(volumeTexture, tileTexture, gameLightTexture, without, surfaceTexture,
             paletteTexture, volumes.read(), shading, without != null && split, half);
@@ -596,7 +599,7 @@ public final class DepthLights implements Backend {
             | (coarseDepth ? LightBlocks.DEPTH_COARSE : 0) | (moonYields ? LightBlocks.MOON_YIELD : 0)
             | (moonYieldOn ? 0 : LightBlocks.SKY_KEPT) | (texelsShared ? 0 : LightBlocks.EVERY_TEXEL)
             | (split ? LightBlocks.SURFACES_SPLIT : 0) | (honoursFullBright(frame) ? LightBlocks.SCENE_FULL_BRIGHT : 0)
-            | volumes.entryBits();
+            | (ownSkipOn ? 0 : LightBlocks.OWN_SHADED) | volumes.entryBits();
         blocks.writeFrame(frameBlock.clear(), frame.target().width, frame.target().height, count,
             gpu.depthZeroToOne(), gpu.farDepth(), frame.shadows(), scene, frame.modelView(), frame.cameraPos(),
             faceShade(false), faceShade(true), tiled, volumes, gpu.facts().planeSnap(), ownBlocks);
@@ -1037,6 +1040,14 @@ public final class DepthLights implements Backend {
      */
     public void texelsShared(boolean on) {
         texelsShared = on;
+    }
+
+    /**
+     * Has a pixel on a light's own block skip the lights standing in from the next frame, as players have it, and the
+     * half-resolution pass leave such a pixel as shown where only they reach it; or shade it with them, as before.
+     */
+    public void ownSkip(boolean on) {
+        ownSkipOn = on;
     }
 
     /** Has a stand-in frame work a pixel's surface out that way from the next frame. */

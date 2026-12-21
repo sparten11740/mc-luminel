@@ -105,10 +105,10 @@ public final class ShaderContract {
 
     /**
      * The samplers the pass putting together the pixels kept at half resolution reads: the depth, scene and them, and
-     * the tiles, for whether any light may reach a pixel.
+     * the tiles, for whether any light may reach a pixel, and the surface grid, for the normal the fill would take.
      */
     public static List<String> compositeSamplers() {
-        return List.of(DEPTH_SAMPLER, SCENE_SAMPLER, HALF_LIGHT_SAMPLER, TILE_SAMPLER);
+        return List.of(DEPTH_SAMPLER, SCENE_SAMPLER, HALF_LIGHT_SAMPLER, TILE_SAMPLER, SURFACE_SAMPLER);
     }
 
     /** The samplers the pass over translucents reads: no scene nor game light, the depth twice. */

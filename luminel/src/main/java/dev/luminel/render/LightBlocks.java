@@ -178,6 +178,11 @@ public final class LightBlocks {
      * ({@link #writeSource}); the shader's {@code LUMINEL_ABOARD_SOURCES}.
      */
     static final int ABOARD_SOURCES = 4096;
+    /**
+     * The play tests' bit having a pixel on a light's own block shaded with the lights standing in, as before it
+     * skipped them; the shader's {@code LUMINEL_OWN_SHADED}.
+     */
+    static final int OWN_SHADED = 8192;
 
     /** A far light's box ({@link #farBoxes}): its least corner, then its most, each along the world's three axes. */
     private static final int AXES = 3;

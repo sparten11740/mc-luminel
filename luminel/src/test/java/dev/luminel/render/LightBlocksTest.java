@@ -546,6 +546,8 @@ class LightBlocksTest {
             "the bit splitting a frame by distance is the shader's");
         assertTrue(blocks.contains("#define LUMINEL_SCENE_FULL_BRIGHT " + LightBlocks.SCENE_FULL_BRIGHT + "\n"),
             "and the bit leaving pixels marked full-bright as drawn");
+        assertTrue(blocks.contains("#define LUMINEL_OWN_SHADED " + LightBlocks.OWN_SHADED + "\n"),
+            "and the play tests' bit shading a light's own block with the lights standing in");
     }
 
     @Test
@@ -768,6 +770,14 @@ class LightBlocksTest {
         assertEquals(scene, sceneBits(frame, scene, point(0, 1, 0), point(-20, 0, 0).counted(4F)),
             "one counting as four behind the camera, not written");
         assertEquals(0, sceneBits(frame, 0, point(0, 1, 0)), "the next frame's lights all count as 1 again");
+    }
+
+    @Test
+    void thePlayTestsOwnShadedBitReachesTheFrameBesideCounted() {
+        ByteBuffer frame = buffer(LightBlocks.FRAME_BYTES);
+        assertEquals(LightBlocks.OWN_SHADED | LightBlocks.COUNTED, sceneBits(frame, LightBlocks.OWN_SHADED,
+            point(0, 1, 0), point(1, 0, 0).counted(2F)), "the switch off, in the word ownSkipped reads, by COUNTED");
+        assertEquals(0, sceneBits(frame, 0, point(0, 1, 0)), "the switch on, the next frame skips again");
     }
 
     @Test

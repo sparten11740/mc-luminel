@@ -10,7 +10,8 @@ import { renderDistance } from "./packs.mjs";
 import {
   addLight, buildRoom, CAMERA_HEIGHT, change, displayState, fillBlocks, gateScene, layPad, layPatch, letTheSkyIn,
   LIGHT_HEIGHT, LIT, litShare, onPad, over, PAD_HALF, photograph, pos, read, readPicture, readPoints,
-  ROOM_CAMERA_HEIGHT, ROOM_HALF, SETTLE, shutTheSky, STILL, stillApart, STRIP_BLOCK_LIGHT, SURFACE, tint, untilDark,
+  ROOM_CAMERA_HEIGHT, ROOM_HALF, SETTLE, shutTheSky, SPOT, STILL, stillApart, STRIP_BLOCK_LIGHT, SURFACE, tint,
+  untilDark,
 } from "./pad.mjs";
 import { expect, loggedSince, logMark, RUN, skip } from "./run.mjs";
 
@@ -632,6 +633,38 @@ function checkSurfaces(node, start) {
 }
 
 /**
+ * Lights a glowstone on the pad under the moon by a light standing in inside it, the game paused, at full and half the
+ * resolution, with luminel:ownskip off and on: skipping the lights standing in on a light's own block moves no pixel
+ * holding still both ways, with that light alone, where the half-resolution pass lets the block's pixels go as shown,
+ * and with a light not standing in reaching the block too, where it must not. That light must redden the block's top
+ * face, or the second reading would show nothing the first did not.
+ */
+function checkOwnSkip(node, start) {
+  const center = layPad(node, start);
+  const [east, south] = OWN_BLOCK;
+  const top = over(onPad(center, east, south), 1 + SURFACE);
+  try {
+    must(node, `${texelsCamera(center)}; wait ${SETTLE}`);
+    const unlit = settledPicture(node, "ownskip", "on").picture;
+    const way = { command: "ownskip", paused: true, ways: [["off", "stand-in"], ["on", "stand-in"]],
+      claim: "skipping the lights standing in on a light's own block draws the frame as shading it with them" };
+    const read = (scene) => pausedOwnBlock(node, center, () => {
+      readBothWays(node, scene, unlit, way);
+      must(node, "luminel:halfres off");
+      sleep(PAUSED_SETTLE_SECONDS);
+      return tint(must(node, `pixels top=@${pos(top)} r=${SPOT}`).top, "r");
+    });
+    const alone = read("a light's own block lit by its light standing in alone");
+    must(node, `${addLight("near", over(onPad(center, east - 1, south), LIGHT_HEIGHT), "ff3030")}; wait ${SETTLE}`);
+    const near = read("a light's own block lit by a light not standing in too");
+    expect(near - alone > STILL, "the light not standing in reaches the light's own block",
+      `its top face's red tint ${Math.round(alone)} without it, ${Math.round(near)} with it`);
+  } finally {
+    send(node, "?luminel:light clear; ?luminel:ownskip on; ?luminel:halfres auto; ?camera reset");
+  }
+}
+
+/**
  * Lights the pad under the moon and a far patch past where the grid's light fades, in other light, seen low over the
  * pad, the game paused so the far patch's game light holds still: drawn split by distance, the frame's near pixels by
  * the once variant, it draws as worked out for each light, pixel by pixel; drawn once throughout it draws the far
@@ -801,7 +834,8 @@ function surfacesJudged(node, center, where, shaders) {
 
 /**
  * Places the surfaces check's glowstone with a light standing in inside it, lit by the texels scene's lights, and
- * pauses the game for read. Its check holds both variants alike there but can't tell which of growEach's loops ran.
+ * pauses the game for read, giving back what it read. Its check holds both variants alike there but can't tell which
+ * of growEach's loops ran.
  */
 function pausedOwnBlock(node, center, read) {
   const [x, y, z] = center.map(Math.floor);
@@ -814,7 +848,7 @@ function pausedOwnBlock(node, center, read) {
     const standsIn = must(node, "luminel:lights").rows.find((row) => row.name === "own")?.stands_in_for;
     expect(paused && standsIn === 1, "the game pauses, holding still the light block a light stands in for",
       `paused ${paused}, standing in for ${standsIn} blocks`);
-    read();
+    return read();
   } finally {
     send(node, "?luminel:pause off");
     sleep(PAUSED_SETTLE_SECONDS);
@@ -1006,6 +1040,10 @@ export const CHECKS = [
   { name: "texels", needs: ["drawing", "own-pass"], run: checkTexels,
     about: "a texel of the game light's grids read once for the blocks sharing it draws the frame as read once a"
       + " block, pixel by pixel, under the moon and in the dark, with and without a light standing in" },
+  { name: "ownskip", needs: ["drawing", "own-pass", "stand-ins"], run: checkOwnSkip,
+    about: "a light's own block skipping the lights standing in, and at half resolution left as shown where only they"
+      + " reach it, draws the frame as shaded with them, pixel by pixel, with a light not standing in reaching the"
+      + " block and without" },
   { name: "surfaces", needs: ["drawing", "own-pass", "stand-ins"], run: checkSurfaces,
     about: "a stand-in pixel's surface worked out once, where the frame's lights show on every surface alike, draws"
       + " the frame as worked out for each light, pixel by pixel, under the moon and in the dark, with a light"

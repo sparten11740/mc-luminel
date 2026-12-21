@@ -362,14 +362,19 @@ public final class DepthLightRenderer implements DepthGpu {
         return format == GL30.GL_DEPTH24_STENCIL8 ? GL30.GL_UNSIGNED_INT_24_8 : GL30.GL_FLOAT_32_UNSIGNED_INT_24_8_REV;
     }
 
+    /** The plain shader where the frame's own has not loaded. */
+    @Override
+    public DepthGpu.Shading drawnBy(DepthGpu.Shading shading) {
+        return LightShaders.firstPass(shading, DepthGpu.VolumeRead.PLAIN) != null ? shading : DepthGpu.Shading.PLAIN;
+    }
+
     /**
-     * By the plain shader where the frame's own has not loaded; a frame split by distance its near pixels first, by
-     * the once variant, unless that has not loaded, and the rest by its own shader past their marks.
+     * By the shader drawnBy gives; a frame split by distance its near pixels first, by the once variant, unless that
+     * has not loaded, and the rest by its own shader past their marks.
      */
     @Override
     public Drawn draw(Frame frame, Pass pass) {
-        DepthGpu.Shading shading = LightShaders.firstPass(pass.shading(), DepthGpu.VolumeRead.PLAIN) != null
-            ? pass.shading() : DepthGpu.Shading.PLAIN;
+        DepthGpu.Shading shading = drawnBy(pass.shading());
         boolean split = pass.split() && shading.once() != shading
             && LightShaders.firstPass(shading.once(), DepthGpu.VolumeRead.PLAIN) != null;
         boolean standIn = shading.standsIn();

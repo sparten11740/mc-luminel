@@ -173,6 +173,11 @@ public interface DepthGpu {
         return false;
     }
 
+    /** The shading a first pass asked for {@code shading} is drawn by: that, or what this device falls back to. */
+    default Shading drawnBy(Shading shading) {
+        return shading;
+    }
+
     /**
      * Draws the lights' quad into the target's color, from the blocks written and the textures given; at half the
      * resolution, and split by distance, where the pass asks and the shaders and targets for it are there, saying how

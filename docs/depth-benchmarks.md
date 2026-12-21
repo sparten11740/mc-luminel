@@ -67,9 +67,12 @@ the same way.
 node tools/playtest.mjs --node 1.21.11-neoforge --depth-run build/stress-before --samples 3 --stress
 ```
 
-Add `--cells` to also run the base with `luminel:zcells` off and on. It times both off, on, on, off, twice, at each
-resolution; checks the paused pictures match pixel for pixel; and writes `cells.txt`. Both settings run the same
-shader, so for a decision, also compare against a build of the commit before.
+Add `--cells` or `--ownskip` to also run the base with `luminel:zcells` or `luminel:ownskip` off and on. The run
+times both off, on, on, off, twice, at each resolution. With `--ownskip`, the GPU first warms for three minutes. Then
+the run compares paused pictures off and on, pixel by pixel. With `--ownskip`, it compares them again with entities
+hung on lamps. It writes `cells.txt` or `ownskip.txt`. It fails if any picture differs, or if too few pixels hold
+still to compare, but saves `run.json` first. Both settings run the same shader, so for a decision, also compare
+against a build of the commit before.
 
 ## Interpret the results
 

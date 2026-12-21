@@ -36,6 +36,9 @@
 // The bit saying a light this frame stands in aboard a ship, whose blocks there are read only then
 // (luminelAboardSources).
 #define LUMINEL_ABOARD_SOURCES 4096
+// The play tests' bit having a pixel on a light's own block shaded with the lights standing in, as before it skipped
+// them (depth_lights.glsl's ownSkipped).
+#define LUMINEL_OWN_SHADED 8192
 
 // The alpha Luminel's particle shader gives an opaque particle drawn before the lights' pass, as from 26.1 or under
 // Iris without a pack, which that pass then leaves alone: 254 of 255, where the game's opaque geometry writes 255.

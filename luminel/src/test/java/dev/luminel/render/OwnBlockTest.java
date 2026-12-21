@@ -10,6 +10,8 @@ import dev.luminel.lights.DrawnLight;
 import java.io.IOException;
 import java.io.InputStream;
 import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
@@ -78,15 +80,46 @@ class OwnBlockTest {
             "a depth's step tilts a normal by half of what it moves a surface along the view ray");
         String depthLights = shader("depth_lights.glsl");
         for (String held : new String[] {
-            "    ivec3 block = luminelFaceBlock(lit.position, lit.normal, viewToWorld, cameraFraction, "
+            "    ivec3 block = luminelFaceBlock(position, normal, viewToWorld, cameraFraction, "
                 + "LUMINEL_FACE_BLOCK_STEP);",
             "    if (luminelOwnBlock(block, LUMINEL_OWN_LIES_IN)) {",
-            "    ivec3 thin = luminelFaceBlock(lit.position, lit.normal, viewToWorld, cameraFraction, "
+            "    ivec3 thin = luminelFaceBlock(position, normal, viewToWorld, cameraFraction, "
                 + "LUMINEL_SURFACE_BLOCK_STEP);",
             "    return thin != block",
-            "        && luminelOwnBlock(thin, LUMINEL_OWN_BEHIND + luminelSideBehind(mat3(viewToWorld) * lit.normal));",
-            "        sum.onLightsBlock = onLightsOwnBlock(lit, viewToWorld);"}) {
+            "        && luminelOwnBlock(thin, LUMINEL_OWN_BEHIND + luminelSideBehind(mat3(viewToWorld) * normal));",
+            "        sum.onLightsBlock = onLightsOwnBlock(lit.position, lit.normal, viewToWorld);"}) {
             assertTrue(depthLights.contains(held), "depth_lights.glsl holds: " + held);
+        }
+        String faceNormal = "shadingNormal(pixel, depth, position, viewToWorld, luminelMayBeBlockFace(position, "
+            + "viewToWorld,\n        intBitsToFloat(Frame[6].xyz), intBitsToFloat(Frame[7].xyz)), facesAxis);";
+        assertTrue(depthLights.contains("    lit.normal = " + faceNormal)
+            && depthLights.contains("    vec3 normal = " + faceNormal
+                + "\n    return onLightsOwnBlock(position, normal, viewToWorld);"),
+            "the half composite finds a pixel's block by the normal the fill shades it by");
+        for (String held : new String[] {String.join("\n",
+            "bool ownSkipped() {",
+            "    return (Frame[1].z & LUMINEL_OWN_SHADED) == 0;",
+            "}"), String.join("\n",
+            "    if (skip) {",
+            "        bits &= ~Frame[LUMINEL_STANDING_IN_ROW + word / 4][word - word / 4 * 4];",
+            "    }"),
+            "    bool skip = sum.onLightsBlock && ownSkipped();", String.join("\n",
+            "    if (!ownSkipped() || luminelAboardSources()) {",
+            "        return false;",
+            "    }",
+            "    LuminelLightWords lights = luminelLightsAt(position);",
+            "    for (int word = 0; word < luminelWords(); word++) {",
+            "        if (wordSkipping(lights, word, 0, true) != 0) {",
+            "            return false;",
+            "        }",
+            "    }"), String.join("\n",
+            "    if (whole || weight <= 0.0) {",
+            "#ifndef TRANSLUCENT",
+            "        if (shownAsIs(pixel, depth, position, viewToWorld)) {",
+            "            discard;",
+            "        }")}) {
+            assertTrue(depthLights.contains(held), "the skip holds back off, aboard a ship, and where a light not "
+                + "standing in is in the pixel's cell; the play tests' bit turns it off: " + held);
         }
         String lightBlocks = shader("light_blocks.glsl");
         for (String held : new String[] {"const int LUMINEL_OWN_ACROSS = " + OwnBlocks.ACROSS + ";",
@@ -105,6 +138,24 @@ class OwnBlockTest {
             1 << 29, "a key's offsets are kept positive, its kind in the top three bits");
         assertEquals(1 / 64.0, OwnBlocks.IN_BLOCK);
         assertEquals(FACE_STEP, (float) OwnBlocks.BEHIND, "a light behind a thin face lies within a face's step");
+    }
+
+    @Test
+    void aFrameFillsTheTableOnlyForAShaderStandingInAndThePlayTestsBitTurnsTheSkipOff() throws IOException {
+        String lights = Files.readString(Path.of(System.getProperty("luminel.sources"))
+            .resolve("main/java/dev/luminel/render/DepthLights.java"));
+        assertTrue(lights.contains(String.join("\n",
+            "        if (gpu.drawnBy(shading).standsIn()) {",
+            "            ownBlocks.frame(drawnAt -> blocks.forEachWritten(taken, drawnAt), camera.x, camera.y, "
+                + "camera.z);",
+            "        } else {",
+            "            ownBlocks.none();",
+            "        }")), "the table only where the GPU draws by a shader standing lights in, so a fallback's fill"
+            + " lights what the composite would let go");
+        assertTrue(lights.indexOf("gpu.drawnBy(shading)") < lights.indexOf("writeBlocks(frame, count, "),
+            "the table filled before the frame's block is written");
+        assertTrue(lights.contains("| (ownSkipOn ? 0 : LightBlocks.OWN_SHADED) |"),
+            "the play tests' switch off sets the bit shading a light's own block with the lights standing in");
     }
 
     @Test

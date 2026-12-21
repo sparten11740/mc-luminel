@@ -497,6 +497,14 @@ public final class PlayTestCommands {
                 + " that the two can be seen to draw alike and be timed apart")
             .field("setting", "on or off, as asked")
             .example("luminel:zcells off"));
+        BlockpilotApi.register(Luminel.MOD_ID, CommandSpec.query("ownskip", commands::ownSkip)
+            .group(HELP_GROUP)
+            .keyword("setting", ON, OFF)
+            .help("from the next frame has a pixel of Luminel's own renderer on a light's own block skip the lights"
+                + " standing in, and the half-resolution pass leave it as shown where only they reach it, as players"
+                + " have it, or shade it with them, as before, so that the two can be seen to draw alike")
+            .field("setting", "on or off, as asked")
+            .example("luminel:ownskip off"));
         BlockpilotApi.register(Luminel.MOD_ID, CommandSpec.query("texels", commands::texels)
             .group(HELP_GROUP)
             .keyword("setting", ONCE, EACH)
@@ -1204,6 +1212,13 @@ public final class PlayTestCommands {
     private Result depthCells(CommandContext context, Args args) {
         boolean on = args.word("setting").equals(ON);
         client.depthLights().depthCells(on);
+        return Result.ok(new Fields().put("setting", on ? ON : OFF));
+    }
+
+    /** What luminel:ownskip answers: a pixel on a light's own block skips the lights standing in, or not. */
+    private Result ownSkip(CommandContext context, Args args) {
+        boolean on = args.word("setting").equals(ON);
+        client.depthLights().ownSkip(on);
         return Result.ok(new Fields().put("setting", on ? ON : OFF));
     }
 

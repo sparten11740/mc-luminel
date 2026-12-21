@@ -123,7 +123,7 @@ public final class LightPipelines {
     private static final RenderPipeline HALF_COMPOSITE = pipeline("_composite",
         List.of(ShaderContract.HALF_COMPOSITE_DEFINE), samplers(ShaderContract.compositeSamplers(),
             ShaderContract.LIGHTMAP_SAMPLER, ShaderContract.STEADY_LIGHTMAP_SAMPLER, ShaderContract.GAME_LIGHT_SAMPLER,
-            ShaderContract.VOLUME_SAMPLER, ShaderContract.SURFACE_SAMPLER, ShaderContract.SURFACE_PALETTE_SAMPLER),
+            ShaderContract.VOLUME_SAMPLER, ShaderContract.SURFACE_PALETTE_SAMPLER),
         Marks.WRITTEN);
     private static final Map<DepthGpu.Shading, Variants> FILL = byShading("_fill",
         List.of(ShaderContract.HALF_FILL_DEFINE));

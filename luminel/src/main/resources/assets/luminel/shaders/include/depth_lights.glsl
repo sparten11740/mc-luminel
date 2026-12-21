@@ -57,6 +57,34 @@ vec3 unfogged(vec3 shown, vec4 fog) {
     return clamp((shown - fog.rgb * fog.a) / (1.0 - fog.a), 0.0, 1.0);
 }
 
+// Whether a pixel on a light's own block skips the lights standing in, as players have it; the play tests'
+// LUMINEL_OWN_SHADED shades it with them as before.
+bool ownSkipped() {
+    return (Frame[1].z & LUMINEL_OWN_SHADED) == 0;
+}
+
+// A word of a pixel's lights from the light `from` on (luminelWordFrom), less the lights standing in where `skip`.
+int wordSkipping(LuminelLightWords lights, int word, int from, bool skip) {
+    int bits = luminelWordFrom(lights, word, from);
+    if (skip) {
+        bits &= ~Frame[LUMINEL_STANDING_IN_ROW + word / 4][word - word / 4 * 4];
+    }
+    return bits;
+}
+
+// Whether a pixel lies on the face of a block a light standing in lies in (render.OwnBlocks): the block a face's step
+// finds, or where a thin model's shorter step finds another, that one if such a light lies in it behind the face.
+bool onLightsOwnBlock(vec3 position, vec3 normal, mat4 viewToWorld) {
+    vec3 cameraFraction = intBitsToFloat(Frame[6].xyz);
+    ivec3 block = luminelFaceBlock(position, normal, viewToWorld, cameraFraction, LUMINEL_FACE_BLOCK_STEP);
+    if (luminelOwnBlock(block, LUMINEL_OWN_LIES_IN)) {
+        return true;
+    }
+    ivec3 thin = luminelFaceBlock(position, normal, viewToWorld, cameraFraction, LUMINEL_SURFACE_BLOCK_STEP);
+    return thin != block
+        && luminelOwnBlock(thin, LUMINEL_OWN_BEHIND + luminelSideBehind(mat3(viewToWorld) * normal));
+}
+
 // A pixel as its lights are added to it one by one.
 struct Lit {
     vec3 position;
@@ -698,19 +726,6 @@ void reachStandIn(int light, float count, Lit lit, vec4 color, float distanceSqu
         reached, provenance);
 }
 
-// Whether a pixel lies on the face of a block a light standing in lies in (render.OwnBlocks): the block a face's step
-// finds, or where a thin model's shorter step finds another, that one if such a light lies in it behind the face.
-bool onLightsOwnBlock(Lit lit, mat4 viewToWorld) {
-    vec3 cameraFraction = intBitsToFloat(Frame[6].xyz);
-    ivec3 block = luminelFaceBlock(lit.position, lit.normal, viewToWorld, cameraFraction, LUMINEL_FACE_BLOCK_STEP);
-    if (luminelOwnBlock(block, LUMINEL_OWN_LIES_IN)) {
-        return true;
-    }
-    ivec3 thin = luminelFaceBlock(lit.position, lit.normal, viewToWorld, cameraFraction, LUMINEL_SURFACE_BLOCK_STEP);
-    return thin != block
-        && luminelOwnBlock(thin, LUMINEL_OWN_BEHIND + luminelSideBehind(mat3(viewToWorld) * lit.normal));
-}
-
 // A light standing in at a pixel: its color there at its strength as it stands in now (luminelStandInColor), or
 // where one fades faded in whole, in the hue luminelStandInColorAt gives as far as it has taken its blocks over.
 vec3 colorStandingIn(vec4 color, vec4 gameHue) {
@@ -783,10 +798,12 @@ void growStandIn(int light, float count, inout Lit lit, StandIn sum, bool plainO
 // the compiler rounds a product with a surface the loop may write a bit apart from one with a surface it cannot.
 void growEach(inout Lit lit, StandIn sum, LuminelLightWords lights, int first, bool plainOnly) {
     bool counted = luminelCounted();
+    // On a light's own block the lights standing in add nothing.
+    bool skip = sum.onLightsBlock && ownSkipped();
 #ifdef SURFACE_PER_LIGHT
     if (lit.surfaceRedone) {
         for (int word = first / LUMINEL_WORD_BITS; word < luminelWords(); word++) {
-            for (int bits = luminelWordFrom(lights, word, first); bits != 0; bits &= bits - 1) {
+            for (int bits = wordSkipping(lights, word, first, skip); bits != 0; bits &= bits - 1) {
                 int light = word * LUMINEL_WORD_BITS + luminelLowestBit(bits);
                 growStandIn(light, luminelCountsAs(light, counted), lit, sum, plainOnly, true);
             }
@@ -795,7 +812,7 @@ void growEach(inout Lit lit, StandIn sum, LuminelLightWords lights, int first, b
     }
 #endif
     for (int word = first / LUMINEL_WORD_BITS; word < luminelWords(); word++) {
-        for (int bits = luminelWordFrom(lights, word, first); bits != 0; bits &= bits - 1) {
+        for (int bits = wordSkipping(lights, word, first, skip); bits != 0; bits &= bits - 1) {
             int light = word * LUMINEL_WORD_BITS + luminelLowestBit(bits);
             growStandIn(light, luminelCountsAs(light, counted), lit, sum, plainOnly, false);
         }
@@ -807,7 +824,7 @@ void growEach(inout Lit lit, StandIn sum, LuminelLightWords lights, int first, b
 // first (surfaceKey).
 bool ownBlockSurfaceRedone(Lit lit, LuminelLightWords lights, int first) {
     for (int word = first / LUMINEL_WORD_BITS; word < luminelWords(); word++) {
-        for (int bits = luminelWordFrom(lights, word, first); bits != 0; bits &= bits - 1) {
+        for (int bits = wordSkipping(lights, word, first, ownSkipped()); bits != 0; bits &= bits - 1) {
             int light = word * LUMINEL_WORD_BITS + luminelLowestBit(bits);
             vec4 color = Lights[light * 4 + 2];
             if (luminelStandsIn(color) || surfaceKey(color, lit) == lit.hangsIn) {
@@ -967,7 +984,7 @@ void addStandIns(inout Lit lit, inout StandIn sum, bool standIns, LuminelLightWo
 #endif
     if (standIns) {
         sum.gameHue = luminelStandInGameHue(gameLight);
-        sum.onLightsBlock = onLightsOwnBlock(lit, viewToWorld);
+        sum.onLightsBlock = onLightsOwnBlock(lit.position, lit.normal, viewToWorld);
     }
     // Worked out for the first light in reach. Without SURFACE_PER_LIGHT the frame holds no light aboard a ship and
     // every light reaching where the grid's light fades hangs in the same light, so every light shows on it alike.
@@ -1293,9 +1310,9 @@ const float LUMINEL_HALF_PLANE_SHARE = 0.001;
 // What halfWeight gives for a kept pixel the pixel is shaded whole beside: one on a light's own block, whose faces keep
 // their own glow, or one on the pixel's plane facing another axis, a seam running between them.
 const float LUMINEL_HALF_WHOLE = -1.0;
-// Whether the composite takes a face near a world axis for a block's, as shade() does where the surface grid says so:
-// every one in the first pass, the grid left unread, as an entity's face that near an axis hardly moves the plane
-// test; none in the second pass, as shade() takes none there.
+// Whether the composite's plane test takes a face near a world axis for a block's, as shade() does where the surface
+// grid says so: every one in the first pass, without asking the grid, as an entity's face that near an axis hardly
+// moves the plane test; none in the second pass, as shade() takes none there.
 #ifdef TRANSLUCENT
 const bool LUMINEL_HALF_BLOCK_FACES = false;
 #else
@@ -1395,10 +1412,31 @@ bool keptCounts(ivec2 base, ivec2 odd, ivec2 keptSize, vec3 position, vec3 norma
 }
 #endif
 
+#ifndef TRANSLUCENT
+// Whether shade() writes a pixel as shown: on a light's own block, by shade()'s normal, where every light its cell
+// holds stands in, none aboard a ship, so none adds. The words go first and fail at the first light not standing in.
+bool shownAsIs(ivec2 pixel, float depth, vec3 position, mat4 viewToWorld) {
+    if (!ownSkipped() || luminelAboardSources()) {
+        return false;
+    }
+    LuminelLightWords lights = luminelLightsAt(position);
+    for (int word = 0; word < luminelWords(); word++) {
+        if (wordSkipping(lights, word, 0, true) != 0) {
+            return false;
+        }
+    }
+    bool facesAxis;
+    vec3 normal = shadingNormal(pixel, depth, position, viewToWorld, luminelMayBeBlockFace(position, viewToWorld,
+        intBitsToFloat(Frame[6].xyz), intBitsToFloat(Frame[7].xyz)), facesAxis);
+    return onLightsOwnBlock(position, normal, viewToWorld);
+}
+#endif
+
 // A pixel's finished color, or in the second pass the light screened into it: a kept pixel's from its own texel, any
 // other's from the kept pixels round it on its own surface, each one's light shared out by its picture; its picture as
 // it is, left to the fill (fill), where none lies on its surface or one makes it shade whole (halfWeight); let go where
-// none adds, or in the second pass where nothing was drawn since the depth's copy.
+// none adds, where the fill would write it as shown (shownAsIs), or in the second pass where nothing was drawn since
+// the depth's copy.
 vec4 composite(ivec2 pixel, out bool fill) {
     fill = false;
     float depth = texelFetch(DepthSampler, pixel, 0).r;
@@ -1453,6 +1491,11 @@ vec4 composite(ivec2 pixel, out bool fill) {
         }
     }
     if (whole || weight <= 0.0) {
+#ifndef TRANSLUCENT
+        if (shownAsIs(pixel, depth, position, viewToWorld)) {
+            discard;
+        }
+#endif
         // Left as shown for the fill, which reads the scene again: the composite writes color alone, so a particle's
         // alpha mark survives and the fill does not light it twice.
         fill = true;

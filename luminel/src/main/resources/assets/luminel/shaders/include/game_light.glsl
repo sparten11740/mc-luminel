@@ -192,8 +192,7 @@ LuminelBlock luminelBlockColor(vec3 position, vec3 normal, vec3 scene, mat4 view
 }
 
 // With LUMINEL_STAND_IN: both grids, the game's light with and without the blocks lights stand in for, read round a
-// surface's face as the game's smooth lighting reads it, for stand_in.glsl's math, imported before this; and the
-// block a pixel's surface belongs to.
+// surface's face as the game's smooth lighting reads it, for stand_in.glsl's math, imported before this.
 #ifdef LUMINEL_STAND_IN
 // One corner as both grids light it: whole as luminelCornerLight gives it, rest the second grid's light darkened alike,
 // both without the lightmap's flicker too, and rest with no sky light.
@@ -359,6 +358,7 @@ LuminelGameLights luminelStandInLight(vec3 viewPosition, vec3 worldNormal, vec3 
     return LuminelGameLights(fromGrid, whole.rgb, mix(whole.rgb, min(rest, whole.rgb), near), wholeSteady,
         mix(wholeSteady, min(restSteady, wholeSteady), near));
 }
+#endif
 
 // How far a pixel steps back into its surface to find its block, in blocks: against its normal (or as far as the
 // surface grid steps, for a thin model's face), and on along the view ray for a pixel at a block's edge whose normal
@@ -392,4 +392,3 @@ int luminelSideBehind(vec3 worldNormal) {
     }
     return worldNormal.y < 0.0 ? 1 : 0;
 }
-#endif
