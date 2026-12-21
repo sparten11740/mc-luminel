@@ -1,5 +1,41 @@
 # Changelog
 
+## 1.3.0 (2026-12-22)
+
+Lighting takes less GPU time, especially if your base is full of light blocks. Lamps set into floors and walls now light
+up nearby surfaces. Mods built for 1.x still work.
+
+### For players
+
+- **Half resolution at every window size.** With `"halfResolution": "auto"`, Luminel now renders lighting at half
+  resolution even in small windows. It used to do this only above about two million pixels. Edges and lamp faces stay
+  sharp. Block textures can look a little soft in dim colored light. For full resolution, set `"halfResolution": "off"`
+  in `config/luminel.json`. To try full resolution until you restart, run `/luminel halfres off`.
+- **Busy bases run faster.** Light from glowstone, froglights, sea lanterns or copper bulbs set into floors and walls
+  takes a lot less GPU time. We tested a base packed with light blocks on an RTX 5090 laptop running Minecraft
+  1.21.11. The lighting pass took 30% less time at full resolution and 57% less at half resolution. If you use OpenGL
+  on an NVIDIA GPU, the lighting pass is also faster with lots of lights in Minecraft 26.2 and older.
+- **Fewer stutters with OpenGL.** In Minecraft versions before 26.2, the game no longer waits for the GPU when Luminel
+  updates its light textures. Flying past lots of lights feels smoother, especially on macOS.
+- **Lamps in floors and walls shine from every open face.** With shadows on, light from a floor of sea lanterns used to
+  cut off partway up the wall. A lamp set into a stone floor lit only what was almost directly above it. This bug
+  affected every release since 1.0.0.
+- **The same scene keeps the same lights.** When there are more lights than Luminel can draw at once, it picks the ones
+  that contribute the most light. In a still scene, it settles on the same lights within about a second, regardless of
+  load order.
+- **Hide Luminel's F3 line.** Run `/luminel debugline off` to keep the rest of the debug screen without it. Luminel
+  saves the choice to `config/luminel.json`.
+- Fixed a bug that sometimes cut off a lamp's light just past the corner of its block.
+- Fixed Luminel's F3 line running over Minecraft's own debug lines on 1.21.11 to 26.3.
+
+### For mod and shader pack authors
+
+- The Java API hasn't changed. You can keep your current minimum Luminel version.
+- `/luminel status` still uses the same wording. With the default setting, you'll now see `half resolution auto, in use`
+  at any window size while Luminel draws lights. Small windows used to show `not in use`.
+- The shader pack include `luminel.glsl` now does less work for point lights and gives the same results. Copy the new
+  file to get the speed-up. The contract stays at version 3.
+
 ## 1.2.6 (2026-12-19)
 
 Fixed a crash when Luminel drew a light using **OpenGL** on **Minecraft 26.4** (Fabric and NeoForge)
