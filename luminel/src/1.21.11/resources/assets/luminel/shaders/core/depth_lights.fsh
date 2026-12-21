@@ -12,13 +12,13 @@
 #moj_import <luminel:occlusion.glsl>
 
 // The lightmap read between its texels, as the game's terrain shader reads it for a corner of a face; both lightmaps
-// are read so.
+// are read so, at their one level, needing no derivatives.
 vec3 luminelLightmapColor(vec2 levels) {
-    return texture(LightmapSampler, (levels + 0.5) / float(LUMINEL_LIGHT_LEVELS)).rgb;
+    return textureLod(LightmapSampler, (levels + 0.5) / float(LUMINEL_LIGHT_LEVELS), 0.0).rgb;
 }
 
 vec3 luminelSteadyLightmapColor(vec2 levels) {
-    return texture(SteadyLightmapSampler, (levels + 0.5) / float(LUMINEL_LIGHT_LEVELS)).rgb;
+    return textureLod(SteadyLightmapSampler, (levels + 0.5) / float(LUMINEL_LIGHT_LEVELS), 0.0).rgb;
 }
 
 #moj_import <luminel:game_light_grid.glsl>

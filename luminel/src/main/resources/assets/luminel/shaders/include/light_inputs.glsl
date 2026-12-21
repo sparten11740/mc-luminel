@@ -9,9 +9,10 @@ uniform sampler2D VolumeSampler;
 // The game's light round the camera, a byte a block (render.GameLightGrid).
 uniform sampler2D GameLightSampler;
 
-// The volumes' texture at a place in texels, filtered between the four texels round it.
+// The volumes' texture at a place in texels, filtered between the four texels round it; read at its one level,
+// because implicit derivatives would hold a quad's lanes together in the light walks.
 vec4 luminelVolumeTexel(vec2 place) {
-    return texture(VolumeSampler, place / vec2(textureSize(VolumeSampler, 0)));
+    return textureLod(VolumeSampler, place / vec2(textureSize(VolumeSampler, 0)), 0.0);
 }
 
 // A texel of the volumes' texture as it is: a cell of a volume, its reach in a partial one, or the mask
