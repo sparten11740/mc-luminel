@@ -1,7 +1,8 @@
 # Benchmarking the depth renderer
 
 Compare two revisions on the same machine. The harness captures the same views at full and half lighting
-resolution, times 13 workloads and records startup separately. The comparison runs offline.
+resolution and times 13 workloads, or 2 in a stress run. It records startup separately. The comparison runs
+offline.
 
 ## Before you start
 
@@ -33,7 +34,8 @@ node tools/compare-depth.mjs build/depth-before build/depth-after --html build/d
 ```
 
 Choose fresh output paths each time. If you switch checkouts or run `gradlew clean`, keep the first
-capture somewhere safe and adjust the paths. A complete capture contains 32 PNGs and a final `run.json`.
+capture somewhere safe and adjust the paths. A complete capture holds 32 PNGs (8 for a stress run) and a final
+`run.json`.
 
 Both report flags are optional. Open the standalone HTML file locally, select a view and drag the slider
 to compare the images. The JSON file gives you the measurements and verdicts without the pictures.
@@ -42,6 +44,19 @@ For screenshots alone, use `--samples 0` on both captures and compare them with
 
 ```sh
 node tools/compare-depth.mjs build/depth-before build/depth-after --visual-only --html build/visual.html
+```
+
+## Stress run
+
+Add `--stress` to time a dense lit base instead. It places about 550 lights from the built-in pack around the
+camera, more than the 256 a frame draws, and the far pixels get shaded light by light. The run times the base at both
+resolutions. Which 256 lights get drawn can change from run to run, and the comparison tells you when two runs drew
+different ones. For the pictures, the run first removes the wall and the outer ring of cells. That leaves 253 lights,
+and every one of them is drawn. It photographs that base lit and in the game's light alone. Compare two stress runs
+the same way.
+
+```sh
+node tools/playtest.mjs --node 1.21.11-neoforge --depth-run build/stress-before --samples 3 --stress
 ```
 
 ## Interpret the results
@@ -75,7 +90,8 @@ lectern and glass. Each pair of consecutive paused captures within a run must ma
 must also differ visibly from the unlit room.
 
 Across revisions, at most **0.01%** of assessed pixels may differ, each by at most **one level per RGB
-channel**. In the split view, the sky moves. The report shows the top four ninths separately and leaves
+channel**. The thinned stress base allows **0.02%**, because two fresh runs of the same build already differ on up
+to 0.011% of its pixels. In the split view, the sky moves. The report shows the top four ninths separately and leaves
 them out of the verdict. The cutoff and rounding tolerance were checked on an Apple M1 Max.
 
 ## Exit codes
@@ -84,6 +100,6 @@ them out of the verdict. The cutoff and rounding tolerance were checked on an Ap
 | --- | --- |
 | 0 | All requested checks passed. |
 | 1 | At least one threshold failed. |
-| 2 | The comparison could not finish. Check for different nodes or displays, incomplete captures or unstable images. Timing needs matching positive sample counts. |
+| 2 | The comparison could not finish. Check for different nodes, displays, suites or lights placed, incomplete captures or unstable images. Timing needs matching positive sample counts. |
 
 Run `node --test tools/compare-depth.test.mjs` for the offline tests. Live GPU captures are manual.

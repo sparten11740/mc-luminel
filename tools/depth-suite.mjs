@@ -13,6 +13,24 @@ export const SCENES = {
   glass: { lights: 16, shader: "stand-in" },
 };
 
+// The share of a picture's pixels that may differ by a level between two runs, since fresh runs round some sums apart.
+export const ROUNDING = 1 / 10000;
+
+// The stress run's scenes (--stress). The dense base of tools/playtest/stress.mjs is only timed, because which of its
+// lights draw varies. It's photographed thinned to 253 lights (36 cells of 7 and the one over the camera), lit and in
+// the game's light alone. The thinned pictures allow twice the usual rounding.
+export const STRESS_SCENES = {
+  vanilla: { lights: 0, shader: null },
+  stress: { lights: 256, shader: "stand-in per light split", timed: true, photographed: false },
+  thinned: { lights: 253, shader: "stand-in per light split", rounding: 2 / 10000 },
+};
+
+/** What a run of its suite holds: the scenes it photographs, and the grids it times beside them, idle first. */
+export function suiteOf(run) {
+  return run.suite === "stress" ? { scenes: STRESS_SCENES, grids: [], contrast: ["vanilla", "thinned"] }
+    : { scenes: SCENES, grids: GRIDS, contrast: ["unlit", "strips"] };
+}
+
 export function checkSample({ frames, fps, frame, seconds }, key) {
   const values = [frames, fps.avg, frame.avg, frame.p95, frame.max, seconds];
   if (!values.every((n) => n > 0 && Number.isFinite(n)) || seconds < SECONDS - 0.25 || !Number.isFinite(fps.low_1pct)) {

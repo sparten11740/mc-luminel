@@ -4,14 +4,20 @@ import { readFileSync, writeFileSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { isDeepStrictEqual, parseArgs } from "node:util";
-import { checkSample, GRIDS, MODES, SCENES } from "./depth-suite.mjs";
+import { checkSample, MODES, ROUNDING, suiteOf } from "./depth-suite.mjs";
 import { median } from "./nodes.mjs";
 import { litShare, readPicture, stillApart } from "./playtest/pad.mjs";
 
 const both = (scene) => MODES.map((mode) => `${scene}-${mode}`);
-const PICTURES = Object.keys(SCENES).flatMap(both);
-const TIMINGS = ["idle-full", ...GRIDS.flatMap((n) => both(`grid${n}`)),
-  ...Object.keys(SCENES).filter((name) => SCENES[name].timed).flatMap(both)];
+
+/** The pictures and timings a run of its suite holds. */
+function workloads(run) {
+  const { scenes, grids } = suiteOf(run);
+  const pictures = Object.keys(scenes).filter((name) => scenes[name].photographed !== false).flatMap(both);
+  const timings = [...grids.length ? ["idle-full"] : [], ...grids.flatMap((n) => both(`grid${n}`)),
+    ...Object.keys(scenes).filter((name) => scenes[name].timed).flatMap(both)];
+  return { scenes, pictures, timings };
+}
 
 /** Fail closed even when both manifests are missing the same workload. */
 function validate(run) {
@@ -21,22 +27,23 @@ function validate(run) {
       || !(run.startup?.readyMs > 0)) {
     throw new Error("invalid depth run metadata");
   }
-  for (const key of PICTURES) {
-    const { lights, shader } = SCENES[key.split("-")[0]];
+  const { scenes, pictures, timings } = workloads(run);
+  for (const key of pictures) {
+    const { lights, shader } = scenes[key.split("-")[0]];
     if (!isDeepStrictEqual(run.pictures[key], { lights, shader })) {
       throw new Error(`missing or unexpected visual workload ${key}`);
     }
   }
-  const timed = run.samples ? TIMINGS : [];
-  if (Object.keys(run.timings).length !== timed.length || Object.keys(run.pictures).length !== PICTURES.length) {
+  const timed = run.samples ? timings : [];
+  if (Object.keys(run.timings).length !== timed.length || Object.keys(run.pictures).length !== pictures.length) {
     throw new Error("unexpected workload count");
   }
   for (const key of timed) {
     const entry = run.timings[key];
     const scene = key.split("-")[0];
-    const lights = SCENES[scene]?.lights ?? (scene === "idle" ? 0 : Number(scene.slice(4)));
+    const lights = scenes[scene]?.lights ?? (scene === "idle" ? 0 : Number(scene.slice(4)));
     if (!entry || entry.lights !== lights || !entry.shadows || entry.runs?.length !== run.samples
-        || !entry.shader || (SCENES[scene] && entry.shader !== SCENES[scene].shader)) {
+        || !entry.shader || (scenes[scene] && entry.shader !== scenes[scene].shader)) {
       throw new Error(`missing or unexpected timing workload ${key}`);
     }
     entry.runs.forEach((sample) => checkSample(sample, key));
@@ -46,13 +53,19 @@ function validate(run) {
 export function compatible(before, after, visualOnly) {
   validate(before);
   validate(after);
-  for (const key of ["node", "display", "origin", "blockpilot"]) {
+  for (const key of ["node", "display", "origin", "blockpilot", "suite"]) {
     if (!isDeepStrictEqual(before[key], after[key])) {
       throw new Error(`different ${key} in the two runs`);
     }
   }
   if (!visualOnly && (!before.samples || before.samples !== after.samples)) {
     throw new Error("matching positive sample counts required, use --visual-only to compare just the pictures");
+  }
+  for (const key of visualOnly ? [] : Object.keys(before.timings)) {
+    const placed = [before, after].map((run) => run.timings[key].placed);
+    if (!placed.includes(undefined) && placed[0] !== placed[1]) {
+      throw new Error(`different lights placed in ${key}`);
+    }
   }
 }
 
@@ -64,11 +77,16 @@ export function timing(before, after, limit) {
   const avg = [measure(before, "avg"), measure(after, "avg")];
   const p95 = [measure(before, "p95"), measure(after, "p95")];
   const change = 100 * (avg[1] - avg[0]) / avg[0];
-  return { avg, p95, change, passed: change <= limit + 1e-9 };
+  // Whether both runs drew the same lights, where both record it. The stress base's ranking can pick others each run.
+  const sameDrawn = before.drawnSet && after.drawnSet ? before.drawnSet === after.drawnSet : null;
+  return { avg, p95, change, sameDrawn, passed: change <= limit + 1e-9 };
 }
 
-/** The sky moves above both distant pads. Report it separately. Require all four frames to be the same size. */
-export function visual(key, before, after) {
+/**
+ * The sky moves above both distant pads. Report it separately. Require all four frames to be the same size. rounding,
+ * the share of pixels allowed a level apart.
+ */
+export function visual(key, before, after, rounding = ROUNDING) {
   const { width, height, channels } = before[0];
   const frames = [...before, ...after];
   if (!width || !height || before.length !== 2 || after.length !== 2 || ![3, 4].includes(channels)
@@ -85,18 +103,19 @@ export function visual(key, before, after) {
   const all = first ? stillApart([before[0]], [after[0]]) : scene;
   // A fresh run can round a few channels differently near partial blocks. Never forgive a larger channel change.
   return { width, height, first, sky: all.apart - scene.apart, changed: scene.apart, max: scene.most,
-    passed: scene.most <= 1 && scene.apart <= scene.width * scene.height / 10000 };
+    passed: scene.most <= 1 && scene.apart <= scene.width * scene.height * rounding };
 }
 
 /** Identical black screenshots would otherwise pass every pixel comparison. */
-function checkContrast(folder) {
+function checkContrast(folder, run) {
+  const [dark, lighted] = suiteOf(run).contrast;
   for (const mode of MODES) {
     const read = (scene) => readPicture(join(folder, `${scene}-${mode}-1.png`));
-    const unlit = read("unlit");
-    const lit = read("strips");
+    const unlit = read(dark);
+    const lit = read(lighted);
     if (lit.width !== unlit.width || lit.height !== unlit.height || lit.channels !== unlit.channels
         || litShare(unlit, lit) < 0.1) {
-      throw new Error(`the strips did not visibly light the ${mode} room in ${folder}`);
+      throw new Error(`the ${lighted} scene's lights did not visibly light it at ${mode} resolution in ${folder}`);
     }
   }
 }
@@ -113,7 +132,8 @@ export function startupLines(startup) {
 function compare(folders, limit, visualOnly) {
   const [before, after] = folders.map((folder) => JSON.parse(readFileSync(join(folder, "run.json"), "utf8")));
   compatible(before, after, visualOnly);
-  folders.forEach(checkContrast);
+  folders.forEach((folder, at) => checkContrast(folder, at ? after : before));
+  const { scenes, pictures, timings } = workloads(before);
   const startup = [before.startup, after.startup];
   const { node, display } = before;
   const samples = visualOnly ? null : before.samples;
@@ -123,15 +143,15 @@ function compare(folders, limit, visualOnly) {
   if (samples === 1) {
     console.warn("Single sample per workload. Repeat with --samples 3 before drawing performance conclusions.");
   }
-  for (const key of visualOnly ? [] : TIMINGS) {
+  for (const key of visualOnly ? [] : timings) {
     const row = timing(before.timings[key], after.timings[key], limit);
     results.timings[key] = row;
     console.log(`${row.passed ? "ok" : "FAIL"}  ${key}  avg ${row.avg.join(" → ")} ms (${row.change.toFixed(1)}%)`
-      + `  p95 ${row.p95.join(" → ")} ms`);
+      + `  p95 ${row.p95.join(" → ")} ms` + (row.sameDrawn === false ? "  (other lights drawn)" : ""));
   }
-  for (const key of PICTURES) {
+  for (const key of pictures) {
     const pair = (folder) => [1, 2].map((n) => readPicture(join(folder, `${key}-${n}.png`)));
-    const row = visual(key, pair(folders[0]), pair(folders[1]));
+    const row = visual(key, pair(folders[0]), pair(folders[1]), scenes[key.split("-")[0]].rounding);
     results.pictures[key] = row;
     console.log(`${row.passed ? "ok" : "FAIL"}  ${key}  ${row.changed} pixels changed, max ${row.max}/255`
       + (row.first ? `, ${row.sky} above the scene` : ""));
@@ -143,7 +163,7 @@ function compare(folders, limit, visualOnly) {
 function html(results, folders) {
   const template = readFileSync(new URL("./depth-report.html", import.meta.url), "utf8");
   const images = {};
-  for (const key of PICTURES) {
+  for (const key of Object.keys(results.pictures)) {
     images[key] = folders.map((folder) =>
       "data:image/png;base64," + readFileSync(join(folder, `${key}-1.png`)).toString("base64"));
   }

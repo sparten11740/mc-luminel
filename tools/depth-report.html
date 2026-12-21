@@ -71,7 +71,8 @@ function slide(value) {
   el("line").style.left = value + "%";
   el("after").style.clipPath = "inset(0 0 0 " + value + "%)";
 }
-selector.value = Object.keys(pictures).find((key) => !pictures[key].passed) ?? "strips-half";
+selector.value = Object.keys(pictures).find((key) => !pictures[key].passed)
+  ?? ("strips-half" in pictures ? "strips-half" : Object.keys(pictures).at(-1));
 selector.onchange = show;
 el("slide").oninput = (e) => slide(e.target.value);
 el("left").onclick = () => slide(100);

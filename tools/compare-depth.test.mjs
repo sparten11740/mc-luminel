@@ -1,18 +1,34 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { compatible, startupLines, timing, visual } from "./compare-depth.mjs";
-import { checkSample, MODES, SCENES } from "./depth-suite.mjs";
+import { checkSample, MODES, SCENES, STRESS_SCENES } from "./depth-suite.mjs";
 
-function run() {
+function run(scenes = SCENES) {
   const pictures = {};
-  for (const [name, { lights, shader }] of Object.entries(SCENES)) {
-    for (const mode of MODES) {
+  for (const [name, { lights, shader, photographed }] of Object.entries(scenes)) {
+    for (const mode of photographed === false ? [] : MODES) {
       pictures[`${name}-${mode}`] = { lights, shader };
     }
   }
   return { format: 1, node: "1.21.11-fabric", blockpilot: "test", startup: { readyMs: 2000 }, origin: [0.5, -60, 0.5],
     display: { width: 1920, height: 1080, renderer: "test", version: "1" }, samples: 0, timings: {}, pictures };
 }
+
+test("a stress run holds its own workloads and compares only with another", () => {
+  const stress = { ...run(STRESS_SCENES), suite: "stress" };
+  compatible(stress, stress, true);
+  assert.throws(() => compatible(stress, run(), true), /suite/);
+  assert.throws(() => compatible({ ...stress, suite: undefined }, stress, true), /visual workload/);
+  const timed = (lights, placed = 545) => ({ lights, placed, shadows: true, shader: STRESS_SCENES.stress.shader,
+    runs: [sample(1)] });
+  const sampled = { ...stress, samples: 1, timings: { "stress-full": timed(256), "stress-half": timed(256) } };
+  compatible(sampled, sampled);
+  assert.throws(() => compatible({ ...sampled, timings: { ...sampled.timings, "stress-half": timed(64) } }, sampled),
+    /stress-half/);
+  assert.throws(() => compatible({ ...sampled, timings: { ...sampled.timings, "stress-full": timed(256, 544) } },
+    sampled), /placed in stress-full/);
+  compatible({ ...sampled, timings: { ...sampled.timings, "stress-full": timed(256, undefined) } }, sampled);
+});
 
 test("missing cases fail even if absent on both sides, and mismatched displays never compare", () => {
   compatible(run(), run(), true);
@@ -42,11 +58,18 @@ test("median frame time resists outliers and the limit is inclusive", () => {
   const scene = (...times) => ({ shader: "sky", runs: times.map(sample) });
   const a = scene(10, 100, 10);
   const b = scene(12, 10);
-  assert.deepEqual(timing(a, b, 10), { avg: [10, 11], p95: [11, 12], change: 10, passed: true });
+  assert.deepEqual(timing(a, b, 10), { avg: [10, 11], p95: [11, 12], change: 10, sameDrawn: null, passed: true });
   assert.equal(timing(a, b, 9).passed, false);
   assert.throws(() => timing(a, { ...b, shader: "plain" }, 10), /shading/);
   assert.throws(() => checkSample({ ...sample(1), seconds: 2 }, "grid"), /incomplete/);
   assert.throws(() => checkSample(sample(NaN), "grid"), /incomplete/);
+});
+
+test("a timing tells whether both runs drew the same lights, where both say", () => {
+  const scene = (drawnSet) => ({ shader: "sky", drawnSet, runs: [sample(10)] });
+  assert.equal(timing(scene("1"), scene("1"), 10).sameDrawn, true);
+  assert.equal(timing(scene("1"), scene("2"), 10).sameDrawn, false);
+  assert.equal(timing(scene("1"), scene(undefined), 10).sameDrawn, null);
 });
 
 function pair(changes = []) {
@@ -63,6 +86,15 @@ test("only sparse one-level rounding noise passes", () => {
   assert.ok(check([[0, 1]]));
   assert.ok(!check([[0, 1], [1, 1]]));
   assert.ok(!check([[9999, 2]]));
+});
+
+test("the thinned stress base allows the rounding fresh runs of one build show", () => {
+  const { rounding } = STRESS_SCENES.thinned;
+  const apart = (count) => pair([...Array(count).keys()].map((pixel) => [pixel, 1]));
+  const allowed = Math.floor(100 * 100 * rounding);
+  assert.ok(allowed > 1 && !visual("thinned-half", pair(), apart(allowed)).passed);
+  assert.ok(visual("thinned-half", pair(), apart(allowed), rounding).passed);
+  assert.ok(!visual("thinned-half", pair(), apart(allowed + 1), rounding).passed);
 });
 
 test("split sky is reported separately and changes on the lit floor still fail", () => {

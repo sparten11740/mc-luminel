@@ -9,7 +9,7 @@
 //     [--surface-grid off] [--face-normals off] [--half-res on|off|auto] [--moon-yield off]
 //     [--shots <folder>] [--blockpilot-jar <jar>] [--list] [check...]
 //
-//   node tools/playtest.mjs --depth-run <new-folder> [--node <node>] [--samples <count>]
+//   node tools/playtest.mjs --depth-run <new-folder> [--node <node>] [--samples <count>] [--stress]
 //
 // --node plays one node (by default the checked-in one), --nodes all every node Blockpilot has a jar for; --smoke
 // plays only the smoke checks and naming checks only those; --list names every check and what it plays. A client is
@@ -138,6 +138,7 @@ const OPTIONS = {
   shots: { type: "string" },
   "depth-run": { type: "string" },
   samples: { type: "string" },
+  stress: { type: "boolean" },
   "blockpilot-jar": { type: "string" },
   list: { type: "boolean" },
 };
@@ -667,8 +668,8 @@ async function main() {
       console.error(error.message);
       return 2;
     }
-  } else if (options.samples !== undefined) {
-    console.error("--samples needs --depth-run");
+  } else if (options.samples !== undefined || options.stress) {
+    console.error("--samples and --stress need --depth-run");
     return 2;
   }
   const clientProperties = [blockpilotJar ? `-Pluminel.blockpilotJar=${blockpilotJar}`

@@ -3,12 +3,13 @@ import { spawnSync } from "node:child_process";
 import { copyFileSync, mkdirSync, writeFileSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 import { must, mustAll, send } from "../blockpilot.mjs";
-import { checkSample, GRIDS, MODES, SCENES, SECONDS } from "../depth-suite.mjs";
+import { checkSample, GRIDS, MODES, SCENES, SECONDS, STRESS_SCENES } from "../depth-suite.mjs";
 import { minecraftAtLeast, ROOT, sleep, treeProperties } from "../nodes.mjs";
 import { withStripRoom } from "./diagnostics.mjs";
 import { fillBlocks, pos, volumesAtWork } from "./pad.mjs";
 import { logLines, OWN_RENDERER } from "./run.mjs";
 import { withFarSurfaces } from "./shading.mjs";
+import { withStressBase } from "./stress.mjs";
 
 const SWITCH = { full: "off", half: "on" };
 const SETTLE = "wait 65t";
@@ -35,7 +36,7 @@ export function depthRun(options, named, node) {
   mkdirSync(dirname(folder), { recursive: true });
   mkdirSync(folder);
   return { name: "depth-run", fresh: true, run: (client, start, status, startup) =>
-    capture(client, start, { folder, samples, startup }) };
+    capture(client, start, { folder, samples, startup, stress: Boolean(options.stress) }) };
 }
 
 /** Launch can include Gradle work. The optional warm-up measures elapsed time through the final completion poll. */
@@ -45,20 +46,24 @@ function launch(node, startup) {
   return { readyMs: startup, warmUp: match ? { programs: Number(match[1]), seconds: Number(match[2]) } : null };
 }
 
-function capture(node, start, { folder, samples, startup }) {
+function capture(node, start, { folder, samples, startup, stress }) {
   const origin = [0.5, start[1], 0.5];
   mustAll(node, "option enableVsync off; option maxFps 260");
   must(node, `server tp @p ${origin.join(" ")} 0 0; luminel:window 960 540; wait 30t`);
   const display = must(node, "luminel:display");
   const revision = spawnSync("git", ["rev-parse", "HEAD"], { cwd: ROOT, encoding: "utf8" }).stdout?.trim();
   const report = { format: 1, node, revision, display, origin, samples, startup: launch(node, startup),
-    blockpilot: treeProperties().blockpilot_release, timings: {}, pictures: {} };
+    blockpilot: treeProperties().blockpilot_release, ...stress && { suite: "stress" }, timings: {}, pictures: {} };
   console.log(`  ${display.renderer}, ${display.width} x ${display.height}, ready in ${startup} ms`);
-  if (samples) {
-    grids(node, origin, report);
+  if (stress) {
+    measureBase(node, folder, report, origin);
+  } else {
+    if (samples) {
+      grids(node, origin, report);
+    }
+    withFarSurfaces(node, origin, () => photograph(node, folder, report, "split"));
+    withStripRoom(node, origin, (room) => measureRoom(node, folder, report, room));
   }
-  withFarSurfaces(node, origin, () => photograph(node, folder, report, "split"));
-  withStripRoom(node, origin, (room) => measureRoom(node, folder, report, room));
   writeFileSync(join(folder, "run.json"), JSON.stringify(report, null, 2) + "\n", { flag: "wx" });
   console.log(`  saved ${folder}`);
 }
@@ -106,7 +111,9 @@ function time(node, report, scene, mode, lights, shader) {
   const { pass } = check(node, report, mode, lights, shader);
   const gpu = Number(/^pass ([\d.]+) ms avg/.exec(pass)?.[1] ?? NaN);
   console.log(`  ${key}  pass ${Number.isFinite(gpu) ? gpu + " ms" : "untimed"}`);
-  report.timings[key] = { lights, shader: status.shader, shadows: status.shadows, runs, untimed, pass, gpu };
+  // lights counts the lights drawn (check holds the status to it) and drawnSet says which; the stress base places more.
+  report.timings[key] = { lights, placed: status.lights, drawnSet: status.drawn_set, shader: status.shader,
+    shadows: status.shadows, runs, untimed, pass, gpu };
 }
 
 function grids(node, [x, y, z], report) {
@@ -133,12 +140,7 @@ function measureRoom(node, folder, report, { center, strips, place }) {
         time(node, report, scene, mode, strips.length, SCENES[scene].shader);
       }
     }
-    try {
-      must(node, "luminel:pause on");
-      photograph(node, folder, report, scene);
-    } finally {
-      send(node, "?luminel:pause off");
-    }
+    photographPaused(node, folder, report, scene);
   };
   try {
     room("unlit");
@@ -160,9 +162,37 @@ function measureRoom(node, folder, report, { center, strips, place }) {
   }
 }
 
+/**
+ * The dense base timed lit by its blocks' lights, then thinned to fewer than a frame draws and photographed, then
+ * photographed in the game's light alone.
+ */
+function measureBase(node, folder, report, origin) {
+  const { stress: { lights, shader }, thinned } = STRESS_SCENES;
+  withStressBase(node, origin, { drawn: lights, shader, thinned }, (status, { thin, unlit }) => {
+    console.log(`  stress  ${status.lights} lights placed, ${status.drawn} drawn; ${status.block_lights}`);
+    if (report.samples) {
+      MODES.forEach((mode) => time(node, report, "stress", mode, lights, shader));
+    }
+    thin();
+    photographPaused(node, folder, report, "thinned", STRESS_SCENES);
+    unlit();
+    photographPaused(node, folder, report, "vanilla", STRESS_SCENES);
+  });
+}
+
+/** photograph with the game paused, so the lights' flicker and the world hold still. */
+function photographPaused(node, folder, report, scene, scenes = SCENES) {
+  try {
+    must(node, "luminel:pause on");
+    photograph(node, folder, report, scene, scenes);
+  } finally {
+    send(node, "?luminel:pause off");
+  }
+}
+
 /** Server ticks stop during pause. Let the client redraw between switches and capture two independent frames. */
-function photograph(node, folder, report, scene) {
-  const { lights, shader } = SCENES[scene];
+function photograph(node, folder, report, scene, scenes = SCENES) {
+  const { lights, shader } = scenes[scene];
   sleep(0.5);
   must(node, "luminel:steady");
   for (const mode of MODES) {

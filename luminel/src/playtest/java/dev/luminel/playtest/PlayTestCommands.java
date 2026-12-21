@@ -23,6 +23,8 @@ import dev.luminel.backend.BackendSelector;
 import dev.luminel.client.Colors;
 import dev.luminel.client.LightGrid;
 import dev.luminel.compat.Sable;
+import dev.luminel.lights.DrawnLight;
+import dev.luminel.lights.Inspection;
 import dev.luminel.render.DepthLights;
 import dev.luminel.render.HalfResolution;
 import dev.luminel.render.MovingLights;
@@ -35,6 +37,7 @@ import java.util.Arrays;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.stream.Collectors;
 import java.util.stream.Stream;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.screens.PauseScreen;
@@ -76,6 +79,8 @@ public final class PlayTestCommands {
     private static final String LIST_SEPARATOR = ",";
     /** The numbers of a box option: its two corners' x, y and z. */
     private static final int BOX_NUMBERS = 6;
+    /** How finely drawn_set takes a light's ends: to a 16th of a block. */
+    private static final double SIXTEENTHS = 16;
     /** The words that turn shadows on and off. */
     private static final String ON = "on";
     private static final String OFF = "off";
@@ -151,6 +156,8 @@ public final class PlayTestCommands {
             .field("lights", "the lights placed by every owner")
             .field("test", "the lights placed by luminel:light and luminel:grid")
             .field("drawn", "the lights the last frame handed its backend, fading ones among them")
+            .field("drawn_set", "a hash of where the lights the last frame drew lie, the same for the same lights in"
+                + " any order")
             .field("quads", "the quads mods added to the last frame after its lights, every mod's together")
             .field("fps", "the frames the game drew in the last second, which its frame-rate limit for a client"
                 + " without input cuts")
@@ -688,6 +695,7 @@ public final class PlayTestCommands {
             .put("lights", client.registry().count())
             .put("test", lights.lights().size())
             .put("drawn", client.drawnLights())
+            .put("drawn_set", drawnSet())
             .put("quads", client.drawnQuads())
             .put("fps", Minecraft.getInstance().getFps())
             .put("choose_ms", client.registry().choiceCost().averageMillis())
@@ -1473,6 +1481,21 @@ public final class PlayTestCommands {
         }
         int swaps = client.depthLights().handSwaps();
         return swaps > 0 ? "lit " + swaps : "on, none swapped";
+    }
+
+    /** A hash of where the lights the last frame drew lie, their ends to a 16th of a block, in any order. */
+    private String drawnSet() {
+        List<String> ends = new ArrayList<>();
+        for (Inspection.LightRow row : Inspection.lights(client.registry(), null, Integer.MAX_VALUE).rows()) {
+            DrawnLight light = row.light();
+            if (row.state().drawn()) {
+                ends.add(Stream.of(light.x1(), light.y1(), light.z1(), light.x2(), light.y2(), light.z2())
+                    .map(end -> Long.toString(Math.round(end * SIXTEENTHS)))
+                    .collect(Collectors.joining(LIST_SEPARATOR)));
+            }
+        }
+        ends.sort(null);
+        return String.format(Locale.ROOT, "%08x", ends.hashCode());
     }
 
     /** Whether the lights are drawn under a shader pack: draw or skip. */
