@@ -2,6 +2,9 @@
 // shaders: 1.21.1's core shaders take no defines from the game, so each variant defines its own first, as
 // depth_lights_stand_in.fsh defines STAND_IN and depth_lights_sky.fsh SKY_YIELD.
 
+// Asks NVIDIA's GL compiler not to unroll the pass's loops, which runs the pass faster there; other drivers ignore it.
+#pragma optionNV(unroll none)
+
 #moj_import <luminel:depth_lights_room.glsl>
 #moj_import <luminel:lighting.glsl>
 #moj_import <luminel:light_inputs.glsl>

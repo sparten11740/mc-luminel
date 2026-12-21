@@ -237,7 +237,7 @@ final class ShaderDeclarations {
             case "endif" -> kept.pop();
             case "define" -> define(word);
             case "moj_import", "include" -> include(line);
-            case "version", "extension" -> { }
+            case "version", "extension", "pragma" -> { }
             default -> fail("A directive the test does not read: " + line);
         }
     }

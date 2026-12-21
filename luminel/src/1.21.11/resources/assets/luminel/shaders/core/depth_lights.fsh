@@ -6,6 +6,10 @@
 // MAX_LIGHTS, its variant's own, as STAND_IN for a frame with a light standing in and SKY_YIELD for the sky path; on
 // 26.3 Stonecutter renames the imports to #include.
 
+// Asks NVIDIA's GL compiler not to unroll the pass's loops, which runs the pass faster there; other drivers ignore it,
+// and from 26.3 the SPIR-V compile drops it.
+#pragma optionNV(unroll none)
+
 #moj_import <luminel:lighting.glsl>
 #moj_import <luminel:light_inputs.glsl>
 #moj_import <luminel:depth_lights_inputs.glsl>

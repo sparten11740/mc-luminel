@@ -67,6 +67,15 @@ class ShaderCallsTest {
         assertTrue(read >= 4 << DEFINES.size(), "the light shader, the hand's and the particles' read: " + read);
     }
 
+    /** The light pass asks NVIDIA's GL compiler not to unroll its loops: in 1.21.1's header, in 1.21.11's shader. */
+    @Test
+    void theLightPassAsksNvidiaNotToUnroll() throws IOException {
+        String holder = ShaderDeclarations.programsInJson()
+            ? ShaderDeclarations.resource("/assets/luminel/shaders/include/depth_lights_header.glsl")
+            : ShaderDeclarations.coreFile("depth_lights.fsh");
+        assertTrue(holder.contains("\n#pragma optionNV(unroll none)\n"), "the light pass holds the pragma");
+    }
+
     /**
      * Every subset of the defines, and each step at half the resolution with every subset of a first pass's and of the
      * second pass's.
