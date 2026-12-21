@@ -4,9 +4,9 @@
 // blocks have still textures: an animated one stops at another frame in every run.
 import { must, send } from "../blockpilot.mjs";
 import { sleep } from "../nodes.mjs";
+import { VANILLA_PACK } from "./light-files.mjs";
 import { pos, volumesAtWork } from "./pad.mjs";
 
-const PACK = "colored_vanilla_lights";
 // The base's middle west of the start, clear of every other scene; its half width, and a cell's, which holds a lamp
 // post at its corner, a glowing pillar at its middle and four lights in the floor, in blocks.
 const BASE_WEST = 112;
@@ -172,7 +172,7 @@ export function withStressBase(node, start, { drawn, shader, thinned }, measure)
     must(node, `server setblock ${at(middle, NEAR_LIGHT)} minecraft:${BULB}`);
     const camera = CAMERA.map((v, axis) => middle[axis] + v);
     const looked = [middle[0] + 0.5, middle[1], middle[2] + 0.5];
-    must(node, `camera at ${pos(camera)} look ${pos(looked)}; luminel:packs on ${PACK}`);
+    must(node, `camera at ${pos(camera)} look ${pos(looked)}; luminel:packs on ${VANILLA_PACK}`);
     send(node, "?option renderClouds off");
     measure(settle(node, drawn, shader), {
       thin: () => {
@@ -180,12 +180,12 @@ export function withStressBase(node, start, { drawn, shader, thinned }, measure)
         return settle(node, thinned.lights, thinned.shader);
       },
       unlit: () => {
-        must(node, `luminel:packs off ${PACK}`);
+        must(node, `luminel:packs off ${VANILLA_PACK}`);
         return settle(node, 0, null);
       },
     });
   } finally {
-    send(node, `?luminel:packs off ${PACK}; ?camera reset; ?option renderClouds on`);
+    send(node, `?luminel:packs off ${VANILLA_PACK}; ?camera reset; ?option renderClouds on`);
     clear(node, middle);
   }
 }

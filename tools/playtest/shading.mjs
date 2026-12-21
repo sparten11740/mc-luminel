@@ -694,7 +694,7 @@ function farOwnBlocks(node, start) {
 /**
  * Builds the own-blocks scene and pauses the game for read. Plain lights light the faces of blocks lights stand in
  * inside: a glowstone wall past where the grid's light fades, lit by two lights hanging in other light, and a near
- * glowstone. It all goes after.
+ * glowstone. It throws, reading nothing, where the scene doesn't hold. It all goes after.
  */
 export function withOwnBlocks(node, start, read) {
   const center = layPad(node, start);
@@ -726,9 +726,10 @@ export function withOwnBlocks(node, start, read) {
     const standing = [...rows.map((row) => `own${row}`), "nearOwn"]
       .map((name) => lights.find((light) => light.name === name)?.stands_in_for);
     const blocks = [...rows.map(() => 2 * OWN_WALL_HALF + 1), 1];
-    expect(paused && standing.every((count, at) => count === blocks[at]),
-      "the game pauses, holding still the far wall and the near glowstone, each row and block stood in for",
-      `paused ${paused}, standing in for ${standing.join(", ")} blocks`);
+    if (!paused || standing.some((count, at) => count !== blocks[at])) {
+      throw new Error(`the own-blocks scene doesn't hold: paused ${paused}, standing in for ${standing.join(", ")} `
+        + `blocks, wanted ${blocks.join(", ")}`);
+    }
     read();
   } finally {
     send(node, "?luminel:pause off");
@@ -740,7 +741,7 @@ export function withOwnBlocks(node, start, read) {
   }
 }
 
-/** Holds the near and far patches still for the reader, with the game paused. */
+/** Holds the near and far patches still for the reader, with the game paused; throws, reading nothing, if not. */
 export function withFarSurfaces(node, start, read) {
   const center = layPad(node, start);
   const far = onPad(center, 0, -FAR_NORTH);
@@ -758,7 +759,9 @@ export function withFarSurfaces(node, start, read) {
       addLight("farA", [x - FAR_APART / 2 + 0.5, y + 0.5, z + 0.5], "ffa040", FAR_REACH),
       addLight("farB", [x + FAR_APART / 2 + 0.5, y + 0.5, z + 0.5], "40a0ff", FAR_REACH)].join("; "));
     const { paused } = must(node, `wait ${SETTLE}; luminel:pause on`);
-    expect(paused, "the game pauses, holding the far patch's game light still", `paused ${paused}`);
+    if (!paused) {
+      throw new Error("the game did not pause, so the far patch's game light is not held still");
+    }
     read(unlit);
   } finally {
     send(node, "?luminel:pause off");
