@@ -14,8 +14,10 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Random;
+import java.util.Set;
 import org.joml.Vector3f;
 import org.junit.jupiter.api.Test;
 
@@ -114,7 +116,7 @@ class OwnBlockTest {
             "        }",
             "    }"), String.join("\n",
             "    if (whole || weight <= 0.0) {",
-            "#ifndef TRANSLUCENT",
+            "#ifdef OWN_SKIP",
             "        if (shownAsIs(pixel, depth, position, viewToWorld)) {",
             "            discard;",
             "        }")}) {
@@ -156,6 +158,40 @@ class OwnBlockTest {
             "the table filled before the frame's block is written");
         assertTrue(lights.contains("| (ownSkipOn ? 0 : LightBlocks.OWN_SHADED) |"),
             "the play tests' switch off sets the bit shading a light's own block with the lights standing in");
+        assertTrue(lights.contains(", half, ownBlocks.composite(ownSkipOn));")
+            && lights.indexOf("ownBlocks.composite(ownSkipOn)") > lights.indexOf("ownBlocks.frame("),
+            "the pass puts its kept pixels together by the composite the table, once filled, and the switch ask for");
+    }
+
+    /** Each tree draws by the composite the pass names, 1.21.1 by the shader loaded for it. */
+    @Test
+    void eachTreeDrawsByTheCompositeThePassNames() throws IOException {
+        Path sources = Path.of(System.getProperty("luminel.sources"));
+        String older = Files.readString(sources.resolve("1.21.1/java/dev/luminel/render/DepthLightRenderer.java"));
+        String shaders = Files.readString(sources.resolve("1.21.1/java/dev/luminel/render/LightShaders.java"));
+        String newer = Files.readString(sources.resolve("1.21.11/java/dev/luminel/render/DepthLightRenderer.java"));
+        assertTrue(older.contains("LightShaders.half(shading, pass.reads(), pass.composite()),")
+            && shaders.contains("case OWN_SKIP_COMPOSITE -> ownSkipComposite;"), "1.21.1");
+        assertTrue(newer.contains("LightPipelines.half(pass.shading(), pass.reads(), pass.composite())"), "1.21.11");
+    }
+
+    /**
+     * The lean composite holds none of the skip's code nor reads the surface grid it takes its normal by; beside
+     * {@link ShaderContract#OWN_SKIP_DEFINE} it holds both.
+     */
+    @Test
+    void onlyTheOwnSkipCompositeHoldsTheSkip() throws IOException {
+        Set<String> lean = new HashSet<>(ShaderDeclarations.litPointDefines());
+        lean.add(ShaderContract.HALF_COMPOSITE_DEFINE);
+        Set<String> skipping = new HashSet<>(lean);
+        skipping.add(ShaderContract.OWN_SKIP_DEFINE);
+        for (Set<String> defines : List.of(lean, skipping)) {
+            ShaderDeclarations composite = ShaderDeclarations.of("depth_lights.fsh", defines);
+            boolean skips = defines == skipping;
+            assertEquals(skips, composite.wordsReached().contains("shownAsIs"), "the skip, under " + defines);
+            assertEquals(skips, composite.samplersRead().contains(ShaderContract.SURFACE_SAMPLER),
+                "the surface grid, under " + defines);
+        }
     }
 
     @Test

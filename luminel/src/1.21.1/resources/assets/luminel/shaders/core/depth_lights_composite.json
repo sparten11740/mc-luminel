@@ -5,8 +5,7 @@
         { "name": "DepthSampler" },
         { "name": "SceneSampler" },
         { "name": "HalfLightSampler" },
-        { "name": "TileSampler" },
-        { "name": "SurfaceSampler" }
+        { "name": "TileSampler" }
     ],
     "uniforms": [
         {

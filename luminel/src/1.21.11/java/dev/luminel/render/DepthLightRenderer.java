@@ -617,7 +617,7 @@ public final class DepthLightRenderer implements DepthGpu {
                 : LightPipelines.firstPass(pass.shading(), pass.reads()));
         }
         if (half) {
-            pipelines.add(LightPipelines.half(pass.shading(), pass.reads(), DepthGpu.HalfStep.COMPOSITE));
+            pipelines.add(LightPipelines.half(pass.shading(), pass.reads(), pass.composite()));
             pipelines.add(LightPipelines.half(pass.shading(), pass.reads(), DepthGpu.HalfStep.FILL));
         }
         return pipelines;

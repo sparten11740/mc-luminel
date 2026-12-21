@@ -1,0 +1,17 @@
+{
+    "vertex": "luminel:depth_lights",
+    "fragment": "luminel:depth_lights_own_skip_composite",
+    "samplers": [
+        { "name": "DepthSampler" },
+        { "name": "SceneSampler" },
+        { "name": "HalfLightSampler" },
+        { "name": "TileSampler" },
+        { "name": "SurfaceSampler" }
+    ],
+    "uniforms": [
+        {
+            "name": "ProjMat", "type": "matrix4x4", "count": 16,
+            "values": [ 1.0, 0.0, 0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 0.0, 1.0 ]
+        }
+    ]
+}

@@ -119,6 +119,24 @@ class OwnBlocksTest {
     }
 
     @Test
+    void theHalfCompositeLetsOwnBlocksGoOnlyWhereTheTableHoldsAnyAndTheSkipIsOn() {
+        DrawnLight strip = new HeldEndsTest.Strip(new double[] {100, 70 + 1 / 32.0, -40.5, 103, 70 + 1 / 32.0, -40.5},
+            BlockCells.NONE, true);
+        DrawnLight plain = new HeldEndsTest.Strip(new double[] {90.5, 70.5, -30.5, 90.5, 70.5, -30.5}, BlockCells.NONE,
+            false);
+        OwnBlocks table = new OwnBlocks();
+        assertEquals(DepthGpu.HalfStep.COMPOSITE, table.composite(true), "before any frame, the lean one");
+        table.frame(written(List.of(plain), List.of(ends(plain))), CAMERA[0], CAMERA[1], CAMERA[2]);
+        assertEquals(DepthGpu.HalfStep.COMPOSITE, table.composite(true), "no light standing in, an empty table");
+        table.frame(written(List.of(strip, plain), List.of(ends(strip), ends(plain))), CAMERA[0], CAMERA[1],
+            CAMERA[2]);
+        assertEquals(DepthGpu.HalfStep.OWN_SKIP_COMPOSITE, table.composite(true), "a light standing in, its blocks");
+        assertEquals(DepthGpu.HalfStep.COMPOSITE, table.composite(false), "the play tests' switch off");
+        table.none();
+        assertEquals(DepthGpu.HalfStep.COMPOSITE, table.composite(true), "a frame the stand-in shader does not draw");
+    }
+
+    @Test
     void everyKeyIsFoundWithinTheMostProbesAndNoOther() {
         Random random = new Random(5);
         List<DrawnLight> lights = new ArrayList<>();

@@ -71,6 +71,12 @@ public final class ShaderContract {
      * translucents', which shades such a pixel whole itself.
      */
     public static final String HALF_COMPOSITE_DEFINE = "HALF_COMPOSITE";
+    /**
+     * The define, beside {@link #HALF_COMPOSITE_DEFINE} in the first pass, of the composite letting go the pixels the
+     * fill would write as shown on a light's own block: a frame whose table of own blocks holds any is drawn by it
+     * ({@link OwnBlocks#composite}), any other without that code.
+     */
+    public static final String OWN_SKIP_DEFINE = "OWN_SKIP";
     /** What that pass reads the kept pixels from. */
     public static final String HALF_LIGHT_SAMPLER = "HalfLightSampler";
     /**
@@ -105,10 +111,16 @@ public final class ShaderContract {
 
     /**
      * The samplers the pass putting together the pixels kept at half resolution reads: the depth, scene and them, and
-     * the tiles, for whether any light may reach a pixel, and the surface grid, for the normal the fill would take.
+     * the tiles, for whether any light may reach a pixel; letting go a light's own block's, the surface grid too, for
+     * the normal the fill would take.
      */
-    public static List<String> compositeSamplers() {
-        return List.of(DEPTH_SAMPLER, SCENE_SAMPLER, HALF_LIGHT_SAMPLER, TILE_SAMPLER, SURFACE_SAMPLER);
+    public static List<String> compositeSamplers(boolean ownSkip) {
+        List<String> samplers = new ArrayList<>(List.of(DEPTH_SAMPLER, SCENE_SAMPLER, HALF_LIGHT_SAMPLER,
+            TILE_SAMPLER));
+        if (ownSkip) {
+            samplers.add(SURFACE_SAMPLER);
+        }
+        return samplers;
     }
 
     /** The samplers the pass over translucents reads: no scene nor game light, the depth twice. */

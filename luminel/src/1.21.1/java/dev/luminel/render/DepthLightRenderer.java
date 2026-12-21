@@ -384,7 +384,7 @@ public final class DepthLightRenderer implements DepthGpu {
         HalfShaders half = pass.half() ? new HalfShaders(
             LightShaders.half(shading, pass.reads(), DepthGpu.HalfStep.KEEP),
             split ? LightShaders.half(shading.once(), pass.reads(), DepthGpu.HalfStep.KEEP) : null,
-            LightShaders.half(shading, pass.reads(), DepthGpu.HalfStep.COMPOSITE),
+            LightShaders.half(shading, pass.reads(), pass.composite()),
             LightShaders.half(shading, pass.reads(), DepthGpu.HalfStep.FILL)) : null;
         if (half != null && half.loaded() && halfTargetComplete(frame.target()) && marksComplete(frame.target())) {
             drawHalf(frame.target(), pass, half, standIn);

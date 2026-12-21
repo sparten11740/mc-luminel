@@ -114,17 +114,15 @@ public final class LightPipelines {
     /**
      * The pipelines of the first pass at half the resolution, by the frame's shader: keeping every other pixel of every
      * other row in the half target, all four channels written as they are; putting them together into the main color,
-     * unblended, as that writes each pixel's finished color, one pipeline for every shader, as it reads no light's
-     * place, volume nor game light, writing the marks' depth, cleared first, every pixel passing; and shading whole,
-     * unblended, the pixels it marked, where the quad lies past their mark.
+     * unblended, as that writes each pixel's finished color, the same for every shader, as it reads no light's place,
+     * volume nor game light, lean or letting go a light's own block's pixels too
+     * ({@link ShaderContract#OWN_SKIP_DEFINE}), writing the marks' depth, cleared first, every pixel passing; and
+     * shading whole, unblended, the pixels it marked, where the quad lies past their mark.
      */
     private static final Map<DepthGpu.Shading, Variants> HALF = byShading("_half",
         List.of(ShaderContract.HALF_LIGHT_DEFINE));
-    private static final RenderPipeline HALF_COMPOSITE = pipeline("_composite",
-        List.of(ShaderContract.HALF_COMPOSITE_DEFINE), samplers(ShaderContract.compositeSamplers(),
-            ShaderContract.LIGHTMAP_SAMPLER, ShaderContract.STEADY_LIGHTMAP_SAMPLER, ShaderContract.GAME_LIGHT_SAMPLER,
-            ShaderContract.VOLUME_SAMPLER, ShaderContract.SURFACE_PALETTE_SAMPLER),
-        Marks.WRITTEN);
+    private static final RenderPipeline HALF_COMPOSITE = composite(false);
+    private static final RenderPipeline OWN_SKIP_COMPOSITE = composite(true);
     private static final Map<DepthGpu.Shading, Variants> FILL = byShading("_fill",
         List.of(ShaderContract.HALF_FILL_DEFINE));
     /**
@@ -216,7 +214,7 @@ public final class LightPipelines {
     /** Every pipeline, for each loader to register with the game. */
     public static List<RenderPipeline> all() {
         List<RenderPipeline> all = new ArrayList<>(List.of(FOGGED_QUADS, PLAIN_QUADS, OPAQUE_PARTICLES,
-            TRANSLUCENT_PARTICLES, PARTICLES_BEFORE_LIGHTS, HAND_LIGHT, HALF_COMPOSITE));
+            TRANSLUCENT_PARTICLES, PARTICLES_BEFORE_LIGHTS, HAND_LIGHT, HALF_COMPOSITE, OWN_SKIP_COMPOSITE));
         List<Variants> variants = new ArrayList<>(List.of(TRANSLUCENTS, TRANSLUCENT_HALF, TRANSLUCENT_COMPOSITE));
         for (Map<DepthGpu.Shading, Variants> family : List.of(FIRST, HALF, FILL, NEAR, FAR, HALF_NEAR, HALF_FAR)) {
             variants.addAll(family.values());
@@ -414,14 +412,32 @@ public final class LightPipelines {
 
     /**
      * The pipeline of a step of the first pass at half the resolution by the frame's shader, reading the volumes as it
-     * asks; the one putting the kept pixels together for every frame.
+     * asks; those putting the kept pixels together the same for every frame.
      */
     public static RenderPipeline half(DepthGpu.Shading shading, DepthGpu.VolumeRead reads, DepthGpu.HalfStep step) {
         return switch (step) {
             case KEEP -> HALF.get(shading).pick(reads);
             case COMPOSITE -> HALF_COMPOSITE;
+            case OWN_SKIP_COMPOSITE -> OWN_SKIP_COMPOSITE;
             case FILL -> FILL.get(shading).pick(reads);
         };
+    }
+
+    /**
+     * The pipeline putting the kept pixels together, lean or letting go a light's own block's pixels too, which reads
+     * the surface grid; the first pass's other samplers declared unread.
+     */
+    private static RenderPipeline composite(boolean ownSkip) {
+        List<String> defines = new ArrayList<>(List.of(ShaderContract.HALF_COMPOSITE_DEFINE));
+        List<String> unread = new ArrayList<>(List.of(ShaderContract.LIGHTMAP_SAMPLER,
+            ShaderContract.STEADY_LIGHTMAP_SAMPLER, ShaderContract.GAME_LIGHT_SAMPLER, ShaderContract.VOLUME_SAMPLER,
+            ShaderContract.SURFACE_SAMPLER, ShaderContract.SURFACE_PALETTE_SAMPLER));
+        if (ownSkip) {
+            defines.add(ShaderContract.OWN_SKIP_DEFINE);
+            unread.remove(ShaderContract.SURFACE_SAMPLER);
+        }
+        return pipeline(ownSkip ? "_own_skip_composite" : "_composite", defines,
+            samplers(ShaderContract.compositeSamplers(ownSkip), unread.toArray(String[]::new)), Marks.WRITTEN);
     }
 
     /**
@@ -449,13 +465,18 @@ public final class LightPipelines {
      * putting the kept pixels together, one filling them in, or one of a frame split by distance.
      */
     public static boolean drawsAgainstMarks(RenderPipeline pipeline) {
-        return pipeline == HALF_COMPOSITE || fillsHalf(pipeline) || among(NEAR, pipeline) || among(FAR, pipeline)
+        return composites(pipeline) || fillsHalf(pipeline) || among(NEAR, pipeline) || among(FAR, pipeline)
             || splitsHalf(pipeline);
     }
 
     /** Whether a pipeline writes the marks, cleared first: the one putting the kept pixels together, or a near one. */
     public static boolean writesMarks(RenderPipeline pipeline) {
-        return pipeline == HALF_COMPOSITE || among(NEAR, pipeline) || among(HALF_NEAR, pipeline);
+        return composites(pipeline) || among(NEAR, pipeline) || among(HALF_NEAR, pipeline);
+    }
+
+    /** Whether a pipeline is one of the first pass's putting the kept pixels together. */
+    private static boolean composites(RenderPipeline pipeline) {
+        return pipeline == HALF_COMPOSITE || pipeline == OWN_SKIP_COMPOSITE;
     }
 
     /** Whether a pipeline shades whole the pixels the one putting the kept pixels together marked. */

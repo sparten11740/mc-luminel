@@ -150,7 +150,7 @@ class SceneReadTest {
         String order = body(newer, "private List<RenderPipeline> firstPass(Pass pass) {");
         int keeping = order.indexOf("pass.reads(), DepthGpu.HalfStep.KEEP)");
         int splitting = order.indexOf("LightPipelines.split(pass.shading(), pass.reads(), half)");
-        int putting = order.indexOf("pass.reads(), DepthGpu.HalfStep.COMPOSITE)");
+        int putting = order.indexOf("pass.reads(), pass.composite())");
         int filling = order.indexOf("pass.reads(), DepthGpu.HalfStep.FILL)");
         assertTrue(keeping >= 0 && splitting >= 0 && keeping < putting && splitting < putting && putting < filling,
             "at half the resolution 1.21.11's kept pixels, a frame split by distance's too, come before the draws"

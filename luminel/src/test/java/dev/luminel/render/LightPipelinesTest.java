@@ -72,6 +72,7 @@ class LightPipelinesTest {
                 assertTrue(variants.containsAll(List.of(LightPipelines.firstPass(shading, reads),
                     LightPipelines.half(shading, reads, DepthGpu.HalfStep.KEEP),
                     LightPipelines.half(shading, reads, DepthGpu.HalfStep.COMPOSITE),
+                    LightPipelines.half(shading, reads, DepthGpu.HalfStep.OWN_SKIP_COMPOSITE),
                     LightPipelines.half(shading, reads, DepthGpu.HalfStep.FILL))),
                     "the first pass and every pass at half the resolution are found, " + shading + ", reading volumes "
                     + reads);
@@ -134,22 +135,27 @@ class LightPipelinesTest {
 
     /**
      * The pass keeping pixels at half the resolution writes all four channels unblended, alpha holding each one's code,
-     * into the half target's format, and is the one pipeline drawing there; the pass putting them together, one for
-     * every shader, and those filling in the pixels it leaves write the finished color unblended into the main
-     * target, its alpha left alone, the first writing the marks every pixel passing and the others tested against
-     * them, writing none; the second pass's keeps its pixels alike and puts them together screened into the target,
-     * against no marks; no other pipeline of the light shader tests depth.
+     * into the half target's format, and is the one pipeline drawing there; the passes putting them together, lean or
+     * letting go a light's own block's pixels too, each the same for every shader, and those filling in the pixels
+     * they leave write the finished color unblended into the main target, its alpha left alone, the first two writing
+     * the marks every pixel passing and the others tested against them, writing none; the second pass's keeps its
+     * pixels alike and puts them together screened into the target, against no marks; no other pipeline of the light
+     * shader tests depth.
      */
     @Test
     void theHalfPassesWriteWhatTheirTargetsHold() {
         RenderPipeline composite = LightPipelines.half(DepthGpu.Shading.PLAIN, DepthGpu.VolumeRead.PLAIN,
             DepthGpu.HalfStep.COMPOSITE);
+        RenderPipeline ownSkip = LightPipelines.half(DepthGpu.Shading.PLAIN, DepthGpu.VolumeRead.PLAIN,
+            DepthGpu.HalfStep.OWN_SKIP_COMPOSITE);
         for (DepthGpu.VolumeRead reads : DepthGpu.VolumeRead.values()) {
             for (DepthGpu.Shading shading : DepthGpu.Shading.values()) {
                 RenderPipeline kept = LightPipelines.half(shading, reads, DepthGpu.HalfStep.KEEP);
                 RenderPipeline fill = LightPipelines.half(shading, reads, DepthGpu.HalfStep.FILL);
                 assertEquals(composite, LightPipelines.half(shading, reads, DepthGpu.HalfStep.COMPOSITE),
                     "one pipeline puts the kept pixels together for every shader");
+                assertEquals(ownSkip, LightPipelines.half(shading, reads, DepthGpu.HalfStep.OWN_SKIP_COMPOSITE),
+                    "and one letting go a light's own block's pixels too");
                 String name = kept.getLocation().toString();
                 assertTrue(LightPipelines.keepsHalf(kept) && !blended(kept) && writesAlpha(kept)
                     && !LightPipelines.drawsAgainstMarks(kept), name);
@@ -163,12 +169,17 @@ class LightPipelinesTest {
                 *///?}
             }
         }
-        String name = composite.getLocation().toString();
-        assertTrue(LightPipelines.drawsAgainstMarks(composite) && !LightPipelines.fillsHalf(composite)
-            && !LightPipelines.keepsHalf(composite) && !blended(composite) && !writesAlpha(composite)
-            && depthTest(composite).equals("every pixel, written"), name);
-        //? if >=26.2
-        /*assertEquals(LightPipelines.TARGET_FORMAT, format(composite), name);*/
+        Set<String> ownSkipDefines = defines(composite);
+        ownSkipDefines.add(ShaderContract.OWN_SKIP_DEFINE);
+        assertEquals(ownSkipDefines, defines(ownSkip), "the two composites part by the skip's define alone");
+        for (RenderPipeline together : List.of(composite, ownSkip)) {
+            String name = together.getLocation().toString();
+            assertTrue(LightPipelines.drawsAgainstMarks(together) && LightPipelines.writesMarks(together)
+                && !LightPipelines.fillsHalf(together) && !LightPipelines.keepsHalf(together) && !blended(together)
+                && !writesAlpha(together) && depthTest(together).equals("every pixel, written"), name);
+            //? if >=26.2
+            /*assertEquals(LightPipelines.TARGET_FORMAT, format(together), name);*/
+        }
         assertTranslucentHalfWritesWhatItsTargetsHold();
         long keeping = LightPipelines.all().stream().filter(LightPipelines::keepsHalf).count();
         assertEquals((DepthGpu.Shading.values().length + 1 + 2 * SPLIT_SHADINGS.size())

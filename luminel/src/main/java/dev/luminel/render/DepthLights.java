@@ -356,7 +356,7 @@ public final class DepthLights implements Backend {
         uploadSurfaces(surfaceGrid);
         boolean half = halfResolution.shadesHalf();
         DepthGpu.Pass pass = new DepthGpu.Pass(volumeTexture, tileTexture, gameLightTexture, without, surfaceTexture,
-            paletteTexture, volumes.read(), shading, without != null && split, half);
+            paletteTexture, volumes.read(), shading, without != null && split, half, ownBlocks.composite(ownSkipOn));
         gpu.clock().begin();
         gpu.readyScene(frame);
         DepthGpu.Drawn drawn = gpu.draw(frame, pass);
@@ -442,8 +442,10 @@ public final class DepthLights implements Backend {
             return;
         }
         translucentFrame = frame;
+        // The composite step is the first pass's alone; nothing reads it here.
         translucentPass = new DepthGpu.Pass(volumeTexture, tileTexture, gameLightTexture, null, surfaceTexture,
-            paletteTexture, volumes.read(), DepthGpu.Shading.PLAIN, false, drewHalf && translucentHalfOn);
+            paletteTexture, volumes.read(), DepthGpu.Shading.PLAIN, false, drewHalf && translucentHalfOn,
+            DepthGpu.HalfStep.COMPOSITE);
         if (depthCopied) {
             gpu.copyDepth(frame);
         }

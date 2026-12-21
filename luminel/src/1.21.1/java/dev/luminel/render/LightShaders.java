@@ -57,10 +57,13 @@ public final class LightShaders {
     public static final List<ResourceLocation> FIRST_PASS = firstPassShaders();
     /**
      * The shader putting the pixels kept at half the resolution together, one for every first pass, as it reads no
-     * light's place, volume nor game light; and the blocks it reads, the frame's and the quad's.
+     * light's place, volume nor game light; its variant letting go a light's own block's pixels too
+     * ({@link ShaderContract#OWN_SKIP_DEFINE}); and the blocks both read, the frame's and the quad's.
      */
     public static final ResourceLocation COMPOSITE = ResourceLocation.fromNamespaceAndPath(Luminel.MOD_ID,
         "depth_lights_composite");
+    public static final ResourceLocation OWN_SKIP_COMPOSITE = ResourceLocation.fromNamespaceAndPath(Luminel.MOD_ID,
+        "depth_lights_own_skip_composite");
     private static final Set<Block> COMPOSITE_BLOCKS = EnumSet.of(Block.FRAME, Block.QUAD);
     /** The shader of the second pass, screened into the translucent geometry drawn since the first. */
     public static final ResourceLocation TRANSLUCENT = ResourceLocation.fromNamespaceAndPath(Luminel.MOD_ID,
@@ -98,6 +101,7 @@ public final class LightShaders {
     private static final ShaderInstance[] TRANSLUCENT_HALF_LOADED = new ShaderInstance[TRANSLUCENT_HALF.size()];
     /** Each other shader as last loaded, or null until it has loaded and passed the check. */
     private static ShaderInstance composite;
+    private static ShaderInstance ownSkipComposite;
     private static ShaderInstance translucent;
     private static ShaderInstance partialTranslucent;
     private static ShaderInstance wrappingTranslucent;
@@ -137,7 +141,9 @@ public final class LightShaders {
                 addFirstPass(programs, shading, reads, shareFills && shading.writesColor());
             }
         }
-        programs.add(new Program(COMPOSITE, FORMAT, LightShaders::compositeLoaded, false));
+        programs.add(new Program(COMPOSITE, FORMAT, shader -> composite = checkedComposite(shader), false));
+        programs.add(new Program(OWN_SKIP_COMPOSITE, FORMAT, shader -> ownSkipComposite = checkedComposite(shader),
+            false));
         programs.add(new Program(TRANSLUCENT, FORMAT, LightShaders::translucentLoaded, false));
         programs.add(new Program(PARTIAL_TRANSLUCENT, FORMAT, LightShaders::partialTranslucentLoaded, false));
         programs.add(new Program(WRAPPING_TRANSLUCENT, FORMAT, LightShaders::wrappingTranslucentLoaded, false));
@@ -155,6 +161,7 @@ public final class LightShaders {
         Arrays.fill(FIRST_PASS_LOADED, null);
         Arrays.fill(TRANSLUCENT_HALF_LOADED, null);
         composite = null;
+        ownSkipComposite = null;
         translucent = null;
         partialTranslucent = null;
         wrappingTranslucent = null;
@@ -189,9 +196,9 @@ public final class LightShaders {
         }
     }
 
-    /** Takes the composite's shader as loaded, checked for the blocks it reads. */
-    private static void compositeLoaded(ShaderInstance shader) {
-        composite = checked(shader, COMPOSITE_BLOCKS) ? shader : null;
+    /** A composite's shader as loaded if it passes the check for the blocks it reads, else null. */
+    private static ShaderInstance checkedComposite(ShaderInstance shader) {
+        return checked(shader, COMPOSITE_BLOCKS) ? shader : null;
     }
 
     /** Takes a shader of the second pass at half the resolution as loaded under that name if fit. */
@@ -257,12 +264,13 @@ public final class LightShaders {
 
     /**
      * The shader of a step of a frame's first pass at half the resolution, by its shader, reading the volumes as asked;
-     * the one composite for every frame; null while it has not loaded.
+     * a composite the same for every frame; null while it has not loaded.
      */
     public static ShaderInstance half(DepthGpu.Shading shading, DepthGpu.VolumeRead reads, DepthGpu.HalfStep step) {
         return switch (step) {
             case KEEP -> FIRST_PASS_LOADED[firstPassIndex(shading, reads, KEEP_FORM)];
             case COMPOSITE -> composite;
+            case OWN_SKIP_COMPOSITE -> ownSkipComposite;
             case FILL -> FIRST_PASS_LOADED[firstPassIndex(shading, reads, FILL_FORM)];
         };
     }
@@ -350,11 +358,12 @@ public final class LightShaders {
     }
 
     /**
-     * Binds the light shader's blocks to the renderer's binding points before it draws, the composite's two alone;
+     * Binds the light shader's blocks to the renderer's binding points before it draws, a composite's two alone;
      * false if one is missing.
      */
     public static boolean bindBlocks(ShaderInstance shader) {
-        return bindBlocks(shader, shader == composite ? COMPOSITE_BLOCKS : EnumSet.allOf(Block.class));
+        boolean composites = shader == composite || shader == ownSkipComposite;
+        return bindBlocks(shader, composites ? COMPOSITE_BLOCKS : EnumSet.allOf(Block.class));
     }
 
     /** Binds those blocks of a shader to the renderer's binding points before it draws; false if one is missing. */

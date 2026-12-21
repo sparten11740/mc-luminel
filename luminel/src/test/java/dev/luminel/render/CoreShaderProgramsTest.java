@@ -30,14 +30,14 @@ class CoreShaderProgramsTest {
     private static final String DEFINE = "#define ";
 
     /**
-     * The particles', the hand's, mods' quads' and the light shader's programs: the one putting the first pass's pixels
-     * kept at half the resolution together, and the second pass and the first by each shader, each reading the volumes
-     * plainly, partially and wrapping, drawn whole and at half the resolution, the first filling in what its composite
-     * leaves and the second putting its own together.
+     * The particles', the hand's, mods' quads' and the light shader's programs: the two putting the first pass's pixels
+     * kept at half the resolution together, lean and letting go a light's own block's, and the second pass and the
+     * first by each shader, each reading the volumes plainly, partially and wrapping, drawn whole and at half the
+     * resolution, the first filling in what its composite leaves and the second putting its own together.
      */
     static List<String> programs() {
         List<String> programs = new ArrayList<>(List.of("particle", "hand_light", "lit_quads",
-            "depth_lights_composite"));
+            "depth_lights_composite", "depth_lights_own_skip_composite"));
         for (String reads : List.of("", "_partial", "_wrapping")) {
             for (String form : List.of("", "_half", "_composite")) {
                 programs.add("depth_lights_translucent" + reads + form);

@@ -20,11 +20,13 @@
 // light of the kept pixels round it that lie on its own surface, marking in the depth it writes a pixel where none
 // does, which HALF_FILL shades whole, apart, so the composite holds none of shade()'s registers. Both take a pixel's
 // normal as the full pass does (shadingNormal) and share light by a world axis only where the normal is taken wholly
-// for it, so a pixel by a seam, whose normal may lie off both faces there, takes no kept pixel's light. With
-// TRANSLUCENT HALF_LIGHT and HALF_COMPOSITE draw the second pass so, screened as it is: its light owes nothing to the
-// picture, which the blend shares it out by, so none is divided out; the composite counts a kept pixel no light reached
-// only where it too lies on translucent geometry, lets go a pixel none of the kept ones round it was lit at as soon as
-// one counts, and shades whole the pixels it cannot give itself.
+// for it, so a pixel by a seam, whose normal may lie off both faces there, takes no kept pixel's light. OWN_SKIP,
+// beside HALF_COMPOSITE in the first pass, lets go too a pixel the fill would write as shown (shownAsIs), for a frame
+// whose table of own blocks holds any; any other frame's is drawn without that code, which slows it even where it lets
+// nothing go. With TRANSLUCENT HALF_LIGHT and HALF_COMPOSITE draw the second pass so, screened as it is: its light owes
+// nothing to the picture, which the blend shares it out by, so none is divided out; the composite counts a kept pixel
+// no light reached only where it too lies on translucent geometry, lets go a pixel none of the kept ones round it was
+// lit at as soon as one counts, and shades whole the pixels it cannot give itself.
 //
 // A pixel's view-space position comes back from its depth; it tries the lights its tile and its depth's bin both hold
 // (luminelLightsAt), in the order of the lights' block, is let go if none reaches it, and otherwise rebuilds its normal
@@ -1412,7 +1414,7 @@ bool keptCounts(ivec2 base, ivec2 odd, ivec2 keptSize, vec3 position, vec3 norma
 }
 #endif
 
-#ifndef TRANSLUCENT
+#ifdef OWN_SKIP
 // Whether shade() writes a pixel as shown: on a light's own block, by shade()'s normal, where every light its cell
 // holds stands in, none aboard a ship, so none adds. The words go first and fail at the first light not standing in.
 bool shownAsIs(ivec2 pixel, float depth, vec3 position, mat4 viewToWorld) {
@@ -1435,8 +1437,8 @@ bool shownAsIs(ivec2 pixel, float depth, vec3 position, mat4 viewToWorld) {
 // A pixel's finished color, or in the second pass the light screened into it: a kept pixel's from its own texel, any
 // other's from the kept pixels round it on its own surface, each one's light shared out by its picture; its picture as
 // it is, left to the fill (fill), where none lies on its surface or one makes it shade whole (halfWeight); let go where
-// none adds, where the fill would write it as shown (shownAsIs), or in the second pass where nothing was drawn since
-// the depth's copy.
+// none adds, with OWN_SKIP where the fill would write it as shown (shownAsIs), or in the second pass where nothing was
+// drawn since the depth's copy.
 vec4 composite(ivec2 pixel, out bool fill) {
     fill = false;
     float depth = texelFetch(DepthSampler, pixel, 0).r;
@@ -1491,7 +1493,7 @@ vec4 composite(ivec2 pixel, out bool fill) {
         }
     }
     if (whole || weight <= 0.0) {
-#ifndef TRANSLUCENT
+#ifdef OWN_SKIP
         if (shownAsIs(pixel, depth, position, viewToWorld)) {
             discard;
         }

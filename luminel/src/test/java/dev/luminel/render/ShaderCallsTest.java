@@ -50,9 +50,14 @@ class ShaderCallsTest {
     /** The steps of the second pass at half the resolution, each tried with every subset of its defines. */
     private static final List<String> SECOND_HALF_DEFINES = List.of(ShaderContract.HALF_LIGHT_DEFINE,
         ShaderContract.HALF_COMPOSITE_DEFINE);
-    /** The steps of a first pass at half the resolution, each tried with every subset of a first pass's defines. */
-    private static final List<String> HALF_DEFINES = List.of(ShaderContract.HALF_LIGHT_DEFINE,
-        ShaderContract.HALF_COMPOSITE_DEFINE, ShaderContract.HALF_FILL_DEFINE);
+    /**
+     * The steps of a first pass at half the resolution, the composite lean and letting go a light's own block's, each
+     * tried with every subset of a first pass's defines.
+     */
+    private static final List<Set<String>> HALF_DEFINES = List.of(Set.of(ShaderContract.HALF_LIGHT_DEFINE),
+        Set.of(ShaderContract.HALF_COMPOSITE_DEFINE),
+        Set.of(ShaderContract.HALF_COMPOSITE_DEFINE, ShaderContract.OWN_SKIP_DEFINE),
+        Set.of(ShaderContract.HALF_FILL_DEFINE));
 
     @Test
     void everyFunctionCalledIsDefinedAboveItUnderEveryDefines() throws IOException {
@@ -86,9 +91,9 @@ class ShaderCallsTest {
             tried.add(definesOf(subset));
         }
         for (int subset = 0; subset < 1 << FIRST_PASS_DEFINES; subset++) {
-            for (String half : HALF_DEFINES) {
+            for (Set<String> half : HALF_DEFINES) {
                 Set<String> defines = definesOf(subset);
-                defines.add(half);
+                defines.addAll(half);
                 tried.add(defines);
             }
         }

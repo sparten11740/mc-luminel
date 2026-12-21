@@ -139,6 +139,14 @@ final class OwnBlocks {
         return slots;
     }
 
+    /**
+     * The step putting a frame's kept pixels together at half the resolution: the composite letting go a light's own
+     * block's where the table holds any and the skip is on, else the lean one, which would let none go either.
+     */
+    DepthGpu.HalfStep composite(boolean skipOn) {
+        return skipOn && slots > 0 ? DepthGpu.HalfStep.OWN_SKIP_COMPOSITE : DepthGpu.HalfStep.COMPOSITE;
+    }
+
     /** The most probes any key takes from its slot, the one it lies at counted. */
     int mostProbes() {
         return mostProbes;
