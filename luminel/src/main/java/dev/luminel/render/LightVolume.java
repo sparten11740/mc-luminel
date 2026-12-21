@@ -162,13 +162,12 @@ public final class LightVolume {
     }
 
     /**
-     * Puts the view slopes the light reaches, its radius grown by {@code slack}, from {@code near} to {@code far}
-     * blocks deep into {@code into} from {@code at}: least x, least y, most x, most y, unbounded within
-     * {@link #NEAREST_DEPTH} of the eye; false for none. A stretch's are those of the ball round its part within reach
-     * of those depths.
+     * Puts the view slopes the light reaches from {@code near} to {@code far} blocks deep into {@code into} from
+     * {@code at}: least x, least y, most x, most y, unbounded within {@link #NEAREST_DEPTH} of the eye; false for none.
+     * A stretch's are those of the ball round its part within reach of those depths.
      */
-    boolean slopesWithin(float near, float far, float slack, float[] into, int at) {
-        double reach = radius + slack;
+    boolean slopesWithin(float near, float far, float[] into, int at) {
+        double reach = radius;
         double run = secondDepth - ballDepth;
         double from = 0;
         double to = 1;

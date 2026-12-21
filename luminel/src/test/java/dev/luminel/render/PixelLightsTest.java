@@ -21,9 +21,9 @@ import org.junit.jupiter.api.Test;
  * The lights a pixel tries, found from the frame's block and the tiles' texture as luminel:light_blocks.glsl finds them
  * (luminelLightsAt): through a bobbing, tilted view, every light able to reach a place on screen, its reach's margin
  * in, is among those its tile and its depth's bin hold, for lights round and behind the camera, spot cones narrow and
- * wide, segments running deep into the view and lights standing in; the bins leave out lights far off in depth that
- * the tile alone would have a pixel try, and the cells lights the tile and bin would, read from the cell's row
- * (luminel:zcells off reads the tile's own).
+ * wide, segments running deep into the view and lights standing in, past their stand-in boxes' corners too; the bins
+ * leave out lights far off in depth that the tile alone would have a pixel try, and the cells lights the tile and bin
+ * would, read from the cell's row (luminel:zcells off reads the tile's own).
  */
 class PixelLightsTest {
     /** A camera away from the world's origin, so the lights are taken from it in doubles as in play. */
@@ -129,33 +129,24 @@ class PixelLightsTest {
             lights.add(randomLight(scene + "/" + at, random));
         }
         Frame frame = frameOf(lights, false, true, view);
-        Frame uncut = frameOf(lights, false, false, view);
         int[] written = lights.stream().mapToInt(frame::written).toArray();
         int reached = 0;
         for (int sample = 0; sample < RANDOM_PLACES; sample++) {
             Vector3f place = randomPlace(random, lights.get(random.nextInt(lights.size())), view.projection());
-            reached += place == null ? 0 : reachedAt(frame, uncut, lights, written, place);
+            reached += place == null ? 0 : reachedAt(frame, lights, written, place);
         }
         return reached;
     }
 
-    /**
-     * How many of the lights, written at those places, reach a place, failing where one is not tried; one reaching it
-     * only from its stand-in box fails only where the tile and bin hold it, as they may leave a box's corners out.
-     */
-    private static int reachedAt(Frame frame, Frame uncut, List<Seen> lights, int[] written, Vector3f place) {
+    /** How many of the lights, written at those places, reach a place, failing where one is not tried. */
+    private static int reachedAt(Frame frame, List<Seen> lights, int[] written, Vector3f place) {
         int[] set = frame.lightsAt(place);
-        int[] tileAndBin = uncut.lightsAt(place);
         int reached = 0;
         for (int at = 0; at < lights.size(); at++) {
             Seen light = lights.get(at);
-            boolean tried = written[at] >= 0 && contains(set, written[at]);
-            if (light.reaches(place)) {
-                assertTrue(tried, light + " reaches " + place + " but is not tried");
-                reached++;
-            } else if (light.reachesFromBox(place)) {
-                assertTrue(tried || written[at] < 0 || !contains(tileAndBin, written[at]),
-                    light + " reaches " + place + " from its box, held by its tile and bin, but is not tried");
+            if (light.reaches(place) || light.reachesFromBox(place)) {
+                assertTrue(written[at] >= 0 && contains(set, written[at]), light + " reaches " + place
+                    + " but is not tried");
                 reached++;
             }
         }
@@ -270,6 +261,35 @@ class PixelLightsTest {
         assertTrue(contains(frame.tileLightsAt(onNear), frame.written(far)), "the tile holds both");
         assertEquals(List.of(frame.written(near)), lightsIn(frame.lightsAt(onNear)));
         assertEquals(List.of(frame.written(far)), lightsIn(frame.lightsAt(onFar)));
+    }
+
+    @Test
+    void aLightIsTriedAsFarPastItsStandInBoxsCornerAsItReachesFromIt() {
+        Vector3f middle = VIEW_TO_WORLD.transformPosition(new Vector3f(0, 0, -20));
+        int x = (int) Math.floor(CAMERA.x + middle.x);
+        int y = (int) Math.floor(CAMERA.y + middle.y);
+        int z = (int) Math.floor(CAMERA.z + middle.z);
+        Vector3f center = inView(x + 0.5, y + 0.5, z + 0.5);
+        Vector3f corner = new Vector3f(0, 0, Float.NEGATIVE_INFINITY);
+        for (int at = 0; at < 8; at++) {
+            Vector3f other = inView(x + (at & 1), y + (at >> 1 & 1), z + (at >> 2 & 1));
+            corner = other.z > corner.z ? other : corner;
+        }
+        int bin = DepthBins.bin(-center.z - 4);
+        float reach = -center.z - (float) Math.sqrt(0.75) - LightVolume.BOB_MARGIN - DepthBins.start(bin) - 0.05F;
+        Seen light = Seen.point("a light standing in, its box", center, reach).standingIn()
+            .boxed(BlockBox.of(x, y, z, x, y, z));
+        Vector3f place = new Vector3f(corner).add(0, 0, reach + VOLUME_LIFT - 0.01F);
+        assertTrue(light.reachesFromBox(place) && DepthBins.bin(-place.z) < bin,
+            "toward the eye from the box's nearest corner, in the bin before the ball's own reach begins");
+        Frame frame = frameOf(List.of(light));
+        assertTrue(contains(frame.lightsAt(place), frame.written(light)), "the light is tried at " + place);
+    }
+
+    /** A place in the world, in view space. */
+    private static Vector3f inView(double x, double y, double z) {
+        return VIEW.transformPosition(new Vector3f((float) (x - CAMERA.x), (float) (y - CAMERA.y),
+            (float) (z - CAMERA.z)));
     }
 
     @Test

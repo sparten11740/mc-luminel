@@ -35,11 +35,6 @@ public final class TiledLights {
      * lights standing in, two rows of four ints.
      */
     public static final int BINS_BYTES = DepthBins.BYTES + DepthBins.WORDS * Integer.BYTES;
-    /**
-     * How much farther than its ball a light with a stand-in box is cut into cells, in blocks: the shader's
-     * LUMINEL_VOLUME_LIFT, which the box's reach is measured from, past the ball's own margin.
-     */
-    static final float BOX_SLACK = 0.5F - 1F / 64F - LightVolume.BOB_MARGIN;
     /** How far past a cell's edges a light's slopes are taken, against the floats' rounding, in view slopes. */
     private static final float CELL_SLACK = 1e-5F;
     /** How far past its bin's a cell's depths are taken, against the shader's rounding, a share of the depth. */
@@ -87,9 +82,8 @@ public final class TiledLights {
     /** Each light's first and last bin, the first -1 for one not binned this frame. */
     private final int[] firstBin = new int[LightBlocks.MAX_LIGHTS];
     private final int[] lastBin = new int[LightBlocks.MAX_LIGHTS];
-    /** Each binned light's volume and whether its stand-in box is held, to cut it by ({@link #cut}); null for none. */
+    /** Each binned light's volume, to cut it by ({@link #cut}); null for none. */
     private final LightVolume[] cutVolumes = new LightVolume[LightBlocks.MAX_LIGHTS];
-    private final boolean[] boxed = new boolean[LightBlocks.MAX_LIGHTS];
     /** The view slopes a light's reach meets in each of its bins as it is cut, least past most for none. */
     private final float[] slopes = new float[DepthBins.COUNT * SLOPE_FLOATS];
     /** Each listed light's tiles along each row, its least and most column, least past most for none. */
@@ -169,11 +163,10 @@ public final class TiledLights {
 
     /**
      * Has the light at that place in the lights' block, binned already, cut into cells by its volume as the tiles are
-     * laid, which stays as it is till then; grown by {@link #BOX_SLACK} for one with a stand-in box held.
+     * laid, which stays as it is till then.
      */
-    public void cut(int light, LightVolume volume, boolean boxed) {
+    public void cut(int light, LightVolume volume) {
         cutVolumes[light] = volume;
-        this.boxed[light] = boxed;
     }
 
     /** Has every bin hold every light from the next frame, so a pixel tries every light its tile lists, or not. */
@@ -257,8 +250,7 @@ public final class TiledLights {
     private void cutLight(int light) {
         for (int bin = firstBin[light]; bin <= lastBin[light]; bin++) {
             int at = bin * SLOPE_FLOATS;
-            if (!cutVolumes[light].slopesWithin(CUT_NEAR[bin], CUT_FAR[bin], boxed[light] ? BOX_SLACK : 0F, slopes,
-                at)) {
+            if (!cutVolumes[light].slopesWithin(CUT_NEAR[bin], CUT_FAR[bin], slopes, at)) {
                 slopes[at] = Float.POSITIVE_INFINITY;
                 slopes[at + 2] = Float.NEGATIVE_INFINITY;
             }

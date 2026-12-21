@@ -47,6 +47,11 @@ public final class LightBlocks {
     /** The bit a box's least corner holds when the light has one. */
     static final int BOX_HELD = 1 << 3 * BOX_AXIS_BITS;
     /**
+     * How far past its span's ball a light reaches from its stand-in box at the box's corners, where the shader holds
+     * the box ({@link #boxHeld}), in blocks: the shader's LUMINEL_VOLUME_LIFT less the volume's own margin.
+     */
+    static final float BOX_SLACK = 0.5F - 1F / 64F - LightVolume.BOB_MARGIN;
+    /**
      * The frame's block in bytes: a vec2 (8), three ints and a float (4 each), padded to a vec4's boundary (32), a
      * mat4 (64), a vec3 and a float (16), a vec3 and a float (16), the tiles' three rows of four
      * ({@link TiledLights#writeFrame}), the mask's row of four ints, the bins' rows with the lights standing in
@@ -394,7 +399,8 @@ public final class LightBlocks {
                 onScreen = onScreen
                     && !screen.outside(viewFirst[at], viewSecond[at], light.reach() + LightVolume.BOB_MARGIN);
             } else {
-                float radius = light.reach() + measureSpan(light, drawnAt, modelView, camera);
+                boolean held = boxHeld(light, standInTakenOver.applyAsDouble(light), camera);
+                float radius = light.reach() + measureSpan(light, drawnAt, modelView, camera) + (held ? BOX_SLACK : 0F);
                 onScreen = volume.measure(spanMiddle, spanMiddle, radius)
                     && !screen.outside(spanMiddle, spanMiddle, radius + LightVolume.BOB_MARGIN);
             }
@@ -445,14 +451,14 @@ public final class LightBlocks {
         counts[index] = Math.round(light.countsAs() * DrawnLight.PART_STEPS);
         counted |= counts[index] > DrawnLight.PART_STEPS;
         boolean onShip = light.ship() != null;
-        writeBox(light, index, camera, takenOver >= 0 && !onShip);
+        writeBox(light, index, camera, takenOver);
         int sourceLevel = takenOver >= 0 && onShip ? aboard.into(light, sourceEnds) : 0;
         aboardSources |= sourceLevel > 0;
         writeSource(index, camera, sourceLevel);
         noteSurfaces(light, at, camera, texel, lightsInto.getFloat(start + REACH_AT));
         entries.write(shadowsInto, light);
         tiled.bin(index, nearDepth[at], farDepth[at], takenOver >= 0);
-        tiled.cut(index, volumes[at], (boxes[2 * index] & BOX_HELD) != 0);
+        tiled.cut(index, volumes[at]);
     }
 
     /**
@@ -470,19 +476,30 @@ public final class LightBlocks {
     }
 
     /**
-     * Notes the stand-in box of the light written {@code index}th for the shader, where it stands in now off a ship
-     * and the box lies within {@link #BOX_BIAS} of the camera's block; else none.
+     * Notes the stand-in box of the light written {@code index}th for the shader, where it holds it
+     * ({@link #boxHeld}); else none.
      */
-    private void writeBox(DrawnLight light, int index, Vec3 camera, boolean standsIn) {
-        BlockBox box = standsIn ? light.standInBox() : null;
-        int cameraX = (int) Math.floor(camera.x);
-        int cameraY = (int) Math.floor(camera.y);
-        int cameraZ = (int) Math.floor(camera.z);
-        int least = box == null ? 0 : boxCorner(box.minX() - cameraX, box.minY() - cameraY, box.minZ() - cameraZ);
-        int most = box == null ? 0 : boxCorner(box.maxX() - cameraX, box.maxY() - cameraY, box.maxZ() - cameraZ);
-        boolean held = least >= 0 && most >= 0 && box != null;
-        boxes[2 * index] = held ? least | BOX_HELD : 0;
-        boxes[2 * index + 1] = held ? most : 0;
+    private void writeBox(DrawnLight light, int index, Vec3 camera, double takenOver) {
+        boolean held = boxHeld(light, takenOver, camera);
+        BlockBox box = light.standInBox();
+        boxes[2 * index] = held ? cornerFrom(box.minX(), box.minY(), box.minZ(), camera) | BOX_HELD : 0;
+        boxes[2 * index + 1] = held ? cornerFrom(box.maxX(), box.maxY(), box.maxZ(), camera) : 0;
+    }
+
+    /**
+     * Whether the shader holds a light's stand-in box: it stands in, {@code takenOver} not below 0, off a ship, and
+     * the box lies within {@link #BOX_BIAS} of the camera's block.
+     */
+    private static boolean boxHeld(DrawnLight light, double takenOver, Vec3 camera) {
+        BlockBox box = takenOver >= 0 && light.ship() == null ? light.standInBox() : null;
+        return box != null && cornerFrom(box.minX(), box.minY(), box.minZ(), camera) >= 0
+            && cornerFrom(box.maxX(), box.maxY(), box.maxZ(), camera) >= 0;
+    }
+
+    /** {@link #boxCorner} of a corner block in the world, taken from the camera's block. */
+    private static int cornerFrom(int x, int y, int z, Vec3 camera) {
+        return boxCorner(x - (int) Math.floor(camera.x), y - (int) Math.floor(camera.y),
+            z - (int) Math.floor(camera.z));
     }
 
     /**

@@ -200,9 +200,9 @@ class DepthBinsTest {
     }
 
     @Test
-    void theCellsCutALightWithABoxAsFarAsTheShaderMeasuresTheBoxsReach() throws IOException {
+    void aLightWithABoxIsMeasuredAsFarAsTheShaderMeasuresTheBoxsReach() throws IOException {
         assertTrue(shader("occlusion.glsl").contains("const float LUMINEL_VOLUME_LIFT = 0.5 - 1.0 / 64.0;\n"));
-        assertEquals(0.5F - 1F / 64F, LightVolume.BOB_MARGIN + TiledLights.BOX_SLACK,
+        assertEquals(0.5F - 1F / 64F, LightVolume.BOB_MARGIN + LightBlocks.BOX_SLACK,
             "the ball's margin and the slack");
     }
 
