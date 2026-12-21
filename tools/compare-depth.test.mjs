@@ -93,16 +93,18 @@ test("the thinned stress base allows the rounding fresh runs of one build show",
   const apart = (count) => pair([...Array(count).keys()].map((pixel) => [pixel, 1]));
   const allowed = Math.floor(100 * 100 * rounding);
   assert.ok(allowed > 1 && !visual("thinned-half", pair(), apart(allowed)).passed);
-  assert.ok(visual("thinned-half", pair(), apart(allowed), rounding).passed);
-  assert.ok(!visual("thinned-half", pair(), apart(allowed + 1), rounding).passed);
+  assert.ok(visual("thinned-half", pair(), apart(allowed), STRESS_SCENES.thinned).passed);
+  assert.ok(!visual("thinned-half", pair(), apart(allowed + 1), STRESS_SCENES.thinned).passed);
 });
 
-test("split sky is reported separately and changes on the lit floor still fail", () => {
-  const row = visual("split-full", pair(), pair([[0, 10]]));
+test("a scene's sky is reported separately and changes on the lit floor still fail", () => {
+  const row = visual("split-full", pair(), pair([[0, 10]]), SCENES.split);
   assert.equal(row.sky, 1);
   assert.equal(row.changed, 0);
   assert.ok(row.passed);
-  assert.ok(!visual("split-full", pair(), pair([[5000, 10]])).passed);
+  assert.ok(!visual("split-full", pair(), pair([[5000, 10]]), SCENES.split).passed);
+  assert.equal(visual("own-full", pair(), pair([[0, 10]]), SCENES.own).sky, 1);
+  assert.ok(!visual("glass-full", pair(), pair([[0, 10]]), SCENES.glass).passed);
 });
 
 test("unstable or resized captures are invalid", () => {

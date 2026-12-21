@@ -165,6 +165,15 @@ const FAR_CAMERA_HIGH = 2.5;
 const FAR_LEVEL = 15;
 const FAR_APART = 4;
 const FAR_REACH = 8;
+// The own-blocks scene's far wall of glowstone has a light standing in inside each row. These give its half width and
+// height, and how far in front of it the far lights hang, in blocks.
+const OWN_WALL_HALF = 6;
+const OWN_WALL_HIGH = 7;
+const OWN_WALL_OUT = 3;
+// Its near glowstone, with a light standing in inside, lies this far east and south of the pad's center. The plain
+// light lighting it hangs this far south of it.
+const OWN_NEAR = [2, 0];
+const OWN_NEAR_OUT = 1.5;
 
 /**
  * A blue lamp in a closed room of red wool, east of the start: how much bluer the floor under it turns, and its
@@ -631,6 +640,55 @@ function farSurfaces(node, start) {
       ways: [["each", "stand-in per light"], ["whole", "stand-in"]],
       claim: "the once variant drawing the whole frame draws the far patch apart" });
   });
+}
+
+/**
+ * Builds the own-blocks scene and pauses the game for read. Plain lights light the faces of blocks lights stand in
+ * inside: a glowstone wall past where the grid's light fades, lit by two lights hanging in other light, and a near
+ * glowstone. It all goes after.
+ */
+export function withOwnBlocks(node, start, read) {
+  const center = layPad(node, start);
+  const [x, y, z] = onPad(center, 0, -FAR_NORTH).map(Math.floor);
+  const [nearX, , nearZ] = onPad(center, ...OWN_NEAR).map(Math.floor);
+  const wall = `${x - OWN_WALL_HALF} ${y} ${z} ${x + OWN_WALL_HALF} ${y + OWN_WALL_HIGH - 1} ${z}`;
+  const near = `${nearX} ${y} ${nearZ} ${nearX} ${y} ${nearZ}`;
+  const middle = Math.floor(OWN_WALL_HIGH / 2);
+  const out = z + OWN_WALL_OUT;
+  const lamp = `${x - FAR_APART / 2} ${y + middle} ${out} ${x - FAR_APART / 2} ${y + middle} ${out}`;
+  const rows = [...Array(OWN_WALL_HIGH).keys()];
+  try {
+    fillBlocks(node, wall, "glowstone");
+    fillBlocks(node, near, "glowstone");
+    fillBlocks(node, lamp, `light[level=${FAR_LEVEL}]`);
+    send(node, "?luminel:light clear");
+    const face = [x + 0.5, y + OWN_WALL_HIGH / 2, z + 1];
+    must(node, `camera at ${pos([face[0], face[1], center[2] + PAD_HALF + 0.4])} look ${pos(face)}; wait ${SETTLE}`);
+    const inRow = (row, east) => pos([x + east + 0.5, y + row + 0.5, z + 0.5]);
+    must(node, [...rows.map((row) => `luminel:light add own${row} ${inRow(row, -OWN_WALL_HALF)} `
+      + `${inRow(row, OWN_WALL_HALF)} color=60c8ff reach=${STRIP_BLOCK_LIGHT} standin=on`),
+    addLight("farA", [x - FAR_APART / 2 + 0.5, y + middle + 0.5, out + 0.5], "ffa040", FAR_REACH),
+    addLight("farB", [x + FAR_APART / 2 + 0.5, y + middle + 0.5, out + 0.5], "40a0ff", FAR_REACH),
+    `luminel:light add nearOwn ${pos([nearX + 0.5, y + 0.5, nearZ + 0.5])} color=60c8ff reach=${STRIP_BLOCK_LIGHT} `
+      + "standin=on",
+    addLight("near", [nearX + 0.5, y + 1, nearZ + 1 + OWN_NEAR_OUT], "ff3030")].join("; "));
+    const { paused } = must(node, `wait ${SETTLE}; luminel:pause on`);
+    const lights = must(node, "luminel:lights").rows;
+    const standing = [...rows.map((row) => `own${row}`), "nearOwn"]
+      .map((name) => lights.find((light) => light.name === name)?.stands_in_for);
+    const blocks = [...rows.map(() => 2 * OWN_WALL_HALF + 1), 1];
+    expect(paused && standing.every((count, at) => count === blocks[at]),
+      "the game pauses, holding still the far wall and the near glowstone, each row and block stood in for",
+      `paused ${paused}, standing in for ${standing.join(", ")} blocks`);
+    read();
+  } finally {
+    send(node, "?luminel:pause off");
+    sleep(PAUSED_SETTLE_SECONDS);
+    send(node, "?luminel:light clear; ?luminel:surfaces once; ?luminel:halfres auto; ?camera reset");
+    send(node, `?server fill ${wall} minecraft:air`);
+    send(node, `?server fill ${near} minecraft:air`);
+    send(node, `?server fill ${lamp} minecraft:air`);
+  }
 }
 
 /** Holds the near and far patches still for the reader, with the game paused. */

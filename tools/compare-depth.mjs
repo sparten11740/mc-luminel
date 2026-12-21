@@ -83,10 +83,10 @@ export function timing(before, after, limit) {
 }
 
 /**
- * The sky moves above both distant pads. Report it separately. Require all four frames to be the same size. rounding,
- * the share of pixels allowed a level apart.
+ * Require all four frames to be the same size. A scene with sky has it reported apart, since the sky moves. rounding
+ * is the share of pixels allowed a level apart.
  */
-export function visual(key, before, after, rounding = ROUNDING) {
+export function visual(key, before, after, { sky = false, rounding = ROUNDING } = {}) {
   const { width, height, channels } = before[0];
   const frames = [...before, ...after];
   if (!width || !height || before.length !== 2 || after.length !== 2 || ![3, 4].includes(channels)
@@ -97,7 +97,7 @@ export function visual(key, before, after, rounding = ROUNDING) {
   if (!before[0].bytes.equals(before[1].bytes) || !after[0].bytes.equals(after[1].bytes)) {
     throw new Error(`unstable repeated capture for ${key}`);
   }
-  const first = key.startsWith("split-") ? Math.floor(height * 4 / 9) : 0;
+  const first = sky ? Math.floor(height * 4 / 9) : 0;
   const crop = (p) => ({ ...p, height: height - first, bytes: p.bytes.subarray(first * width * channels) });
   const scene = stillApart([crop(before[0])], [crop(after[0])]);
   const all = first ? stillApart([before[0]], [after[0]]) : scene;
@@ -151,7 +151,7 @@ function compare(folders, limit, visualOnly) {
   }
   for (const key of pictures) {
     const pair = (folder) => [1, 2].map((n) => readPicture(join(folder, `${key}-${n}.png`)));
-    const row = visual(key, pair(folders[0]), pair(folders[1]), scenes[key.split("-")[0]].rounding);
+    const row = visual(key, pair(folders[0]), pair(folders[1]), scenes[key.split("-")[0]]);
     results.pictures[key] = row;
     console.log(`${row.passed ? "ok" : "FAIL"}  ${key}  ${row.changed} pixels changed, max ${row.max}/255`
       + (row.first ? `, ${row.sky} above the scene` : ""));

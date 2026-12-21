@@ -8,7 +8,7 @@ import { minecraftAtLeast, ROOT, sleep, treeProperties } from "../nodes.mjs";
 import { withStripRoom } from "./diagnostics.mjs";
 import { fillBlocks, pos, volumesAtWork } from "./pad.mjs";
 import { logLines, OWN_RENDERER } from "./run.mjs";
-import { withFarSurfaces } from "./shading.mjs";
+import { withFarSurfaces, withOwnBlocks } from "./shading.mjs";
 import { withStressBase } from "./stress.mjs";
 
 // The window's size in pixels; luminel:window takes screen points, two pixels a point on a Retina screen, one on most
@@ -73,6 +73,10 @@ function capture(node, start, { folder, samples, startup, stress }) {
     }
     withFarSurfaces(node, origin, () => photograph(node, folder, report, "split"));
     withStripRoom(node, origin, (room) => measureRoom(node, folder, report, room));
+    withOwnBlocks(node, origin, () => {
+      must(node, "luminel:surfaces each");
+      photograph(node, folder, report, "own");
+    });
   }
   writeFileSync(join(folder, "run.json"), JSON.stringify(report, null, 2) + "\n", { flag: "wx" });
   console.log(`  saved ${folder}`);

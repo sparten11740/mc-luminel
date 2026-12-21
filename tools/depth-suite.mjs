@@ -2,8 +2,11 @@
 export const MODES = ["full", "half"];
 export const GRIDS = [1, 16, 64, 256];
 export const SECONDS = 6;
+// sky: the top four ninths show the sky, which moves from run to run. own: light blocks with lights standing in,
+// lit by plain lights near the camera and past where the grid's light fades, shaded light by light.
 export const SCENES = {
-  split: { lights: 4, shader: "stand-in per light split" },
+  split: { lights: 4, shader: "stand-in per light split", sky: true },
+  own: { lights: 11, shader: "stand-in per light", sky: true },
   unlit: { lights: 0, shader: null },
   sky: { lights: 16, shader: "sky", timed: true },
   strips: { lights: 16, shader: "stand-in", timed: true },

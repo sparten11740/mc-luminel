@@ -37,8 +37,13 @@ node tools/compare-depth.mjs build/depth-before build/depth-after --html build/d
 ```
 
 Choose fresh output paths each time. If you switch checkouts or run `gradlew clean`, keep the first
-capture somewhere safe and adjust the paths. A complete capture holds 32 PNGs (8 for a stress run) and a final
+capture somewhere safe and adjust the paths. A complete capture holds 36 PNGs (8 for a stress run) and a final
 `run.json`.
+
+A capture from before the own-face pictures won't compare with a newer one, not even with `--visual-only`. To compare
+against an older reference, check it out in a worktree and cherry-pick the depth-run commits "time a dense lit base
+in a stress depth run", "size the depth run's window in pixels" and "photograph light blocks' own faces in the depth
+run". Then capture it there.
 
 Both report flags are optional. Open the standalone HTML file locally, select a view and drag the slider
 to compare the images. The JSON file gives you the measurements and verdicts without the pictures.
@@ -88,14 +93,14 @@ at the barrier before checking completion, so that time includes the wait.
 
 ### Visuals
 
-At both resolutions, check the distant split surfaces, unlit room, sky, strips, per-light shading, slab,
-lectern and glass. Each pair of consecutive paused captures within a run must match exactly. The lit room
-must also differ visibly from the unlit room.
+At both resolutions, check the distant split surfaces, the light blocks' own faces, unlit room, sky, strips,
+per-light shading, slab, lectern and glass. Each pair of consecutive paused captures within a run must match exactly.
+The lit room must also differ visibly from the unlit room.
 
 Across revisions, at most **0.01%** of assessed pixels may differ, each by at most **one level per RGB
 channel**. The thinned stress base allows **0.02%**, because two fresh runs of the same build already differ on up
-to 0.011% of its pixels. In the split view, the sky moves. The report shows the top four ninths separately and leaves
-them out of the verdict. The cutoff and rounding tolerance were checked on an Apple M1 Max.
+to 0.011% of its pixels. The sky moves in the split and own-face views, so the report shows their top four ninths
+separately and leaves them out of the verdict. The cutoff and rounding tolerance were checked on an Apple M1 Max.
 
 ## Exit codes
 
