@@ -124,14 +124,13 @@ const SKIP_PISTON = [-7, 0];
 const SKIP_ITEM = [-1, 3, 0.5];
 // A beacon on its base of iron so far east and south of the pad's center, a red light so high over the pad and so far
 // east of its beam, its reach meeting the beam and not the beacon's section, and the camera a block under the light,
-// so far south of the beam, looking up at it against the sky, in blocks; how long the beacon takes to show its beam,
-// and the least share of that frame the light moves, the beam alone.
+// so far south of the beam, looking up at it against the sky, in blocks; and how long the beacon takes to show its
+// beam.
 const BEACON = [5, 5];
 const BEACON_LIGHT_HIGH = 32;
 const BEACON_LIGHT_EAST = 2;
 const BEACON_CAMERA_SOUTH = 6;
 const BEACON_SETTLE = "100t";
-const BEACON_LIT_SHARE = 0.0005;
 // The middle of the frame read, as Blockpilot's screenshot crops it; how many frames are read each way, the game's
 // ticks frozen; the least share of it the lights move, and of it holding still both ways.
 const SKIP_CROP = "0.1,0.1,0.9,0.9";
@@ -348,8 +347,13 @@ function beaconJudged(node, center) {
       + `look ${pos(over(beam, 1))}; wait ${BEACON_SETTLE}; tick freeze; wait ${SETTLE}`);
     const unlit = skipPicture(node, "off").picture;
     must(node, addLight("beacon", [beam[0] + BEACON_LIGHT_EAST, beam[1], beam[2]], "ff3030"));
+    must(node, `wait ${SETTLE}`);
+    // The beam shows full bright, so the light moves it a level at most, on some runs none, and the pictures match
+    // with nothing to tell apart: the status shows the light drawn, and from 1.21.11 the pass kept.
+    const { drawn } = must(node, "luminel:status");
+    expect(drawn === 1, "the light by the beacon's beam is drawn", `${drawn} drawn`);
     skipJudged(node, "a beacon's beam passing within a light's reach, the beacon beyond it, against the sky", unlit,
-      minecraftAtLeast(node, "1.21.11") ? "drawn" : null, BEACON_LIT_SHARE);
+      minecraftAtLeast(node, "1.21.11") ? "drawn" : null, 0);
   } finally {
     send(node, `?luminel:light remove beacon; ?server fill ${bx - 1} ${y} ${bz - 1} ${bx + 1} ${y + 1} ${bz + 1} `
       + "minecraft:air");
