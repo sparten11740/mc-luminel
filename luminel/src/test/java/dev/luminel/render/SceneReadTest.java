@@ -313,18 +313,42 @@ class SceneReadTest {
         return open.contains(Boolean.TRUE);
     }
 
-    /** The body of the first block opening at {@code header}, to its closing brace. */
-    private static String body(String text, String header) {
+    /**
+     * The body of the first block opening at {@code header}, to its closing brace; braces in comments, such as
+     * Stonecutter's commented-out lines, and in literals don't count. BlocksDrawnFromTest's too.
+     */
+    static String body(String text, String header) {
         int open = text.indexOf(header);
         assertTrue(open >= 0, "no " + header);
         int depth = 0;
-        for (int at = text.indexOf('{', open); at < text.length(); at++) {
+        for (int at = text.indexOf('{', open); at < text.length(); at = skipped(text, at) + 1) {
             depth += text.charAt(at) == '{' ? 1 : text.charAt(at) == '}' ? -1 : 0;
             if (depth == 0) {
                 return text.substring(open, at + 1);
             }
         }
         return text.substring(open);
+    }
+
+    /** The last character of the comment or literal starting at {@code at}, or {@code at} where none starts. */
+    private static int skipped(String text, int at) {
+        if (text.startsWith("//", at)) {
+            int end = text.indexOf('\n', at);
+            return end < 0 ? text.length() : end;
+        }
+        if (text.startsWith("/*", at)) {
+            int end = text.indexOf("*/", at + 2);
+            return end < 0 ? text.length() : end + 1;
+        }
+        char quote = text.charAt(at);
+        if (quote != '"' && quote != '\'') {
+            return at;
+        }
+        int end = at + 1;
+        while (end < text.length() && text.charAt(end) != quote) {
+            end += text.charAt(end) == '\\' ? 2 : 1;
+        }
+        return end;
     }
 
     private static int count(String text, String part) {
