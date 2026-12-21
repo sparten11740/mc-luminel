@@ -29,20 +29,21 @@ import org.junit.jupiter.api.Test;
 
 /**
  * A light's visibility volume: all of it in open air, none behind a wall, a pillar's shadow as wide as it hides, a
- * lamp's own block hiding nothing, a light near a solid face shining from beyond it, a strip on a wall lighting only
- * the room before it, and the same shares whether or not rays missing the box of solid blocks are marched; glass
- * tinting what lies beyond it, never the room a light lying on it faces, and never a place's reading beside a pane;
- * slabs, stairs, snow layers, doors and trapdoors stopping light only where a ray crosses their shapes, a light lying
- * on a slab shining up and not through it, one inside a shape shining from the open side nearest it, and a part-filled
- * cell seen from its open part, weighed by how much of it is open and read only by places whose own cell reaches it,
- * stepping along each axis at most once through faces where both open parts touch the same quarter, so a wall over
- * snow reads as over the bare ground and none under a trapdoor or past a door's plate reads beyond it; the texels read
- * as the shader reads them giving what the shapes say, the filtered read among them, either side of every cell's
- * middle alike, the old blend where no block is filled in part, a place within a solid cell reading every open one
- * round it, and the known limits: a low step before a light under its top leaves a band behind it, a cell reached only
- * round a corner steps at the face between two cells that reach each other, and a gap between two solid blocks meeting
- * along an edge, which the old blend reads through, is shut beside a block filled in part; and the shader's cube of
- * eight cells.
+ * lamp's own block hiding nothing, a lamp in a floor or wall of lamps or stone, or by slabs, lighting all that any of
+ * its open faces sees and nothing past a second layer, a thick wall, or a block, slab or carpet on it, a light near a
+ * solid face shining from beyond it, a strip on a wall lighting only the room before it, and the same shares whether or
+ * not rays missing the box of solid blocks are marched; glass tinting what lies beyond it, never the room a light lying
+ * on it faces, and never a place's reading beside a pane; slabs, stairs, snow layers, doors and trapdoors stopping
+ * light only where a ray crosses their shapes, a light lying on a slab shining up and not through it, one inside a
+ * shape shining from the open side nearest it, and a part-filled cell seen from its open part, weighed by how much of
+ * it is open and read only by places whose own cell reaches it, stepping along each axis at most once through faces
+ * where both open parts touch the same quarter, so a wall over snow reads as over the bare ground and none under a
+ * trapdoor or past a door's plate reads beyond it; the texels read as the shader reads them giving what the shapes say,
+ * the filtered read among them, either side of every cell's middle alike, the old blend where no block is filled in
+ * part, a place within a solid cell reading every open one round it, and the known limits: a low step before a light
+ * under its top leaves a band behind it, a cell reached only round a corner steps at the face between two cells that
+ * reach each other, and a gap between two solid blocks meeting along an edge, which the old blend reads through, is
+ * shut beside a block filled in part; and the shader's cube of eight cells.
  */
 class VisibilityVolumeTest {
     /** The height the tests' lights hang at, in the middle of a section. */
@@ -123,6 +124,8 @@ class VisibilityVolumeTest {
     private final int snow = shapes.nameOf(new byte[] {0, 0, 0, 16, 2, 16});
     private final int deepSnow = shapes.nameOf(new byte[] {0, 0, 0, 16, 14, 16});
     private final int trapdoor = shapes.nameOf(new byte[] {0, 0, 0, 16, 3, 16});
+    /** A carpet, a sixteenth of a block high. */
+    private final int carpet = shapes.nameOf(new byte[] {0, 0, 0, 16, 1, 16});
     /** Stairs turned round an outer corner, a bottom half and the north-east upper quarter, and their mirror. */
     private final int outerStairs = shapes.nameOf(new byte[] {0, 0, 0, 16, 8, 16, 8, 8, 0, 16, 16, 8});
     private final int mirroredStairs = shapes.nameOf(new byte[] {0, 0, 0, 16, 8, 16, 0, 8, 0, 8, 16, 8});
@@ -442,6 +445,115 @@ class VisibilityVolumeTest {
         VisibilityVolume volume = worked(point(3.1, Y + 0.5, 0.2, 8));
         assertEquals(1F, volume.shareAt(3, Y, -3), CLOSE, "past the open face, a tenth of a block farther");
         assertEquals(0F, volume.shareAt(4, Y, 0), CLOSE, "past the lamp's far side, which it no longer shines from");
+    }
+
+    @Test
+    void aRowInAFloorOfLampsLightsTheFootOfAWallEightRowsOff() {
+        fill(-8, Y - 2, -4, 8, Y, 8);
+        fill(-8, Y + 1, -5, 8, Y + 5, -5);
+        VisibilityVolume volume = worked(new TestLight(-7.5, Y + 0.5, 4.5, 7.5, Y + 0.5, 4.5, 12, 0, 0, 0));
+        assertEquals(1F, volume.shareAt(0, Y + 1, -4), CLOSE, "the wall's foot, eight rows off");
+        assertEquals(1F, volume.shareAt(0, Y + 3, -4), CLOSE, "the wall two blocks up");
+        assertEquals(0F, volume.shareAt(0, Y + 1, -6), CLOSE, "behind the wall");
+    }
+
+    @Test
+    void aRowInAWallOfLampsLightsTheRoomsEitherSide() {
+        fill(-8, Y - 2, -8, 8, Y - 1, 8);
+        fill(-4, Y, 0, 4, Y + 4, 0);
+        VisibilityVolume volume = worked(new TestLight(-3.5, Y + 4.5, 0.5, 3.5, Y + 4.5, 0.5, 12, 0, 0, 0));
+        assertEquals(1F, volume.shareAt(0, Y, -2), CLOSE, "the floor before it, four rows down");
+        assertEquals(1F, volume.shareAt(0, Y, 2), CLOSE, "the floor behind it, four rows down");
+    }
+
+    @Test
+    void aLampInAStoneFloorLightsTheFloorBesideIt() {
+        fill(-8, Y - 2, -8, 8, Y, 8);
+        VisibilityVolume volume = worked(point(0.5, Y + 0.5, 0.5, 8));
+        assertEquals(1F, volume.shareAt(3, Y + 1, 0), CLOSE, "three blocks off, just over the floor");
+    }
+
+    @Test
+    void aLampInAStoneWallLightsTheGroundAlongItsFoot() {
+        fill(-8, Y - 2, -8, 8, Y - 1, 8);
+        fill(-8, Y, 0, 8, Y + 5, 2);
+        VisibilityVolume volume = worked(point(0.5, Y + 2.5, 0.5, 8));
+        assertEquals(1F, volume.shareAt(3, Y, -1), CLOSE, "the ground before the wall, three blocks along it");
+    }
+
+    @Test
+    void aLampUnderASlabLightsWhatItsOpenSideSees() {
+        fill(0, Y - 6, 0, 0, Y, 0);
+        shape(0, Y + 1, 0, 0, Y + 1, 0, bottomSlab);
+        VisibilityVolume volume = worked(point(0.5, Y + 0.5, 0.5, 8));
+        assertEquals(1F, volume.shareAt(1, Y + 2, 0), CLOSE, "over its side, by the slab");
+        assertEquals(1F, volume.shareAt(3, Y + 4, 0), CLOSE, "further over its side");
+    }
+
+    @Test
+    void aLampBesideATopSlabLightsWhatItsTopSees() {
+        fill(0, Y - 6, 0, 0, Y, 0);
+        shape(1, Y, 0, 1, Y, 0, topSlab);
+        VisibilityVolume volume = worked(point(0.5, Y + 0.5, 0.5, 8));
+        assertEquals(1F, volume.shareAt(3, Y + 1, 0), CLOSE, "past the slab, a block up");
+        assertEquals(1F, volume.shareAt(4, Y + 2, 0), CLOSE, "past the slab, two blocks up");
+    }
+
+    @Test
+    void aLampAtALedgesEdgeLightsOverABlockBeforeItsSideAlongXAndZ() {
+        fill(-8, Y - 6, -8, 0, Y, 8);
+        fill(2, Y + 1, 0, 2, Y + 1, 0);
+        assertEquals(1F, worked(point(0.5, Y + 0.5, 0.5, 8)).shareAt(2, Y + 2, 0), CLOSE, "the edge along z");
+        solid.clear();
+        fill(-8, Y - 6, -8, 8, Y, 0);
+        fill(0, Y + 1, 2, 0, Y + 1, 2);
+        assertEquals(1F, worked(point(0.5, Y + 0.5, 0.5, 8)).shareAt(0, Y + 2, 2), CLOSE, "the edge along x");
+    }
+
+    @Test
+    void aRowLightsNothingPastASecondLayerOfLamps() {
+        fill(-8, Y - 2, -8, 8, Y - 1, 8);
+        fill(-4, Y, 0, 4, Y + 4, 1);
+        VisibilityVolume volume = worked(new TestLight(-3.5, Y + 2.5, 0.5, 3.5, Y + 2.5, 0.5, 12, 0, 0, 0));
+        assertEquals(1F, volume.shareAt(0, Y, -2), CLOSE, "the room its open face lights");
+        assertEquals(0F, volume.shareAt(0, Y + 2, 3), CLOSE, "past the second layer, level with it");
+        assertEquals(0F, volume.shareAt(0, Y, 3), CLOSE, "past the second layer, below it");
+    }
+
+    @Test
+    void aLampInAThickStoneWallLightsNothingBehindIt() {
+        fill(-8, Y - 2, -8, 8, Y - 1, 8);
+        fill(-8, Y, 0, 8, Y + 5, 2);
+        VisibilityVolume volume = worked(point(0.5, Y + 2.5, 0.5, 8));
+        assertEquals(0F, volume.shareAt(0, Y + 2, 3), CLOSE, "behind the wall");
+        assertEquals(0F, volume.shareAt(3, Y, 4), CLOSE, "behind the wall, along it");
+    }
+
+    @Test
+    void aCoveredLampLightsNothing() {
+        fill(-8, Y - 2, -8, 8, Y, 8);
+        fill(0, Y + 1, 0, 0, Y + 1, 0);
+        VisibilityVolume volume = worked(point(0.5, Y + 0.5, 0.5, 8));
+        assertEquals(0F, volume.shareAt(0, Y + 3, 0), CLOSE, "over the stone on it");
+        assertEquals(0F, volume.shareAt(3, Y + 1, 0), CLOSE, "beside it, over the floor");
+    }
+
+    @Test
+    void aLampInAFloorUnderABottomSlabLightsNothingOverIt() {
+        fill(-8, Y - 2, -8, 8, Y, 8);
+        shape(0, Y + 1, 0, 0, Y + 1, 0, bottomSlab);
+        VisibilityVolume volume = worked(point(0.5, Y + 0.5, 0.5, 8));
+        assertEquals(0F, volume.shareAt(0, Y + 3, 0), CLOSE, "over the slab");
+        assertEquals(0F, volume.shareAt(3, Y + 1, 0), CLOSE, "beside it, over the floor");
+    }
+
+    @Test
+    void aLampInAFloorUnderACarpetLightsNothingOverIt() {
+        fill(-8, Y - 2, -8, 8, Y, 8);
+        shape(0, Y + 1, 0, 0, Y + 1, 0, carpet);
+        VisibilityVolume volume = worked(point(0.5, Y + 0.5, 0.5, 8));
+        assertEquals(0F, volume.shareAt(0, Y + 3, 0), CLOSE, "over the carpet");
+        assertEquals(0F, volume.shareAt(3, Y + 1, 0), CLOSE, "beside it, over the floor");
     }
 
     @Test

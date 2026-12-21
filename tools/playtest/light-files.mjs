@@ -10,7 +10,7 @@ import {
 import { expect, logMark, loggedSince, RUN, WORLD_SECONDS } from "./run.mjs";
 
 // Luminel's built-in pack, by part of its id, and the checks' own pack, outranking it, known by its description.
-const VANILLA_PACK = "colored_vanilla_lights";
+export const VANILLA_PACK = "colored_vanilla_lights";
 const TEST_PACK = "luminel-test-lights";
 const TEST_PACK_DESCRIPTION = "Luminel's play tests";
 // The block read, a soul lantern on the pad's center, and how far east of it the pad is read, in blocks.

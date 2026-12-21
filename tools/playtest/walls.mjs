@@ -1,10 +1,13 @@
-// The checks of lights among walls: two lights in a closed room, a wall's shadow, lights on a wall or in a block,
-// light through stained glass, beside it and standing in behind it, and past slabs, stairs, doors and trapdoors.
+// The checks of lights among walls: two lights in a closed room, a wall's shadow, lights on a wall or in a block, lamps
+// set in a floor or a wall, light through stained glass, beside it and standing in behind it, and past slabs, stairs,
+// doors and trapdoors.
 import { must, mustAll, send } from "../blockpilot.mjs";
+import { VANILLA_PACK } from "./light-files.mjs";
 import {
-  addLight, buildRoom, CAMERA_HEIGHT, change, faceTheWall, fillBlocks, holds, layPad, LIGHT_HEIGHT, LIGHT_REACH,
-  litShare, LIT, onPad, over, photograph, pos, read, readPicture, readPoints, ROOM_CAMERA_HEIGHT, ROOM_HALF, SETTLE,
-  SPOT, STILL, stillApart, SURFACE, tint, wallBlocks, WALL_EAST, WALL_HALF, WALL_HIGH,
+  addLight, apart, buildRoom, CAMERA_HEIGHT, change, faceTheWall, fillBlocks, holds, layPad, LIGHT_HEIGHT,
+  LIGHT_REACH, litShare, LIT, onPad, over, photograph, pos, read, readPicture, readPoints, readPointsSteady,
+  ROOM_CAMERA_HEIGHT, ROOM_HALF, SETTLE, SPOT, STILL, stillApart, SURFACE, tint, volumesAtWork, wallBlocks, WALL_EAST,
+  WALL_HALF, WALL_HIGH,
 } from "./pad.mjs";
 import { expect, RUN, skip } from "./run.mjs";
 
@@ -30,6 +33,42 @@ const MOUNTED_REACH = 8;
 // east of its center, in blocks.
 const LAMP_WEST = 3;
 const LAMP_SPOT_EAST = 1;
+// Lamps set among blocks, lit by the built-in pack, west of the start: the floor's north-west block so far from the
+// corner of the start's section, x and z, and from its feet, y; a floor of sea lanterns so many blocks square, a wall
+// of them along its east edge so high, and a stone wall along its north edge so high, its face read so far along and
+// up from cameras placed and aimed from the floor's corner. The player stands so far from that corner.
+const LAMPS_CORNER = [-64, -1, -16];
+const LAMP_FLOOR = 32;
+const LAMP_WALL_HIGH = 4;
+const STONE_HIGH = 5;
+const LAMP_FACE_ALONG = [1, 5, 9, 13, 17, 21, 25, 29];
+const LAMP_FACE_UP = [1.5, 2.5, 3.5, 4.5];
+// The first camera is at a player's eye height over the floor: 1.62 over the floor's top, which is 1 over the corner.
+const FACE_CAMERAS = [["lamp-floor-17", [-17, 2.62, 16], [16, 1, 16], "along the floor from 17 blocks off"],
+  ["lamp-beside-20", [-20, 4, 10], [10, 2, 0], "from 20 blocks off beside it"]];
+const LAMPS_STAND = [-24, 1, 16];
+// How far a sea lantern's light reaches: the pack lists no reach for it, so it follows the block's light level, 15.
+// Spots on the stone wall further than this from the wall of lamps get light from the floor only.
+const LANTERN_REACH = 15;
+// A glowstone so far from the floor's corner in a stone wall a block thick, so long either side; the ground before it
+// read so far along and out, from a camera placed and aimed from the glowstone.
+const LONE_LAMP = [-40, 2, -24];
+const LONE_WALL_HALF = 4;
+const LONE_ALONG = [-2, 0, 2];
+const LONE_OUT = [1, 2, 3];
+const LONE_CAMERA = [[0.5, 2, 9], [0.5, -0.5, 2]];
+// Two rooms so far south of the floor, so wide and deep inside, either side of a wall of sea lanterns two thick, seen
+// from so high over the wall; the room behind read so far along and out from so high over its middle.
+const ROOMS_SOUTH = 48;
+const ROOM_INSIDE = 7;
+const ROOM_SPOTS_ALONG = [-2, 0, 2];
+const ROOM_SPOTS_OUT = [0, 2, 4];
+const ROOMS_CAMERA_HIGH = 24;
+const BEHIND_CAMERA_HIGH = 20;
+// How many times the lamps' lights are looked at, a second apart, before they must have settled.
+const LAMP_LOOKS = 60;
+// How long the pack's lights take to come or go.
+const PACK_TURN = "40t";
 // Glass: the wall's blocks, the white light hung where `walls` hangs its own; how much redder than the open pad the
 // spot past red glass reads (10 before the falloff of 19 November, times the light's share there as EAST_LIT) and the
 // share of the open pad's rise in red it keeps; the share of every channel's rise clear glass keeps; the windows
@@ -411,6 +450,158 @@ function checkMounted(node, start) {
   } finally {
     send(node, `?server fill ${wallBlocks(center)} minecraft:air`);
     send(node, `?server fill ${lamp} minecraft:air`);
+  }
+}
+
+/** A reading's luma, 0-255. */
+const luma = ({ r, g, b }) => 0.2126 * r + 0.7152 * g + 0.0722 * b;
+
+/** The corners of a fill between two places, each x, y, z, and its block. */
+const lampFill = ([x1, y1, z1], [x2, y2, z2], block) => [`${x1} ${y1} ${z1} ${x2} ${y2} ${z2}`, block];
+
+/** Waits till the lamps' lights are placed, the same count three looks running, and no volume of theirs at work. */
+function lampsSettle(node) {
+  let [same, last] = [0, -1];
+  for (let look = 0; look < LAMP_LOOKS; look++) {
+    const status = must(node, "wait 20t; luminel:status");
+    const placed = Number(/(\d+) lights placed/.exec(status.block_lights)?.[1] ?? 0);
+    same = placed > 0 && placed === last && !volumesAtWork(status.pass) ? same + 1 : 0;
+    last = placed;
+    if (same >= 2) {
+      return;
+    }
+  }
+  throw new Error(`the lamps' lights did not settle: ${must(node, "luminel:status").block_lights}`);
+}
+
+/** The spots' mean luma in a reading, 0-255. */
+const meanLuma = (read) => Object.values(read).reduce((sum, seen) => sum + luma(seen), 0) / Object.keys(read).length;
+
+/** The spots read with shadows on and then off, each time photographed from where the camera is. */
+function bothWays(node, scene, spots) {
+  lampsSettle(node);
+  const on = readPointsSteady(node, "", spots, SPOT);
+  photograph(node, scene);
+  const off = readPointsSteady(node, "luminel:shadows off", spots, SPOT);
+  photograph(node, `${scene}-shadows-off`);
+  must(node, "luminel:shadows on");
+  return { on, off };
+}
+
+/**
+ * Whether the spots read the same with shadows on and off, within STILL in every channel, and what the readings say.
+ * A hidden lamp standing in leaves the game's whiter light at near the same brightness, so its color shows it more than
+ * its luma.
+ */
+function sameWithoutShadows(node, scene, spots) {
+  const { on, off } = bothWays(node, scene, spots);
+  const moved = apart(on, off);
+  return { held: moved <= STILL, seen: `luma ${meanLuma(on).toFixed(1)} with shadows, ${meanLuma(off).toFixed(1)} `
+    + `without, a channel moved ${moved.toFixed(1)} at most` };
+}
+
+/** How far the spots move in some channel when the pack is turned off, 0-255. */
+function packApart(node, spots) {
+  lampsSettle(node);
+  const lit = readPointsSteady(node, "", spots, SPOT);
+  const unlit = readPointsSteady(node, `luminel:packs off ${VANILLA_PACK}; wait ${PACK_TURN}`, spots, SPOT);
+  must(node, `luminel:packs on ${VANILLA_PACK}; wait ${PACK_TURN}`);
+  return apart(lit, unlit);
+}
+
+/** A step turning the camera to look from one place to another, each offset from a corner, x, y, z. */
+const lookFrom = (corner, [from, to]) => `camera at ${pos(corner.map((at, axis) => at + from[axis]))} `
+  + `look ${pos(corner.map((at, axis) => at + to[axis]))}`;
+
+/** A spot for each pair of offsets from two lists, named by a prefix and their indexes, at the place `place` gives. */
+const spotsAlong = (prefix, firsts, seconds, place) => Object.fromEntries(firsts.flatMap((first, i) =>
+  seconds.map((second, j) => [`${prefix}${i}_${j}`, place(first, second)])));
+
+/**
+ * The lamps' scenes west of the start for checkLampFaces: the fills that build and clear them, and the cameras and
+ * spots read.
+ */
+function lampScenes(start) {
+  const [x, y, z] = [Math.floor(start[0] / 16) * 16, Math.floor(start[1]), Math.floor(start[2] / 16) * 16]
+    .map((at, axis) => at + LAMPS_CORNER[axis]);
+  const [lx, ly, lz] = [x + LONE_LAMP[0], y + LONE_LAMP[1], z + LONE_LAMP[2]];
+  const rooms = z + ROOMS_SOUTH;
+  const [behind, wall, near, south] = [rooms + ROOM_INSIDE, rooms + ROOM_INSIDE + 1, rooms + ROOM_INSIDE + 2,
+    rooms + 2 * ROOM_INSIDE + 3];
+  const [top, east, middle] = [y + STONE_HIGH, x + ROOM_INSIDE + 1, x + (ROOM_INSIDE + 2) / 2];
+  const lone = [lx - LONE_WALL_HALF, lx + LONE_WALL_HALF, lz + Math.max(...LONE_OUT) + 1];
+  const floor = [x + LAMP_FLOOR - 1, z + LAMP_FLOOR - 1];
+  const face = spotsAlong("f", LAMP_FACE_ALONG, LAMP_FACE_UP, (along, up) => [x + along + 0.5, y + up, z + SURFACE]);
+  return {
+    build: [lampFill([x, y, z], [floor[0], y, floor[1]], "sea_lantern"),
+      lampFill([x + LAMP_FLOOR, y + 1, z], [x + LAMP_FLOOR, y + LAMP_WALL_HIGH, floor[1]], "sea_lantern"),
+      lampFill([x, y + 1, z - 1], [floor[0], top, z - 1], "stone_bricks"),
+      lampFill([lone[0], y + 1, lz], [lone[1], top, lz], "stone_bricks"),
+      lampFill([lx, ly, lz], [lx, ly, lz], "glowstone"),
+      lampFill([lone[0], y, lz + 1], [lone[1], y, lone[2]], "white_concrete"),
+      lampFill([x, y + 1, rooms], [east, top, south], "stone_bricks"),
+      lampFill([x + 1, y, rooms + 1], [east - 1, y, south - 1], "white_concrete"),
+      lampFill([x + 1, y + 1, rooms + 1], [east - 1, top, behind], "air"),
+      lampFill([x + 1, y + 1, near + 1], [east - 1, top, south - 1], "air"),
+      lampFill([x + 1, y + 1, wall], [east - 1, top, near], "sea_lantern")],
+    clear: [lampFill([x, y + 1, z - 1], [x + LAMP_FLOOR, top, floor[1]], "air"),
+      lampFill([x, y, z], [x + LAMP_FLOOR, y, floor[1]], "grass_block"),
+      lampFill([lone[0], y + 1, lz], [lone[1], top, lz], "air"),
+      lampFill([lone[0], y, lz + 1], [lone[1], y, lone[2]], "grass_block"),
+      lampFill([x, y + 1, rooms], [east, top, south], "air"),
+      lampFill([x, y, rooms], [east, y, south], "grass_block")],
+    stand: LAMPS_STAND.map((off, axis) => [x, y, z][axis] + off),
+    faceCameras: FACE_CAMERAS.map(([scene, from, to, seen]) => [scene, lookFrom([x, y, z], [from, to]), seen]),
+    face,
+    floorOnly: Object.fromEntries(Object.entries(face).filter(([, [at]]) => x + LAMP_FLOOR - at > LANTERN_REACH)),
+    lone: lookFrom([lx, ly, lz], LONE_CAMERA),
+    ground: spotsAlong("g", LONE_ALONG, LONE_OUT, (along, out) => [lx + 0.5 + along, y + 1 + SURFACE, lz + 0.5 + out]),
+    rooms: lookFrom([middle, y, near], [[0, ROOMS_CAMERA_HIGH, 0], [0, 0, 0]]),
+    behind: lookFrom([middle, y, rooms + (ROOM_INSIDE + 2) / 2], [[0, BEHIND_CAMERA_HIGH, 0], [0, 0, 0]]),
+    room: spotsAlong("r", ROOM_SPOTS_ALONG, ROOM_SPOTS_OUT, (along, out) =>
+      [middle + along, y + 1 + SURFACE, behind + 0.5 - out]),
+    stone: lampFill([x + 1, y + 1, near], [east - 1, top, near], "stone_bricks"),
+  };
+}
+
+function checkLampFaces(node, start) {
+  const scenes = lampScenes(start);
+  try {
+    must(node, `server tp @p ${scenes.stand.join(" ")} 0 0; wait 60t`);
+    scenes.build.forEach(([corners, block]) => fillBlocks(node, corners, block));
+    must(node, `luminel:packs on ${VANILLA_PACK}; wait ${PACK_TURN}`);
+    for (const [scene, camera, seenFrom] of scenes.faceCameras) {
+      must(node, camera);
+      const face = sameWithoutShadows(node, scene, scenes.face);
+      expect(face.held, "a floor of lamps lights the stone wall beside it the same as with shadows off, seen "
+        + seenFrom, face.seen);
+    }
+    const packMoved = packApart(node, scenes.floorOnly);
+    expect(packMoved > STILL, "the control: the stone wall reads otherwise with the pack off, where only the floor's "
+      + "lamps reach it", `apart by ${packMoved.toFixed(1)}`);
+    must(node, scenes.lone);
+    const ground = sameWithoutShadows(node, "lamp-in-wall", scenes.ground);
+    expect(ground.held, "a lamp set in a stone wall lights the ground before it the same as with shadows off, color "
+      + "too", ground.seen);
+    must(node, scenes.rooms);
+    lampsSettle(node);
+    photograph(node, "lamp-rooms");
+    must(node, `luminel:shadows off; wait ${SETTLE}`);
+    photograph(node, "lamp-rooms-shadows-off");
+    must(node, "luminel:shadows on");
+    must(node, scenes.behind);
+    const lamps = bothWays(node, "lamp-behind", scenes.room);
+    fillBlocks(node, ...scenes.stone);
+    const stone = bothWays(node, "lamp-behind-stone", scenes.room);
+    const [open, shut] = [apart(lamps.off, stone.off), apart(lamps.on, stone.on)];
+    expect(open > STILL, "the control: with shadows off, the near layer of lamps lights the room behind",
+      `apart by ${open.toFixed(1)}`);
+    expect(shut <= STILL, "a wall of lamps two thick lights nothing past its second layer: the room behind reads the "
+      + "same whether the near layer is lamps or stone", `apart by ${shut.toFixed(1)}`);
+  } finally {
+    send(node, `?luminel:shadows on; ?luminel:packs off ${VANILLA_PACK}; ?camera reset; `
+      + scenes.clear.map(([corners, block]) => `?server fill ${corners} minecraft:${block}; `).join("")
+      + `?server tp @p ${start.join(" ")}`);
   }
 }
 
@@ -1252,6 +1443,9 @@ export const CHECKS = [
     about: "a wall keeps a light off the pad behind it, unless shadows are off" },
   { name: "mounted", needs: ["drawing", "shadows"], run: checkMounted,
     about: "a strip on a wall's face and a light inside a lamp block light round them" },
+  { name: "lamp-faces", needs: ["drawing", "volumes"], run: checkLampFaces,
+    about: "lamps in a floor and in a wall light what their open faces see: a stone wall beside them the same as with"
+      + " shadows off, and nothing past a second layer of lamps" },
   { name: "clear-box", needs: ["drawing", "volumes"], run: checkClearBox,
     about: "lights' clear boxes reaching into the pad and a wall beside them draw the frame as held to their clear"
       + " cells, pixel by pixel" },

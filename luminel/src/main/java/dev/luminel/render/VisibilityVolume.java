@@ -18,9 +18,9 @@ import java.util.function.LongSupplier;
  *
  * <p>A cell's share comes from a ray marched block by block (Amanatides and Woo) from its middle to the light's nearest
  * point: none at the first block that stops light, all at the first of the light's own cells; a segment hidden there
- * tries two more points along it, for a soft edge behind posts. The light's own block never hides it, so a light set in
- * a lamp shines all round. The work can stop at any cell and go on later ({@link #advance}), and reads only the
- * volume's own arrays and the grid's copy it began from, so a worker may do it.
+ * tries two more points along it, for a soft edge behind posts. The light's own block never hides it, and a lamp
+ * shines from each of its open faces ({@link #clear}). The work can stop at any cell and go on later
+ * ({@link #advance}), and reads only the volume's own arrays and the grid's copy it began from, so a worker may do it.
  *
  * <p>Each RGBA8 texel holds two neighboring slices along z, so one filtered read gives the shader the eight cells
  * round a place: green how much of a cell lets light through, 1 for open air and 0 for a block that stops it, red its
@@ -965,13 +965,38 @@ final class VisibilityVolume {
             return;
         }
         int beyond = beyondNearFace(cellX, cellY, cellZ, x, y, z);
-        if (beyond < 0 || (flags[beyond] & SOURCE) == 0) {
-            return;
+        if (beyond >= 0 && (flags[beyond] & SOURCE) != 0) {
+            aimPast(cellX, cellY, cellZ, face);
         }
-        double past = face % 2 == 1 ? 1 + AIM_PAST : -AIM_PAST;
-        if (face < 2) {
+    }
+
+    /**
+     * The face of a lamp's block, numbered as {@link #face} and not among those tried (a bit a face), that the start of
+     * the rays ({@link #startX}) lies furthest beyond among those whose cell beside lets light through; -1 for none.
+     */
+    private int openFaceTowards(int cellX, int cellY, int cellZ, int tried) {
+        int found = -1;
+        double furthest = 0.5;
+        for (int axis = 0; axis < 3; axis++) {
+            double off = (axis == 0 ? startX - cellX : axis == 1 ? startY - cellY : startZ - cellZ) - 0.5;
+            int step = off > 0 ? 1 : -1;
+            int side = axis * 2 + (step > 0 ? 1 : 0);
+            int beside = Math.abs(off) > furthest && (tried & 1 << side) == 0 ? cellAt(cellX + (axis == 0 ? step : 0),
+                cellY + (axis == 1 ? step : 0), cellZ + (axis == 2 ? step : 0)) : -1;
+            if (beside >= 0 && (flags[beside] & SOLID) == 0) {
+                furthest = Math.abs(off);
+                found = side;
+            }
+        }
+        return found;
+    }
+
+    /** Moves the aim just past a face of a cell, numbered as {@link #face}, into the cell beyond. */
+    private void aimPast(int cellX, int cellY, int cellZ, int side) {
+        double past = side % 2 == 1 ? 1 + AIM_PAST : -AIM_PAST;
+        if (side < 2) {
             aimX = cellX + past;
-        } else if (face < 4) {
+        } else if (side < 4) {
             aimY = cellY + past;
         } else {
             aimZ = cellZ + past;
@@ -1039,18 +1064,44 @@ final class VisibilityVolume {
     }
 
     /**
-     * Whether the ray from where a cell's rays start ({@link #startX}) to a point of the light is clear: aimed at it
-     * ({@link #aimAt}) and marched block by block, it reaches a cell the light shines from before any block that stops
-     * light or the shape of one that stops it in part, keeping of each channel what the glass it crosses lets through
-     * ({@link #rayRed}), once for each run of glass of one tint, as the game draws no face between two blocks of the
-     * same glass. The cell it starts from stops it only by its shape. A ray missing the box round the cells in the way
-     * meets none, so it is clear and untinted unmarched.
+     * Whether a ray from where a cell's rays start ({@link #startX}) to a point of the light is clear, aimed at it
+     * ({@link #aimAt}). A lamp shines from its open faces, so a point in a lamp's own block is seen if a ray reaches
+     * just past any of them the start lies beyond, the one it lies furthest beyond first, or reaches the point itself.
      */
     private boolean clear(int x, int y, int z, double pointX, double pointY, double pointZ) {
+        aimAt(pointX, pointY, pointZ);
+        int lampX = clamp((int) Math.floor(pointX), sizeX);
+        int lampY = clamp((int) Math.floor(pointY), sizeY);
+        int lampZ = clamp((int) Math.floor(pointZ), sizeZ);
+        if ((flags[index(lampX, lampY, lampZ)] & (SOURCE | SOLID)) != (SOURCE | SOLID)) {
+            return marches(x, y, z);
+        }
+        int tried = 0;
+        int side = openFaceTowards(lampX, lampY, lampZ, tried);
+        while (side >= 0) {
+            aimPast(lampX, lampY, lampZ, side);
+            if (marches(x, y, z)) {
+                return true;
+            }
+            aimAt(pointX, pointY, pointZ);
+            tried |= 1 << side;
+            side = openFaceTowards(lampX, lampY, lampZ, tried);
+        }
+        return marches(x, y, z);
+    }
+
+    /**
+     * Whether the ray from where a cell's rays start to where it aims ({@link #aimX}) is clear: marched block by block,
+     * it reaches a cell the light shines from, or where it aims, before any block that stops light or the shape of one
+     * that stops it in part, keeping of each channel what the glass it crosses lets through ({@link #rayRed}), once for
+     * each run of glass of one tint, as the game draws no face between two blocks of the same glass. The cell it starts
+     * from stops it only by its shape. A ray missing the box round the cells in the way meets none, so it is clear and
+     * untinted unmarched.
+     */
+    private boolean marches(int x, int y, int z) {
         rayRed = 1F;
         rayGreen = 1F;
         rayBlue = 1F;
-        aimAt(pointX, pointY, pointZ);
         double toX = aimX;
         double toY = aimY;
         double toZ = aimZ;
