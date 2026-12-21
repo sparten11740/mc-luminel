@@ -11,6 +11,9 @@ import { logLines, OWN_RENDERER } from "./run.mjs";
 import { withFarSurfaces } from "./shading.mjs";
 import { withStressBase } from "./stress.mjs";
 
+// The window's size in pixels; luminel:window takes screen points, two pixels a point on a Retina screen, one on most
+// others.
+const PIXELS = [1920, 1080];
 const SWITCH = { full: "off", half: "on" };
 const SETTLE = "wait 65t";
 const BUFFER = "wait 10t";
@@ -49,8 +52,15 @@ function launch(node, startup) {
 function capture(node, start, { folder, samples, startup, stress }) {
   const origin = [0.5, start[1], 0.5];
   mustAll(node, "option enableVsync off; option maxFps 260");
-  must(node, `server tp @p ${origin.join(" ")} 0 0; luminel:window 960 540; wait 30t`);
+  const [width, height] = PIXELS;
+  must(node, `server tp @p ${origin.join(" ")} 0 0; luminel:window ${width / 2} ${height / 2}; wait 30t`);
+  const pointsPerPixel = width / 2 / must(node, "luminel:display").width;
+  must(node, `luminel:window ${Math.round(width * pointsPerPixel)} ${Math.round(height * pointsPerPixel)}; wait 30t`);
   const display = must(node, "luminel:display");
+  if (stress && (display.width !== width || display.height !== height)) {
+    throw new Error(`a stress run needs a ${width} x ${height} window, the screen gave ${display.width} x `
+      + `${display.height}`);
+  }
   const revision = spawnSync("git", ["rev-parse", "HEAD"], { cwd: ROOT, encoding: "utf8" }).stdout?.trim();
   const report = { format: 1, node, revision, display, origin, samples, startup: launch(node, startup),
     blockpilot: treeProperties().blockpilot_release, ...stress && { suite: "stress" }, timings: {}, pictures: {} };

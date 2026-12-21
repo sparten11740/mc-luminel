@@ -15,6 +15,9 @@ harness. Close the dev client and empty its `run/mods` folder before you start.
   The harness launches the client with the project's pinned Blockpilot release.
 - Use clean checkouts so the recorded Git revision identifies the code. Keep the harness and Blockpilot
   versions, GPU, driver, display scale, power mode and resource packs the same.
+- The harness sizes the window to 1920 by 1080 pixels, whatever the display scale. You need a screen bigger than
+  1920 by 1080, because the title bar has to fit too. On a smaller screen the window comes out smaller. A stress
+  run stops then, and the comparison refuses runs of different sizes.
 - On a shared machine, book the GPU for each launch. Let the machine settle, pause other builds and GPU
   work, keep the window on the same display and leave the controls alone.
 
