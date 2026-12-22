@@ -3,6 +3,7 @@ package dev.luminel.client;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import com.google.gson.JsonParser;
@@ -17,7 +18,8 @@ import org.junit.jupiter.api.io.TempDir;
  * The player's settings in config/luminel.json: defaults written where there is no file; the backend named put first,
  * "auto" or anything unreadable leaving the version's order; lights under shader packs only if true, shadows and lit
  * translucents unless false, fewer lights only if given, half the resolution as auto, on or off, full-bright marks
- * kept unless false; and an older file, with settings since dropped or added, loading as if current.
+ * kept and the debug screen's line shown unless false; and an older file, with settings since dropped or added,
+ * loading as if current.
  */
 class ClientConfigTest {
     @TempDir
@@ -35,14 +37,15 @@ class ClientConfigTest {
         assertTrue(written.contains("\"maxLights\": \"auto\""));
         assertTrue(written.contains("\"halfResolution\": \"auto\""));
         assertTrue(written.contains("\"fullBright\": true"));
+        assertTrue(written.contains("\"debugLine\": true"));
         assertFalse(written.contains("surfaceColor"), "the surface term is no longer a setting");
     }
 
     @Test
     void aFileStillHoldingTheSurfaceTermLoadsAsIfItDidNot() throws IOException {
         Files.writeString(folder.resolve("luminel.json"), "{\"backend\": \"veil\", \"surfaceColor\": true}");
-        assertEquals(new ClientConfig("veil", false, true, true, ClientConfig.BACKENDS_CAP, HalfResolution.AUTO, true),
-            ClientConfig.load(folder));
+        assertEquals(new ClientConfig("veil", false, true, true, ClientConfig.BACKENDS_CAP, HalfResolution.AUTO, true,
+            true), ClientConfig.load(folder));
         Files.writeString(folder.resolve("luminel.json"), "{\"backend\": \"auto\", \"surfaceColor\": false}");
         assertEquals(ClientConfig.DEFAULTS, ClientConfig.load(folder));
     }
@@ -129,6 +132,50 @@ class ClientConfigTest {
     void aHalfResolutionThatIsNoneOfThemIsAuto() {
         for (String given : new String[] {"\"half\"", "true", "1", "[\"on\"]", "null"}) {
             assertEquals(HalfResolution.AUTO, read("{\"halfResolution\": " + given + "}").halfResolution(), given);
+        }
+    }
+
+    @Test
+    void theDebugScreensLineIsShownUnlessTheFileSaysFalse() {
+        assertFalse(read("{\"debugLine\": false}").debugLine());
+        assertTrue(read("{\"debugLine\": true}").debugLine());
+        assertTrue(read("{}").debugLine());
+        assertTrue(read("{\"debugLine\": \"off\"}").debugLine());
+    }
+
+    @Test
+    void savingTheDebugLineKeepsTheFilesOtherSettings() throws IOException {
+        Files.writeString(folder.resolve("luminel.json"), "{\"backend\": \"veil\", \"shadows\": false}");
+        ClientConfig.saveDebugLine(folder, false);
+        ClientConfig saved = ClientConfig.load(folder);
+        assertFalse(saved.debugLine());
+        assertEquals("veil", saved.preferredBackend());
+        assertFalse(saved.shadows());
+    }
+
+    @Test
+    void savingTheDebugLineWithoutAFileWritesTheDefaultsBeside() throws IOException {
+        ClientConfig.saveDebugLine(folder.resolve("config"), false);
+        ClientConfig saved = ClientConfig.load(folder.resolve("config"));
+        assertFalse(saved.debugLine());
+        assertTrue(saved.shadows());
+    }
+
+    @Test
+    void savingTheDebugLineKeepsAKeyThatIsNoSettingAndCanTurnItBackOn() throws IOException {
+        Files.writeString(folder.resolve("luminel.json"), "{\"debugLine\": false, \"surfaceColor\": \"it's\"}");
+        ClientConfig.saveDebugLine(folder, true);
+        assertTrue(ClientConfig.load(folder).debugLine());
+        assertTrue(Files.readString(folder.resolve("luminel.json")).contains("\"surfaceColor\": \"it's\""));
+        assertFalse(Files.exists(folder.resolve("luminel.json.tmp")));
+    }
+
+    @Test
+    void aFileThatIsNoObjectOrNoJsonIsNotWrittenOver() throws IOException {
+        for (String held : new String[] {"[1, 2]", "", "{\"backend\":"}) {
+            Files.writeString(folder.resolve("luminel.json"), held);
+            assertThrows(IOException.class, () -> ClientConfig.saveDebugLine(folder, false), held);
+            assertEquals(held, Files.readString(folder.resolve("luminel.json")), held);
         }
     }
 

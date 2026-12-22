@@ -4,6 +4,7 @@ import dev.luminel.LuminelClient;
 import dev.luminel.client.DebugReport;
 import net.minecraft.client.core.registries.ClientRegistries;
 import net.minecraft.client.gui.components.debug.DebugGroup;
+import net.minecraft.client.gui.components.debug.DebugScreenDisplayer;
 import net.minecraft.client.gui.components.debug.DebugScreenEntryStatus;
 import net.minecraft.client.gui.components.debug.DebugScreenProfile;
 import net.minecraft.resources.Identifier;
@@ -21,8 +22,16 @@ final class DebugEntry {
         var key = ResourceKey.create(ClientRegistries.DEBUG_SCREEN_ENTRY, id);
         DebugGroup group = DebugGroup.Builder.titleless().build();
         bus.addListener((RegisterEvent event) -> event.register(ClientRegistries.DEBUG_SCREEN_ENTRY, id,
-            () -> (display, level, chunk, server) -> display.addToGroup(group, DebugReport.debugScreenLine(client))));
+            () -> (display, level, chunk, server) -> addLine(display, group, client)));
         bus.addListener((AppendDebugScreenProfilesEvent event) ->
             event.includeInProfile(key, DebugScreenProfile.DEFAULT, DebugScreenEntryStatus.IN_OVERLAY));
+    }
+
+    /** Shows Luminel's line in its group, unless the player's settings hide it. */
+    private static void addLine(DebugScreenDisplayer display, DebugGroup group, LuminelClient client) {
+        String line = DebugReport.debugScreenLine(client);
+        if (line != null) {
+            display.addToGroup(group, line);
+        }
     }
 }

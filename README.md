@@ -58,6 +58,7 @@ Edit `config/luminel.json` for changes you want to keep.
 | `translucents` | `true` | Set to `false` to skip lighting water, glass and ice. |
 | `drawUnderShaderPacks` | `false` | Set to `true` to draw over a shader pack that lacks support. |
 | `fullBright` | `true` | Set to `false` to light surfaces that a mod marked to keep their original color, such as a glowing sign face. |
+| `debugLine` | `true` | Set to `false` to hide Luminel's line on the F3 debug screen, or run `/luminel debugline off`. |
 
 ### Commands
 
@@ -73,8 +74,10 @@ Edit `config/luminel.json` for changes you want to keep.
 | `/luminel halfres auto\|off` | Choose the lighting resolution. |
 | `/luminel shaderpacks draw\|skip` | Choose whether to draw over a shader pack. |
 | `/luminel fullbright on\|off` | Choose whether marked surfaces keep their original color. |
+| `/luminel debugline on\|off` | Show or hide Luminel's line on the F3 debug screen. |
 
-The last six commands override the file until you restart the game.
+`backend`, `shadows`, `translucents`, `halfres`, `shaderpacks` and `fullbright` override the file until you restart
+the game. `debugline` saves its choice to the file.
 
 ## For mod developers
 

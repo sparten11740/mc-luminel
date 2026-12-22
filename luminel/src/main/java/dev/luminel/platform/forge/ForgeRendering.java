@@ -47,9 +47,13 @@ final class ForgeRendering {
     }
 
     private void debug(CustomizeGuiOverlayEvent.DebugText event) {
+        String line = DebugReport.debugScreenLine(client);
+        if (line == null) {
+            return;
+        }
         var lines = event.getLeft();
         int help = lines.lastIndexOf("");
-        lines.add(help < 0 ? lines.size() : help, DebugReport.debugScreenLine(client));
+        lines.add(help < 0 ? lines.size() : help, line);
     }
 
     /** Finish before other listeners add geometry inside Forge's translucent layer. */

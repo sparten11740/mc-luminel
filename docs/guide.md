@@ -1014,6 +1014,7 @@ in front of them.
 F3 shows the backend and how many lights were drawn out of those placed. With Luminel's renderer, it also shows
 the GPU time for the lighting pass (average and worst), CPU work, and the time the CPU spent handing the frame
 to the GPU (`draw`). If `draw` is high while the GPU pass is quick, the driver may have kept the CPU waiting.
+Players can hide the line with `/luminel debugline off`, which saves `"debugLine": false` to `config/luminel.json`.
 
 On macOS, run `/luminel status` to start 30 seconds of GPU timing, then run it again to read the result.
 F3 alone doesn't start timing. Each timed frame waits for the GPU, so the frame rate can dip during that window.

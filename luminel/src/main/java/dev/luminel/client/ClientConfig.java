@@ -4,19 +4,23 @@ import com.google.gson.Gson;
 import com.google.gson.GsonBuilder;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
+import com.google.gson.JsonParseException;
 import com.google.gson.JsonParser;
 import com.google.gson.JsonPrimitive;
 import dev.luminel.Luminel;
 import dev.luminel.render.HalfResolution;
 import java.io.IOException;
+import java.nio.file.AtomicMoveNotSupportedException;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.nio.file.StandardCopyOption;
 import java.util.Locale;
 
 /**
  * The player's settings in config/luminel.json, written with its defaults on first start and read once as the game
- * starts, so a change takes a restart. A setting missing or unreadable falls back to its default, and a key that is no
- * setting is passed over, so an older or hand-edited file still loads.
+ * starts, so a change takes a restart; only {@code /luminel debugline} writes one while the game runs. A setting
+ * missing or unreadable falls back to its default, and a key that is no setting is passed over, so an older or
+ * hand-edited file still loads.
  *
  * @param backend              "auto" for this version's order of preference, a backend's id ("depth", "veil") to put
  *                             it first, or "none" to draw nothing
@@ -29,16 +33,17 @@ import java.util.Locale;
  * @param halfResolution       "auto" or "on" to shade our renderer's lights at half the resolution, "off" at full;
  *                             "auto" by default
  * @param fullBright           whether our renderer leaves art a mod marks full-bright as drawn; true by default
+ * @param debugLine            whether the debug screen shows Luminel's line; true by default
  */
 public record ClientConfig(String backend, boolean drawUnderShaderPacks, boolean shadows, boolean translucents,
-    int maxLights, HalfResolution halfResolution, boolean fullBright) {
+    int maxLights, HalfResolution halfResolution, boolean fullBright, boolean debugLine) {
     /** The setting that leaves the pick to this version's own order of preference, or the cap to the backend. */
     public static final String AUTO = "auto";
     /** The most lights drawn at once when the file says "auto": as many as the backend takes. */
     public static final int BACKENDS_CAP = Integer.MAX_VALUE;
     /** The settings when the file says nothing. */
     public static final ClientConfig DEFAULTS = new ClientConfig(AUTO, false, true, true, BACKENDS_CAP,
-        HalfResolution.AUTO, true);
+        HalfResolution.AUTO, true, true);
     /** The file's name in the game's config folder. */
     private static final String FILE = Luminel.MOD_ID + ".json";
     /** The settings' names in the file. */
@@ -49,7 +54,8 @@ public record ClientConfig(String backend, boolean drawUnderShaderPacks, boolean
     private static final String MAX_LIGHTS = "maxLights";
     private static final String HALF_RESOLUTION = "halfResolution";
     private static final String FULL_BRIGHT = "fullBright";
-    private static final Gson GSON = new GsonBuilder().setPrettyPrinting().create();
+    private static final String DEBUG_LINE = "debugLine";
+    private static final Gson GSON = new GsonBuilder().setPrettyPrinting().disableHtmlEscaping().create();
 
     /** Reads the settings from the config folder given, writing the file with its defaults where there is none. */
     public static ClientConfig load(Path folder) {
@@ -63,6 +69,44 @@ public record ClientConfig(String backend, boolean drawUnderShaderPacks, boolean
         } catch (IOException | RuntimeException e) {
             Luminel.LOGGER.warn("Luminel could not read {}, so it runs by its defaults", file, e);
             return DEFAULTS;
+        }
+    }
+
+    /** Writes whether the debug screen shows Luminel's line into the file, keeping the rest as the file has it. */
+    public static void saveDebugLine(Path folder, boolean show) throws IOException {
+        put(folder, DEBUG_LINE, new JsonPrimitive(show));
+    }
+
+    /**
+     * Sets one setting in the file in the config folder given, the defaults where there is no file. A file that is no
+     * JSON object is left alone, so a hand edit gone wrong is not lost, and the file is replaced whole by a written
+     * copy, so a write cut short leaves the old one.
+     */
+    private static void put(Path folder, String name, JsonElement value) throws IOException {
+        Path file = folder.resolve(FILE);
+        JsonObject json;
+        if (Files.exists(file)) {
+            JsonElement read;
+            try {
+                read = JsonParser.parseString(Files.readString(file));
+            } catch (JsonParseException notJson) {
+                throw new IOException(file + " is no JSON", notJson);
+            }
+            if (!read.isJsonObject()) {
+                throw new IOException(file + " holds no JSON object");
+            }
+            json = read.getAsJsonObject();
+        } else {
+            Files.createDirectories(folder);
+            json = json(DEFAULTS);
+        }
+        json.add(name, value);
+        Path copy = folder.resolve(FILE + ".tmp");
+        Files.writeString(copy, GSON.toJson(json) + "\n");
+        try {
+            Files.move(copy, file, StandardCopyOption.ATOMIC_MOVE, StandardCopyOption.REPLACE_EXISTING);
+        } catch (AtomicMoveNotSupportedException notHere) {
+            Files.move(copy, file, StandardCopyOption.REPLACE_EXISTING);
         }
     }
 
@@ -83,7 +127,8 @@ public record ClientConfig(String backend, boolean drawUnderShaderPacks, boolean
             truth(json.get(SHADOWS), SHADOWS, DEFAULTS.shadows()),
             truth(json.get(TRANSLUCENTS), TRANSLUCENTS, DEFAULTS.translucents()), maxLights(json.get(MAX_LIGHTS)),
             halfResolution(json.get(HALF_RESOLUTION)),
-            truth(json.get(FULL_BRIGHT), FULL_BRIGHT, DEFAULTS.fullBright()));
+            truth(json.get(FULL_BRIGHT), FULL_BRIGHT, DEFAULTS.fullBright()),
+            truth(json.get(DEBUG_LINE), DEBUG_LINE, DEFAULTS.debugLine()));
     }
 
     /** The most lights drawn as the file gives it: "auto", or a whole number from 1; else its default, "auto". */
@@ -161,6 +206,7 @@ public record ClientConfig(String backend, boolean drawUnderShaderPacks, boolean
             : new JsonPrimitive(config.maxLights()));
         json.addProperty(HALF_RESOLUTION, config.halfResolution().name().toLowerCase(Locale.ROOT));
         json.addProperty(FULL_BRIGHT, config.fullBright());
+        json.addProperty(DEBUG_LINE, config.debugLine());
         return json;
     }
 }

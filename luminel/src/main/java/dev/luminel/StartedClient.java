@@ -63,7 +63,7 @@ public final class StartedClient {
         }
     }
 
-    /** Luminel's line on the debug screen, or null before the client has started. */
+    /** Luminel's line on the debug screen, or null before the client has started or where the settings hide it. */
     public static String debugScreenLine() {
         return client == null ? null : DebugReport.debugScreenLine(client);
     }

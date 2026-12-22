@@ -97,9 +97,13 @@ public final class DebugReport {
 
     /**
      * The debug screen's line: the backend, the lights it drew of those placed, and what it costs
-     * ({@link dev.luminel.backend.Backend#debugSummary}). It never starts macOS's pass timer, which stalls frames.
+     * ({@link dev.luminel.backend.Backend#debugSummary}), or null where the player's settings hide it. It never starts
+     * macOS's pass timer, which stalls frames.
      */
     public static String debugScreenLine(LuminelClient client) {
+        if (!client.debugLine()) {
+            return null;
+        }
         String summary = client.activeBackend().debugSummary();
         return String.format(Locale.ROOT, "Luminel: %s, %d of %d lights drawn%s", client.activeBackend().id(),
             client.drawnLights(), client.registry().count(), summary == null ? "" : ", " + summary);

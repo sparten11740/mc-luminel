@@ -5,6 +5,7 @@ import dev.luminel.Luminel;
 import dev.luminel.LuminelClient;
 import dev.luminel.client.DebugReport;
 import dev.luminel.render.LightPipelines;
+import net.minecraft.client.gui.components.debug.DebugScreenDisplayer;
 import net.minecraft.client.gui.components.debug.DebugScreenEntryStatus;
 import net.minecraft.client.gui.components.debug.DebugScreenProfile;
 import net.minecraft.client.renderer.culling.Frustum;
@@ -96,9 +97,16 @@ public final class NeoForgeRendering {
 
     /** Adds Luminel's line to the debug screen. */
     private void registerDebugEntry(RegisterDebugEntriesEvent event) {
-        event.register(DEBUG_ENTRY, (displayer, level, clientChunk, serverChunk) ->
-            displayer.addToGroup(DEBUG_ENTRY, DebugReport.debugScreenLine(client)));
+        event.register(DEBUG_ENTRY, (displayer, level, clientChunk, serverChunk) -> addDebugLine(displayer));
         event.includeInProfile(DEBUG_ENTRY, DebugScreenProfile.DEFAULT, DebugScreenEntryStatus.IN_OVERLAY);
+    }
+
+    /** Shows Luminel's line in its entry, unless the player's settings hide it. */
+    private void addDebugLine(DebugScreenDisplayer displayer) {
+        String line = DebugReport.debugScreenLine(client);
+        if (line != null) {
+            displayer.addToGroup(DEBUG_ENTRY, line);
+        }
     }
 
     //?}

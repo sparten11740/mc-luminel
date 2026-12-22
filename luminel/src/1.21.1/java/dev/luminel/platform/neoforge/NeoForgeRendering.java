@@ -58,9 +58,13 @@ public final class NeoForgeRendering {
 
     /** Adds Luminel's line to the debug screen's game information, before the help on its charts. */
     private void addDebugLine(CustomizeGuiOverlayEvent.DebugText event) {
+        String line = DebugReport.debugScreenLine(client);
+        if (line == null) {
+            return;
+        }
         List<String> left = event.getLeft();
         int help = left.lastIndexOf("");
-        left.add(help < 0 ? left.size() : help, DebugReport.debugScreenLine(client));
+        left.add(help < 0 ? left.size() : help, line);
     }
 
     /** Hands over the stages: after the sky, before the terrain; after block entities; after the level. */

@@ -40,8 +40,8 @@ import net.minecraft.world.phys.Vec3;
 /**
  * The client command {@code /luminel}, for trying the library out and debugging mods' lights: it places test lights
  * through the public API as any mod would, holds the backend, shader-pack, shadow, translucents and half-resolution
- * settings until the game restarts, and reports what is drawn and why. The same on every loader, each handing it its
- * own command source type ({@code S}).
+ * settings until the game restarts, keeps the debug line's in the player's settings, and reports what is drawn and
+ * why. The same on every loader, each handing it its own command source type ({@code S}).
  */
 public final class LuminelCommand<S> {
     /** How far off the face looked at a light is placed, in blocks, so it is not inside the surface it lights. */
@@ -59,7 +59,7 @@ public final class LuminelCommand<S> {
     /** The words of {@code shaderpacks}. */
     private static final String DRAW = "draw";
     private static final String SKIP = "skip";
-    /** The words of {@code shadows}, {@code translucents}, {@code fullbright}, {@code halfres} and {@code debug}. */
+    /** The words of the commands that switch something on or off, and of {@code halfres}. */
     private static final String ON = "on";
     private static final String OFF = "off";
     /** The word of {@code lights} listing the last frame's ranking around the backend's cap. */
@@ -168,7 +168,10 @@ public final class LuminelCommand<S> {
             .then(literal("owners").executes(this::owners))
             .then(literal("debug")
                 .then(literal(ON).executes(context -> debug(context, true)))
-                .then(literal(OFF).executes(context -> debug(context, false))));
+                .then(literal(OFF).executes(context -> debug(context, false))))
+            .then(literal("debugline")
+                .then(literal(ON).executes(context -> debugLine(context, true)))
+                .then(literal(OFF).executes(context -> debugLine(context, false))));
     }
 
     /** A literal word of the command, for this loader's source type. */
@@ -338,6 +341,15 @@ public final class LuminelCommand<S> {
             ? "Full-bright marks on" + (client.fullBrightKept() ? ": art a mod marks full-bright is left as drawn"
                 : ", though not kept where the lights are drawn now")
             : "Full-bright marks off: art a mod marks full-bright is lit as any surface"));
+        return 1;
+    }
+
+    /** Shows Luminel's line on the debug screen or hides it, kept in config/luminel.json for the next start too. */
+    private int debugLine(CommandContext<S> context, boolean show) {
+        boolean kept = client.debugLine(show);
+        String now = show ? "Debug screen line shown" : "Debug screen line hidden";
+        feedback.success(context.getSource(), Component.literal(kept ? now + ", kept in config/luminel.json"
+            : now + " until the game restarts: Luminel could not keep it in config/luminel.json"));
         return 1;
     }
 

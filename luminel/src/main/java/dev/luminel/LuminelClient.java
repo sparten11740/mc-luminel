@@ -27,6 +27,7 @@ import dev.luminel.render.DepthLights;
 import dev.luminel.render.LevelBlockLights;
 import dev.luminel.render.LevelEntityLights;
 import dev.luminel.render.PackLights;
+import java.io.IOException;
 import java.nio.ByteBuffer;
 import java.nio.file.Path;
 import java.util.List;
@@ -88,8 +89,11 @@ public final class LuminelClient {
     private boolean packDeclaresContract;
     /** Whether solid blocks stop the lights that ask: the player's setting, or the command's. */
     private boolean shadows;
-    /** The player's settings, read as the game started. */
+    /** The player's settings, read as the game started, and the folder holding their file. */
     private final ClientConfig config;
+    private final Path configDir;
+    /** Whether the debug screen shows Luminel's line: the player's setting, or the command's, which keeps it. */
+    private boolean debugLine;
     /** Whether the API has been started, which the first tick does, and whether a frame has picked a backend since. */
     private boolean started;
     private boolean framed;
@@ -107,14 +111,14 @@ public final class LuminelClient {
 
     /** Starts the client for a loader's entry point; {@code configDir} holds the player's settings. */
     public static LuminelClient start(InstalledMods mods, Path configDir) {
-        LuminelClient client = new LuminelClient(mods, ClientConfig.load(configDir));
+        LuminelClient client = new LuminelClient(mods, ClientConfig.load(configDir), configDir);
         StartedClient.started(client);
         PlayTests.offer(client, mods);
         return client;
     }
 
     /** Makes the client with this version's backends, best first unless the player's settings put another first. */
-    private LuminelClient(InstalledMods mods, ClientConfig config) {
+    private LuminelClient(InstalledMods mods, ClientConfig config, Path configDir) {
         iris = Iris.of(mods);
         sable = Sable.of(mods);
         packLights = new PackLights(mods::loaded);
@@ -130,14 +134,17 @@ public final class LuminelClient {
         depthLights.halfResolution(config.halfResolution());
         depthLights.fullBright(config.fullBright());
         this.config = config;
+        this.configDir = configDir;
+        debugLine = config.debugLine();
         Luminel.LOGGER.info("Luminel started; backends {}, best first; Iris {}; lights under shader packs {}; shadows"
-            + " {}; translucents {}; at most {} lights drawn; half resolution {}; full-bright marks {}; {}",
+            + " {}; translucents {}; at most {} lights drawn; half resolution {}; full-bright marks {}; debug line {};"
+            + " {}",
             selector.ids(), iris.present() ? "present" : "absent",
             config.drawUnderShaderPacks() ? "drawn" : "not drawn", shadows ? "on" : "off",
             config.translucents() ? "on" : "off",
             config.maxLights() == ClientConfig.BACKENDS_CAP ? "as many as the backend takes" : config.maxLights(),
             config.halfResolution().name().toLowerCase(Locale.ROOT), config.fullBright() ? "kept" : "lit",
-            sable.describe());
+            config.debugLine() ? "shown" : "hidden", sable.describe());
         if (config.preferredBackend() != null && !selector.ids().contains(config.preferredBackend())) {
             Luminel.LOGGER.warn("No backend called {} on this version, as config/luminel.json asks; Luminel picks as"
                 + " if it said {}", config.preferredBackend(), ClientConfig.AUTO);
@@ -510,6 +517,22 @@ public final class LuminelClient {
     /** Whether lights stand in for their blocks' game light; a shader pack's picture holds no such light to replace. */
     private boolean standInsDrawn() {
         return active.capabilities().standIns() && !shaderPackInUse;
+    }
+
+    public boolean debugLine() {
+        return debugLine;
+    }
+
+    /** Shows Luminel's line on the debug screen or hides it, kept in the settings' file; false where it can't be. */
+    public boolean debugLine(boolean show) {
+        debugLine = show;
+        try {
+            ClientConfig.saveDebugLine(configDir, show);
+            return true;
+        } catch (IOException | RuntimeException e) {
+            Luminel.LOGGER.warn("Luminel could not keep the debug line's setting in {}", configDir, e);
+            return false;
+        }
     }
 
     public DebugOverlay debug() {
