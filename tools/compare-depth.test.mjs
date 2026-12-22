@@ -1,12 +1,12 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { compatible, startupLines, timing, visual } from "./compare-depth.mjs";
-import { checkSample, MODES, SCENES, STRESS_SCENES } from "./depth-suite.mjs";
+import { checkSample, MODES, SCENES, SPACINGS, STRESS_SCENES } from "./depth-suite.mjs";
 
-function run(scenes = SCENES) {
+function run(scenes = SCENES, modes = MODES) {
   const pictures = {};
   for (const [name, { lights, shader, photographed }] of Object.entries(scenes)) {
-    for (const mode of photographed === false ? [] : MODES) {
+    for (const mode of photographed === false ? [] : modes) {
       pictures[`${name}-${mode}`] = { lights, shader };
     }
   }
@@ -41,6 +41,14 @@ test("missing cases fail even if absent on both sides, and mismatched displays n
   const b = run();
   b.samples = 1;
   assert.throws(() => compatible(b, b), /workload count/);
+});
+
+test("a run of other light details holds those and compares only with a run of the same", () => {
+  const modes = Object.keys(SPACINGS);
+  const every = { ...run(SCENES, modes), modes };
+  compatible(every, every, true);
+  assert.throws(() => compatible(every, run(), true), /modes/);
+  assert.throws(() => compatible({ ...run(), modes }, every, true), /-third/);
 });
 
 test("the launch report distinguishes an unavailable driver timer from a short warm-up", () => {

@@ -10,7 +10,7 @@
 //     [--shots <folder>] [--blockpilot-jar <jar>] [--list] [check...]
 //
 //   node tools/playtest.mjs --depth-run <new-folder> [--node <node>] [--samples <count>]
-//     [--stress [--cells] [--ownskip]]
+//     [--stress [--cells] [--ownskip] | --foliage] [--detail <detail,...>] [--window <width>x<height>]
 //
 // --node plays one node (by default the checked-in one), --nodes all every node Blockpilot has a jar for; --smoke plays
 // only the smoke checks and naming checks only those; --list names every check and what it plays. A client is started
@@ -19,7 +19,7 @@
 // shadows off, --game-fog off draws the lights unfogged (game-fog's control), --surface-grid off reads surfaces' colors
 // off the picture alone (dim-wall's control), and --face-normals off keeps every normal as rebuilt from the depth
 // (hatching's control), and --detail has our renderer shade every pixel, or every 2nd, 3rd or 4th of every such row (by
-// default auto, by the window's size as players have it), and --moon-yield off keeps the
+// default auto, by the window's size as players have it; a depth run takes several), and --moon-yield off keeps the
 // sky's light whole under the lights (wall-gradient's control). --renderer plays under a setup of tools/renderers.mjs
 // (sodium, iris:<pack>, ...) and --mods with other mods it pins (sable, create, veil), put into the run folder for the
 // run and taken out once the client has closed. From 26.2, --graphics vulkan or opengl selects the API at launch and
@@ -142,6 +142,8 @@ const OPTIONS = {
   "game-fog": { type: "string", default: "on" },
   "surface-grid": { type: "string", default: "on" },
   detail: { type: "string", default: "auto" },
+  window: { type: "string" },
+  foliage: { type: "boolean" },
   "face-normals": { type: "string", default: "on" },
   "moon-yield": { type: "string", default: "on" },
   shots: { type: "string" },
@@ -648,7 +650,8 @@ async function main() {
   RUN.surfaceGrid = options["surface-grid"];
   RUN.faceNormals = options["face-normals"];
   RUN.moonYield = options["moon-yield"];
-  RUN.detail = options.detail;
+  // A depth run sets each of the details it is given itself.
+  RUN.detail = options["depth-run"] === undefined ? options.detail : "auto";
   if (!DETAILS.includes(RUN.detail)) {
     console.error(`--detail takes ${DETAILS.join(", ")}`);
     return 2;
@@ -670,7 +673,7 @@ async function main() {
   let chosen = CHECKS.filter((check) => (named.length ? named.includes(check.name) : !options.smoke || check.smoke));
   if (options["depth-run"] !== undefined) {
     try {
-      if (settings.includes("off") || RUN.detail !== "auto") {
+      if (settings.includes("off")) {
         throw new Error("--depth-run sets its own rendering controls");
       }
       chosen = [depthRun(options, named, nodesPlayed[0])];
@@ -679,8 +682,9 @@ async function main() {
       console.error(error.message);
       return 2;
     }
-  } else if (options.samples !== undefined || options.stress || options.cells || options.ownskip) {
-    console.error("--samples, --stress, --cells and --ownskip need --depth-run");
+  } else if (options.samples !== undefined || options.window || options.stress || options.foliage || options.cells
+      || options.ownskip) {
+    console.error("--samples, --window, --stress, --foliage, --cells and --ownskip need --depth-run");
     return 2;
   }
   const clientProperties = [blockpilotJar ? `-Pluminel.blockpilotJar=${blockpilotJar}`

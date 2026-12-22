@@ -8,11 +8,11 @@ import { checkSample, MODES, ROUNDING, suiteOf } from "./depth-suite.mjs";
 import { median } from "./nodes.mjs";
 import { litShare, readPicture, stillApart } from "./playtest/pad.mjs";
 
-const both = (scene) => MODES.map((mode) => `${scene}-${mode}`);
 
 /** The pictures and timings a run of its suite holds. */
 function workloads(run) {
   const { scenes, grids } = suiteOf(run);
+  const both = (scene) => (run.modes ?? MODES).map((mode) => `${scene}-${mode}`);
   const pictures = Object.keys(scenes).filter((name) => scenes[name].photographed !== false).flatMap(both);
   const timings = [...grids.length ? ["idle-full"] : [], ...grids.flatMap((n) => both(`grid${n}`)),
     ...Object.keys(scenes).filter((name) => scenes[name].timed).flatMap(both)];
@@ -53,7 +53,7 @@ function validate(run) {
 export function compatible(before, after, visualOnly) {
   validate(before);
   validate(after);
-  for (const key of ["node", "display", "origin", "blockpilot", "suite"]) {
+  for (const key of ["node", "display", "origin", "blockpilot", "suite", "modes"]) {
     if (!isDeepStrictEqual(before[key], after[key])) {
       throw new Error(`different ${key} in the two runs`);
     }
@@ -109,7 +109,7 @@ export function visual(key, before, after, { sky = false, rounding = ROUNDING } 
 /** Identical black screenshots would otherwise pass every pixel comparison. */
 function checkContrast(folder, run) {
   const [dark, lighted] = suiteOf(run).contrast;
-  for (const mode of MODES) {
+  for (const mode of run.modes ?? MODES) {
     const read = (scene) => readPicture(join(folder, `${scene}-${mode}-1.png`));
     const unlit = read(dark);
     const lit = read(lighted);

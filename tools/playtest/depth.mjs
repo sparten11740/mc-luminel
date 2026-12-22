@@ -3,17 +3,19 @@ import { spawnSync } from "node:child_process";
 import { copyFileSync, mkdirSync, writeFileSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 import { must, mustAll, send } from "../blockpilot.mjs";
-import { checkSample, GRIDS, MODES, SCENES, SECONDS, SPACINGS, STRESS_SCENES } from "../depth-suite.mjs";
+import {
+  checkSample, FOLIAGE_SCENES, GRIDS, MODES, SCENES, SECONDS, SPACINGS, STRESS_SCENES,
+} from "../depth-suite.mjs";
 import { minecraftAtLeast, ROOT, sleep, treeProperties } from "../nodes.mjs";
 import { withStripRoom } from "./diagnostics.mjs";
-import { fillBlocks, pos, readPicture, stillApart, volumesAtWork } from "./pad.mjs";
+import { withFoliage } from "./foliage.mjs";
+import { fillBlocks, frameParts, pos, readPicture, sizeWindow, stillApart, volumesAtWork } from "./pad.mjs";
 import { detailStep, logLines, OWN_RENDERER } from "./run.mjs";
 import { withFarSurfaces, withOwnBlocks } from "./shading.mjs";
 import { withLampEntities, withStressBase } from "./stress.mjs";
 
-// The window's size in pixels; luminel:window takes screen points, two pixels a point on a Retina screen, one on most
-// others.
-const PIXELS = [1920, 1080];
+// The window's size in pixels unless --window gives one.
+const PIXELS = "1920x1080";
 const SETTLE = "wait 65t";
 const BUFFER = "wait 10t";
 const GPU_WINDOW = "wait 160t";
@@ -31,8 +33,6 @@ const A_B_B_A = ["off", "on", "on", "off", "off", "on", "on", "off"];
 const WARM_MINUTES = 3;
 // The share of pixels that must hold still each way for a paused reading to tell the two apart.
 const SWITCH_STILL = 0.99;
-// Halves of the frame, each copied texel for texel: a screenshot of the whole frame is scaled to 1280 wide.
-const HALVES = [["l", "0,0,0.5,1"], ["r", "0.5,0,1,1"]];
 
 /** Refuse to mix a dedicated measurement with other checks, or write over a previous result. */
 export function depthRun(options, named, node) {
@@ -51,15 +51,26 @@ export function depthRun(options, named, node) {
     throw new Error("--depth-run requires the split pipelines from Minecraft 1.21.11 onwards");
   }
   const switches = Object.keys(SWITCHES).filter((option) => options[option]);
+  if (options.stress && options.foliage) {
+    throw new Error("--stress and --foliage are runs of their own");
+  }
   if (switches.length && !options.stress) {
     const flags = switches.map((option) => `--${option}`).join(" and ");
     throw new Error(`${flags} ${switches.length > 1 ? "time" : "times"} the stress base, with --stress`);
   }
+  const modes = options.detail === "auto" ? MODES : options.detail.split(",");
+  if (!modes.every((mode, at) => mode in SPACINGS && modes.indexOf(mode) === at)) {
+    throw new Error(`--depth-run's --detail takes ${Object.keys(SPACINGS).join(", ")}, or several with commas between`);
+  }
+  const pixels = /^(\d+)x(\d+)$/.exec(options.window ?? PIXELS)?.slice(1).map(Number);
+  if (!pixels?.every((side) => side > 0 && side % 2 === 0)) {
+    throw new Error("--window takes an even size in pixels, as 2560x1440");
+  }
   mkdirSync(dirname(folder), { recursive: true });
   mkdirSync(folder);
-  const stress = Boolean(options.stress);
+  const suite = ["stress", "foliage"].find((named) => options[named]);
   return { name: "depth-run", fresh: true, run: (client, start, status, startup) =>
-    capture(client, start, { folder, samples, startup, stress, switches }) };
+    capture(client, start, { folder, samples, startup, suite, switches, modes, pixels }) };
 }
 
 /** Launch can include Gradle work. The optional warm-up measures elapsed time through the final completion poll. */
@@ -69,24 +80,29 @@ function launch(node, startup) {
   return { readyMs: startup, warmUp: match ? { programs: Number(match[1]), seconds: Number(match[2]) } : null };
 }
 
-function capture(node, start, { folder, samples, startup, stress, switches }) {
+function capture(node, start, { folder, samples, startup, suite, switches, modes, pixels }) {
   const origin = [0.5, start[1], 0.5];
   mustAll(node, "option enableVsync off; option maxFps 260");
-  const [width, height] = PIXELS;
-  must(node, `server tp @p ${origin.join(" ")} 0 0; luminel:window ${width / 2} ${height / 2}; wait 30t`);
-  const pointsPerPixel = width / 2 / must(node, "luminel:display").width;
-  must(node, `luminel:window ${Math.round(width * pointsPerPixel)} ${Math.round(height * pointsPerPixel)}; wait 30t`);
-  const display = must(node, "luminel:display");
-  if (stress && (display.width !== width || display.height !== height)) {
-    throw new Error(`a stress run needs a ${width} x ${height} window, the screen gave ${display.width} x `
+  const [width, height] = pixels;
+  must(node, `server tp @p ${origin.join(" ")} 0 0`);
+  const { display } = sizeWindow(node, pixels);
+  if (!display.renderer) {
+    throw new Error("a depth run needs an OpenGL device");
+  }
+  const asked = `${width}x${height}` !== PIXELS;
+  if ((suite || asked) && (display.width !== width || display.height !== height)) {
+    throw new Error(`the run needs a ${width} x ${height} window, the screen gave ${display.width} x `
       + `${display.height}`);
   }
   const revision = spawnSync("git", ["rev-parse", "HEAD"], { cwd: ROOT, encoding: "utf8" }).stdout?.trim();
   const report = { format: 1, node, revision, display, origin, samples, startup: launch(node, startup),
-    blockpilot: treeProperties().blockpilot_release, ...stress && { suite: "stress" }, timings: {}, pictures: {} };
+    blockpilot: treeProperties().blockpilot_release, ...suite && { suite },
+    ...modes !== MODES && { modes }, timings: {}, pictures: {} };
   console.log(`  ${display.renderer}, ${display.width} x ${display.height}, ready in ${startup} ms`);
-  if (stress) {
+  if (suite === "stress") {
     measureBase(node, folder, report, origin, switches);
+  } else if (suite === "foliage") {
+    measureFoliage(node, folder, report, origin);
   } else {
     if (samples) {
       grids(node, origin, report);
@@ -99,6 +115,11 @@ function capture(node, start, { folder, samples, startup, stress, switches }) {
     });
   }
   save(folder, report);
+}
+
+/** The light details a run times and photographs. */
+function modesOf(report) {
+  return report.modes ?? MODES;
 }
 
 /** Writes the run's report, once. */
@@ -165,7 +186,7 @@ function grids(node, [x, y, z], report) {
     time(node, report, "idle", "full", 0);
     for (const count of GRIDS) {
       must(node, `luminel:light clear; ${BUFFER}; luminel:grid ${count} 4 8`);
-      for (const mode of MODES) {
+      for (const mode of modesOf(report)) {
         time(node, report, `grid${count}`, mode, count);
       }
     }
@@ -179,7 +200,7 @@ function measureRoom(node, folder, report, { center, strips, place }) {
   const room = (scene) => {
     must(node, SETTLE);
     if (report.samples && SCENES[scene].timed) {
-      for (const mode of MODES) {
+      for (const mode of modesOf(report)) {
         time(node, report, scene, mode, strips.length, SCENES[scene].shader);
       }
     }
@@ -214,13 +235,26 @@ function measureBase(node, folder, report, origin, switches) {
   withStressBase(node, origin, { drawn: lights, shader, thinned }, (status, { thin, unlit }) => {
     console.log(`  stress  ${status.lights} lights placed, ${status.drawn} drawn; ${status.block_lights}`);
     if (report.samples) {
-      MODES.forEach((mode) => time(node, report, "stress", mode, lights, shader));
+      modesOf(report).forEach((mode) => time(node, report, "stress", mode, lights, shader));
     }
     switches.forEach((option) => measureSwitch(node, folder, report, { lights, shader, origin }, option));
     thin();
     photographPaused(node, folder, report, "thinned", STRESS_SCENES);
     unlit();
     photographPaused(node, folder, report, "vanilla", STRESS_SCENES);
+  });
+}
+
+/** The field photographed in the game's light alone, then timed and photographed lit. */
+function measureFoliage(node, folder, report, origin) {
+  withFoliage(node, origin, ({ light }) => {
+    photographPaused(node, folder, report, "dark", FOLIAGE_SCENES);
+    must(node, `${light}; ${SETTLE}`);
+    if (report.samples) {
+      const { lights, shader } = FOLIAGE_SCENES.foliage;
+      modesOf(report).forEach((mode) => time(node, report, "foliage", mode, lights, shader));
+    }
+    photographPaused(node, folder, report, "foliage", FOLIAGE_SCENES);
   });
 }
 
@@ -240,7 +274,7 @@ function measureSwitch(node, folder, report, base, option) {
         must(node, "wait 1200t", 90);
       }
     }
-    for (const mode of report.samples ? MODES : []) {
+    for (const mode of report.samples ? modesOf(report) : []) {
       for (const setting of A_B_B_A) {
         must(node, `luminel:${command} ${setting}`);
         run.timings.push({ mode, setting,
@@ -273,25 +307,25 @@ function readSwitch(node, folder, report, { lights, shader }, option, prefix) {
   const { command, pictured = () => "" } = SWITCHES[option];
   try {
     must(node, "luminel:pause on");
-    for (const mode of MODES) {
+    for (const mode of modesOf(report)) {
       must(node, detailStep(mode));
       const read = (setting) => {
         must(node, `luminel:${command} ${setting}`);
         sleep(0.5);
         must(node, "luminel:steady");
         const status = check(node, report, mode, lights, shader);
-        const frames = [1, 2].map((n) => HALVES.map(([side, crop]) => {
-          const file = join(folder, `${option}-${prefix}${mode}-${setting}-${n}-${side}.png`);
-          copyFileSync(must(node, `screenshot ${PIXELS[0] / 2} hud=off crop=${crop}`).file, file);
+        const frames = [1, 2].map((n) => frameParts(node).map((shot, part) => {
+          const file = join(folder, `${option}-${prefix}${mode}-${setting}-${n}-${part}.png`);
+          copyFileSync(shot, file);
           return readPicture(file);
         }));
         return { status, frames };
       };
       const [off, on] = [read("off"), read("on")];
-      const halves = [0, 1].map((side) => stillApart(off.frames.map((frame) => frame[side]),
-        on.frames.map((frame) => frame[side])));
-      report[option].pictures[prefix + mode] = { still: (halves[0].still + halves[1].still) / 2,
-        apart: halves[0].apart + halves[1].apart, most: Math.max(halves[0].most, halves[1].most),
+      const parts = off.frames[0].map((_, part) => stillApart(off.frames.map((frame) => frame[part]),
+        on.frames.map((frame) => frame[part])));
+      report[option].pictures[prefix + mode] = { still: mean(parts.map((part) => part.still)),
+        apart: parts.reduce((sum, part) => sum + part.apart, 0), most: Math.max(...parts.map((part) => part.most)),
         note: pictured(off.status, on.status) };
     }
   } finally {
@@ -303,7 +337,7 @@ function readSwitch(node, folder, report, { lights, shader }, option, prefix) {
 function switchLines(option, { timings, pictures }) {
   const { command, header = "", timed: timedNote = () => "" } = SWITCHES[option];
   const fixed = (n) => n.toFixed(2);
-  const modes = MODES.filter((m) => timings.some((t) => t.mode === m));
+  const modes = Object.keys(SPACINGS).filter((m) => timings.some((t) => t.mode === m));
   const lines = modes.length ? [`luminel:${command} off and on, A B B A twice in one build: the light pass's GPU ms, `
     + `mean (min-max)${header}`] : [];
   for (const mode of modes) {
@@ -363,7 +397,7 @@ function photograph(node, folder, report, scene, scenes = SCENES) {
   const { lights, shader } = scenes[scene];
   sleep(0.5);
   must(node, "luminel:steady");
-  for (const mode of MODES) {
+  for (const mode of modesOf(report)) {
     const key = `${scene}-${mode}`;
     must(node, detailStep(mode));
     sleep(0.5);

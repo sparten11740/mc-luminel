@@ -1,7 +1,7 @@
 # Benchmarking the depth renderer
 
-Compare two revisions on the same machine. The harness captures the same views at full and half lighting
-resolution and times 13 workloads, or 2 in a stress run. It records startup separately. The comparison runs
+Compare two revisions on the same machine. The harness captures the same views at full and half light
+detail and times 13 workloads, or 2 in a stress run. It records startup separately. The comparison runs
 offline.
 
 ## Before you start
@@ -15,9 +15,9 @@ harness. Close the dev client and empty its `run/mods` folder before you start.
   The harness launches the client with the project's pinned Blockpilot release.
 - Use clean checkouts so the recorded Git revision identifies the code. Keep the harness and Blockpilot
   versions, GPU, driver, display scale, power mode and resource packs the same.
-- The harness sizes the window to 1920 by 1080 pixels, whatever the display scale. You need a screen bigger than
-  1920 by 1080, because the title bar has to fit too. On a smaller screen the window comes out smaller. A stress
-  run stops then, and the comparison refuses runs of different sizes.
+- The harness sizes the window to 1920 by 1080 pixels, whatever the display scale, unless you pass `--window`. You
+  need a screen bigger than that, because the title bar has to fit too. On a smaller screen the window comes out
+  smaller. A stress run stops then, and so does a run with `--window`. The comparison refuses runs of different sizes.
 - On a shared machine, book the GPU for each launch. Let the machine settle, pause other builds and GPU
   work, keep the window on the same display and leave the controls alone.
 
@@ -54,6 +54,22 @@ For screenshots alone, use `--samples 0` on both captures and compare them with
 node tools/compare-depth.mjs build/depth-before build/depth-after --visual-only --html build/visual.html
 ```
 
+## Other light details and window sizes
+
+A run captures full and half light detail. Pass `--detail` to pick others, and `--window` for another size in pixels.
+This times all four at 1440p.
+
+```sh
+node tools/playtest.mjs --node 1.21.11-neoforge --depth-run build/depth-1440 --samples 3 \
+  --window 2560x1440 --detail full,half,third,quarter
+```
+
+The log prints a line per workload and detail, such as `strips-third  pass 0.41 ms`. `run.json` holds the same number
+as `timings["strips-third"].gpu`. Both flags work with `--stress` and `--foliage` too. The comparison takes two runs
+only if they have the same details and window.
+
+Add `--foliage` to time a field of ferns and flowers instead: lots of small surfaces, seen low across the field.
+
 ## Stress run
 
 Add `--stress` to time a dense lit base instead. It places about 550 lights from the built-in pack around the
@@ -79,7 +95,7 @@ against a build of the commit before.
 ### Frame times
 
 Each sample lasts six seconds. The workloads cover an idle view, grids of 1, 16, 64 and 256 lights, and
-the sky and stand-in paths in a 16-light strip room. Each lit workload runs at both lighting resolutions
+the sky and stand-in paths in a 16-light strip room. Each lit workload runs at both light details
 with shadows. Three samples per workload is the default. Use `--samples 1` for a quick check.
 
 A workload fails if the median of its samples' mean frame times rises by **more than 10%**. Set a different

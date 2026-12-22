@@ -30,10 +30,18 @@ export const STRESS_SCENES = {
   thinned: { lights: 253, shader: "stand-in per light split", rounding: 2 / 10000 },
 };
 
+// The foliage run's scenes (--foliage): the field of tools/playtest/foliage.mjs, in the game's light alone, then lit.
+export const FOLIAGE_SCENES = {
+  dark: { lights: 0, shader: null },
+  foliage: { lights: 16, shader: "sky", timed: true },
+};
+
 /** What a run of its suite holds: the scenes it photographs, and the grids it times beside them, idle first. */
 export function suiteOf(run) {
-  return run.suite === "stress" ? { scenes: STRESS_SCENES, grids: [], contrast: ["vanilla", "thinned"] }
-    : { scenes: SCENES, grids: GRIDS, contrast: ["unlit", "strips"] };
+  return {
+    stress: { scenes: STRESS_SCENES, grids: [], contrast: ["vanilla", "thinned"] },
+    foliage: { scenes: FOLIAGE_SCENES, grids: [], contrast: ["dark", "foliage"] },
+  }[run.suite] ?? { scenes: SCENES, grids: GRIDS, contrast: ["unlit", "strips"] };
 }
 
 export function checkSample({ frames, fps, frame, seconds }, key) {
