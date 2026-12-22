@@ -6,6 +6,7 @@ import dev.luminel.client.DebugReport;
 import dev.luminel.render.LightShaders;
 import java.io.IOException;
 import java.io.UncheckedIOException;
+import net.minecraft.client.Minecraft;
 import net.minecraft.client.renderer.ShaderInstance;
 import net.minecraftforge.client.event.CustomizeGuiOverlayEvent;
 import net.minecraftforge.client.event.RegisterShadersEvent;
@@ -46,7 +47,11 @@ final class ForgeRendering {
         }
     }
 
+    /** Adds Luminel's line to the debug screen. Forge posts the event each frame, the screen shown or not. */
     private void debug(CustomizeGuiOverlayEvent.DebugText event) {
+        if (!Minecraft.getInstance().options.renderDebug) {
+            return;
+        }
         String line = DebugReport.debugScreenLine(client);
         if (line == null) {
             return;
