@@ -7,7 +7,8 @@
   "license": "${mod_license}",
   "environment": "client",
   "entrypoints": {
-    "client": ["dev.luminel.platform.fabric.FabricEntrypoint"]
+    "client": ["dev.luminel.platform.fabric.FabricEntrypoint"],
+    "modmenu": ["dev.luminel.platform.fabric.ModMenuSettings"]
   },
   "mixins": ["${mod_id}.fabric.mixins.json"],
   "depends": {
@@ -15,5 +16,8 @@
     "fabric-api": ">=${fabric_api_version}",
     "minecraft": "${minecraft_version_range}",
     "java": ">=${java_version}"
+  },
+  "suggests": {
+    "modmenu": "*"
   }
 }

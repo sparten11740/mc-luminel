@@ -1,13 +1,15 @@
 package dev.luminel;
 
 import dev.luminel.client.DebugReport;
+import dev.luminel.client.SettingsScreen;
 import java.util.List;
+import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.core.BlockPos;
 import net.minecraft.world.level.block.state.BlockState;
 
 /**
- * The client once a loader's entry point has started it, for the loaders' mixins, which the game calls with no client
- * to hand: each call does nothing before then. The terrain's builds may be handed from the game's workers.
+ * The client once a loader's entry point has started it, for the loaders' mixins and Mod Menu, which are called with no
+ * client to hand: each call does nothing before then. The terrain's builds may be handed from the game's workers.
  */
 public final class StartedClient {
     private static volatile LuminelClient client;
@@ -62,6 +64,11 @@ public final class StartedClient {
         if (client != null) {
             client.afterTranslucents();
         }
+    }
+
+    /** The settings screen, going back to {@code from}, or null before the client has started. */
+    public static Screen settingsScreen(Screen from) {
+        return client == null ? null : new SettingsScreen(client, from);
     }
 
     /** Luminel's line on the debug screen, or null before the client has started or where the settings hide it. */

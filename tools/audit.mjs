@@ -1,10 +1,10 @@
 #!/usr/bin/env node
 // Audits the jars in build/libs: every node has one, with only its own loader's metadata and classes, the metadata
 // pinning its Minecraft versions, marking it client-only (Fabric's environment) and naming a mixin config that lists
-// every mixin, nothing of Blockpilot's or Veil's, and the API's classes with the same surface as luminel-api's jar, so
-// a mod built against it links against every node. Luminel for Shader Packs' jars likewise, holding none of
-// Luminel's classes and no shader but Luminel's include; and no jar in build/libs or build/devlibs but the packs' dev
-// jars, judged by their paths, holding a patch held from players.
+// every mixin, nothing of Blockpilot's, Veil's or Mod Menu's, and the API's classes with the same surface as
+// luminel-api's jar, so a mod built against it links against every node. Luminel for Shader Packs' jars likewise,
+// holding none of Luminel's classes and no shader but Luminel's include; and no jar in build/libs or build/devlibs but
+// the packs' dev jars, judged by their paths, holding a patch held from players.
 //
 //   node tools/audit.mjs
 //
@@ -49,8 +49,9 @@ const METADATA = {
 // The most output an unzip may give, in bytes.
 const UNZIP_OUTPUT = 1 << 26;
 
-// What no jar may hold: Blockpilot, which only drives the dev client, and Veil, reached only where installed.
-const NEVER = [/blockpilot/i, /^foundry\/veil\//];
+// What no jar may hold: Blockpilot, which only drives the dev client, and Veil and Mod Menu, reached only where
+// installed.
+const NEVER = [/blockpilot/i, /^foundry\/veil\//, /^com\/terraformersmc\//];
 const API_PACKAGE = "dev/luminel/api/";
 // The version LuminelApi.version() reads, beside the API's classes.
 const API_VERSION = `${API_PACKAGE}version.txt`;

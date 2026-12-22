@@ -30,6 +30,9 @@ repositories {
     maven("https://maven.parchmentmc.org") {
         content { includeGroup("org.parchmentmc.data") }
     }
+    maven("https://maven.terraformersmc.com/releases") {
+        content { includeGroup("com.terraformersmc") }
+    }
 }
 
 dependencies {
@@ -44,6 +47,8 @@ dependencies {
     }
     modImplementation("net.fabricmc:fabric-loader:${prop("fabric_loader_version")}")
     modImplementation("net.fabricmc.fabric-api:fabric-api:${prop("fabric_api_version")}")
+    // Mod Menu, for its settings button: compiled against alone, so players may go without it.
+    modCompileOnly("com.terraformersmc:modmenu:${prop("modmenu_version")}") { isTransitive = false }
     // @Nullable, which NeoForge brings along and Fabric does not.
     compileOnly("com.google.code.findbugs:jsr305:3.0.2")
 }

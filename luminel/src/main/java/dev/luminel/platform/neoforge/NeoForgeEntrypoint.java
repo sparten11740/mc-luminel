@@ -3,22 +3,26 @@ package dev.luminel.platform.neoforge;
 import dev.luminel.Luminel;
 import dev.luminel.LuminelClient;
 import dev.luminel.client.LuminelCommand;
+import dev.luminel.client.SettingsScreen;
 import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.commands.CommandSourceStack;
 import net.minecraft.network.chat.Component;
 import net.neoforged.api.distmarker.Dist;
 import net.neoforged.bus.api.IEventBus;
+import net.neoforged.fml.ModContainer;
 import net.neoforged.fml.ModList;
 import net.neoforged.fml.common.Mod;
 import net.neoforged.fml.loading.FMLPaths;
 import net.neoforged.neoforge.client.event.ClientTickEvent;
 import net.neoforged.neoforge.client.event.RegisterClientCommandsEvent;
+import net.neoforged.neoforge.client.gui.IConfigScreenFactory;
 import net.neoforged.neoforge.common.NeoForge;
 import net.neoforged.neoforge.event.level.ChunkEvent;
 
 /**
- * Starts the library on NeoForge, on clients only: it starts and ticks the client, registers the command and tells it
- * of chunks; {@link NeoForgeRendering} wires the render events, and the mixins hand over block and light changes.
+ * Starts the library on NeoForge, on clients only: it starts and ticks the client, registers the command, tells it of
+ * chunks and gives the mod list its settings button; {@link NeoForgeRendering} wires the render events, and the mixins
+ * hand over block and light changes.
  */
 @Mod(value = Luminel.MOD_ID, dist = Dist.CLIENT)
 public final class NeoForgeEntrypoint {
@@ -37,10 +41,12 @@ public final class NeoForgeEntrypoint {
 
     private final LuminelClient client;
 
-    public NeoForgeEntrypoint(IEventBus modBus) {
+    public NeoForgeEntrypoint(IEventBus modBus, ModContainer container) {
         client = LuminelClient.start(NeoForgeEntrypoint::modVersion, FMLPaths.CONFIGDIR.get());
         NeoForgeRendering.wire(modBus, client);
         NeoForgeResources.wire(modBus, client.lightFiles(), client.depthLights().particleShaders());
+        IConfigScreenFactory settings = (mod, from) -> new SettingsScreen(client, from);
+        container.registerExtensionPoint(IConfigScreenFactory.class, settings);
         NeoForge.EVENT_BUS.addListener(this::tick);
         NeoForge.EVENT_BUS.addListener(this::registerCommands);
         NeoForge.EVENT_BUS.addListener(this::chunkArrived);

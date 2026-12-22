@@ -3,6 +3,7 @@ package dev.luminel.platform.forge;
 import dev.luminel.Luminel;
 import dev.luminel.LuminelClient;
 import dev.luminel.client.LuminelCommand;
+import dev.luminel.client.SettingsScreen;
 import dev.luminel.lightfiles.BuiltInPack;
 import dev.luminel.render.LightShaderLoader;
 import net.minecraft.client.multiplayer.ClientLevel;
@@ -13,6 +14,7 @@ import net.minecraft.server.packs.PackType;
 import net.minecraft.server.packs.PathPackResources;
 import net.minecraft.server.packs.repository.Pack;
 import net.minecraft.server.packs.repository.PackSource;
+import net.minecraftforge.client.ConfigScreenHandler.ConfigScreenFactory;
 import net.minecraftforge.client.event.RegisterClientCommandsEvent;
 import net.minecraftforge.client.event.RegisterClientReloadListenersEvent;
 import net.minecraftforge.common.MinecraftForge;
@@ -21,16 +23,20 @@ import net.minecraftforge.event.TickEvent;
 import net.minecraftforge.event.level.ChunkEvent;
 import net.minecraftforge.eventbus.api.IEventBus;
 import net.minecraftforge.fml.ModList;
+import net.minecraftforge.fml.ModLoadingContext;
 import net.minecraftforge.fml.loading.FMLPaths;
 
 /** Adapts the two Forge 47 event buses to the common client. Loaded only on the physical client. */
 final class ForgeClient implements LuminelCommand.Feedback<CommandSourceStack> {
     private final LuminelClient client = LuminelClient.start(ForgeClient::modVersion, FMLPaths.CONFIGDIR.get());
 
+    @SuppressWarnings("removal")
     ForgeClient(IEventBus modBus) {
         modBus.addListener(this::reload);
         modBus.addListener(ForgeClient::offerPack);
         ForgeRendering.wire(modBus, client);
+        ModLoadingContext.get().registerExtensionPoint(ConfigScreenFactory.class,
+            () -> new ConfigScreenFactory((minecraft, from) -> new SettingsScreen(client, from)));
         MinecraftForge.EVENT_BUS.addListener(this::tick);
         MinecraftForge.EVENT_BUS.addListener(this::load);
         MinecraftForge.EVENT_BUS.addListener(this::unload);
