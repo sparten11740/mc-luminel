@@ -51,6 +51,7 @@ import * as fullBright from "./playtest/full-bright.mjs";
 import * as hand from "./playtest/hand.mjs";
 import * as lightFiles from "./playtest/light-files.mjs";
 import * as lights from "./playtest/lights.mjs";
+import * as motion from "./playtest/motion.mjs";
 import * as packs from "./playtest/packs.mjs";
 import * as particles from "./playtest/particles.mjs";
 import * as ranking from "./playtest/ranking.mjs";
@@ -73,7 +74,7 @@ import * as walls from "./playtest/walls.mjs";
  * one judging what a light adds over the moonlit pad against the pad without it plays with the moon's light whole.
  */
 const CHECKS = [start, packs, lights, shading, colors, ranking, walls, translucents, particles, hand, strips, standIns,
-  counts, fullBright, detail, lightFiles, ships, settingsScreen,
+  counts, fullBright, detail, motion, lightFiles, ships, settingsScreen,
   diagnostics].flatMap((topic) => topic.CHECKS);
 
 /** A need judged from luminel:status, skipping the check with why and what was seen where it is not met. */

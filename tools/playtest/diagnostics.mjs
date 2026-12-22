@@ -251,10 +251,10 @@ export function withStripRoom(node, start, run) {
   const { strips, cells } = stripRoom(center);
   try {
     cells.forEach((corners) => fillBlocks(node, corners, `light[level=${STRIP_BLOCK_LIGHT}]`));
-    const corner = onPad(center, -ROOM_HALF + 0.7, -ROOM_HALF + 0.7);
-    must(node, `camera at ${pos(over(corner, EYE_HEIGHT))} look ${pos(over(onPad(center, ROOM_HALF, ROOM_HALF), 1))}; `
-      + "luminel:shadows off");
-    run({ center, strips, place: (standing) => placeStrips(strips, standing) });
+    const camera = over(onPad(center, -ROOM_HALF + 0.7, -ROOM_HALF + 0.7), EYE_HEIGHT);
+    const look = over(onPad(center, ROOM_HALF, ROOM_HALF), 1);
+    must(node, `camera at ${pos(camera)} look ${pos(look)}; luminel:shadows off`);
+    run({ center, strips, place: (standing) => placeStrips(strips, standing), camera, look });
   } finally {
     send(node, "?luminel:light clear");
     cells.forEach((corners) => send(node, `?server fill ${corners} minecraft:air`));

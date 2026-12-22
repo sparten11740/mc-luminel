@@ -712,7 +712,8 @@ export function withOwnBlocks(node, start, read) {
     fillBlocks(node, lamp, `light[level=${FAR_LEVEL}]`);
     send(node, "?luminel:light clear");
     const face = [x + 0.5, y + OWN_WALL_HIGH / 2, z + 1];
-    must(node, `camera at ${pos([face[0], face[1], center[2] + PAD_HALF + 0.4])} look ${pos(face)}; wait ${SETTLE}`);
+    const camera = [face[0], face[1], center[2] + PAD_HALF + 0.4];
+    must(node, `camera at ${pos(camera)} look ${pos(face)}; wait ${SETTLE}`);
     const inRow = (row, east) => pos([x + east + 0.5, y + row + 0.5, z + 0.5]);
     must(node, [...rows.map((row) => `luminel:light add own${row} ${inRow(row, -OWN_WALL_HALF)} `
       + `${inRow(row, OWN_WALL_HALF)} color=60c8ff reach=${STRIP_BLOCK_LIGHT} standin=on`),
@@ -730,7 +731,7 @@ export function withOwnBlocks(node, start, read) {
       throw new Error(`the own-blocks scene doesn't hold: paused ${paused}, standing in for ${standing.join(", ")} `
         + `blocks, wanted ${blocks.join(", ")}`);
     }
-    read();
+    read({ camera, look: face });
   } finally {
     send(node, "?luminel:pause off");
     sleep(PAUSED_SETTLE_SECONDS);
