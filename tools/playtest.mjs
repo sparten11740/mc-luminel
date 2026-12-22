@@ -45,6 +45,7 @@ import { SPACINGS } from "./depth-suite.mjs";
 import * as colors from "./playtest/colors.mjs";
 import * as counts from "./playtest/counts.mjs";
 import { depthRun } from "./playtest/depth.mjs";
+import * as detail from "./playtest/detail.mjs";
 import * as diagnostics from "./playtest/diagnostics.mjs";
 import * as fullBright from "./playtest/full-bright.mjs";
 import * as hand from "./playtest/hand.mjs";
@@ -72,7 +73,7 @@ import * as walls from "./playtest/walls.mjs";
  * one judging what a light adds over the moonlit pad against the pad without it plays with the moon's light whole.
  */
 const CHECKS = [start, packs, lights, shading, colors, ranking, walls, translucents, particles, hand, strips, standIns,
-  counts, fullBright, lightFiles, ships, settingsScreen,
+  counts, fullBright, detail, lightFiles, ships, settingsScreen,
   diagnostics].flatMap((topic) => topic.CHECKS);
 
 /** A need judged from luminel:status, skipping the check with why and what was seen where it is not met. */

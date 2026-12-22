@@ -438,7 +438,7 @@ public final class PlayTestCommands {
             .group(HELP_GROUP)
             .form(form -> form.arg("width", ArgType.INT).arg("height", ArgType.INT))
             .help("resizes the game's window to <width> by <height> screen points, as a player dragging its corner, so"
-                + " that what Luminel keeps at the window's size is seen made again; OpenGL's devices alone")
+                + " that what Luminel keeps at the window's size is seen made again")
             .field("was_width", "the window's width before, in screen points")
             .field("was_height", "its height before")
             .example("luminel:window 800 450"));
@@ -1278,13 +1278,21 @@ public final class PlayTestCommands {
         /*return SDLVideo.SDL_GL_GetCurrentWindow();*/
     }
 
+    /** The game's window, on any device. */
+    private static long gameWindow() {
+        //? if <1.21.11 {
+        /*return Minecraft.getInstance().getWindow().getWindow();
+        *///?} else
+        return Minecraft.getInstance().getWindow().handle();
+    }
+
     /** What luminel:window answers: the size the game's window had before it was resized as asked (SDL's from 26.3). */
     private Result window(CommandContext context, Args args) throws CommandException {
         int width = args.integer("width", 0);
         int height = args.integer("height", 0);
-        long window = glWindow();
-        if (width < 1 || height < 1 || window == 0L) {
-            throw new CommandException("bad_window", "a width and a height of 1 or more, on an OpenGL device");
+        long window = gameWindow();
+        if (width < 1 || height < 1) {
+            throw new CommandException("bad_window", "a width and a height of 1 or more");
         }
         int[] wasWidth = new int[1];
         int[] wasHeight = new int[1];

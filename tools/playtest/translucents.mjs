@@ -3,6 +3,7 @@
 // once that geometry is.
 import { mkdirSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
+import { SPACINGS } from "../depth-suite.mjs";
 import { minecraftAtLeast } from "../nodes.mjs";
 import { must, mustAll, send } from "../blockpilot.mjs";
 import { itemStack, loadingResources, testPackFolder, writePackMeta } from "./light-files.mjs";
@@ -12,7 +13,7 @@ import {
   WALL_EAST, wallBlocks,
 } from "./pad.mjs";
 import { plainPng } from "./shading.mjs";
-import { expect, PLAIN, RUN } from "./run.mjs";
+import { detailStep, expect, PLAIN, RUN } from "./run.mjs";
 
 // A block of white stained glass a sticky piston pushes east, held as its push begins by freezing the game's ticks in
 // the tick the piston is powered: the piston's place west of the pad's center, the light's height and how far south
@@ -645,7 +646,7 @@ function halfBlocks(center) {
       "water"]];
 }
 
-/** Reads the middle of the frame once the steps have settled, and the status's word on the second pass at half. */
+/** Reads the middle of the frame once the steps have settled, and the status's word on the second pass's pixels. */
 function halfPicture(node, steps) {
   const { file } = must(node, `${steps}; wait ${SETTLE}; screenshot 1280 hud=off crop=${HALF_CROP}`);
   const status = must(node, "luminel:status");
@@ -654,8 +655,8 @@ function halfPicture(node, steps) {
 
 /**
  * Glass set in a wall, a column of glass and one of red panes before it and a pool of still water, lit, read with the
- * first pass at half the resolution and the second at full and at half in turn, the game held still: the second at
- * half keeps the picture as the first did at half, along glass's edges against the wall in
+ * first pass shading every 2nd, 3rd and 4th pixel of every such row and the second every pixel and those alone in turn,
+ * the game held still: the second keeps the picture as the first did at half, along glass's edges against the wall in
  * its plane and the world behind it too.
  */
 function checkTranslucentHalf(node, start) {
@@ -669,26 +670,9 @@ function checkTranslucentHalf(node, start) {
     const lights = HALF_LIGHTS.map(([[east, south, up], color], at) =>
       addLight(`half${at}`, over(onPad(center, east, south), up), color));
     must(node, `${lights.join("; ")}; camera at ${pos(over(onPad(center, 0, HALF_CAMERA[1]), HALF_CAMERA[2]))} `
-      + `look ${pos(over(onPad(center, 0, HALF_LOOK[1]), HALF_LOOK[2]))}; luminel:detail half; `
+      + `look ${pos(over(onPad(center, 0, HALF_LOOK[1]), HALF_LOOK[2]))}; `
       + "luminel:translucenthalf off; tick freeze; wait 40t");
-    const unlit = halfPicture(node, "luminel:translucents off");
-    const reads = (setting) => Array.from({ length: HALF_READS },
-      () => halfPicture(node, `luminel:translucents on; luminel:translucenthalf ${setting}`));
-    const [full, half] = [reads("off"), reads("on")];
-    photograph(node, "translucents-half");
-    const pictures = (frames) => frames.map((frame) => frame.picture);
-    const compared = stillApart(pictures(full), pictures(half), HALF_APART_BY);
-    const lit = litShare(unlit.picture, full[0].picture);
-    const share = compared.apart / Math.max(1, lit * compared.width * compared.height);
-    const said = (frames, key) => [...new Set(frames.map((frame) => frame[key]))].join("/");
-    expect(said(full, "half") === "false" && said(half, "half") === "true" && said(half, "firstPass") === "half, 2"
-      && lit >= HALF_LIT_SHARE && compared.still >= HALF_STILL && share <= HALF_APART_SHARE,
-      "glass in a wall, glass and panes before it and a pool, their second pass at half the resolution, read as at"
-        + ` full: at most ${HALF_APART_SHARE * 100}% of the pixels it lights apart by more than ${HALF_APART_BY}`,
-      `second pass at half ${said(full, "half")} then ${said(half, "half")}, the first ${said(half, "firstPass")}; it `
-        + `lights ${(lit * 100).toFixed(1)}% of ${compared.width} by ${compared.height}, `
-        + `${(compared.still * 100).toFixed(1)}% holding still; ${compared.apart} apart by more than `
-        + `${HALF_APART_BY}, ${(share * 100).toFixed(3)}% of those it lights, by ${compared.most} at most`);
+    ["half", "third", "quarter"].forEach((detail) => readTranslucentHalf(node, detail));
   } finally {
     send(node, "?tick unfreeze; ?luminel:translucenthalf on; ?luminel:translucents on; ?luminel:light clear; "
       + "?luminel:detail auto; ?camera reset");
@@ -696,6 +680,29 @@ function checkTranslucentHalf(node, start) {
     loadingResources(node, `luminel:packs off ${STILL_WATER_PACK}`);
     rmSync(pack, { recursive: true, force: true });
   }
+}
+
+/** Reads that scene at a light detail with the second pass shading every pixel and only the first pass's in turn. */
+function readTranslucentHalf(node, detail) {
+  const unlit = halfPicture(node, `${detailStep(detail)}; luminel:translucents off`);
+  const reads = (setting) => Array.from({ length: HALF_READS },
+    () => halfPicture(node, `luminel:translucents on; luminel:translucenthalf ${setting}`));
+  const [full, half] = [reads("off"), reads("on")];
+  photograph(node, `translucents-${detail}`);
+  const pictures = (frames) => frames.map((frame) => frame.picture);
+  const compared = stillApart(pictures(full), pictures(half), HALF_APART_BY);
+  const lit = litShare(unlit.picture, full[0].picture);
+  const share = compared.apart / Math.max(1, lit * compared.width * compared.height);
+  const said = (frames, key) => [...new Set(frames.map((frame) => frame[key]))].join("/");
+  expect(said(full, "half") === "false" && said(half, "half") === "true"
+    && said(half, "firstPass") === `${detail}, ${SPACINGS[detail]}`
+    && lit >= HALF_LIT_SHARE && compared.still >= HALF_STILL && share <= HALF_APART_SHARE,
+    `glass in a wall, glass and panes before it and a pool, their second pass at the light detail ${detail}, read as`
+      + ` at full: at most ${HALF_APART_SHARE * 100}% of the pixels it lights apart by more than ${HALF_APART_BY}`,
+    `second pass at some pixels ${said(full, "half")} then ${said(half, "half")}, the first `
+      + `${said(half, "firstPass")}; it lights ${(lit * 100).toFixed(1)}% of ${compared.width} by ${compared.height}, `
+      + `${(compared.still * 100).toFixed(1)}% holding still; ${compared.apart} apart by more than `
+      + `${HALF_APART_BY}, ${(share * 100).toFixed(3)}% of those it lights, by ${compared.most} at most`);
 }
 
 export const CHECKS = [
@@ -709,8 +716,8 @@ export const CHECKS = [
   { name: "water", needs: ["drawing", "own-shading", "translucents"], run: checkWater,
     about: "a red light tints a pool's surface, over the floor it lights through the water" },
   { name: "translucent-half", needs: ["drawing", "own-shading", "translucents"], run: checkTranslucentHalf,
-    about: "glass set in a wall, glass and panes before it and a pool read alike with the second pass at half the"
-      + " resolution and at full" },
+    about: "glass set in a wall, glass and panes before it and a pool read alike with the second pass shading"
+      + " every pixel or only every 2nd, 3rd or 4th of every such row" },
   { name: "overlay", needs: ["drawing", "after-lights", "no-pack"], run: checkOverlay,
     about: "a mod's overlay quads are hidden behind stained glass and show over water, its other quads under it" },
   { name: "overlay-flush", needs: ["drawing", "after-lights", "no-pack"], run: checkOverlayFlush,

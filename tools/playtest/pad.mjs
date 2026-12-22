@@ -3,7 +3,7 @@
 import { copyFileSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { inflateSync } from "node:zlib";
-import { must, send } from "../blockpilot.mjs";
+import { must, mustAll, send } from "../blockpilot.mjs";
 import { minecraftAtLeast } from "../nodes.mjs";
 import { RUN } from "./run.mjs";
 
@@ -92,6 +92,18 @@ export function layPatch(node, at, half, block) {
   if (laid !== block) {
     throw new Error(`the ground at ${x},${y - 1},${z} is ${laid}, not ${block}`);
   }
+}
+
+/**
+ * Sizes the client's window to so many pixels, where luminel:window takes screen points, two pixels a point on a Retina
+ * screen, one on most others. What luminel:display then says, as a small screen gives less, and the step setting the
+ * window back.
+ */
+export function sizeWindow(node, [width, height]) {
+  const [had] = mustAll(node, `luminel:window ${Math.floor(width / 2)} ${Math.floor(height / 2)}; wait 30t`);
+  const points = Math.floor(width / 2) / must(node, "luminel:display").width;
+  must(node, `luminel:window ${Math.round(width * points)} ${Math.round(height * points)}; wait 30t`);
+  return { display: must(node, "luminel:display"), back: `luminel:window ${had.was_width} ${had.was_height}` };
 }
 
 /** Lays the pad north of the start, level with the player's feet, and hangs the camera over it; its center. */
@@ -187,6 +199,9 @@ export function photograph(node, scene, hud = false) {
   console.log(`    screenshot: ${kept}`);
 }
 
+// The widest screenshot Blockpilot saves, in pixels: it scales a wider one down.
+const WIDEST_SHOT = 1280;
+
 // A PNG's bytes before its first chunk, and each chunk's length, type and checksum round its data.
 const PNG_SIGNATURE = 8;
 const PNG_CHUNK_HEAD = 8;
@@ -220,6 +235,21 @@ export function readPicture(file) {
     unfilterRow(filtered, bytes, y, row, channels);
   }
   return { width, height, channels, bytes };
+}
+
+/**
+ * The whole frame's screenshots, side by side from the left, each pixel as the frame holds it: as many parts, 2 or a
+ * power of it, as keep each no wider than Blockpilot saves one unscaled.
+ */
+export function frameParts(node) {
+  const { width } = must(node, "luminel:display");
+  let parts = 2;
+  while (width / parts > WIDEST_SHOT) {
+    parts *= 2;
+  }
+  const edge = (at) => Math.floor(at * width / parts);
+  return Array.from({ length: parts }, (_, at) => must(node, `screenshot ${edge(at + 1) - edge(at)} hud=off `
+    + `crop=${edge(at) / width},0,${edge(at + 1) / width},1`).file);
 }
 
 /** Undoes a PNG row's filter, named by its first byte, into bytes, from the row above as undone already. */

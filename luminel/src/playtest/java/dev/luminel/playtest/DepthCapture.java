@@ -29,11 +29,11 @@ final class DepthCapture {
         DepthCapture capture = new DepthCapture(client);
         BlockpilotApi.register(Luminel.MOD_ID, CommandSpec.query("display", (context, args) -> display())
             .group(group)
-            .help("the main target in pixels and the OpenGL driver, after luminel:window has settled")
+            .help("the main target in pixels and any OpenGL driver, after luminel:window has settled")
             .field("width", "target width in pixels")
             .field("height", "target height in pixels")
-            .field("renderer", "OpenGL renderer")
-            .field("version", "OpenGL version")
+            .field("renderer", "OpenGL renderer, on an OpenGL device alone")
+            .field("version", "OpenGL version, likewise")
             .example("luminel:display"));
         BlockpilotApi.register(Luminel.MOD_ID, CommandSpec.query("steady", (context, args) -> steady())
             .group(group)
@@ -56,16 +56,15 @@ final class DepthCapture {
             .example("luminel:frameclock start"));
     }
 
-    private static Result display() throws CommandException {
+    private static Result display() {
         //? if <26.2 {
         RenderTarget target = Minecraft.getInstance().getMainRenderTarget();
         //?} else
         /*RenderTarget target = Minecraft.getInstance().gameRenderer.mainRenderTarget();*/
-        if (PlayTestCommands.glWindow() == 0L) {
-            throw new CommandException("no_gl", "an OpenGL device");
-        }
-        return Result.ok(new Fields().put("width", target.width).put("height", target.height)
-            .put("renderer", GL11.glGetString(GL11.GL_RENDERER)).put("version", GL11.glGetString(GL11.GL_VERSION)));
+        Fields size = new Fields().put("width", target.width).put("height", target.height);
+        return Result.ok(PlayTestCommands.glWindow() == 0L ? size
+            : size.put("renderer", GL11.glGetString(GL11.GL_RENDERER))
+                .put("version", GL11.glGetString(GL11.GL_VERSION)));
     }
 
     /** The next frame rebuilds the lightmap. No change to ticking or the renderer is needed. */
