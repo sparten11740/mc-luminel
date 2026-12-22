@@ -21,6 +21,11 @@ public interface Backend {
     /** Whether the backend can draw on this client now; asked once a frame, so a backend may come and go. */
     boolean available();
 
+    /** Whether this game can draw with it at all, now or later: what it needs is installed. */
+    default boolean installed() {
+        return true;
+    }
+
     /** The most lights it draws at once; the frame's lights are chosen to fit. */
     int maxLights();
 

@@ -1,6 +1,7 @@
 package dev.luminel.backend;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertSame;
 
 import dev.luminel.api.Light;
@@ -133,6 +134,40 @@ class BackendSelectorTest {
     }
 
     @Test
+    void aBackendPreferredWhileThePlayerWatchesDrawsAndLetsGoOfTheCommands() {
+        BackendSelector selector = new BackendSelector(List.of(own, other));
+        selector.hold("none");
+        selector.prefer("veil");
+        assertSame(other, selector.pick());
+        assertEquals("veil", selector.chosen());
+        selector.prefer("none");
+        assertSame(Backend.NONE, selector.pick());
+        assertEquals("none", selector.chosen());
+        selector.hold(null);
+        assertSame(own, selector.pick(), "let go by the command");
+        assertNull(selector.chosen(), "none is held, never preferred, so what is chosen says what draws");
+        selector.prefer("auto");
+        assertSame(own, selector.pick());
+        assertNull(selector.chosen());
+    }
+
+    @Test
+    void theCommandsBackendIsTheOneChosenWhileItIsHeld() {
+        BackendSelector selector = new BackendSelector(List.of(own, other), "veil");
+        selector.hold("depth");
+        assertEquals("depth", selector.chosen());
+        selector.hold(null);
+        assertEquals("veil", selector.chosen());
+    }
+
+    @Test
+    void playersChooseFromTheBackendsInstalledButAShaderPacksOwn() {
+        Backend inside = new Candidate("shaderpack", true, true);
+        BackendSelector selector = new BackendSelector(List.of(inside, own, gone, other), "veil");
+        assertEquals(List.of("depth", "veil", "none"), selector.choices());
+    }
+
+    @Test
     void itKnowsItsBackendsByIdWithNoneLast() {
         assertEquals(List.of("depth", "gone", "none"), new BackendSelector(List.of(own, gone)).ids());
     }
@@ -146,6 +181,11 @@ class BackendSelectorTest {
         @Override
         public Capabilities capabilities() {
             return drawsInsideShaderPack ? Capabilities.PLAIN.andInsideShaderPack() : Capabilities.PLAIN;
+        }
+
+        @Override
+        public boolean installed() {
+            return available;
         }
 
         @Override

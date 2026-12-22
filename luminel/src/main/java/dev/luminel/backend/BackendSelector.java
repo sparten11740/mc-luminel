@@ -12,8 +12,11 @@ import java.util.stream.Stream;
  * that light is drawn can be seen to fail.
  */
 public final class BackendSelector {
-    /** The backends to choose from, best first. */
-    private final List<Backend> candidates;
+    /** The backends to choose from in the version's order, and with the player's choice first. */
+    private final List<Backend> inOrder;
+    private List<Backend> candidates;
+    /** The id the player prefers, or null for the version's order. */
+    private String preferred;
     /** The id of the backend the pick is held to, or null while it picks by preference. */
     private String held;
     /** Whether the lights are drawn while a shader pack draws the world, as the settings or the command say. */
@@ -23,18 +26,36 @@ public final class BackendSelector {
 
     /** Chooses from the candidates in the order given, best first. */
     public BackendSelector(List<Backend> candidates) {
-        this.candidates = List.copyOf(candidates);
+        inOrder = List.copyOf(candidates);
+        this.candidates = inOrder;
+    }
+
+    /** Chooses from the candidates in the order given, but for the player's choice ({@link #prefer}). */
+    public BackendSelector(List<Backend> candidates, String preferred) {
+        this(candidates);
+        prefer(preferred);
     }
 
     /**
-     * Chooses with the candidate whose id is {@code preferred} first; "none" holds the pick to none, and null or an id
-     * no candidate has keeps the order given.
+     * Puts the candidate with that id first and lets go of a held pick; "none" holds the pick to none, and null or an
+     * id no candidate has keeps the version's order.
      */
-    public BackendSelector(List<Backend> candidates, String preferred) {
-        this(candidates.stream().sorted(Comparator.comparing(candidate -> !candidate.id().equals(preferred))).toList());
-        if (Backend.NONE.id().equals(preferred)) {
-            held = preferred;
-        }
+    public void prefer(String id) {
+        preferred = inOrder.stream().anyMatch(candidate -> candidate.id().equals(id)) ? id : null;
+        candidates = inOrder.stream().sorted(Comparator.comparing(candidate -> !candidate.id().equals(id))).toList();
+        held = Backend.NONE.id().equals(id) ? id : null;
+    }
+
+    /** The id the pick is held to or prefers, or null while it follows the version's order. */
+    public String chosen() {
+        return held == null ? preferred : held;
+    }
+
+    /** The ids a player can choose from, in the version's order: those installed, but a pack's own, then "none". */
+    public List<String> choices() {
+        Stream<Backend> ours = inOrder.stream()
+            .filter(candidate -> candidate.installed() && !candidate.capabilities().insideShaderPack());
+        return Stream.concat(ours, Stream.of(Backend.NONE)).map(Backend::id).toList();
     }
 
     /** The backend for this frame: the one the pick is held to while that one is available, else the best. */

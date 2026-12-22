@@ -49,7 +49,12 @@ public final class VeilBackend implements Backend {
 
     @Override
     public boolean available() {
-        return veil.usable() && !broken && settled();
+        return installed() && settled();
+    }
+
+    @Override
+    public boolean installed() {
+        return veil.usable() && !broken;
     }
 
     @Override
