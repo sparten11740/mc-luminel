@@ -8,7 +8,7 @@ You can [try Luminel on its own](#for-players) with the built-in resource pack o
 ![Two pillars casting shadows across a room lit in magenta and cyan](docs/images/room.jpg)
 *Each pillar casts two shadows. Block the magenta light and the cyan light still reaches the floor.*
 
-**Luminel 1.3.0 · Client only**
+**Luminel 1.4.0 · Client only**
 
 | Minecraft | Loaders |
 | --- | --- |

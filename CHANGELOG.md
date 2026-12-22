@@ -1,5 +1,31 @@
 # Changelog
 
+## 1.4.0 (2026-12-22)
+
+Luminel has a settings screen now, and lighting runs a lot faster at 1440p and 4K. Mods built for 1.x still work.
+
+### For players
+
+- **A settings screen.** Run `/luminel settings`, or open it from the mod list (on Fabric, that needs Mod Menu). You can
+  change the light detail, the number of lights, shadows, the light on water and glass, and a few more. You see each
+  change right away, and Luminel saves it to `config/luminel.json`.
+- **Faster at 1440p and 4K.** Luminel now matches the light detail to your window. It works the light out at every 2nd
+  pixel at 1080p as before, at every 3rd at 1440p and at every 4th at 4K, and fills in the rest. We tested a base packed
+  with light blocks on an RTX 5090 laptop running Minecraft 1.21.11. The lighting pass took 36% less time at 1440p and
+  40% less at 4K than at every 2nd pixel, which 1.3.0 used. At 1080p, nothing changes unless you pick a lower detail
+  yourself.
+- **You choose the detail.** Set **Light Detail** on the settings screen, or run `/luminel detail` with `auto`, `full`,
+  `half`, `third` or `quarter`. Plants can look a little softer at a third and a quarter. Your old `halfResolution`
+  setting still counts.
+- **The first start after the update can take longer.** On NVIDIA cards, that can be a minute or more, while the driver
+  prepares the changed shaders. After that, the game starts as fast as before.
+- Fixed small dark notches where a floor meets a wall of a different color.
+- Fixed Luminel's F3 line showing on Forge for Minecraft 1.20.1 while the debug screen was closed.
+
+### For mod and shader pack authors
+
+- The Java API hasn't changed. You can keep your current minimum Luminel version.
+
 ## 1.3.0 (2026-12-22)
 
 Lighting takes less GPU time, especially if your base is full of light blocks. Lamps set into floors and walls now light
