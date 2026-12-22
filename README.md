@@ -46,8 +46,12 @@ To give your own blocks, items or mobs a color, add a [light file](docs/light-fi
 
 ### Settings
 
-Run `/luminel status` to see which renderer is active and how much time it spends lighting the scene.
-Edit `config/luminel.json` for changes you want to keep.
+Run `/luminel settings` to open the settings screen. You can also get there from the mod list. On NeoForge and Forge,
+pick Luminel and click **Config**. On Fabric, install [Mod Menu](https://modrinth.com/mod/modmenu) and click the
+button on Luminel's icon. You see each change in the world behind the screen right away.
+
+Luminel saves what you change there to `config/luminel.json`. You can edit the file yourself too. Restart the game
+afterwards.
 
 | Setting | Default | What to change |
 | --- | --- | --- |
@@ -64,6 +68,7 @@ Edit `config/luminel.json` for changes you want to keep.
 
 | Command | Effect |
 | --- | --- |
+| `/luminel settings` | Open the settings screen. |
 | `/luminel status` | Show the active renderer, light counts and timing. |
 | `/luminel light <color> [reach] [intensity] [count]` | Place a test light where you're looking. |
 | `/luminel segment <color> [length] [reach]` | Lay a strip along the face you're looking at. |
@@ -77,7 +82,8 @@ Edit `config/luminel.json` for changes you want to keep.
 | `/luminel debugline on\|off` | Show or hide Luminel's line on the F3 debug screen. |
 
 `backend`, `shadows`, `translucents`, `halfres`, `shaderpacks` and `fullbright` override the file until you restart
-the game. `debugline` saves its choice to the file.
+the game. `debugline` saves its choice to the file. The settings screen shows what a command changed, but saves only
+what you change on the screen.
 
 ## For mod developers
 

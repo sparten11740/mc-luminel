@@ -772,8 +772,8 @@ Luminel from tinting the letters. You can mark the glowing pixels so Luminel lea
    in an entity or block entity texture by setting alpha to 253. Translucent blending loses the mark.
 
 Check `LuminelApi.status().keepsFullBright()` each frame. Luminel's own renderer honors the mark outside shader
-packs unless the player runs `/luminel fullbright off`. With Veil, a shader pack, or the mark disabled, keep your
-existing fallback, such as drawing a second copy of the face over the light.
+packs unless the player turns **Keep Glowing Textures** off in Luminel's settings. With Veil, a shader pack, or the mark
+disabled, keep your existing fallback, such as drawing a second copy of the face over the light.
 
 ```java
 /** Keeps the sign's artwork bright under colored light. */
@@ -949,9 +949,9 @@ one-time warning.
 
 ### How Luminel picks the lights to draw
 
-Luminel draws up to 256 lights per frame. Players can lower that limit with `maxLights`. Lights in view come
-first, then group priority (`group.priority(...)`), then how much light each one contributes. Lights fade as
-they enter or leave the selection.
+Luminel draws up to 256 lights per frame. Players can lower that limit with **Lights Drawn** in Luminel's
+settings. Lights in view come first, then group priority (`group.priority(...)`), then how much light each one
+contributes. Lights fade as they enter or leave the selection.
 
 For each mod, Luminel currently considers the 4,096 lights closest to the camera. It keeps up to 65,536
 and refuses additional placements. Later releases may raise both limits.
@@ -1014,7 +1014,8 @@ in front of them.
 F3 shows the backend and how many lights were drawn out of those placed. With Luminel's renderer, it also shows
 the GPU time for the lighting pass (average and worst), CPU work, and the time the CPU spent handing the frame
 to the GPU (`draw`). If `draw` is high while the GPU pass is quick, the driver may have kept the CPU waiting.
-Players can hide the line with `/luminel debugline off`, which saves `"debugLine": false` to `config/luminel.json`.
+Players can hide the line in Luminel's settings (`/luminel settings`) or with `/luminel debugline off`. Both choices are
+saved to `config/luminel.json`.
 
 On macOS, run `/luminel status` to start 30 seconds of GPU timing, then run it again to read the result.
 F3 alone doesn't start timing. Each timed frame waits for the GPU, so the frame rate can dip during that window.
