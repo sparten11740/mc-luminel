@@ -117,10 +117,24 @@ vec4 luminelGameLightAt(vec3 viewPosition, vec3 worldNormal, vec3 gridPlace, vec
     return vec4(mix(hanging, onFace.rgb / onFace.a, near), shade * mix(1.0, onFace.a, near));
 }
 
-// How far a pixel steps back into its surface to find the block it belongs to, in blocks: against its normal, less
-// than a carpet is thick, and on along the view ray for a pixel at a block's edge whose normal is the next face's.
+// How far a pixel steps back against its normal to find the block its color is of, in blocks: less than a carpet is
+// thick.
 const float LUMINEL_SURFACE_BLOCK_STEP = 1.0 / 32.0;
-const float LUMINEL_SURFACE_BLOCK_ON = 1.0 / 64.0;
+// How far a pixel at a block's edge whose normal is the next face's steps on along the view ray to come into its block:
+// so many steps of a 24-bit depth there, six times the most a pixel lies off its plane at the steepest slopes
+// measured, and at most a 64th of a block. The depth from 26.2 on is finer, and the step then longer than it needs.
+const float LUMINEL_FACE_BLOCK_ON_STEPS = 32.0;
+const float LUMINEL_FACE_BLOCK_ON_MOST = 1.0 / 64.0;
+// How far one step of a 24-bit depth moves a surface along the view ray, per block of distance squared: 2^-24 over
+// the game's near plane.
+const float LUMINEL_DEPTH_STEP_ALONG = 2.0 * LUMINEL_DEPTH_TILT;
+
+// That step along the view ray from a view-space position.
+vec3 luminelStepOn(vec3 position) {
+    float far = length(position);
+    float on = min(LUMINEL_FACE_BLOCK_ON_STEPS * LUMINEL_DEPTH_STEP_ALONG * far * far, LUMINEL_FACE_BLOCK_ON_MOST);
+    return position * (on / far);
+}
 
 // The contrast a palette texel's full alpha stands for, and the alpha that many steps above no contrast's
 // (render.SurfacePalette).
@@ -149,6 +163,13 @@ bool luminelMayBeBlockFace(vec3 position, mat4 viewToWorld, vec3 cameraFraction,
     return luminelGameLightLane(luminelSurfaceGridTexel(texel.xy), texel.z) > 0.5;
 }
 
+// The surface grid's entry for the block a place from the camera's block lies in, 0 for none. The block is counted from
+// the camera's before the grid's offset is added, past which floats lie too far apart to tell a seam's sides near it.
+int luminelSurfaceEntry(vec3 place, vec3 cameraInGrid) {
+    ivec3 texel = luminelGameLightPlace(ivec3(floor(place)) + ivec3(cameraInGrid));
+    return int(luminelGameLightLane(luminelSurfaceGridTexel(texel.xy), texel.z));
+}
+
 // How far a block's own color, known as far as `known` says, counts on a pixel of it showing scene: less where the
 // picture is bright.
 float luminelBlockCounts(float known, vec3 scene) {
@@ -168,10 +189,13 @@ LuminelBlock luminelBlockColor(vec3 position, vec3 normal, vec3 scene, mat4 view
     if (known <= 0.0) {
         return LuminelBlock(vec3(0.0), 0.0, 0.0, 0.0);
     }
-    vec3 inside = position + normalize(position) * LUMINEL_SURFACE_BLOCK_ON - normal * LUMINEL_SURFACE_BLOCK_STEP;
-    vec3 place = luminelInGrid(luminelGridPlace(inside, viewToWorld, cameraFraction), cameraInGrid);
-    ivec3 texel = luminelGameLightPlace(ivec3(floor(place)));
-    int entry = int(luminelGameLightLane(luminelSurfaceGridTexel(texel.xy), texel.z));
+    // Straight behind the face: a step along the view ray would take a floor by a wall's foot for the block under the
+    // wall. Only where nothing lies there, as at a block's edge with the next face's normal, on along the ray.
+    vec3 behind = luminelGridPlace(position - normal * LUMINEL_SURFACE_BLOCK_STEP, viewToWorld, cameraFraction);
+    int entry = luminelSurfaceEntry(behind, cameraInGrid);
+    if (entry == 0) {
+        entry = luminelSurfaceEntry(behind + mat3(viewToWorld) * luminelStepOn(position), cameraInGrid);
+    }
     if (entry == 0) {
         return LuminelBlock(vec3(0.0), 0.0, 0.0, 0.0);
     }
@@ -360,23 +384,14 @@ LuminelGameLights luminelStandInLight(vec3 viewPosition, vec3 worldNormal, vec3 
 }
 #endif
 
-// How far a pixel steps back into its surface to find its block, in blocks: against its normal (or as far as the
-// surface grid steps, for a thin model's face), and on along the view ray for a pixel at a block's edge whose normal
-// is the next face's. That step is so many steps of a 24-bit depth there, six times the most a pixel lies off its
-// plane at the steepest slopes measured, and at most a 64th: short, so a pixel by a run's end stays in its block.
+// How far a pixel steps back against its normal to find its block, in blocks, or as far as the surface grid steps, for
+// a thin model's face; on along the view ray it steps as that does (luminelStepOn).
 const float LUMINEL_FACE_BLOCK_STEP = 1.0 / 16.0;
-const float LUMINEL_FACE_BLOCK_ON_STEPS = 32.0;
-const float LUMINEL_FACE_BLOCK_ON_MOST = 1.0 / 64.0;
-// How far one step of a 24-bit depth moves a surface along the view ray, per block of distance squared: 2^-24 over
-// the game's near plane.
-const float LUMINEL_DEPTH_STEP_ALONG = 2.0 * LUMINEL_DEPTH_TILT;
 
 // The block a pixel's surface belongs to, from the camera's block, found so far behind it.
 ivec3 luminelFaceBlock(vec3 position, vec3 normal, mat4 viewToWorld, vec3 cameraFraction, float behind) {
     vec3 place = luminelGridPlace(position, viewToWorld, cameraFraction);
-    float far = length(position);
-    float on = min(LUMINEL_FACE_BLOCK_ON_STEPS * LUMINEL_DEPTH_STEP_ALONG * far * far, LUMINEL_FACE_BLOCK_ON_MOST);
-    vec3 stepped = mat3(viewToWorld) * (position * (on / far) - normal * behind);
+    vec3 stepped = mat3(viewToWorld) * (luminelStepOn(position) - normal * behind);
     return ivec3(floor(place + stepped));
 }
 

@@ -72,7 +72,8 @@ class OwnBlockTest {
             "const float LUMINEL_SURFACE_BLOCK_STEP = 1.0 / 32.0;", "    float far = length(position);",
             "    float on = min(LUMINEL_FACE_BLOCK_ON_STEPS * LUMINEL_DEPTH_STEP_ALONG * far * far, "
                 + "LUMINEL_FACE_BLOCK_ON_MOST);",
-            "    vec3 stepped = mat3(viewToWorld) * (position * (on / far) - normal * behind);",
+            "    return position * (on / far);",
+            "    vec3 stepped = mat3(viewToWorld) * (luminelStepOn(position) - normal * behind);",
             "    return ivec3(floor(place + stepped));", "    if (extent.z >= extent.x && extent.z >= extent.y) {",
             "        return worldNormal.z < 0.0 ? 3 : 2;", "    if (extent.x >= extent.y) {",
             "        return worldNormal.x < 0.0 ? 5 : 4;", "    return worldNormal.y < 0.0 ? 1 : 0;"}) {
