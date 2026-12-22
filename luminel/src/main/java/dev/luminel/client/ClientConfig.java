@@ -15,12 +15,13 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.StandardCopyOption;
 import java.util.Locale;
+import java.util.Map;
 
 /**
  * The player's settings in config/luminel.json, written with its defaults on first start and read once as the game
- * starts, so a change takes a restart; only {@code /luminel debugline} writes one while the game runs. A setting
- * missing or unreadable falls back to its default, and a key that is no setting is passed over, so an older or
- * hand-edited file still loads.
+ * starts, so a hand edit takes a restart; the settings screen and {@code /luminel debugline} write what they change
+ * ({@link Setting}). A setting missing or unreadable falls back to its default, and a key that is no setting is passed
+ * over, so an older or hand-edited file still loads.
  *
  * @param backend              "auto" for this version's order of preference, a backend's id ("depth", "veil") to put
  *                             it first, or "none" to draw nothing
@@ -45,16 +46,16 @@ public record ClientConfig(String backend, boolean drawUnderShaderPacks, boolean
     public static final ClientConfig DEFAULTS = new ClientConfig(AUTO, false, true, true, BACKENDS_CAP,
         HalfResolution.AUTO, true, true);
     /** The file's name in the game's config folder. */
-    private static final String FILE = Luminel.MOD_ID + ".json";
+    static final String FILE = Luminel.MOD_ID + ".json";
     /** The settings' names in the file. */
-    private static final String BACKEND = "backend";
-    private static final String UNDER_SHADER_PACKS = "drawUnderShaderPacks";
-    private static final String SHADOWS = "shadows";
-    private static final String TRANSLUCENTS = "translucents";
-    private static final String MAX_LIGHTS = "maxLights";
+    static final String BACKEND = "backend";
+    static final String UNDER_SHADER_PACKS = "drawUnderShaderPacks";
+    static final String SHADOWS = "shadows";
+    static final String TRANSLUCENTS = "translucents";
+    static final String MAX_LIGHTS = "maxLights";
     private static final String HALF_RESOLUTION = "halfResolution";
-    private static final String FULL_BRIGHT = "fullBright";
-    private static final String DEBUG_LINE = "debugLine";
+    static final String FULL_BRIGHT = "fullBright";
+    static final String DEBUG_LINE = "debugLine";
     private static final Gson GSON = new GsonBuilder().setPrettyPrinting().disableHtmlEscaping().create();
 
     /** Reads the settings from the config folder given, writing the file with its defaults where there is none. */
@@ -72,17 +73,12 @@ public record ClientConfig(String backend, boolean drawUnderShaderPacks, boolean
         }
     }
 
-    /** Writes whether the debug screen shows Luminel's line into the file, keeping the rest as the file has it. */
-    public static void saveDebugLine(Path folder, boolean show) throws IOException {
-        put(folder, DEBUG_LINE, new JsonPrimitive(show));
-    }
-
     /**
-     * Sets one setting in the file in the config folder given, the defaults where there is no file. A file that is no
-     * JSON object is left alone, so a hand edit gone wrong is not lost, and the file is replaced whole by a written
-     * copy, so a write cut short leaves the old one.
+     * Writes settings by their names into the file in the config folder given, keeping the rest as the file has it, or
+     * the defaults where there is no file. A file that is no JSON object is left alone, so a hand edit gone wrong is
+     * not lost, and the file is replaced whole by a written copy, so a write cut short leaves the old one.
      */
-    private static void put(Path folder, String name, JsonElement value) throws IOException {
+    public static void save(Path folder, Map<String, JsonElement> settings) throws IOException {
         Path file = folder.resolve(FILE);
         JsonObject json;
         if (Files.exists(file)) {
@@ -90,19 +86,27 @@ public record ClientConfig(String backend, boolean drawUnderShaderPacks, boolean
             try {
                 read = JsonParser.parseString(Files.readString(file));
             } catch (JsonParseException notJson) {
-                throw new IOException(file + " is no JSON", notJson);
+                throw new BrokenFile(file + " is no JSON", notJson);
             }
             if (!read.isJsonObject()) {
-                throw new IOException(file + " holds no JSON object");
+                throw new BrokenFile(file + " holds no JSON object", null);
             }
             json = read.getAsJsonObject();
         } else {
             Files.createDirectories(folder);
             json = json(DEFAULTS);
         }
-        json.add(name, value);
+        settings.forEach(json::add);
         Path copy = folder.resolve(FILE + ".tmp");
-        Files.writeString(copy, GSON.toJson(json) + "\n");
+        try {
+            Files.writeString(copy, GSON.toJson(json) + "\n");
+            replace(file, copy);
+        } finally {
+            Files.deleteIfExists(copy);
+        }
+    }
+
+    private static void replace(Path file, Path copy) throws IOException {
         try {
             Files.move(copy, file, StandardCopyOption.ATOMIC_MOVE, StandardCopyOption.REPLACE_EXISTING);
         } catch (AtomicMoveNotSupportedException notHere) {
@@ -110,14 +114,23 @@ public record ClientConfig(String backend, boolean drawUnderShaderPacks, boolean
         }
     }
 
+    /** What became of settings handed to the file: kept, or lasting only until a restart, and why. */
+    public enum Saved {
+        KEPT, BROKEN_FILE, NOT_WRITTEN
+    }
+
+    /** The file holds no JSON object, so it is the player's to mend. */
+    public static final class BrokenFile extends IOException {
+        private static final long serialVersionUID = 1L;
+
+        private BrokenFile(String message, Throwable cause) {
+            super(message, cause);
+        }
+    }
+
     /** The id of the backend the settings put first, or null to keep this version's own order. */
     public String preferredBackend() {
         return AUTO.equals(backend) ? null : backend;
-    }
-
-    /** The most lights a backend taking {@code backendCap} is handed: its own cap, or this setting where lower. */
-    public int maxLights(int backendCap) {
-        return Math.min(backendCap, maxLights);
     }
 
     /** Settings from the file's JSON, each falling back to its default on its own. */
@@ -196,14 +209,18 @@ public record ClientConfig(String backend, boolean drawUnderShaderPacks, boolean
         return byDefault;
     }
 
+    /** The most lights drawn as the file gives it. */
+    static JsonElement maxLightsJson(int most) {
+        return most == BACKENDS_CAP ? new JsonPrimitive(AUTO) : new JsonPrimitive(most);
+    }
+
     private static JsonObject json(ClientConfig config) {
         JsonObject json = new JsonObject();
         json.addProperty(BACKEND, config.backend());
         json.addProperty(UNDER_SHADER_PACKS, config.drawUnderShaderPacks());
         json.addProperty(SHADOWS, config.shadows());
         json.addProperty(TRANSLUCENTS, config.translucents());
-        json.add(MAX_LIGHTS, config.maxLights() == BACKENDS_CAP ? new JsonPrimitive(AUTO)
-            : new JsonPrimitive(config.maxLights()));
+        json.add(MAX_LIGHTS, maxLightsJson(config.maxLights()));
         json.addProperty(HALF_RESOLUTION, config.halfResolution().name().toLowerCase(Locale.ROOT));
         json.addProperty(FULL_BRIGHT, config.fullBright());
         json.addProperty(DEBUG_LINE, config.debugLine());

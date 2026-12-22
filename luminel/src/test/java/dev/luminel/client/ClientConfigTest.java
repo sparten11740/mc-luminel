@@ -5,12 +5,15 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.junit.jupiter.api.Assumptions.assumeFalse;
 
 import com.google.gson.JsonParser;
+import com.google.gson.JsonPrimitive;
 import dev.luminel.render.HalfResolution;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.Map;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
@@ -106,17 +109,16 @@ class ClientConfigTest {
 
     @Test
     void asManyLightsAreDrawnAsTheBackendTakesUnlessTheFileGivesFewer() {
-        assertEquals(64, read("{\"maxLights\": 64}").maxLights(256));
-        assertEquals(16, read("{\"maxLights\": 64}").maxLights(16), "never more than the backend takes");
-        assertEquals(256, read("{\"maxLights\": \"Auto\"}").maxLights(256));
-        assertEquals(256, read("{\"backend\": \"auto\"}").maxLights(256));
-        assertEquals(1, read("{\"maxLights\": 1}").maxLights(256));
+        assertEquals(64, read("{\"maxLights\": 64}").maxLights());
+        assertEquals(ClientConfig.BACKENDS_CAP, read("{\"maxLights\": \"Auto\"}").maxLights());
+        assertEquals(ClientConfig.BACKENDS_CAP, read("{\"backend\": \"auto\"}").maxLights());
+        assertEquals(1, read("{\"maxLights\": 1}").maxLights());
     }
 
     @Test
     void aMaxLightsThatIsNoWholeNumberFromOneDrawsAsManyAsTheBackendTakes() {
         for (String given : new String[] {"0", "-5", "12.5", "\"lots\"", "true", "[64]", "null"}) {
-            assertEquals(256, read("{\"maxLights\": " + given + "}").maxLights(256), given);
+            assertEquals(ClientConfig.BACKENDS_CAP, read("{\"maxLights\": " + given + "}").maxLights(), given);
         }
     }
 
@@ -144,39 +146,52 @@ class ClientConfigTest {
     }
 
     @Test
-    void savingTheDebugLineKeepsTheFilesOtherSettings() throws IOException {
-        Files.writeString(folder.resolve("luminel.json"), "{\"backend\": \"veil\", \"shadows\": false}");
-        ClientConfig.saveDebugLine(folder, false);
+    void savingSettingsKeepsTheRestOfTheFile() throws IOException {
+        Files.writeString(folder.resolve("luminel.json"),
+            "{\"backend\": \"veil\", \"shadows\": true, \"surfaceColor\": \"it's\", \"maxLights\": 100}");
+        ClientConfig.save(folder, Map.of("shadows", new JsonPrimitive(false), "debugLine", new JsonPrimitive(false)));
         ClientConfig saved = ClientConfig.load(folder);
+        assertFalse(saved.shadows());
         assertFalse(saved.debugLine());
         assertEquals("veil", saved.preferredBackend());
-        assertFalse(saved.shadows());
+        assertEquals(100, saved.maxLights());
+        assertTrue(Files.readString(folder.resolve("luminel.json")).contains("\"surfaceColor\": \"it's\""));
+        assertFalse(Files.exists(folder.resolve("luminel.json.tmp")));
     }
 
     @Test
-    void savingTheDebugLineWithoutAFileWritesTheDefaultsBeside() throws IOException {
-        ClientConfig.saveDebugLine(folder.resolve("config"), false);
+    void savingWithoutAFileWritesTheDefaultsBeside() throws IOException {
+        ClientConfig.save(folder.resolve("config"), Map.of("debugLine", new JsonPrimitive(false)));
         ClientConfig saved = ClientConfig.load(folder.resolve("config"));
         assertFalse(saved.debugLine());
         assertTrue(saved.shadows());
     }
 
     @Test
-    void savingTheDebugLineKeepsAKeyThatIsNoSettingAndCanTurnItBackOn() throws IOException {
-        Files.writeString(folder.resolve("luminel.json"), "{\"debugLine\": false, \"surfaceColor\": \"it's\"}");
-        ClientConfig.saveDebugLine(folder, true);
-        assertTrue(ClientConfig.load(folder).debugLine());
-        assertTrue(Files.readString(folder.resolve("luminel.json")).contains("\"surfaceColor\": \"it's\""));
-        assertFalse(Files.exists(folder.resolve("luminel.json.tmp")));
-    }
-
-    @Test
     void aFileThatIsNoObjectOrNoJsonIsNotWrittenOver() throws IOException {
         for (String held : new String[] {"[1, 2]", "", "{\"backend\":"}) {
             Files.writeString(folder.resolve("luminel.json"), held);
-            assertThrows(IOException.class, () -> ClientConfig.saveDebugLine(folder, false), held);
+            assertThrows(ClientConfig.BrokenFile.class,
+                () -> ClientConfig.save(folder, Map.of("debugLine", new JsonPrimitive(false))), held);
             assertEquals(held, Files.readString(folder.resolve("luminel.json")), held);
         }
+    }
+
+    @Test
+    void whereTheFolderTakesNoFileTheOldFileStaysAndNoCopyIsLeft() throws IOException {
+        Path file = folder.resolve("luminel.json");
+        Files.writeString(file, "{\"shadows\": true}");
+        assertTrue(folder.toFile().setWritable(false));
+        try {
+            assumeFalse(Files.isWritable(folder), "this user may write anywhere");
+            IOException refused = assertThrows(IOException.class,
+                () -> ClientConfig.save(folder, Map.of("shadows", new JsonPrimitive(false))));
+            assertFalse(refused instanceof ClientConfig.BrokenFile, "the file itself is fine");
+        } finally {
+            folder.toFile().setWritable(true);
+        }
+        assertEquals("{\"shadows\": true}", Files.readString(file));
+        assertFalse(Files.exists(folder.resolve("luminel.json.tmp")));
     }
 
     private static ClientConfig read(String json) {

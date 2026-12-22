@@ -1,5 +1,6 @@
 package dev.luminel;
 
+import com.google.gson.JsonElement;
 import com.mojang.blaze3d.systems.RenderSystem;
 import dev.luminel.api.LightStatus;
 import dev.luminel.api.LitFrame;
@@ -32,6 +33,7 @@ import java.nio.ByteBuffer;
 import java.nio.file.Path;
 import java.util.List;
 import java.util.Locale;
+import java.util.Map;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.client.renderer.culling.Frustum;
@@ -89,10 +91,11 @@ public final class LuminelClient {
     private boolean packDeclaresContract;
     /** Whether solid blocks stop the lights that ask: the player's setting, or the command's. */
     private boolean shadows;
-    /** The player's settings, read as the game started, and the folder holding their file. */
-    private final ClientConfig config;
+    /** The most lights drawn, where the backend takes more. */
+    private int maxLights;
+    /** The folder holding the player's settings. */
     private final Path configDir;
-    /** Whether the debug screen shows Luminel's line: the player's setting, or the command's, which keeps it. */
+    /** Whether the debug screen shows Luminel's line. */
     private boolean debugLine;
     /** Whether the API has been started, which the first tick does, and whether a frame has picked a backend since. */
     private boolean started;
@@ -133,7 +136,7 @@ public final class LuminelClient {
         depthLights.translucents(config.translucents());
         depthLights.halfResolution(config.halfResolution());
         depthLights.fullBright(config.fullBright());
-        this.config = config;
+        maxLights = config.maxLights();
         this.configDir = configDir;
         debugLine = config.debugLine();
         Luminel.LOGGER.info("Luminel started; backends {}, best first; Iris {}; lights under shader packs {}; shadows"
@@ -357,7 +360,7 @@ public final class LuminelClient {
         double viewDistance = Minecraft.getInstance().options.getEffectiveRenderDistance() * CHUNK_BLOCKS;
         Viewpoint view = new Viewpoint(camera.x, camera.y, camera.z, partialTick, viewDistance,
             sightThrough(frame.cullFrustum()));
-        List<? extends DrawnLight> lights = registry.frame(view, config.maxLights(active.maxLights()), active.kinds());
+        List<? extends DrawnLight> lights = registry.frame(view, mostDrawn(), active.kinds());
         boolean drawn = false;
         try {
             drawnLights = lights.size();
@@ -455,12 +458,12 @@ public final class LuminelClient {
         return shaderPackInUse;
     }
 
-    /** Whether solid blocks stop the lights that ask: the player's setting, until the command switches it. */
+    /** Whether solid blocks stop the lights that ask, as the player's setting or the command has it. */
     public boolean shadows() {
         return shadows;
     }
 
-    /** Turns shadows on or off from the next frame, until the game restarts, whatever the settings say. */
+    /** Turns shadows on or off from the next frame. */
     public void shadows(boolean on) {
         shadows = on;
     }
@@ -523,15 +526,35 @@ public final class LuminelClient {
         return debugLine;
     }
 
-    /** Shows Luminel's line on the debug screen or hides it, kept in the settings' file; false where it can't be. */
-    public boolean debugLine(boolean show) {
+    /** Shows Luminel's line on the debug screen or hides it. */
+    public void debugLine(boolean show) {
         debugLine = show;
+    }
+
+    /** The most lights drawn where the backend takes more, or {@link ClientConfig#BACKENDS_CAP}. */
+    public int maxLights() {
+        return maxLights;
+    }
+
+    /** Draws at most that many lights from the next frame. */
+    public void maxLights(int most) {
+        maxLights = most;
+    }
+
+    /** The most lights the active backend is handed: its own cap, or the player's setting where lower. */
+    private int mostDrawn() {
+        return Math.min(active.maxLights(), maxLights);
+    }
+
+    /** Keeps settings in the player's file by their names there; where it can't, they last until a restart. */
+    public ClientConfig.Saved keep(Map<String, JsonElement> settings) {
         try {
-            ClientConfig.saveDebugLine(configDir, show);
-            return true;
+            ClientConfig.save(configDir, settings);
+            return ClientConfig.Saved.KEPT;
         } catch (IOException | RuntimeException e) {
-            Luminel.LOGGER.warn("Luminel could not keep the debug line's setting in {}", configDir, e);
-            return false;
+            Luminel.LOGGER.warn("Luminel could not keep {} in {}", settings.keySet(), configDir, e);
+            return e instanceof ClientConfig.BrokenFile ? ClientConfig.Saved.BROKEN_FILE
+                : ClientConfig.Saved.NOT_WRITTEN;
         }
     }
 
@@ -581,7 +604,7 @@ public final class LuminelClient {
             .standIns(standInsDrawn()).afterLights(active.capabilities().ontoPicture())
             .keepsFullBright(fullBrightKept());
         if (framed) {
-            built.maxLights(config.maxLights(active.maxLights()));
+            built.maxLights(mostDrawn());
         }
         LightStatus now = built.build();
         if (!now.equals(registry.status())) {

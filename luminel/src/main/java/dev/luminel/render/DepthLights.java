@@ -921,7 +921,7 @@ public final class DepthLights implements Backend {
         return gpu.shaderTransparency();
     }
 
-    /** Lights translucent geometry by a second pass from the next frame, or leaves it unlit, until restart. */
+    /** Lights translucent geometry by a second pass from the next frame, or leaves it unlit. */
     public void translucents(boolean on) {
         translucentsOn = on;
     }

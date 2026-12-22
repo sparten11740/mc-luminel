@@ -346,7 +346,7 @@ public final class LuminelCommand<S> {
 
     /** Shows Luminel's line on the debug screen or hides it, kept in config/luminel.json for the next start too. */
     private int debugLine(CommandContext<S> context, boolean show) {
-        boolean kept = client.debugLine(show);
+        boolean kept = Settings.DEBUG_LINE.choose(client, show) == ClientConfig.Saved.KEPT;
         String now = show ? "Debug screen line shown" : "Debug screen line hidden";
         feedback.success(context.getSource(), Component.literal(kept ? now + ", kept in config/luminel.json"
             : now + " until the game restarts: Luminel could not keep it in config/luminel.json"));
