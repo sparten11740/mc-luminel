@@ -2,6 +2,7 @@ package dev.luminel.platform.fabric.mixin;
 
 import dev.luminel.Luminel;
 import dev.luminel.StartedClient;
+import java.util.List;
 import net.minecraft.client.gui.components.debug.DebugEntrySystemSpecs;
 import net.minecraft.client.gui.components.debug.DebugScreenDisplayer;
 import net.minecraft.resources.Identifier;
@@ -28,9 +29,17 @@ abstract class DebugScreenMixin {
     @Inject(method = "display", require = 0, at = @At("TAIL"))
     private void luminel$addLine(DebugScreenDisplayer displayer, Level level, LevelChunk clientChunk,
         LevelChunk serverChunk, CallbackInfo callback) {
-        String line = StartedClient.debugScreenLine();
+        //? if >=26.4 {
+        /*String line = StartedClient.debugScreenLine();
         if (line != null) {
             displayer.addToGroup(GROUP, line);
         }
+        *///?} else {
+        // Cut short: the screen may put the group in its right-hand column, where one long line runs over the left.
+        List<String> lines = StartedClient.debugScreenLines();
+        if (lines != null) {
+            displayer.addToGroup(GROUP, lines);
+        }
+        //?}
     }
 }

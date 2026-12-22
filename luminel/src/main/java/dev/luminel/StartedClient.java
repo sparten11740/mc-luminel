@@ -1,6 +1,7 @@
 package dev.luminel;
 
 import dev.luminel.client.DebugReport;
+import java.util.List;
 import net.minecraft.core.BlockPos;
 import net.minecraft.world.level.block.state.BlockState;
 
@@ -66,5 +67,10 @@ public final class StartedClient {
     /** Luminel's line on the debug screen, or null before the client has started or where the settings hide it. */
     public static String debugScreenLine() {
         return client == null ? null : DebugReport.debugScreenLine(client);
+    }
+
+    /** The same cut into short lines ({@link DebugReport#debugScreenLines}), or null as the line is. */
+    public static List<String> debugScreenLines() {
+        return client == null ? null : DebugReport.debugScreenLines(client);
     }
 }

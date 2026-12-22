@@ -5,6 +5,7 @@ import dev.luminel.Luminel;
 import dev.luminel.LuminelClient;
 import dev.luminel.client.DebugReport;
 import dev.luminel.render.LightPipelines;
+import java.util.List;
 import net.minecraft.client.gui.components.debug.DebugScreenDisplayer;
 import net.minecraft.client.gui.components.debug.DebugScreenEntryStatus;
 import net.minecraft.client.gui.components.debug.DebugScreenProfile;
@@ -101,11 +102,11 @@ public final class NeoForgeRendering {
         event.includeInProfile(DEBUG_ENTRY, DebugScreenProfile.DEFAULT, DebugScreenEntryStatus.IN_OVERLAY);
     }
 
-    /** Shows Luminel's line in its entry, unless the player's settings hide it. */
+    /** Shows Luminel's line in its entry, cut short to fit either column, unless the player's settings hide it. */
     private void addDebugLine(DebugScreenDisplayer displayer) {
-        String line = DebugReport.debugScreenLine(client);
-        if (line != null) {
-            displayer.addToGroup(DEBUG_ENTRY, line);
+        List<String> lines = DebugReport.debugScreenLines(client);
+        if (lines != null) {
+            displayer.addToGroup(DEBUG_ENTRY, lines);
         }
     }
 

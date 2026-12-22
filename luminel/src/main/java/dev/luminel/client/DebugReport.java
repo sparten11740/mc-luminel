@@ -101,12 +101,26 @@ public final class DebugReport {
      * macOS's pass timer, which stalls frames.
      */
     public static String debugScreenLine(LuminelClient client) {
+        List<String> lines = debugScreenLines(client);
+        return lines == null ? null : String.join(", ", lines);
+    }
+
+    /**
+     * The debug screen's line cut into short lines, for the screen from 1.21.11 on, which may put Luminel's group in
+     * its right-hand column, aligned right, where one long line would run over the left one's; null where hidden.
+     */
+    public static List<String> debugScreenLines(LuminelClient client) {
         if (!client.debugLine()) {
             return null;
         }
+        List<String> lines = new ArrayList<>();
+        lines.add(String.format(Locale.ROOT, "Luminel: %s, %d of %d lights drawn", client.activeBackend().id(),
+            client.drawnLights(), client.registry().count()));
         String summary = client.activeBackend().debugSummary();
-        return String.format(Locale.ROOT, "Luminel: %s, %d of %d lights drawn%s", client.activeBackend().id(),
-            client.drawnLights(), client.registry().count(), summary == null ? "" : ", " + summary);
+        if (summary != null) {
+            lines.addAll(List.of(summary.split(", ")));
+        }
+        return lines;
     }
 
     /**
