@@ -12,6 +12,7 @@ import dev.luminel.backend.Frame;
 import dev.luminel.backend.FramePick;
 import dev.luminel.client.ClientConfig;
 import dev.luminel.client.LevelSeen;
+import dev.luminel.client.SettingsScreen;
 import dev.luminel.client.TestLights;
 import dev.luminel.compat.ApiCopies;
 import dev.luminel.compat.InstalledMods;
@@ -95,6 +96,8 @@ public final class LuminelClient {
     private int maxLights;
     /** The folder holding the player's settings. */
     private final Path configDir;
+    /** Whether the settings screen is to be opened on the next tick, once the chat its command came from has closed. */
+    private boolean settingsAsked;
     /** Whether the debug screen shows Luminel's line. */
     private boolean debugLine;
     /** Whether the API has been started, which the first tick does, and whether a frame has picked a backend since. */
@@ -170,6 +173,25 @@ public final class LuminelClient {
             registry.tick(levelRuns());
             packLights.tick();
         }
+        if (settingsAsked) {
+            settingsAsked = false;
+            SettingsScreen.show(new SettingsScreen(this, null));
+        }
+    }
+
+    /**
+     * Lets lights fade while the game is paused, as for a frozen level, so a change of settings made then is seen. The
+     * settings screen calls it each tick.
+     */
+    public void tickPaused() {
+        if (Minecraft.getInstance().isPaused()) {
+            registry.tick(false);
+        }
+    }
+
+    /** Opens the settings screen on the next tick. */
+    public void askSettings() {
+        settingsAsked = true;
     }
 
     /** Whether the client's level runs: not frozen, or stepping ({@code /tick step}), as its block entities tick. */
@@ -471,6 +493,11 @@ public final class LuminelClient {
     /** Whether translucent geometry is lit by a second pass: our renderer draws, outside a shader pack, with it on. */
     public boolean translucentsLit() {
         return active == depthLights && !shaderPackInUse && depthLights.lightsTranslucents();
+    }
+
+    /** Whether the lights are drawn now without what only our renderer has: by another, or over a shader pack. */
+    public boolean drawnByOthers() {
+        return active != Backend.NONE && (active != depthLights || shaderPackInUse);
     }
 
     /** Whether art a mod marks full-bright is left as drawn where the lights are drawn now. */

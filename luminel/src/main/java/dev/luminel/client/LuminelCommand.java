@@ -40,8 +40,8 @@ import net.minecraft.world.phys.Vec3;
 /**
  * The client command {@code /luminel}, for trying the library out and debugging mods' lights: it places test lights
  * through the public API as any mod would, holds the backend, shader-pack, shadow, translucents and half-resolution
- * settings until the game restarts, keeps the debug line's in the player's settings, and reports what is drawn and
- * why. The same on every loader, each handing it its own command source type ({@code S}).
+ * settings until the game restarts, keeps the debug line's in the player's settings, opens the settings screen, and
+ * reports what is drawn and why. The same on every loader, each handing it its own command source type ({@code S}).
  */
 public final class LuminelCommand<S> {
     /** How far off the face looked at a light is placed, in blocks, so it is not inside the surface it lights. */
@@ -159,6 +159,7 @@ public final class LuminelCommand<S> {
                 .then(literal(ClientConfig.AUTO).executes(context -> halfResolution(context, HalfResolution.AUTO)))
                 .then(literal(ON).executes(context -> halfResolution(context, HalfResolution.ON)))
                 .then(literal(OFF).executes(context -> halfResolution(context, HalfResolution.OFF))))
+            .then(literal("settings").executes(context -> settings()))
             .then(literal("status").executes(this::status))
             .then(literal("lights").executes(context -> lights(context, null))
                 .then(argument("owner", StringArgumentType.word()).suggests(owners)
@@ -350,6 +351,12 @@ public final class LuminelCommand<S> {
         String now = show ? "Debug screen line shown" : "Debug screen line hidden";
         feedback.success(context.getSource(), Component.literal(kept ? now + ", kept in config/luminel.json"
             : now + " until the game restarts: Luminel could not keep it in config/luminel.json"));
+        return 1;
+    }
+
+    /** Opens the settings screen, whose choices are kept in config/luminel.json. */
+    private int settings() {
+        client.askSettings();
         return 1;
     }
 

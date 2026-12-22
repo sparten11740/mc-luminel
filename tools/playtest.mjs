@@ -55,6 +55,7 @@ import {
   expect, failures, INSIDE_PACK, logLines, noBackend, OWN_RENDERER, packBlooms, PLAIN, RUN, skip, skipped,
   WORLD_SECONDS,
 } from "./playtest/run.mjs";
+import * as settingsScreen from "./playtest/settings.mjs";
 import * as shading from "./playtest/shading.mjs";
 import * as ships from "./playtest/ships.mjs";
 import * as standIns from "./playtest/stand-ins.mjs";
@@ -69,7 +70,8 @@ import * as walls from "./playtest/walls.mjs";
  * one judging what a light adds over the moonlit pad against the pad without it plays with the moon's light whole.
  */
 const CHECKS = [start, packs, lights, shading, colors, ranking, walls, translucents, particles, hand, strips, standIns,
-  counts, fullBright, lightFiles, ships, diagnostics].flatMap((topic) => topic.CHECKS);
+  counts, fullBright, lightFiles, ships, settingsScreen,
+  diagnostics].flatMap((topic) => topic.CHECKS);
 
 /** A need judged from luminel:status, skipping the check with why and what was seen where it is not met. */
 function need(met, why, seen = () => "") {
