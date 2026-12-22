@@ -386,7 +386,8 @@ public final class DepthLightRenderer implements DepthGpu {
             split ? LightShaders.half(shading.once(), pass.reads(), DepthGpu.HalfStep.KEEP) : null,
             LightShaders.half(shading, pass.reads(), pass.composite()),
             LightShaders.half(shading, pass.reads(), DepthGpu.HalfStep.FILL)) : null;
-        if (half != null && half.loaded() && halfTargetComplete(frame.target()) && marksComplete(frame.target())) {
+        if (half != null && half.loaded() && halfTargetComplete(frame.target(), pass.spacing())
+            && marksComplete(frame.target())) {
             drawHalf(frame.target(), pass, half, standIn);
             return new Drawn(true, half.keptNear() != null);
         }
@@ -433,7 +434,7 @@ public final class DepthLightRenderer implements DepthGpu {
     }
 
     /**
-     * The first pass at half the resolution: every other pixel of every other row shaded into the half target, which
+     * The first pass at only some pixels: every spacing-th of every spacing-th row shaded into the half target, which
      * is cleared first, in a frame split by distance those near the camera first, marked, and the rest past the marks;
      * every pixel given its finished color from it, unblended, by the shader putting it together, which marks those it
      * leaves in the marks, cleared first; and those shaded whole, behind a barrier of their own where the scene is read
@@ -463,7 +464,7 @@ public final class DepthLightRenderer implements DepthGpu {
         fill.setSampler(ShaderContract.SCENE_SAMPLER, 0);
     }
 
-    /** Shades every other pixel of every other row into the half target by that shader, the viewport set back. */
+    /** Shades the kept pixels into the half target by that shader, the viewport set back. */
     private void drawKept(RenderTarget target, Pass pass, ShaderInstance kept, Written written) {
         int x = GlStateManager.Viewport.x();
         int y = GlStateManager.Viewport.y();
@@ -475,12 +476,12 @@ public final class DepthLightRenderer implements DepthGpu {
     }
 
     /**
-     * Makes the half target, its marks and their framebuffer at half the target's size, rounded up, as that changes;
-     * answers whether the framebuffer is complete.
+     * Makes the half target, its marks and their framebuffer at the target's size over the kept pixels' spacing,
+     * rounded up, as that changes; answers whether the framebuffer is complete.
      */
-    private boolean halfTargetComplete(RenderTarget target) {
-        int halfW = (target.width + 1) / 2;
-        int halfH = (target.height + 1) / 2;
+    private boolean halfTargetComplete(RenderTarget target, int spacing) {
+        int halfW = LightDetail.kept(target.width, spacing);
+        int halfH = LightDetail.kept(target.height, spacing);
         if (halfFramebuffer == 0 || halfW != halfWidth || halfH != halfHeight) {
             releaseHalf();
             halfWidth = halfW;
@@ -595,14 +596,13 @@ public final class DepthLightRenderer implements DepthGpu {
 
     /**
      * The second pass into the color the light framebuffer holds, of {@code into}, whose depth it reads against the
-     * one before the translucents: at half the resolution where the pass asks and its shaders have loaded, every other
-     * pixel of every other row kept, then put together and screened in by a shader filling in its own; else whole.
-     * Answers whether it was drawn at half.
+     * one before the translucents: at only some pixels where the pass asks and its shaders have loaded, those kept,
+     * then put together and screened in by a shader filling in its own; else whole. Answers which it was.
      */
     private Resolution drawTranslucents(RenderTarget into, int depthBefore, Pass pass, ShaderInstance whole) {
         ShaderInstance kept = pass.half() ? LightShaders.translucentKept(pass.reads()) : null;
         ShaderInstance together = pass.half() ? LightShaders.translucentComposite(pass.reads()) : null;
-        if (kept != null && together != null && halfTargetComplete(into)) {
+        if (kept != null && together != null && halfTargetComplete(into, pass.spacing())) {
             kept.setSampler(ShaderContract.DEPTH_BEFORE_SAMPLER, depthBefore);
             together.setSampler(ShaderContract.DEPTH_BEFORE_SAMPLER, depthBefore);
             together.setSampler(ShaderContract.HALF_LIGHT_SAMPLER, halfTexture);

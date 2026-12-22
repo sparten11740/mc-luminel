@@ -13,7 +13,7 @@ import {
   ROOM_CAMERA_HEIGHT, ROOM_HALF, SETTLE, shutTheSky, SPOT, STILL, stillApart, STRIP_BLOCK_LIGHT, SURFACE, tint,
   untilDark,
 } from "./pad.mjs";
-import { expect, loggedSince, logMark, RUN, skip } from "./run.mjs";
+import { detailStep, expect, loggedSince, logMark, RUN, skip } from "./run.mjs";
 
 // How many warm lights hang together, enough that adding them would clip every channel, and the least a channel must
 // stay below 255 under them.
@@ -650,7 +650,7 @@ function checkOwnSkip(node, start) {
       claim: "skipping the lights standing in on a light's own block draws the frame as shading it with them" };
     const read = (scene) => pausedOwnBlock(node, center, () => {
       readBothWays(node, scene, unlit, way);
-      must(node, "luminel:halfres off");
+      must(node, "luminel:detail whole");
       sleep(PAUSED_SETTLE_SECONDS);
       return tint(must(node, `pixels top=@${pos(top)} r=${SPOT}`).top, "r");
     });
@@ -660,7 +660,7 @@ function checkOwnSkip(node, start) {
     expect(near - alone > STILL, "the light not standing in reaches the light's own block",
       `its top face's red tint ${Math.round(alone)} without it, ${Math.round(near)} with it`);
   } finally {
-    send(node, "?luminel:light clear; ?luminel:ownskip on; ?luminel:halfres auto; ?camera reset");
+    send(node, "?luminel:light clear; ?luminel:ownskip on; ?luminel:detail auto; ?camera reset");
   }
 }
 
@@ -734,7 +734,7 @@ export function withOwnBlocks(node, start, read) {
   } finally {
     send(node, "?luminel:pause off");
     sleep(PAUSED_SETTLE_SECONDS);
-    send(node, "?luminel:light clear; ?luminel:surfaces once; ?luminel:halfres auto; ?camera reset");
+    send(node, "?luminel:light clear; ?luminel:surfaces once; ?luminel:detail auto; ?camera reset");
     send(node, `?server fill ${wall} minecraft:air`);
     send(node, `?server fill ${near} minecraft:air`);
     send(node, `?server fill ${lamp} minecraft:air`);
@@ -766,7 +766,7 @@ export function withFarSurfaces(node, start, read) {
   } finally {
     send(node, "?luminel:pause off");
     sleep(PAUSED_SETTLE_SECONDS);
-    send(node, "?luminel:light clear; ?luminel:surfaces once; ?luminel:halfres auto; ?camera reset");
+    send(node, "?luminel:light clear; ?luminel:surfaces once; ?luminel:detail auto; ?camera reset");
     send(node, `?server fill ${lamp} minecraft:air`);
     send(node, `?server fill ${x - FAR_HALF} ${y - 1} ${z - FAR_HALF} ${x + FAR_HALF} ${y - 1} ${z + FAR_HALF} `
       + "minecraft:grass_block");
@@ -914,7 +914,7 @@ function texelsScene(node, center, read) {
       .join("; "));
     read(unlit);
   } finally {
-    send(node, "?luminel:light clear; ?luminel:texels once; ?luminel:surfaces once; ?luminel:halfres auto; "
+    send(node, "?luminel:light clear; ?luminel:texels once; ?luminel:surfaces once; ?luminel:detail auto; "
       + "?camera reset");
     blocks.forEach(([corners]) => send(node, `?server fill ${corners} minecraft:air`));
   }
@@ -962,8 +962,8 @@ function texelsRead(node, scene, shader, unlit) {
  */
 function readBothWays(node, scene, unlit, way) {
   const [first, second] = way.ways;
-  for (const half of ["off", "on"]) {
-    send(node, `luminel:halfres ${half}`);
+  for (const detail of ["full", "half"]) {
+    send(node, detailStep(detail));
     const frames = [[], []];
     for (let at = 0; at < TEXELS_READS; at++) {
       way.ways.forEach(([setting], index) => frames[index].push(settledPicture(node, way.command, setting,
@@ -975,7 +975,7 @@ function readBothWays(node, scene, unlit, way) {
     const drawn = frames.map((each) => [...new Set(each.map((frame) => frame.shader))].join("/"));
     const held = drawn[0] === first[1] && drawn[1] === second[1] && compared.apart === 0
       && compared.still >= TEXELS_STILL && lit >= TEXELS_LIT_SHARE;
-    expect(held, `${scene}, at ${half === "on" ? "half" : "full"} resolution, ${way.claim}, pixel by pixel`,
+    expect(held, `${scene}, at ${detail} resolution, ${way.claim}, pixel by pixel`,
       `drawn by ${drawn.join(" and ")}; of the ${(compared.still * 100).toFixed(1)}% of pixels holding still each way, `
         + `${compared.apart} differ, by ${compared.most} at most; the lights move ${(lit * 100).toFixed(0)}% of `
         + `${compared.width} by ${compared.height}`);
@@ -987,7 +987,7 @@ function readBothWays(node, scene, unlit, way) {
  * holding still each way differ from one way to the other: way as readBothWays's, way.crop what of the frame is read.
  */
 function readApart(node, scene, way) {
-  send(node, "luminel:halfres off");
+  send(node, "luminel:detail whole");
   const frames = [[], []];
   for (let at = 0; at < TEXELS_READS; at++) {
     way.ways.forEach(([setting], index) => frames[index].push(settledPicture(node, way.command, setting, true,

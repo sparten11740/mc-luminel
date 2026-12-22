@@ -63,7 +63,7 @@ public final class ShaderContract {
      * their shape ({@link BlockShapes#wraps}): a frame drawing a volume holding one is drawn by it, any other without.
      */
     public static final String WRAPPING_DEFINE = "WRAPPING_VOLUMES";
-    /** The define of the pass shading every other pixel of every other row into a target half the size. */
+    /** The define of the pass shading only every spacing-th pixel of every spacing-th row ({@link LightDetail}). */
     public static final String HALF_LIGHT_DEFINE = "HALF_LIGHT";
     /**
      * The define of the pass giving every pixel the light of those kept at half the resolution round it: one for every

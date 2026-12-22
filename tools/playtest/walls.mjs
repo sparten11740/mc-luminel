@@ -9,7 +9,7 @@ import {
   ROOM_CAMERA_HEIGHT, ROOM_HALF, SETTLE, SPOT, STILL, stillApart, SURFACE, tint, volumesAtWork, wallBlocks, WALL_EAST,
   WALL_HALF, WALL_HIGH,
 } from "./pad.mjs";
-import { expect, RUN, skip } from "./run.mjs";
+import { detailStep, expect, RUN, skip } from "./run.mjs";
 
 // The room's red light west of its center and blue east, beyond each other's reach, their reach, short of the pad's
 // lights' so the room holds a spot past both, and its control spot south, past both reaches yet on the floor, in
@@ -391,8 +391,8 @@ function checkClearBox(node, start) {
     lights.push(`luminel:light add clearstrip ${pos(over(onPad(center, -2, 1), 1 / 32))} `
       + `${pos(over(onPad(center, 0, 1), 1 / 32))} color=60c8ff reach=${LIGHT_REACH} facing=0,1,0 standin=on`);
     must(node, lights.join("; "));
-    for (const half of ["off", "on"]) {
-      send(node, `luminel:halfres ${half}`);
+    for (const detail of ["full", "half"]) {
+      send(node, detailStep(detail));
       const frames = { off: [], on: [] };
       for (let at = 0; at < CLEAR_READS; at++) {
         frames.off.push(clearBoxPicture(node, "off"));
@@ -404,7 +404,7 @@ function checkClearBox(node, start) {
       const into = Math.min(...frames.on.map((frame) => frame.into));
       const held = into >= lights.length && compared.apart === 0 && compared.still >= CLEAR_STILL
         && lit >= CLEAR_LIT_SHARE;
-      expect(held, `at ${half === "on" ? "half" : "full"} resolution, every light's clear box reaches into the pad and`
+      expect(held, `at ${detail} resolution, every light's clear box reaches into the pad and`
         + " the wall beside it, and the frame reads as with the boxes held to their clear cells, pixel by pixel",
       `${frames.on.map((frame) => frame.into).join("/")} of ${lights.length} boxes into solid blocks; of the `
         + `${(compared.still * 100).toFixed(1)}% of pixels holding still in both's frames, ${compared.apart} differ, `
@@ -412,7 +412,7 @@ function checkClearBox(node, start) {
         + compared.height);
     }
   } finally {
-    send(node, "?luminel:light clear; ?luminel:clearbox on; ?luminel:halfres auto; ?camera reset");
+    send(node, "?luminel:light clear; ?luminel:clearbox on; ?luminel:detail auto; ?camera reset");
     send(node, `?server fill ${wallBlocks(center)} minecraft:air`);
   }
 }

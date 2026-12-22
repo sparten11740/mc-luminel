@@ -137,19 +137,19 @@ public final class LuminelClient {
         framePick = new FramePick(selector);
         shadows = config.shadows();
         depthLights.translucents(config.translucents());
-        depthLights.halfResolution(config.halfResolution());
+        depthLights.lightDetail(config.lightDetail());
         depthLights.fullBright(config.fullBright());
         maxLights = config.maxLights();
         this.configDir = configDir;
         debugLine = config.debugLine();
         Luminel.LOGGER.info("Luminel started; backends {}, best first; Iris {}; lights under shader packs {}; shadows"
-            + " {}; translucents {}; at most {} lights drawn; half resolution {}; full-bright marks {}; debug line {};"
+            + " {}; translucents {}; at most {} lights drawn; light detail {}; full-bright marks {}; debug line {};"
             + " {}",
             selector.ids(), iris.present() ? "present" : "absent",
             config.drawUnderShaderPacks() ? "drawn" : "not drawn", shadows ? "on" : "off",
             config.translucents() ? "on" : "off",
             config.maxLights() == ClientConfig.BACKENDS_CAP ? "as many as the backend takes" : config.maxLights(),
-            config.halfResolution().name().toLowerCase(Locale.ROOT), config.fullBright() ? "kept" : "lit",
+            config.lightDetail().word(), config.fullBright() ? "kept" : "lit",
             config.debugLine() ? "shown" : "hidden", sable.describe());
         if (config.preferredBackend() != null && !selector.ids().contains(config.preferredBackend())) {
             Luminel.LOGGER.warn("No backend called {} on this version, as config/luminel.json asks; Luminel picks as"

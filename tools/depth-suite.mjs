@@ -1,5 +1,7 @@
 // The workloads a complete depth run must contain. Capture and offline comparisons use the same definitions.
 export const MODES = ["full", "half"];
+// Every light detail a run may time instead (--detail), and how many pixels apart each shades.
+export const SPACINGS = { full: 1, half: 2, third: 3, quarter: 4 };
 export const GRIDS = [1, 16, 64, 256];
 export const SECONDS = 6;
 // sky: the top four ninths show the sky, which moves from run to run. own: light blocks with lights standing in,

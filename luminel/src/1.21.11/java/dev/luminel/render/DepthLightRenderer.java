@@ -138,7 +138,7 @@ public final class DepthLightRenderer implements DepthGpu {
     private final ColorCopy itemCopy = new ColorCopy("Luminel item copy");
     /** The main color as the first pass reads it this frame: the target's own view, or its copy's. */
     private GpuTextureView sceneView;
-    /** The target the first pass keeps every other pixel of every other row in at half the resolution. */
+    /** The target a pass shading only some pixels keeps them in. */
     private final HalfLightTarget halfLight = new HalfLightTarget();
     /** That target in this frame's first pass at half the resolution; null in a frame at full. */
     private GpuTextureView halfView;
@@ -538,7 +538,7 @@ public final class DepthLightRenderer implements DepthGpu {
     }
 
     /**
-     * At half the resolution where the pass asks: every other pixel of every other row kept in the half target, which
+     * At only some pixels where the pass asks: every spacing-th of every spacing-th row kept in the half target, which
      * reads the scene and writes none of it, then put together into the target's color, the one draw writing it.
      */
     @Override
@@ -562,7 +562,7 @@ public final class DepthLightRenderer implements DepthGpu {
      */
     private void drawAtHalf(Frame frame, Pass pass) {
         try {
-            halfView = halfLight.view(frame.target());
+            halfView = halfLight.view(frame.target(), pass.spacing());
             if (!drawFirstPass(frame, pass)) {
                 halfView = null;
             }
@@ -604,7 +604,7 @@ public final class DepthLightRenderer implements DepthGpu {
 
     /**
      * The first pass's pipelines in the order drawn, by its shader: the one, or the two of a frame split by distance;
-     * at half the resolution those keeping every other pixel, then the one putting them together and the one shading
+     * at only some pixels those keeping them, then the one putting them together and the one shading
      * whole the pixels that leaves.
      */
     private List<RenderPipeline> firstPass(Pass pass) {
@@ -657,7 +657,7 @@ public final class DepthLightRenderer implements DepthGpu {
      * so no barrier parts them.
      */
     private Resolution drawTranslucents(RenderTarget target, Pass pass, GpuTextureView depthBefore) {
-        halfView = pass.half() && !halfRefused ? halfLight.view(target) : null;
+        halfView = pass.half() && !halfRefused ? halfLight.view(target, pass.spacing()) : null;
         //? if >=26.3 {
         /*List<RenderPipeline> pipelines = LoadedPipelines.translucents(pass.reads(), halfView != null);
         if (pipelines.isEmpty()) {

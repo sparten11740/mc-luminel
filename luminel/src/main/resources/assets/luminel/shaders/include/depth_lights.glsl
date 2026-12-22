@@ -15,9 +15,10 @@
 // A frame whose lights show alike only near the camera is split by distance: the once variant draws the pixels nearer
 // than LUMINEL_SURFACE_ONCE_WITHIN, its quad's depth marking them in a depth of their own, then the per-light variant
 // the rest, short of the marks (render.DepthGpu.Pass).
-// HALF_LIGHT shades every other pixel of every other row into a target half the size, keeping the light each adds over
-// its surface's color; HALF_COMPOSITE then gives a kept pixel its own light and every other pixel its picture with the
-// light of the kept pixels round it that lie on its own surface, marking in the depth it writes a pixel where none
+// HALF_LIGHT shades every 2nd pixel of every 2nd row, or every 3rd or 4th of each as the frame's spacing says
+// (luminelSpacing), into a target as much smaller, keeping the light each adds over its surface's color;
+// HALF_COMPOSITE then gives a kept pixel its own light and every other pixel its picture with the light of the kept
+// pixels round it that lie on its own surface, the nearer the more, marking in the depth it writes a pixel where none
 // does, which HALF_FILL shades whole, apart, so the composite holds none of shade()'s registers. Both take a pixel's
 // normal as the full pass does (shadingNormal) and share light by a world axis only where the normal is taken wholly
 // for it, so a pixel by a seam, whose normal may lie off both faces there, takes no kept pixel's light. OWN_SKIP,
@@ -1239,6 +1240,11 @@ Shaded shade(ivec2 pixel) {
 #endif
 
 #ifdef LUMINEL_HALF
+// How many pixels apart the kept pixels lie, across and up, 2 to 4: pixel p of theirs is the screen's p * spacing.
+int luminelSpacing() {
+    return Frame[1].z >> LUMINEL_SPACING_SHIFT & LUMINEL_SPACING_MASK;
+}
+
 // The least a channel of a surface's picture counts for where the light a kept pixel adds is shared out by it.
 const float LUMINEL_HALF_LEAST_SHOWN = 1.0 / 255.0;
 // The steps in which a kept pixel's picture share is coded, the most its code's bits for them hold.
@@ -1300,7 +1306,7 @@ int luminelAxisOf(vec3 worldNormal, bool facesAxis) {
 #endif
 
 #ifdef HALF_COMPOSITE
-// What half the resolution kept of every other pixel of every other row: the light it adds over luminelHalfShare,
+// What HALF_LIGHT kept of every spacing-th pixel of every spacing-th row: the light it adds over luminelHalfShare,
 // and in alpha 1 + its axis + its picture share's steps times LUMINEL_HALF_SHARE_CODE + LUMINEL_HALF_OWN_BLOCK_CODE
 // on a light's own block; 0 where no light reached it, LUMINEL_HALF_LEFT_CODE where the pass leaves it as drawn.
 uniform sampler2D HalfLightSampler;
@@ -1384,11 +1390,12 @@ vec4 keptColor(ivec2 pixel, vec4 kept) {
     return vec4(shown + kept.rgb * luminelHalfShare(shown, keptShare(code)), 1.0);
 }
 
-// Whether a kept pixel round a pixel, those past base by no more than odd, was lit; where none was, nothing adds.
-bool keptLit(ivec2 base, ivec2 odd, ivec2 keptSize) {
+// Whether a kept pixel round a pixel was lit; where none was, nothing adds. Those round it are base and, on an axis the
+// pixel lies past base on, the next; past, in pixels, is how far. The target's last ones may have none after them.
+bool keptLit(ivec2 base, ivec2 past, ivec2 keptSize) {
     for (int at = 0; at < 4; at++) {
         ivec2 offset = ivec2(at % 2, at / 2);
-        if (all(lessThanEqual(offset, odd)) && all(lessThan(base + offset, keptSize))) {
+        if (all(lessThanEqual(offset, past)) && all(lessThan(base + offset, keptSize))) {
             int code = int(texelFetch(HalfLightSampler, base + offset, 0).a + 0.5);
             if (code != 0 && code != LUMINEL_HALF_LEFT_CODE) {
                 return true;
@@ -1401,11 +1408,11 @@ bool keptLit(ivec2 base, ivec2 odd, ivec2 keptSize) {
 #ifdef TRANSLUCENT
 // Whether any of those kept pixels counts for a pixel at a view-space position with that normal, facing along an
 // axis (halfWeight), none lit: the pixel is then let go, as nothing adds, rather than shaded whole.
-bool keptCounts(ivec2 base, ivec2 odd, ivec2 keptSize, vec3 position, vec3 normal, int axis, float tolerance) {
+bool keptCounts(ivec2 base, ivec2 past, ivec2 keptSize, vec3 position, vec3 normal, int axis, float tolerance) {
     for (int at = 0; at < 4; at++) {
         ivec2 offset = ivec2(at % 2, at / 2);
-        if (all(lessThanEqual(offset, odd)) && all(lessThan(base + offset, keptSize))) {
-            if (halfWeight(vec4(0.0), (base + offset) * 2, position, normal, axis, tolerance) > 0.0) {
+        if (all(lessThanEqual(offset, past)) && all(lessThan(base + offset, keptSize))) {
+            if (halfWeight(vec4(0.0), (base + offset) * luminelSpacing(), position, normal, axis, tolerance) > 0.0) {
                 return true;
             }
         }
@@ -1450,14 +1457,16 @@ vec4 composite(ivec2 pixel, out bool fill) {
         discard;
     }
 #endif
-    ivec2 base = pixel / 2;
-    ivec2 odd = pixel - base * 2;
-    if (all(equal(odd, ivec2(0)))) {
+    // Divided in floats, as a GPU is slow at dividing ints: a pixel's middle lies clear of every whole number.
+    int spacing = luminelSpacing();
+    ivec2 base = ivec2((vec2(pixel) + 0.5) * (1.0 / float(spacing)));
+    ivec2 past = pixel - base * spacing;
+    if (all(equal(past, ivec2(0)))) {
         return keptColor(pixel, texelFetch(HalfLightSampler, base, 0));
     }
     vec3 position = viewPosition(pixel, depth);
     ivec2 keptSize = textureSize(HalfLightSampler, 0);
-    bool lit = keptLit(base, odd, keptSize);
+    bool lit = keptLit(base, past, keptSize);
     // Before the normal: with no kept pixel round it lit nothing adds, and with no light in its tile and bin, or its
     // cell where cut, the fill finds none.
     if (!lit && !luminelAnyLight(luminelLightsAt(position), 0) || halfLeftAsDrawn(pixel)) {
@@ -1470,7 +1479,7 @@ vec4 composite(ivec2 pixel, out bool fill) {
     float tolerance = LUMINEL_HALF_PLANE_LEAST + LUMINEL_HALF_PLANE_SHARE * length(position);
 #ifdef TRANSLUCENT
     if (!lit) {
-        fill = !keptCounts(base, odd, keptSize, position, normal, axis, tolerance);
+        fill = !keptCounts(base, past, keptSize, position, normal, axis, tolerance);
         if (!fill) {
             discard;
         }
@@ -1484,12 +1493,15 @@ vec4 composite(ivec2 pixel, out bool fill) {
     for (int at = 0; at < 4; at++) {
         ivec2 offset = ivec2(at % 2, at / 2);
         ivec2 kept = base + offset;
-        if (all(lessThanEqual(offset, odd)) && all(lessThan(kept, keptSize))) {
+        if (all(lessThanEqual(offset, past)) && all(lessThan(kept, keptSize))) {
             vec4 texel = texelFetch(HalfLightSampler, kept, 0);
-            float counts = halfWeight(texel, kept * 2, position, normal, axis, tolerance);
+            float counts = halfWeight(texel, kept * spacing, position, normal, axis, tolerance);
             whole = whole || counts < 0.0;
-            light += max(counts, 0.0) * texel.rgb * luminelHalfShare(shown, keptShare(int(texel.a + 0.5)));
-            weight += max(counts, 0.0);
+            // Bilinear, in whole numbers: at a spacing of 2 all round a pixel weigh alike, by a power of two, so exactly.
+            ivec2 near = abs(spacing * (1 - offset) - past);
+            counts = max(counts, 0.0) * float(near.x * near.y);
+            light += counts * texel.rgb * luminelHalfShare(shown, keptShare(int(texel.a + 0.5)));
+            weight += counts;
         }
     }
     if (whole || weight <= 0.0) {
@@ -1527,11 +1539,12 @@ void main() {
     fragColor = vec4(finishedColor(shade(ivec2(gl_FragCoord.xy))), 1.0);
 #else
 #ifdef HALF_LIGHT
-    if (halfLeftAsDrawn(ivec2(gl_FragCoord.xy) * 2)) {
+    ivec2 pixel = ivec2(gl_FragCoord.xy) * luminelSpacing();
+    if (halfLeftAsDrawn(pixel)) {
         fragColor = vec4(0.0, 0.0, 0.0, float(LUMINEL_HALF_LEFT_CODE));
         return;
     }
-    Shaded shaded = shade(ivec2(gl_FragCoord.xy) * 2);
+    Shaded shaded = shade(pixel);
     int shareSteps = int(round(shaded.pictureShare * LUMINEL_HALF_SHARE_STEPS));
     float roundedShare = float(shareSteps) / LUMINEL_HALF_SHARE_STEPS;
     vec3 light = (finishedColor(shaded) - shaded.shown) / luminelHalfShare(shaded.shown, roundedShare);

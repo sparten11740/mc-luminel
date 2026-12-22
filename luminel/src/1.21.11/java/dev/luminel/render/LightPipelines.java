@@ -101,7 +101,7 @@ public final class LightPipelines {
         List.of(ShaderContract.TRANSLUCENT_DEFINE), translucentSamplers(ShaderContract.translucentSamplers()),
         Marks.NONE);
     /**
-     * The pipelines of the second pass at half the resolution: keeping every other pixel as the first pass's do; and
+     * The pipelines of the second pass at only some pixels: keeping them as the first pass's do; and
      * putting them together, screened into the translucent geometry, shading whole the pixels it cannot give, against
      * no marks.
      */
@@ -112,10 +112,10 @@ public final class LightPipelines {
         List.of(ShaderContract.TRANSLUCENT_DEFINE, ShaderContract.HALF_COMPOSITE_DEFINE),
         translucentSamplers(ShaderContract.translucentCompositeSamplers()), Marks.NONE);
     /**
-     * The pipelines of the first pass at half the resolution, by the frame's shader: keeping every other pixel of every
-     * other row in the half target, all four channels written as they are; putting them together into the main color,
-     * unblended, as that writes each pixel's finished color, the same for every shader, as it reads no light's place,
-     * volume nor game light, lean or letting go a light's own block's pixels too
+     * The pipelines of the first pass at only some pixels, by the frame's shader: keeping the light detail's pixels
+     * ({@link LightDetail}) in the half target, all four channels written as they are; putting them together into the
+     * main color, unblended, as that writes each pixel's finished color, the same for every shader, as it reads
+     * no light's place, volume nor game light, lean or letting go a light's own block's pixels too
      * ({@link ShaderContract#OWN_SKIP_DEFINE}), writing the marks' depth, cleared first, every pixel passing; and
      * shading whole, unblended, the pixels it marked, where the quad lies past their mark.
      */
@@ -129,7 +129,7 @@ public final class LightPipelines {
      * The pipelines of a first pass split by distance ({@link DepthGpu.Pass#split}), by the frame's shader, unblended:
      * its once variant's, its quad nearer, writing the marks' depth where
      * it draws, every pixel passing; and its per-light variant's, where its quad lies short of every mark, writing
-     * none; each whole and keeping every other pixel at half the resolution, as {@link #HALF}'s.
+     * none; each whole and keeping only some pixels, as {@link #HALF}'s.
      */
     private static final Map<DepthGpu.Shading, Variants> NEAR = splitFamily(true, "_near", List.of());
     private static final Map<DepthGpu.Shading, Variants> FAR = splitFamily(false, "_far", List.of());
@@ -442,15 +442,15 @@ public final class LightPipelines {
 
     /**
      * The pipelines of a first pass split by distance, by its shader, a per-light stand-in variant, reading the volumes
-     * as it asks: the one drawing its pixels near the camera, then the one drawing the rest; whole or at half the
-     * resolution, keeping every other pixel.
+     * as it asks: the one drawing its pixels near the camera, then the one drawing the rest; whole or keeping
+     * only some pixels.
      */
     public static List<RenderPipeline> split(DepthGpu.Shading shading, DepthGpu.VolumeRead reads, boolean half) {
         return List.of((half ? HALF_NEAR : NEAR).get(shading).pick(reads),
             (half ? HALF_FAR : FAR).get(shading).pick(reads));
     }
 
-    /** Whether a pipeline keeps every other pixel of every other row, drawing into the half target. */
+    /** Whether a pipeline keeps only some pixels, drawing into the half target. */
     public static boolean keepsHalf(RenderPipeline pipeline) {
         return among(HALF, pipeline) || TRANSLUCENT_HALF.has(pipeline) || splitsHalf(pipeline);
     }
@@ -490,8 +490,8 @@ public final class LightPipelines {
     }
 
     /**
-     * The pipelines of the second pass at half the resolution, reading the volumes as the frame asks: the one keeping
-     * every other pixel, then the one putting them together, which fills in its own.
+     * The pipelines of the second pass at only some pixels, reading the volumes as the frame asks: the one keeping
+     * them, then the one putting them together, which fills in its own.
      */
     public static List<RenderPipeline> translucentHalf(DepthGpu.VolumeRead reads) {
         return List.of(TRANSLUCENT_HALF.pick(reads), TRANSLUCENT_COMPOSITE.pick(reads));

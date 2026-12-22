@@ -1014,6 +1014,11 @@ in front of them.
 F3 shows the backend and how many lights were drawn out of those placed. With Luminel's renderer, it also shows
 the GPU time for the lighting pass (average and worst), CPU work, and the time the CPU spent handing the frame
 to the GPU (`draw`). If `draw` is high while the GPU pass is quick, the driver may have kept the CPU waiting.
+
+The line ends in `half`, `third` or `quarter resolution` when Luminel works the light out for only some of the pixels.
+How many depends on the window's size. To see whether something in your picture comes from that, run
+`/luminel detail full` and compare. `/luminel status` tells you which pixels it used.
+
 Players can hide the line in Luminel's settings (`/luminel settings`) or with `/luminel debugline off`. Both choices are
 saved to `config/luminel.json`.
 

@@ -11,12 +11,17 @@ export const PLAIN = "plain";
  * How this run plays: the folder lit scenes are photographed into (or null), its setup of tools/renderers.mjs, the
  * other mods it brings, the graphics settings it asks for, and whether the shadows of Sable's ships, the game's
  * fog on the lights, the surface grid, block faces' own normals and the sky's light yielding to the lights are on or
- * off, and when our renderer shades at half the resolution.
+ * off, and which pixels our renderer shades (luminel:detail).
  */
 export const RUN = {
   shots: null, setup: PLAIN, mods: [], graphics: [], shipShadows: "on", gameFog: "on", surfaceGrid: "on",
-  faceNormals: "on", halfRes: "auto", moonYield: "on", graphicsApi: null,
+  faceNormals: "on", detail: "auto", moonYield: "on", graphicsApi: null,
 };
+
+/** The step setting the light detail of that name: Blockpilot keeps the word full, so the command takes whole. */
+export function detailStep(detail) {
+  return `luminel:detail ${detail === "full" ? "whole" : detail}`;
+}
 
 /** The backend drawing inside a shader pack that declares Luminel's contract (docs/shader-packs.md). */
 export const INSIDE_PACK = "shaderpack";

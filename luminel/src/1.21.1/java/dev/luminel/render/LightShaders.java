@@ -50,8 +50,8 @@ public final class LightShaders {
      * shader's with their variants, drawn unblended ({@code _sky}, {@code _stand_in}, {@code _stand_in_per_light},
      * {@code _stand_in_fading}, {@code _stand_in_fading_per_light}); each reading the volumes plainly, partially, for a
      * frame drawing a partial volume ({@link ShaderContract}), and wrapping, for one drawing a volume whose cells keep
-     * side shares ({@code _partial}, {@code _wrapping}); each drawn whole, keeping every other pixel at half the
-     * resolution ({@code _half}) and filling in the pixels the composite marks ({@code _fill}); indexed as
+     * side shares ({@code _partial}, {@code _wrapping}); each drawn whole, keeping only the light detail's
+     * pixels ({@code _half}) and filling in the pixels the composite marks ({@code _fill}); indexed as
      * {@link #firstPassIndex} says.
      */
     public static final List<ResourceLocation> FIRST_PASS = firstPassShaders();
@@ -74,8 +74,8 @@ public final class LightShaders {
     public static final ResourceLocation WRAPPING_TRANSLUCENT = ResourceLocation.fromNamespaceAndPath(Luminel.MOD_ID,
         "depth_lights_translucent_wrapping");
     /**
-     * The second pass's shaders at half the resolution, by how they read the volumes, in {@link DepthGpu.VolumeRead}'s
-     * order: keeping every other pixel of every other row, and putting them together, screened into the translucent
+     * The second pass's shaders at only some pixels, by how they read the volumes, in {@link DepthGpu.VolumeRead}'s
+     * order: keeping the light detail's pixels, and putting them together, screened into the translucent
      * geometry, shading whole the pixels that cannot give; and all of them, as they load.
      */
     private static final List<ResourceLocation> TRANSLUCENT_KEPT = translucentShaders(FORMS.get(KEEP_FORM));

@@ -19,7 +19,7 @@ import dev.luminel.api.SegmentLight;
 import dev.luminel.backend.BackendSelector;
 import dev.luminel.lights.Inspection;
 import dev.luminel.lights.LightReason;
-import dev.luminel.render.HalfResolution;
+import dev.luminel.render.LightDetail;
 import dev.luminel.render.PassTiming;
 import dev.luminel.render.ShadingCounts;
 import java.util.List;
@@ -39,7 +39,7 @@ import net.minecraft.world.phys.Vec3;
 
 /**
  * The client command {@code /luminel}, for trying the library out and debugging mods' lights: it places test lights
- * through the public API as any mod would, holds the backend, shader-pack, shadow, translucents and half-resolution
+ * through the public API as any mod would, holds the backend, shader-pack, shadow, translucents and light-detail
  * settings until the game restarts, keeps the debug line's in the player's settings, opens the settings screen, and
  * reports what is drawn and why. The same on every loader, each handing it its own command source type ({@code S}).
  */
@@ -156,9 +156,10 @@ public final class LuminelCommand<S> {
                 .then(literal(ON).executes(context -> fullBright(context, true)))
                 .then(literal(OFF).executes(context -> fullBright(context, false))))
             .then(literal("halfres")
-                .then(literal(ClientConfig.AUTO).executes(context -> halfResolution(context, HalfResolution.AUTO)))
-                .then(literal(ON).executes(context -> halfResolution(context, HalfResolution.ON)))
-                .then(literal(OFF).executes(context -> halfResolution(context, HalfResolution.OFF))))
+                .then(literal(ClientConfig.AUTO).executes(context -> halfResolution(context, LightDetail.AUTO)))
+                .then(literal(ON).executes(context -> halfResolution(context, LightDetail.HALF)))
+                .then(literal(OFF).executes(context -> halfResolution(context, LightDetail.FULL))))
+            .then(lightDetails())
             .then(literal("settings").executes(context -> settings()))
             .then(literal("status").executes(this::status))
             .then(literal("lights").executes(context -> lights(context, null))
@@ -173,6 +174,15 @@ public final class LuminelCommand<S> {
             .then(literal("debugline")
                 .then(literal(ON).executes(context -> debugLine(context, true)))
                 .then(literal(OFF).executes(context -> debugLine(context, false))));
+    }
+
+    /** The word {@code detail} with each light detail's own after it. */
+    private LiteralArgumentBuilder<S> lightDetails() {
+        LiteralArgumentBuilder<S> words = literal("detail");
+        for (LightDetail detail : LightDetail.values()) {
+            words.then(literal(detail.word()).executes(context -> lightDetail(context, detail)));
+        }
+        return words;
     }
 
     /** A literal word of the command, for this loader's source type. */
@@ -317,11 +327,18 @@ public final class LuminelCommand<S> {
         return 1;
     }
 
-    /** Shades our renderer's lights at half the resolution (auto or on) or at full (off), until the game restarts. */
-    private int halfResolution(CommandContext<S> context, HalfResolution when) {
-        client.depthLights().halfResolution(when);
-        String held = when.name().toLowerCase(Locale.ROOT);
-        feedback.success(context.getSource(), Component.literal("Half resolution " + held
+    /** Has our renderer work the lights out at every pixel or only some of them, until the game restarts. */
+    private int lightDetail(CommandContext<S> context, LightDetail detail) {
+        client.depthLights().lightDetail(detail);
+        feedback.success(context.getSource(), Component.literal("Light detail " + detail.word()
+            + " from the next frame; /luminel status says which pixels are shaded"));
+        return 1;
+    }
+
+    /** {@link #lightDetail} by the words of the setting it replaced: auto, on for every 2nd pixel or off for all. */
+    private int halfResolution(CommandContext<S> context, LightDetail detail) {
+        client.depthLights().lightDetail(detail);
+        feedback.success(context.getSource(), Component.literal("Half resolution " + detail.halfWord()
             + " from the next frame; /luminel status says whether it is in use"));
         return 1;
     }
@@ -367,7 +384,8 @@ public final class LuminelCommand<S> {
         int maxLights = status.maxLights().orElse(0);
         String message = String.format(Locale.ROOT, "Backend %s%s, %s, at most %d lights%s (%s); %d placed"
             + " (%d by this command), chosen in %s; Iris %s, lights under shader packs %s, shadows %s, translucents %s,"
-            + " particles %s, hand %s, standing in %s, half resolution %s; full-bright marks %s",
+            + " particles %s, hand %s, standing in %s, half resolution %s; full-bright marks %s;"
+            + " light detail %s",
             status.backend(),
             client.selector().held() == null ? "" : " (held)", status.drawing() ? "drawing" : "not drawing",
             maxLights, maxLights < backendCap ? " by maxLights, of " + backendCap : "", kinds,
@@ -376,7 +394,7 @@ public final class LuminelCommand<S> {
             client.selector().drawsUnderShaderPacks() ? "drawn" : "skipped", shadowsName(status), translucentsName(),
             particlesName(), handName(),
             status.standIns() ? client.depthLights().standInsSummary() : "not drawn by this backend",
-            halfResolutionName(), fullBrightName(status));
+            halfResolutionName(), fullBrightName(status), lightDetailName());
         feedback.success(context.getSource(), Component.literal(message));
         PassTiming.GAME.read(System.nanoTime());
         String report = client.activeBackend().report();
@@ -461,9 +479,22 @@ public final class LuminelCommand<S> {
         return client.depthLights().handSwaps() > 0 ? "lit" : "on, its lightmap unused";
     }
 
-    /** When our renderer shades at half the resolution, and whether the last lit frame was or the device refused it. */
+    /** The light detail, and which pixels the frame last lit was shaded at, or that another backend draws. */
+    private String lightDetailName() {
+        String detail = client.depthLights().lightDetail().word() + ", ";
+        if (client.activeBackend() != client.depthLights()) {
+            return detail + "for Luminel's own renderer only";
+        }
+        int spacing = client.depthLights().drawnSpacing();
+        return detail + (spacing == 0 ? "no frame lit" : LightDetail.describe(spacing));
+    }
+
+    /**
+     * Whether our renderer may shade only some pixels, and whether the last lit frame was or the device refused it: in
+     * these words since they were all the setting had, as other mods' tests read them.
+     */
     private String halfResolutionName() {
-        String when = client.depthLights().halfResolution().name().toLowerCase(Locale.ROOT);
+        String when = client.depthLights().lightDetail().halfWord();
         if (client.depthLights().halfRefused()) {
             return when + ", refused by the device";
         }

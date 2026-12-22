@@ -204,7 +204,7 @@ class LightPipelinesTest {
     /**
      * A frame split by distance draws its near pixels by the once variant, its quad nearer, writing the marks every
      * pixel passing, then the rest by the per-light variant short of every mark, writing none, both unblended, at full
-     * into the target and at half keeping every other pixel into the half target, writing alpha there. Each shares
+     * into the target and at half keeping only some pixels into the half target, writing alpha there. Each shares
      * its shaders with the corresponding unsplit pass.
      */
     @Test

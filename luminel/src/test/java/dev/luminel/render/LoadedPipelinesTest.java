@@ -25,13 +25,13 @@ class LoadedPipelinesTest {
         HeldEndsTest.Strip strip = new HeldEndsTest.Strip(new double[6], new long[0], false);
         DepthGpu.Shading shader = DepthGpu.Shading.STAND_IN;
         DepthGpu.Drawn whole = new DepthGpu.Drawn(false, false);
-        assertTrue(lights.notePass(shader, whole));
+        assertTrue(lights.notePass(shader, whole, 1));
         assertTrue(lights.showed(strip));
-        assertFalse(lights.notePass(shader, null));
+        assertFalse(lights.notePass(shader, null, 1));
         assertFalse(lights.showed(strip));
         assertEquals("none", lights.shadingSummary());
         assertEquals(1, lights.litFrames());
-        assertTrue(lights.notePass(shader, whole));
+        assertTrue(lights.notePass(shader, whole, 1));
         assertTrue(lights.showed(strip));
         assertEquals(2, lights.litFrames());
     }

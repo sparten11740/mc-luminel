@@ -26,7 +26,7 @@ import dev.luminel.compat.Sable;
 import dev.luminel.lights.DrawnLight;
 import dev.luminel.lights.Inspection;
 import dev.luminel.render.DepthLights;
-import dev.luminel.render.HalfResolution;
+import dev.luminel.render.LightDetail;
 import dev.luminel.render.MovingLights;
 import dev.luminel.render.PassTiming;
 import dev.luminel.render.ShadingCounts;
@@ -185,10 +185,11 @@ public final class PlayTestCommands {
                 + " no swap of a built section is seen, as under a renderer replacing the game's")
             .field("copies", "whether Luminel's own renderer holds its copies of the main target, which it frees five"
                 + " seconds after the last lit frame")
-            .field("half_res", "when Luminel's own renderer shades its lights at half the resolution (on, off or auto),"
-                + " and whether the frame last lit was drawn so, or the device refused it")
+            .field("light_detail", "which pixels Luminel's own renderer is set to shade (auto, full, half, third or"
+                + " quarter), and how far apart those lay in the frame last lit, 1 for every one: not drawn with none"
+                + " lit, and refused where the device refused the target for fewer")
             .field("translucents_half", "whether the frame Luminel's own renderer last lit drew its second pass, over"
-                + " translucent geometry, at half the resolution")
+                + " translucent geometry, at only some pixels")
             .field("second_pass", "what became of that frame's second pass: drawn; left out, nothing it would light"
                 + " lying within a light's reach, and the depth's copy with it; or none, the frame having no such pass")
             .field("moon_yield", "what the sky's light did in the frame Luminel's own renderer last lit: on, yielding"
@@ -540,14 +541,15 @@ public final class PlayTestCommands {
                 + " have it, or stop at its clear cells' middles, as before, so that the two can be seen to draw alike")
             .field("setting", "on or off, as asked")
             .example("luminel:clearbox off"));
-        BlockpilotApi.register(Luminel.MOD_ID, CommandSpec.query("halfres", commands::halfResolution)
+        BlockpilotApi.register(Luminel.MOD_ID, CommandSpec.query("detail", commands::lightDetail)
             .group(HELP_GROUP)
-            .keyword("setting", ON, OFF, AUTO)
-            .help("from the next frame has Luminel's own renderer shade its lights at half the resolution, every other"
-                + " pixel of every other row, giving the rest the light of those round them, or at full; auto shades"
-                + " at half, as players have it")
-            .field("setting", "on, off or auto, as asked")
-            .example("luminel:halfres on"));
+            .keyword("setting", Stream.of(LightDetail.values()).map(PlayTestCommands::detailWord)
+                .toArray(String[]::new))
+            .help("from the next frame has Luminel's own renderer shade its lights at every pixel (whole), or at every"
+                + " 2nd, 3rd or 4th pixel of every such row (half, third, quarter), giving the rest the light of those"
+                + " round them; auto picks by the window's size, as players have it")
+            .field("setting", "the detail, as asked")
+            .example("luminel:detail third"));
         BlockpilotApi.register(Luminel.MOD_ID, CommandSpec.query("marks", commands::marks)
             .group(HELP_GROUP)
             .keyword("setting", ON, OFF)
@@ -730,8 +732,7 @@ public final class PlayTestCommands {
             .put("worked_out", kept == null ? 0 : kept.workedOut())
             .put("terrain", client.depthLights().terrainSummary())
             .put("copies", client.depthLights().holdsCopies())
-            .put("half_res", client.depthLights().halfResolution().name().toLowerCase(Locale.ROOT)
-                + halfDrawn())
+            .put("light_detail", client.depthLights().lightDetail().word() + spacingDrawn())
             .put("translucents_half", client.depthLights().drewTranslucentHalf())
             .put("second_pass", client.depthLights().secondPassSummary())
             .put("moon_yield", client.depthLights().moonYieldSummary())
@@ -1316,19 +1317,26 @@ public final class PlayTestCommands {
         return Result.ok(new Fields().put("setting", on ? ON : OFF));
     }
 
-    /** The status's word on half the resolution: whether the frame last lit was drawn so, or the device refused it. */
-    private String halfDrawn() {
+    /** The status's word on how far apart the frame last lit shaded its pixels, or that the device refused it. */
+    private String spacingDrawn() {
         if (client.depthLights().halfRefused()) {
             return ", refused";
         }
-        return client.depthLights().drewHalf() ? ", drawn" : ", not drawn";
+        int spacing = client.depthLights().drawnSpacing();
+        return spacing == 0 ? ", not drawn" : ", " + spacing;
     }
 
-    /** What luminel:halfres answers: when the first pass shades at half the resolution. */
-    private Result halfResolution(CommandContext context, Args args) {
+    /** What luminel:detail answers: which pixels the passes shade. */
+    private Result lightDetail(CommandContext context, Args args) {
         String asked = args.word("setting");
-        client.depthLights().halfResolution(HalfResolution.valueOf(asked.toUpperCase(Locale.ROOT)));
+        client.depthLights().lightDetail(Stream.of(LightDetail.values())
+            .filter(detail -> detailWord(detail).equals(asked)).findFirst().orElseThrow());
         return Result.ok(new Fields().put("setting", asked));
+    }
+
+    /** A light detail's word in luminel:detail: its own, but for "full", which Blockpilot keeps for itself. */
+    private static String detailWord(LightDetail detail) {
+        return detail == LightDetail.FULL ? "whole" : detail.word();
     }
 
     /** What luminel:marks answers: the test owner marks pixels full-bright, or marks none. */

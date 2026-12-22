@@ -158,7 +158,7 @@ class OwnBlockTest {
             "the table filled before the frame's block is written");
         assertTrue(lights.contains("| (ownSkipOn ? 0 : LightBlocks.OWN_SHADED) |"),
             "the play tests' switch off sets the bit shading a light's own block with the lights standing in");
-        assertTrue(lights.contains(", half, ownBlocks.composite(ownSkipOn));")
+        assertTrue(lights.contains(" ownBlocks.composite(ownSkipOn));")
             && lights.indexOf("ownBlocks.composite(ownSkipOn)") > lights.indexOf("ownBlocks.frame("),
             "the pass puts its kept pixels together by the composite the table, once filled, and the switch ask for");
     }

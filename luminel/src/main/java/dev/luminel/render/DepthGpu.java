@@ -86,11 +86,12 @@ public interface DepthGpu {
     }
 
     /**
-     * The draws of a first pass at half the resolution, in order: keeping every other pixel of every other row in a
-     * target half the size; putting them together into the target's color, one draw for every shader, marking in a
-     * depth of its own each pixel none of the kept ones round it lies on the surface of
-     * ({@link ShaderContract#HALF_COMPOSITE_DEFINE}), or by the composite letting go a light's own block's too
-     * ({@link ShaderContract#OWN_SKIP_DEFINE}); and shading those whole ({@link ShaderContract#HALF_FILL_DEFINE}).
+     * The draws of a first pass shading only some pixels, in order: keeping every spacing-th pixel of every
+     * spacing-th row in a target as much smaller, the half target, so named as 2 was once the only spacing; putting
+     * them together into the target's color, one draw for every shader, marking in a depth of its own each pixel none
+     * of the kept ones round it lies on the surface of ({@link ShaderContract#HALF_COMPOSITE_DEFINE}), or by the
+     * composite letting go a light's own block's too ({@link ShaderContract#OWN_SKIP_DEFINE}); and shading those whole
+     * ({@link ShaderContract#HALF_FILL_DEFINE}).
      */
     enum HalfStep {
         KEEP, COMPOSITE, OWN_SKIP_COMPOSITE, FILL
@@ -102,11 +103,16 @@ public interface DepthGpu {
      * ({@link LevelSurfaces}); how it reads the lights' volumes; which shader draws its first pass; whether its first
      * pass is split by distance ({@code split}): the pixels its shader's once variant draws ({@link Shading#once}),
      * those nearer than {@link LightBlocks#ONCE_WITHIN}, marked in a depth of their own, and the rest by the shader
-     * itself where none is marked; whether the pass shades at half the resolution ({@link HalfResolution}); and the
+     * itself where none is marked; how far apart the pixels it shades lie ({@link LightDetail#spacing}); and the
      * step putting its kept pixels together there ({@link OwnBlocks#composite}).
      */
     record Pass(Texture volumes, Texture tiles, Texture gameLight, Texture gameLightWithout, Texture surfaces,
-        Texture palette, VolumeRead reads, Shading shading, boolean split, boolean half, HalfStep composite) {
+        Texture palette, VolumeRead reads, Shading shading, boolean split, int spacing, HalfStep composite) {
+        /** Whether it shades only some pixels, keeping them in the half target. */
+        public boolean half() {
+            return spacing > 1;
+        }
+
         /** Whether the frame has a light standing in, drawn unblended by the stand-in shader. */
         public boolean standIn() {
             return shading.standsIn();
@@ -167,7 +173,7 @@ public interface DepthGpu {
     void readyScene(Frame frame);
 
     /**
-     * Whether the device refused the target the first pass keeps its pixels in at half the resolution, so that pass
+     * Whether the device refused the target the first pass keeps its pixels in where it shades only some, so that pass
      * shades at full for the rest of the session.
      */
     default boolean halfRefused() {
@@ -180,13 +186,13 @@ public interface DepthGpu {
     }
 
     /**
-     * Draws the lights' quad into the target's color, from the blocks written and the textures given; at half the
-     * resolution, and split by distance, where the pass asks and the shaders and targets for it are there, saying how
+     * Draws the lights' quad into the target's color, from the blocks written and the textures given; at only
+     * some pixels, and split by distance, where the pass asks and the shaders and targets for it are there, saying how
      * it drew, or null when the pass has no complete set of pipelines.
      */
     Drawn draw(Frame frame, Pass pass);
 
-    /** How a first pass was drawn: at half the resolution or not, split by distance or not. */
+    /** How a first pass was drawn: at only some pixels ({@link Pass#half}) or every one, split by distance or not. */
     record Drawn(boolean half, boolean split) {
     }
 

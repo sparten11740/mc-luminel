@@ -9,7 +9,7 @@ import static org.junit.jupiter.api.Assumptions.assumeFalse;
 
 import com.google.gson.JsonParser;
 import com.google.gson.JsonPrimitive;
-import dev.luminel.render.HalfResolution;
+import dev.luminel.render.LightDetail;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -20,9 +20,9 @@ import org.junit.jupiter.api.io.TempDir;
 /**
  * The player's settings in config/luminel.json: defaults written where there is no file; the backend named put first,
  * "auto" or anything unreadable leaving the version's order; lights under shader packs only if true, shadows and lit
- * translucents unless false, fewer lights only if given, half the resolution as auto, on or off, full-bright marks
- * kept and the debug screen's line shown unless false; and an older file, with settings since dropped or added,
- * loading as if current.
+ * translucents unless false, fewer lights only if given, the light detail by its word, or by the setting it replaced,
+ * full-bright marks kept and the debug screen's line shown unless false; and an older file, with settings since
+ * dropped or added, loading as if current.
  */
 class ClientConfigTest {
     @TempDir
@@ -38,7 +38,8 @@ class ClientConfigTest {
         assertTrue(written.contains("\"shadows\": true"));
         assertTrue(written.contains("\"translucents\": true"));
         assertTrue(written.contains("\"maxLights\": \"auto\""));
-        assertTrue(written.contains("\"halfResolution\": \"auto\""));
+        assertTrue(written.contains("\"lightDetail\": \"auto\""));
+        assertFalse(written.contains("halfResolution"), "replaced by the light detail");
         assertTrue(written.contains("\"fullBright\": true"));
         assertTrue(written.contains("\"debugLine\": true"));
         assertFalse(written.contains("surfaceColor"), "the surface term is no longer a setting");
@@ -47,7 +48,7 @@ class ClientConfigTest {
     @Test
     void aFileStillHoldingTheSurfaceTermLoadsAsIfItDidNot() throws IOException {
         Files.writeString(folder.resolve("luminel.json"), "{\"backend\": \"veil\", \"surfaceColor\": true}");
-        assertEquals(new ClientConfig("veil", false, true, true, ClientConfig.BACKENDS_CAP, HalfResolution.AUTO, true,
+        assertEquals(new ClientConfig("veil", false, true, true, ClientConfig.BACKENDS_CAP, LightDetail.AUTO, true,
             true), ClientConfig.load(folder));
         Files.writeString(folder.resolve("luminel.json"), "{\"backend\": \"auto\", \"surfaceColor\": false}");
         assertEquals(ClientConfig.DEFAULTS, ClientConfig.load(folder));
@@ -123,18 +124,35 @@ class ClientConfigTest {
     }
 
     @Test
-    void halfTheResolutionIsAutoOnOrOffWhateverItsCase() {
-        assertEquals(HalfResolution.ON, read("{\"halfResolution\": \"on\"}").halfResolution());
-        assertEquals(HalfResolution.OFF, read("{\"halfResolution\": \" OFF \"}").halfResolution());
-        assertEquals(HalfResolution.AUTO, read("{\"halfResolution\": \"Auto\"}").halfResolution());
-        assertEquals(HalfResolution.AUTO, read("{\"backend\": \"auto\"}").halfResolution());
+    void theLightDetailIsOneOfItsWordsWhateverItsCase() {
+        for (LightDetail detail : LightDetail.values()) {
+            assertEquals(detail, read("{\"lightDetail\": \"" + detail.word() + "\"}").lightDetail());
+        }
+        assertEquals(LightDetail.THIRD, read("{\"lightDetail\": \" Third \"}").lightDetail());
+        assertEquals(LightDetail.AUTO, read("{\"backend\": \"auto\"}").lightDetail());
     }
 
     @Test
-    void aHalfResolutionThatIsNoneOfThemIsAuto() {
-        for (String given : new String[] {"\"half\"", "true", "1", "[\"on\"]", "null"}) {
-            assertEquals(HalfResolution.AUTO, read("{\"halfResolution\": " + given + "}").halfResolution(), given);
+    void aLightDetailThatIsNoneOfThemIsAuto() {
+        for (String given : new String[] {"\"on\"", "\"off\"", "\"\"", "true", "3", "[\"half\"]", "null"}) {
+            assertEquals(LightDetail.AUTO, read("{\"lightDetail\": " + given + "}").lightDetail(), given);
         }
+    }
+
+    @Test
+    void aFileWithOnlyHalfResolutionKeepsItsMeaning() {
+        assertEquals(LightDetail.AUTO, read("{\"halfResolution\": \"Auto\"}").lightDetail());
+        assertEquals(LightDetail.HALF, read("{\"halfResolution\": \"on\"}").lightDetail(), "every 2nd pixel, held");
+        assertEquals(LightDetail.FULL, read("{\"halfResolution\": \" OFF \"}").lightDetail());
+        for (String given : new String[] {"\"half\"", "true", "1", "[\"on\"]", "null"}) {
+            assertEquals(LightDetail.AUTO, read("{\"halfResolution\": " + given + "}").lightDetail(), given);
+        }
+    }
+
+    @Test
+    void theLightDetailGoesBeforeTheSettingItReplaced() {
+        assertEquals(LightDetail.QUARTER,
+            read("{\"halfResolution\": \"off\", \"lightDetail\": \"quarter\"}").lightDetail());
     }
 
     @Test

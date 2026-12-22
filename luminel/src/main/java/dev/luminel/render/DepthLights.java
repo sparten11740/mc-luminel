@@ -187,13 +187,13 @@ public final class DepthLights implements Backend {
     private boolean missingPass;
     /** How many frames the pass was drawn in, for the play tests' watch. */
     private long litFrames;
-    /** When the first pass shades at half the resolution; the play tests hold it on or off. */
-    private HalfResolution halfResolution = HalfResolution.AUTO;
-    /** Whether the frame last drawn lit its first pass at half the resolution; false for one it lit none of. */
-    private boolean drewHalf;
-    /** Whether the second pass shades at half the resolution where the first does; the play tests hold it at full. */
+    /** Which pixels the passes shade; the play tests hold it. */
+    private LightDetail lightDetail = LightDetail.AUTO;
+    /** How far apart the frame last drawn shaded its first pass's pixels, 1 for every one; 0 for one it lit none of. */
+    private int drawnSpacing;
+    /** Whether the second pass shades only the pixels the first does; the play tests hold it at every one. */
     private boolean translucentHalfOn = true;
-    /** Whether the frame last drawn lit its second pass at half the resolution; false for one it lit none of. */
+    /** Whether the frame last drawn lit its second pass so; false for one it lit none of. */
     private boolean drewTranslucentHalf;
     /** Whether the game's particles take the lights; the play tests hold it off. */
     private boolean particlesOn = true;
@@ -288,7 +288,7 @@ public final class DepthLights implements Backend {
         ClientLevel level = Minecraft.getInstance().level;
         Vec3 camera = frame.cameraPos();
         translucentFrame = null;
-        drewHalf = false;
+        drawnSpacing = 0;
         drewTranslucentHalf = false;
         boolean markedParticles = gpu.markedParticlesDrawn();
         gpu.lightParticles(null);
@@ -350,17 +350,18 @@ public final class DepthLights implements Backend {
         } else {
             ownBlocks.none();
         }
-        writeBlocks(frame, count, markedParticles, split);
+        int spacing = lightDetail.spacing(frame.target().width, frame.target().height);
+        writeBlocks(frame, count, markedParticles, split, spacing);
         uploadVolumes();
         uploadTiles(tiled, ownBlocks);
         uploadSurfaces(surfaceGrid);
-        boolean half = halfResolution.shadesHalf();
         DepthGpu.Pass pass = new DepthGpu.Pass(volumeTexture, tileTexture, gameLightTexture, without, surfaceTexture,
-            paletteTexture, volumes.read(), shading, without != null && split, half, ownBlocks.composite(ownSkipOn));
+            paletteTexture, volumes.read(), shading, without != null && split, spacing,
+            ownBlocks.composite(ownSkipOn));
         gpu.clock().begin();
         gpu.readyScene(frame);
         DepthGpu.Drawn drawn = gpu.draw(frame, pass);
-        if (!notePass(shading, drawn)) {
+        if (!notePass(shading, drawn, spacing)) {
             gpu.clock().end();
             forgetTimes();
             return;
@@ -378,7 +379,7 @@ public final class DepthLights implements Backend {
     }
 
     /** A missing pipeline must not count as a frame lit or leave the previous frame visible to the registry. */
-    boolean notePass(DepthGpu.Shading shading, DepthGpu.Drawn drawn) {
+    boolean notePass(DepthGpu.Shading shading, DepthGpu.Drawn drawn, int spacing) {
         missingPass = drawn == null;
         if (missingPass) {
             secondPass = SecondPass.NONE;
@@ -387,9 +388,9 @@ public final class DepthLights implements Backend {
         }
         lastShading = shading;
         litFrames++;
-        drewHalf = drawn.half();
+        drawnSpacing = drawn.half() ? spacing : 1;
         lastSplit = drawn.split();
-        shadings.count(shading, drewHalf, lastSplit);
+        shadings.count(shading, drawn.half(), lastSplit);
         return true;
     }
 
@@ -425,9 +426,9 @@ public final class DepthLights implements Backend {
     }
 
     /**
-     * Readies the frame's second pass over its lights, if it has one, at half the resolution where the first was drawn
-     * so, copying the depth now unless the version copies it later; where it copies it now, lets the pass go here if
-     * nothing it would light may be drawn within reach before it.
+     * Readies the frame's second pass over its lights, if it has one, shading the pixels the first pass did, copying
+     * the depth now unless the version copies it later; where it copies it now, lets the pass go here if nothing it
+     * would light may be drawn within reach before it.
      */
     private void awaitTranslucents(Frame frame, List<? extends DrawnLight> lights) {
         secondPass = SecondPass.NONE;
@@ -444,8 +445,8 @@ public final class DepthLights implements Backend {
         translucentFrame = frame;
         // The composite step is the first pass's alone; nothing reads it here.
         translucentPass = new DepthGpu.Pass(volumeTexture, tileTexture, gameLightTexture, null, surfaceTexture,
-            paletteTexture, volumes.read(), DepthGpu.Shading.PLAIN, false, drewHalf && translucentHalfOn,
-            DepthGpu.HalfStep.COMPOSITE);
+            paletteTexture, volumes.read(), DepthGpu.Shading.PLAIN, false,
+            translucentHalfOn ? drawnSpacing : 1, DepthGpu.HalfStep.COMPOSITE);
         if (depthCopied) {
             gpu.copyDepth(frame);
         }
@@ -595,13 +596,13 @@ public final class DepthLights implements Backend {
      * already; the pass leaves particles marked as lit alone only where {@code markedParticles} says any were drawn,
      * and is split by distance where {@code split} says.
      */
-    private void writeBlocks(Frame frame, int count, boolean markedParticles, boolean split) {
+    private void writeBlocks(Frame frame, int count, boolean markedParticles, boolean split, int spacing) {
         int scene = (gameFogOn && !frame.shaderPack() ? LightBlocks.SCENE_FOGGED : 0)
             | (markedParticles ? LightBlocks.SCENE_MARKED : 0) | (faceNormalsOn ? 0 : LightBlocks.NORMALS_REBUILT)
             | (coarseDepth ? LightBlocks.DEPTH_COARSE : 0) | (moonYields ? LightBlocks.MOON_YIELD : 0)
             | (moonYieldOn ? 0 : LightBlocks.SKY_KEPT) | (texelsShared ? 0 : LightBlocks.EVERY_TEXEL)
             | (split ? LightBlocks.SURFACES_SPLIT : 0) | (honoursFullBright(frame) ? LightBlocks.SCENE_FULL_BRIGHT : 0)
-            | (ownSkipOn ? 0 : LightBlocks.OWN_SHADED) | volumes.entryBits();
+            | (ownSkipOn ? 0 : LightBlocks.OWN_SHADED) | spacing << LightBlocks.SPACING_SHIFT | volumes.entryBits();
         blocks.writeFrame(frameBlock.clear(), frame.target().width, frame.target().height, count,
             gpu.depthZeroToOne(), gpu.farDepth(), frame.shadows(), scene, frame.modelView(), frame.cameraPos(),
             faceShade(false), faceShade(true), tiled, volumes, gpu.facts().planeSnap(), ownBlocks);
@@ -769,8 +770,8 @@ public final class DepthLights implements Backend {
 
     /**
      * The pass's average and worst time on the GPU, what handing a lit frame to the GPU cost the processor, and what
-     * choosing the lights, the volumes, the game's light, the surfaces and the stand-ins cost it, and whether it shades
-     * at half the resolution, for the debug screen.
+     * choosing the lights, the volumes, the game's light, the surfaces and the stand-ins cost it, and at what
+     * resolution it shades, for the debug screen.
      */
     @Override
     public String debugSummary() {
@@ -778,25 +779,27 @@ public final class DepthLights implements Backend {
             + (uploadedGameLight == null ? 0 : uploadedGameLight.frameMillis())
             + (uploadedSurfaces == null ? 0 : surfaces.frameMillis()) + (standIns == null ? 0 : standIns.frameMillis());
         String summary = gpu.clock().times().summary(drawCost, work);
-        String half = halfResolutionNote();
-        if (half == null) {
+        String resolution = resolutionNote();
+        if (resolution == null) {
             return summary;
         }
-        return summary == null ? half : summary + ", " + half;
+        return summary == null ? resolution : summary + ", " + resolution;
     }
 
-    /** What the debug screen says of half the resolution: that the last lit frame was shaded so, or was refused it. */
-    private String halfResolutionNote() {
-        if (drewHalf) {
-            return "half resolution";
-        }
-        return gpu.halfRefused() ? "half resolution refused" : null;
+    /** What the debug screen says of the last lit frame's resolution: nothing at full, unless less was refused. */
+    private String resolutionNote() {
+        return switch (drawnSpacing) {
+            case 2 -> "half resolution";
+            case 3 -> "third resolution";
+            case 4 -> "quarter resolution";
+            default -> gpu.halfRefused() ? "half resolution refused" : null;
+        };
     }
 
     /** Frees the textures, the grids and the volumes as another backend takes over; all are made again when drawn. */
     @Override
     public void release() {
-        drewHalf = false;
+        drawnSpacing = 0;
         drewTranslucentHalf = false;
         close(volumeTexture);
         tileTextures.clear(DepthLights::close);
@@ -1105,10 +1108,10 @@ public final class DepthLights implements Backend {
         return litFrames;
     }
 
-    /** Shades the passes at half the resolution from the next frame as {@code when} says. */
-    public void halfResolution(HalfResolution when) {
-        halfResolution = when;
-        drewHalf = false;
+    /** Has the passes shade the pixels {@code detail} says from the next frame. */
+    public void lightDetail(LightDetail detail) {
+        lightDetail = detail;
+        drawnSpacing = 0;
         drewTranslucentHalf = false;
     }
 
@@ -1122,9 +1125,9 @@ public final class DepthLights implements Backend {
         tiled.cellsCost().clear();
     }
 
-    /** When the first pass shades at half the resolution. */
-    public HalfResolution halfResolution() {
-        return halfResolution;
+    /** Which pixels the passes shade, as set. */
+    public LightDetail lightDetail() {
+        return lightDetail;
     }
 
     /**
@@ -1141,17 +1144,22 @@ public final class DepthLights implements Backend {
         return (moonYieldOn ? "on" : "kept") + sky;
     }
 
-    /** Whether the frame last drawn lit its first pass at half the resolution. */
+    /** Whether the frame last drawn shaded its first pass at only some pixels. */
     public boolean drewHalf() {
-        return drewHalf;
+        return drawnSpacing > 1;
     }
 
-    /** Shades the second pass at half the resolution where the first is from the next frame, or always at full. */
+    /** How far apart the pixels lie the frame last drawn shaded its first pass at, 1 for every one; 0 with none lit. */
+    public int drawnSpacing() {
+        return drawnSpacing;
+    }
+
+    /** Has the second pass shade only the pixels the first does from the next frame, or always every one. */
     public void translucentHalf(boolean on) {
         translucentHalfOn = on;
     }
 
-    /** Whether the frame last drawn lit its second pass at half the resolution. */
+    /** Whether the frame last drawn shaded its second pass at only some pixels. */
     public boolean drewTranslucentHalf() {
         return drewTranslucentHalf;
     }

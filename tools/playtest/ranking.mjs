@@ -5,7 +5,7 @@ import {
   addLight, CAMERA_HEIGHT, change, fillBlocks, gateScene, layPad, layPatch, letTheSkyIn, LIGHT_HEIGHT, LIT, litShare,
   onPad, over, PAD_HALF, photograph, pos, read, readPicture, SETTLE, shutTheSky, stillApart, untilDark,
 } from "./pad.mjs";
-import { expect, RUN } from "./run.mjs";
+import { detailStep, expect, RUN } from "./run.mjs";
 
 // The cap check's grid round the player: how many lights past the backend's cap, their spacing and reach in blocks,
 // small enough to light nothing of the pad.
@@ -152,7 +152,7 @@ function checkDebug(node, start) {
     "/luminel owners counts the script's lights placed and drawn", owner ?? "no owner listed");
   expect(Boolean(on[0]?.startsWith("Debug overlay on") && off[0]?.startsWith("Debug overlay off")),
     "/luminel debug turns the overlay on and off", `${on[0]}; ${off[0]}`);
-  checkHalfResolution(node, backend);
+  checkLightDetail(node, backend, center);
 }
 
 /**
@@ -180,10 +180,10 @@ const runs = (places, first, last) => places.length === last - first + 1
 
 /**
  * Switches /luminel halfres off, then auto, with lights lit: the status says half is not in use, then in use, and not
- * in use once none is lit. Puts the setting back.
+ * in use once none is lit. Then /luminel detail third: the status names the pixels shaded. Puts the setting back.
  */
-function checkHalfResolution(node, backend) {
-  const before = String(must(node, "luminel:status").half_res).split(",")[0];
+function checkLightDetail(node, backend, center) {
+  const before = String(must(node, "luminel:status").light_detail).split(",")[0];
   try {
     const toOff = chat(node, `luminel halfres off; wait ${SETTLE}`);
     const off = halfSaid(node);
@@ -197,8 +197,17 @@ function checkHalfResolution(node, backend) {
       && unlit.startsWith("half resolution auto, not in use"),
       "/luminel halfres off shades at full and auto at half, and /luminel status says whether half is in use now",
       `${toOff[0]}; ${toAuto[0]}; lit off: ${off}; lit auto: ${lit}; nothing lit: ${unlit}`);
+    const toThird = chat(node, `luminel detail third; ${addLight("detail", over(center, LIGHT_HEIGHT), "red")}; `
+      + `wait ${SETTLE}`);
+    const third = halfSaid(node);
+    const thirdWanted = backend === "depth" ? "every 3rd pixel of every 3rd row"
+      : "for Luminel's own renderer only";
+    expect(Boolean(toThird[0]?.startsWith("Light detail third"))
+      && third.startsWith(`half resolution on, ${litWanted};`) && third.includes(`light detail third, ${thirdWanted}`),
+      "/luminel detail third shades every 3rd pixel of every 3rd row, and /luminel status says so",
+      `${toThird[0]}; ${third}`);
   } finally {
-    send(node, `?luminel:halfres ${before}`);
+    send(node, `?${detailStep(before)}`);
   }
 }
 
@@ -256,7 +265,7 @@ function binsJudged(node, center, where, shaders) {
       + `${pos(over(onPad(center, 3, 2), 0.04))} color=60c8ff reach=${BINS_REACH} facing=0,1,0 standin=on`);
     binsRead(node, `${where}, a light standing in`, shaders[1], unlit);
   } finally {
-    send(node, "?luminel:light clear; ?luminel:zbins on; ?luminel:zcells on; ?luminel:halfres auto; ?camera reset");
+    send(node, "?luminel:light clear; ?luminel:zbins on; ?luminel:zcells on; ?luminel:detail auto; ?camera reset");
     blocks.forEach(([corners]) => send(node, `?server fill ${corners} minecraft:air`));
   }
 }
@@ -291,8 +300,8 @@ function binsLights(center) {
  * the lights.
  */
 function binsRead(node, scene, shader, unlit) {
-  for (const half of ["off", "on"]) {
-    send(node, `luminel:halfres ${half}`);
+  for (const detail of ["full", "half"]) {
+    send(node, detailStep(detail));
     const frames = { off: [], uncut: [], on: [] };
     for (let at = 0; at < BINS_READS; at++) {
       Object.entries(frames).forEach(([setting, read]) => read.push(binsPicture(node, setting)));
@@ -310,7 +319,7 @@ function binsRead(node, scene, shader, unlit) {
     for (const [setting, against] of [["off", "every light the tiles list"], ["uncut", "the bins uncut"]]) {
       const compared = stillApart(pictures(setting), pictures("on"));
       expect(ran && compared.apart === 0 && compared.still >= BINS_STILL, `${scene}, at `
-        + `${half === "on" ? "half" : "full"} resolution, the depth bins cut into cells draw the frame as ${against} `
+        + `${detail} resolution, the depth bins cut into cells draw the frame as ${against} `
         + "did, pixel by pixel",
       `${said(setting, "shader")} against ${said("on", "shader")}; bins ${said(setting, "bins")} against `
         + `${said("on", "bins")}; of the ${(compared.still * 100).toFixed(1)}% of pixels holding still in both's `

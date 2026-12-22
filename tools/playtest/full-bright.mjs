@@ -11,7 +11,7 @@ import {
   addLight, apart, change, faceTheWall, layPad, LIT, photograph, pos, readPoints, SETTLE, shownRgb, STILL, wallBlocks,
   WALL_EAST,
 } from "./pad.mjs";
-import { expect, OWN_RENDERER, skip } from "./run.mjs";
+import { detailStep, expect, OWN_RENDERER, skip } from "./run.mjs";
 import { plainPng } from "./shading.mjs";
 
 // The check's pack: a painting, and on versions drawing it opaque a block, both light gray at the mark's alpha.
@@ -59,7 +59,7 @@ const alike = (first, second) => apart(first, second) <= STILL;
 /** Reads the spots with the test owner marking or not and half the resolution as asked, after any other steps. */
 function readMarked(node, points, radius, marks, half, steps = "") {
   return readPoints(node, `${steps ? `${steps}; ` : ""}luminel:marks ${marks ? "on" : "off"}; `
-    + `luminel:halfres ${half ? "on" : "off"}`, points, radius);
+    + `${detailStep(half ? "half" : "full")}`, points, radius);
 }
 
 /** The camera before the wall's face, looking at a point on it. */
@@ -195,7 +195,7 @@ function checkFullBright(node, start) {
   const pack = testPackFolder(node, MARK_PACK, MARK_PACK_DESCRIPTION);
   writeMarkPack(pack);
   const before = must(node, "luminel:status");
-  const half = String(before.half_res).split(",")[0];
+  const detail = String(before.light_detail).split(",")[0];
   try {
     faceTheWall(node, center);
     loadingResources(node, `luminel:packs on ${MARK_PACK}`);
@@ -211,7 +211,7 @@ function checkFullBright(node, start) {
     checkMarkedBlock(node, center, keeps);
   } finally {
     send(node, `?luminel:light remove mark; ?luminel:marks off; ?luminel:panel; ?cmd luminel fullbright on; `
-      + `?luminel:halfres ${half}`);
+      + `?${detailStep(detail)}`);
     send(node, `?server kill @e[type=minecraft:painting]; ?server fill ${wallBlocks(center)} minecraft:air`);
     loadingResources(node, `luminel:packs off ${MARK_PACK}`);
     rmSync(pack, { recursive: true, force: true });

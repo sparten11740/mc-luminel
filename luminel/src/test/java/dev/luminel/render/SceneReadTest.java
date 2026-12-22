@@ -212,7 +212,7 @@ class SceneReadTest {
         String half = Files.readString(sources().resolve("1.21.11/java/dev/luminel/render/HalfLightTarget.java"));
         String closeHalf = body(half, "void close() {");
         assertTrue(closeHalf.contains("marksView.close();") && closeHalf.contains("view.close();")
-            && body(half, "GpuTextureView view(RenderTarget target) {").contains("marks.getFormat()")
+            && body(half, "GpuTextureView view(RenderTarget target, int spacing) {").contains("marks.getFormat()")
             && !body(half, "GpuTextureView marks(RenderTarget target) {").contains("close"),
             "the half target's marks are closed with its view, never made again while it lives");
         assertEquals(2, count(renderer, "quadsPass("), "the quads' pass is drawn from one place");

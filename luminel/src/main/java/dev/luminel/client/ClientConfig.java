@@ -8,7 +8,7 @@ import com.google.gson.JsonParseException;
 import com.google.gson.JsonParser;
 import com.google.gson.JsonPrimitive;
 import dev.luminel.Luminel;
-import dev.luminel.render.HalfResolution;
+import dev.luminel.render.LightDetail;
 import java.io.IOException;
 import java.nio.file.AtomicMoveNotSupportedException;
 import java.nio.file.Files;
@@ -16,6 +16,8 @@ import java.nio.file.Path;
 import java.nio.file.StandardCopyOption;
 import java.util.Locale;
 import java.util.Map;
+import java.util.Optional;
+import java.util.function.Function;
 
 /**
  * The player's settings in config/luminel.json, written with its defaults on first start and read once as the game
@@ -31,20 +33,21 @@ import java.util.Map;
  * @param translucents         whether a second pass lights water, glass and ice; true by default
  * @param maxLights            the most lights drawn at once, from 1; "auto" in the file ({@link #BACKENDS_CAP} here)
  *                             for as many as the backend takes
- * @param halfResolution       "auto" or "on" to shade our renderer's lights at half the resolution, "off" at full;
- *                             "auto" by default
+ * @param lightDetail          how many pixels our renderer works the lights out at: "auto" by the window's size,
+ *                             "full", "half", "third" or "quarter"; "auto" by default. A file without it is read by
+ *                             the setting it replaced, halfResolution: "auto", "on" for "half" or "off" for "full"
  * @param fullBright           whether our renderer leaves art a mod marks full-bright as drawn; true by default
  * @param debugLine            whether the debug screen shows Luminel's line; true by default
  */
 public record ClientConfig(String backend, boolean drawUnderShaderPacks, boolean shadows, boolean translucents,
-    int maxLights, HalfResolution halfResolution, boolean fullBright, boolean debugLine) {
+    int maxLights, LightDetail lightDetail, boolean fullBright, boolean debugLine) {
     /** The setting that leaves the pick to this version's own order of preference, or the cap to the backend. */
     public static final String AUTO = "auto";
     /** The most lights drawn at once when the file says "auto": as many as the backend takes. */
     public static final int BACKENDS_CAP = Integer.MAX_VALUE;
     /** The settings when the file says nothing. */
     public static final ClientConfig DEFAULTS = new ClientConfig(AUTO, false, true, true, BACKENDS_CAP,
-        HalfResolution.AUTO, true, true);
+        LightDetail.AUTO, true, true);
     /** The file's name in the game's config folder. */
     static final String FILE = Luminel.MOD_ID + ".json";
     /** The settings' names in the file. */
@@ -53,6 +56,8 @@ public record ClientConfig(String backend, boolean drawUnderShaderPacks, boolean
     static final String SHADOWS = "shadows";
     static final String TRANSLUCENTS = "translucents";
     static final String MAX_LIGHTS = "maxLights";
+    static final String LIGHT_DETAIL = "lightDetail";
+    /** What {@link #LIGHT_DETAIL} replaced, still read where a file lacks that. */
     private static final String HALF_RESOLUTION = "halfResolution";
     static final String FULL_BRIGHT = "fullBright";
     static final String DEBUG_LINE = "debugLine";
@@ -139,7 +144,7 @@ public record ClientConfig(String backend, boolean drawUnderShaderPacks, boolean
             truth(json.get(UNDER_SHADER_PACKS), UNDER_SHADER_PACKS, DEFAULTS.drawUnderShaderPacks()),
             truth(json.get(SHADOWS), SHADOWS, DEFAULTS.shadows()),
             truth(json.get(TRANSLUCENTS), TRANSLUCENTS, DEFAULTS.translucents()), maxLights(json.get(MAX_LIGHTS)),
-            halfResolution(json.get(HALF_RESOLUTION)),
+            lightDetail(json),
             truth(json.get(FULL_BRIGHT), FULL_BRIGHT, DEFAULTS.fullBright()),
             truth(json.get(DEBUG_LINE), DEBUG_LINE, DEFAULTS.debugLine()));
     }
@@ -159,29 +164,23 @@ public record ClientConfig(String backend, boolean drawUnderShaderPacks, boolean
         return BACKENDS_CAP;
     }
 
-    /** Half the resolution as the file gives it: "auto", "on" or "off" in any case; else its default, "auto". */
-    private static HalfResolution halfResolution(JsonElement value) {
-        if (value == null) {
-            return DEFAULTS.halfResolution();
+    /** The light detail as the file gives it, by the setting it replaced where only that is there; else its default. */
+    private static LightDetail lightDetail(JsonObject json) {
+        if (json.has(LIGHT_DETAIL)) {
+            return named(json.get(LIGHT_DETAIL), LIGHT_DETAIL, LightDetail::named);
         }
-        HalfResolution given = value.isJsonPrimitive() && value.getAsJsonPrimitive().isString()
-            ? halfResolutionNamed(value.getAsString()) : null;
-        if (given != null) {
-            return given;
-        }
-        Luminel.LOGGER.warn("Luminel could not read {} in {}, so takes its default, {}", HALF_RESOLUTION, FILE, AUTO);
-        return DEFAULTS.halfResolution();
+        return json.has(HALF_RESOLUTION)
+            ? named(json.get(HALF_RESOLUTION), HALF_RESOLUTION, LightDetail::ofHalfWord) : DEFAULTS.lightDetail();
     }
 
-    /** The setting of half the resolution a name gives in any case, or null for none. */
-    private static HalfResolution halfResolutionNamed(String name) {
-        String given = name.trim().toUpperCase(Locale.ROOT);
-        for (HalfResolution when : HalfResolution.values()) {
-            if (when.name().equals(given)) {
-                return when;
-            }
+    /** The detail a setting's word names, or the default when it is no such word. */
+    private static LightDetail named(JsonElement value, String name, Function<String, Optional<LightDetail>> words) {
+        Optional<LightDetail> given = value.isJsonPrimitive() && value.getAsJsonPrimitive().isString()
+            ? words.apply(value.getAsString()) : Optional.empty();
+        if (given.isEmpty()) {
+            Luminel.LOGGER.warn("Luminel could not read {} in {}, so takes its default, {}", name, FILE, AUTO);
         }
-        return null;
+        return given.orElse(DEFAULTS.lightDetail());
     }
 
     /** The backend setting as the file gives it, or its default when missing or not a string. */
@@ -221,7 +220,7 @@ public record ClientConfig(String backend, boolean drawUnderShaderPacks, boolean
         json.addProperty(SHADOWS, config.shadows());
         json.addProperty(TRANSLUCENTS, config.translucents());
         json.add(MAX_LIGHTS, maxLightsJson(config.maxLights()));
-        json.addProperty(HALF_RESOLUTION, config.halfResolution().name().toLowerCase(Locale.ROOT));
+        json.addProperty(LIGHT_DETAIL, config.lightDetail().word());
         json.addProperty(FULL_BRIGHT, config.fullBright());
         json.addProperty(DEBUG_LINE, config.debugLine());
         return json;

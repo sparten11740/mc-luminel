@@ -57,7 +57,7 @@ afterwards.
 | --- | --- | --- |
 | `backend` | `"auto"` | Use `"none"` to switch lighting off. On 1.21.1 without Iris, `"veil"` uses Veil 4.3 or later in the 4.x series. |
 | `maxLights` | `"auto"` | Set a positive integer to draw fewer lights in crowded scenes. |
-| `halfResolution` | `"auto"` | Luminel works out the light at half resolution to save GPU time. Edges and lamp faces stay sharp. In dim colored light, textures can look a little soft. Use `"off"` to compare. |
+| `lightDetail` | `"auto"` | To save GPU time, Luminel works out the light for some of the pixels and fills in the rest. `"half"` takes every 2nd pixel of every 2nd row, `"third"` every 3rd, `"quarter"` every 4th and `"full"` all of them. `"auto"` goes by your window: half at 1080p, a third at 1440p and a quarter at 4K. Edges stay sharp. In dim colored light, textures can look a little soft. |
 | `shadows` | `true` | Set to `false` to save work at the cost of light shining through walls. |
 | `translucents` | `true` | Set to `false` to skip lighting water, glass and ice. |
 | `drawUnderShaderPacks` | `false` | Set to `true` to draw over a shader pack that lacks support. |
@@ -76,14 +76,17 @@ afterwards.
 | `/luminel backend <id>` | Choose a renderer. |
 | `/luminel shadows on\|off` | Toggle shadows. |
 | `/luminel translucents on\|off` | Toggle lighting on water, glass and ice. |
-| `/luminel halfres auto\|off` | Choose the lighting resolution. |
+| `/luminel detail auto\|full\|half\|third\|quarter` | Choose how many pixels Luminel works the light out for. |
 | `/luminel shaderpacks draw\|skip` | Choose whether to draw over a shader pack. |
 | `/luminel fullbright on\|off` | Choose whether marked surfaces keep their original color. |
 | `/luminel debugline on\|off` | Show or hide Luminel's line on the F3 debug screen. |
 
-`backend`, `shadows`, `translucents`, `halfres`, `shaderpacks` and `fullbright` override the file until you restart
+`backend`, `shadows`, `translucents`, `detail`, `shaderpacks` and `fullbright` override the file until you restart
 the game. `debugline` saves its choice to the file. The settings screen shows what a command changed, but saves only
 what you change on the screen.
+
+Older versions called `lightDetail` `halfResolution`. If your file still has only that, `"off"` gives you full and
+`"on"` gives you half. `/luminel halfres auto|on|off` still works too.
 
 ## For mod developers
 

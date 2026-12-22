@@ -649,7 +649,7 @@ function halfBlocks(center) {
 function halfPicture(node, steps) {
   const { file } = must(node, `${steps}; wait ${SETTLE}; screenshot 1280 hud=off crop=${HALF_CROP}`);
   const status = must(node, "luminel:status");
-  return { picture: readPicture(file), half: status.translucents_half, firstPass: status.half_res };
+  return { picture: readPicture(file), half: status.translucents_half, firstPass: status.light_detail };
 }
 
 /**
@@ -669,7 +669,7 @@ function checkTranslucentHalf(node, start) {
     const lights = HALF_LIGHTS.map(([[east, south, up], color], at) =>
       addLight(`half${at}`, over(onPad(center, east, south), up), color));
     must(node, `${lights.join("; ")}; camera at ${pos(over(onPad(center, 0, HALF_CAMERA[1]), HALF_CAMERA[2]))} `
-      + `look ${pos(over(onPad(center, 0, HALF_LOOK[1]), HALF_LOOK[2]))}; luminel:halfres on; `
+      + `look ${pos(over(onPad(center, 0, HALF_LOOK[1]), HALF_LOOK[2]))}; luminel:detail half; `
       + "luminel:translucenthalf off; tick freeze; wait 40t");
     const unlit = halfPicture(node, "luminel:translucents off");
     const reads = (setting) => Array.from({ length: HALF_READS },
@@ -681,7 +681,7 @@ function checkTranslucentHalf(node, start) {
     const lit = litShare(unlit.picture, full[0].picture);
     const share = compared.apart / Math.max(1, lit * compared.width * compared.height);
     const said = (frames, key) => [...new Set(frames.map((frame) => frame[key]))].join("/");
-    expect(said(full, "half") === "false" && said(half, "half") === "true" && said(half, "firstPass") === "on, drawn"
+    expect(said(full, "half") === "false" && said(half, "half") === "true" && said(half, "firstPass") === "half, 2"
       && lit >= HALF_LIT_SHARE && compared.still >= HALF_STILL && share <= HALF_APART_SHARE,
       "glass in a wall, glass and panes before it and a pool, their second pass at half the resolution, read as at"
         + ` full: at most ${HALF_APART_SHARE * 100}% of the pixels it lights apart by more than ${HALF_APART_BY}`,
@@ -691,7 +691,7 @@ function checkTranslucentHalf(node, start) {
         + `${HALF_APART_BY}, ${(share * 100).toFixed(3)}% of those it lights, by ${compared.most} at most`);
   } finally {
     send(node, "?tick unfreeze; ?luminel:translucenthalf on; ?luminel:translucents on; ?luminel:light clear; "
-      + "?luminel:halfres auto; ?camera reset");
+      + "?luminel:detail auto; ?camera reset");
     [...blocks].reverse().forEach(([corners]) => send(node, `?server fill ${corners} minecraft:air`));
     loadingResources(node, `luminel:packs off ${STILL_WATER_PACK}`);
     rmSync(pack, { recursive: true, force: true });

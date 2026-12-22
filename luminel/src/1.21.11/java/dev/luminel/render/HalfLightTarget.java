@@ -17,11 +17,11 @@ import org.lwjgl.opengl.GL30;
 //?}
 
 /**
- * The target the first pass keeps every other pixel of every other row in at half the resolution, half the main
- * target's size rounded up: RGBA16F, as the light a kept pixel adds over its picture runs past 1 and below 0 and its
- * alpha holds a code up to 511. The GPU API names that format from 26.2; before, OpenGL, its one device then, makes the
- * texture and hands it to the API as one of its own, which reads no format of a texture it only draws into and samples.
- * Beside it, the depth a frame split by distance marks its kept pixels in.
+ * The target a pass shading every 2nd, 3rd or 4th pixel of every such row ({@link LightDetail}) keeps them in, the main
+ * target's size over that spacing, rounded up: RGBA16F, as the light a kept pixel adds over its picture runs past 1 and
+ * below 0 and its alpha holds a code up to 512. The GPU API names that format from 26.2; before, OpenGL, its one device
+ * then, makes the texture and hands it to the API as one of its own, which reads no format of a texture it only draws
+ * into and samples. Beside it, the depth a frame split by distance marks its kept pixels in.
  */
 final class HalfLightTarget {
     private static final String LABEL = "Luminel half light";
@@ -34,10 +34,10 @@ final class HalfLightTarget {
     private GpuTexture marks;
     private GpuTextureView marksView;
 
-    /** The target at half that one's size, made again as that changes or its depth's format does. */
-    GpuTextureView view(RenderTarget target) {
-        int width = (target.width + 1) / 2;
-        int height = (target.height + 1) / 2;
+    /** The target for that one's pixels kept so far apart, made again as either changes or its depth's format does. */
+    GpuTextureView view(RenderTarget target, int spacing) {
+        int width = LightDetail.kept(target.width, spacing);
+        int height = LightDetail.kept(target.height, spacing);
         if (texture == null || texture.getWidth(0) != width || texture.getHeight(0) != height
             || marks != null && marks.getFormat() != target.getDepthTexture().getFormat()) {
             close();

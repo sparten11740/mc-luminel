@@ -3,18 +3,17 @@ import { spawnSync } from "node:child_process";
 import { copyFileSync, mkdirSync, writeFileSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 import { must, mustAll, send } from "../blockpilot.mjs";
-import { checkSample, GRIDS, MODES, SCENES, SECONDS, STRESS_SCENES } from "../depth-suite.mjs";
+import { checkSample, GRIDS, MODES, SCENES, SECONDS, SPACINGS, STRESS_SCENES } from "../depth-suite.mjs";
 import { minecraftAtLeast, ROOT, sleep, treeProperties } from "../nodes.mjs";
 import { withStripRoom } from "./diagnostics.mjs";
 import { fillBlocks, pos, readPicture, stillApart, volumesAtWork } from "./pad.mjs";
-import { logLines, OWN_RENDERER } from "./run.mjs";
+import { detailStep, logLines, OWN_RENDERER } from "./run.mjs";
 import { withFarSurfaces, withOwnBlocks } from "./shading.mjs";
 import { withLampEntities, withStressBase } from "./stress.mjs";
 
 // The window's size in pixels; luminel:window takes screen points, two pixels a point on a Retina screen, one on most
 // others.
 const PIXELS = [1920, 1080];
-const SWITCH = { full: "off", half: "on" };
 const SETTLE = "wait 65t";
 const BUFFER = "wait 10t";
 const GPU_WINDOW = "wait 160t";
@@ -112,13 +111,13 @@ function save(folder, report) {
 function check(node, report, mode, lights, shader) {
   const status = must(node, "luminel:status");
   const { width, height } = must(node, "luminel:display");
-  const expected = SWITCH[mode] + (lights && mode === "half" ? ", drawn" : ", not drawn");
+  const expected = `${mode}, ${lights ? SPACINGS[mode] : "not drawn"}`;
   if (status.backend !== OWN_RENDERER || !status.drawing || status.shader_pack || status.drawn !== lights
-      || (lights && !status.shadows) || status.half_res !== expected || (shader && status.shader !== shader)
+      || (lights && !status.shadows) || status.light_detail !== expected || (shader && status.shader !== shader)
       || volumesAtWork(status.pass)
       || width !== report.display.width || height !== report.display.height) {
     throw new Error(`expected depth, ${lights} lights at ${mode} resolution (${shader ?? "grid"}), got `
-      + `${status.backend}, ${status.drawn}, ${status.half_res}, ${status.shader}, ${width} x ${height}, `
+      + `${status.backend}, ${status.drawn}, ${status.light_detail}, ${status.shader}, ${width} x ${height}, `
       + status.pass);
   }
   return status;
@@ -130,7 +129,7 @@ function time(node, report, scene, mode, lights, shader) {
 
 /** One workload's timings, logged by `key`. */
 function timed(node, report, key, mode, lights, shader) {
-  must(node, `luminel:halfres ${SWITCH[mode]}; ${SETTLE}`);
+  must(node, `${detailStep(mode)}; ${SETTLE}`);
   const status = check(node, report, mode, lights, shader);
   const runs = [];
   for (let i = 0; i < report.samples; i++) {
@@ -171,7 +170,7 @@ function grids(node, [x, y, z], report) {
       }
     }
   } finally {
-    send(node, "?luminel:light clear; ?camera reset; ?luminel:halfres auto; wait 20t");
+    send(node, "?luminel:light clear; ?camera reset; ?luminel:detail auto; wait 20t");
   }
 }
 
@@ -202,7 +201,7 @@ function measureRoom(node, folder, report, { center, strips, place }) {
     fillBlocks(node, `${x - 1} ${y + 1} ${z} ${x - 1} ${y + 1} ${z}`, "blue_stained_glass");
     room("glass");
   } finally {
-    send(node, "?luminel:shadows on; ?luminel:surfaces once; ?luminel:halfres auto; ?camera reset");
+    send(node, "?luminel:shadows on; ?luminel:surfaces once; ?luminel:detail auto; ?camera reset");
   }
 }
 
@@ -236,7 +235,7 @@ function measureSwitch(node, folder, report, base, option) {
   report[option] = run;
   try {
     if (warm && report.samples) {
-      must(node, `luminel:${command} off; luminel:halfres on`);
+      must(node, `luminel:${command} off; luminel:detail half`);
       for (let minute = 0; minute < WARM_MINUTES; minute++) {
         must(node, "wait 1200t", 90);
       }
@@ -253,7 +252,7 @@ function measureSwitch(node, folder, report, base, option) {
       scene(node, base.origin, () => readSwitch(node, folder, report, base, option, `${name}-`));
     }
   } finally {
-    send(node, `?luminel:pause off; ?luminel:${command} on; ?luminel:halfres auto`);
+    send(node, `?luminel:pause off; ?luminel:${command} on; ?luminel:detail auto`);
   }
   const lines = switchLines(option, run);
   writeFileSync(join(folder, `${option}.txt`), lines.join("\n") + "\n");
@@ -275,7 +274,7 @@ function readSwitch(node, folder, report, { lights, shader }, option, prefix) {
   try {
     must(node, "luminel:pause on");
     for (const mode of MODES) {
-      must(node, `luminel:halfres ${SWITCH[mode]}`);
+      must(node, detailStep(mode));
       const read = (setting) => {
         must(node, `luminel:${command} ${setting}`);
         sleep(0.5);
@@ -366,7 +365,7 @@ function photograph(node, folder, report, scene, scenes = SCENES) {
   must(node, "luminel:steady");
   for (const mode of MODES) {
     const key = `${scene}-${mode}`;
-    must(node, `luminel:halfres ${SWITCH[mode]}`);
+    must(node, detailStep(mode));
     sleep(0.5);
     check(node, report, mode, lights, shader);
     for (const n of [1, 2]) {

@@ -6,29 +6,30 @@
 //
 //   node tools/playtest.mjs [--node <node> | --nodes all] [--smoke] [--keep] [--backend <id>]
 //     [--renderer <setup>] [--mods <mod,...>] [--graphics <setting,...>] [--ship-shadows off] [--game-fog off]
-//     [--surface-grid off] [--face-normals off] [--half-res on|off|auto] [--moon-yield off]
+//     [--surface-grid off] [--face-normals off] [--detail full|half|third|quarter|auto] [--moon-yield off]
 //     [--shots <folder>] [--blockpilot-jar <jar>] [--list] [check...]
 //
 //   node tools/playtest.mjs --depth-run <new-folder> [--node <node>] [--samples <count>]
 //     [--stress [--cells] [--ownskip]]
 //
-// --node plays one node (by default the checked-in one), --nodes all every node Blockpilot has a jar for; --smoke
-// plays only the smoke checks and naming checks only those; --list names every check and what it plays. A client is
-// started (with Blockpilot's release, or the jar --blockpilot-jar names) unless one answers, and quit at the end unless
-// --keep. --backend holds the backend's pick for the run (none is the negative control), --ship-shadows off holds
-// Sable ships' shadows off, --game-fog off draws the lights unfogged (game-fog's control), --surface-grid off reads
-// surfaces' colors off the picture alone (dim-wall's control), and --face-normals off keeps every normal as rebuilt
-// from the depth (hatching's control), and --half-res holds our renderer to shading at half the resolution or full (by
-// default auto, at half as players have it), and --moon-yield off keeps the sky's light whole under the lights
-// (wall-gradient's control). --renderer plays under a setup of tools/renderers.mjs (sodium, iris:<pack>, ...) and
-// --mods with other mods it pins (sable, create, veil), put into the run folder for the run and taken out once the
-// client has closed. From 26.2, --graphics vulkan or opengl selects the API at launch and checks the client's choice.
-// The other --graphics settings go in options.txt for the run, including fabulous (Improved Transparency on 26.3+),
-// semiblocking and blocking (chunk updates). Every run disables the idle frame cap and NeoForge's early loading window,
-// which hangs while the display sleeps. --shots keeps a screenshot of each lit scene in a folder. The checks play in a
-// fresh flat world, deleted once every check held. The exit code is 0 when every check held or was skipped, 1 when one
-// failed, and 2 when a game could not be started or reached; a client the run started is quit, or else its Gradle run
-// interrupted and ended, once it cannot be reached, does not close on quitting, or the run is stopped.
+// --node plays one node (by default the checked-in one), --nodes all every node Blockpilot has a jar for; --smoke plays
+// only the smoke checks and naming checks only those; --list names every check and what it plays. A client is started
+// (with Blockpilot's release, or the jar --blockpilot-jar names) unless one answers, and quit at the end unless --keep.
+// --backend holds the backend's pick for the run (none is the negative control), --ship-shadows off holds Sable ships'
+// shadows off, --game-fog off draws the lights unfogged (game-fog's control), --surface-grid off reads surfaces' colors
+// off the picture alone (dim-wall's control), and --face-normals off keeps every normal as rebuilt from the depth
+// (hatching's control), and --detail has our renderer shade every pixel, or every 2nd, 3rd or 4th of every such row (by
+// default auto, by the window's size as players have it), and --moon-yield off keeps the
+// sky's light whole under the lights (wall-gradient's control). --renderer plays under a setup of tools/renderers.mjs
+// (sodium, iris:<pack>, ...) and --mods with other mods it pins (sable, create, veil), put into the run folder for the
+// run and taken out once the client has closed. From 26.2, --graphics vulkan or opengl selects the API at launch and
+// checks the client's choice. The other --graphics settings go in options.txt for the run, including fabulous (Improved
+// Transparency on 26.3+), semiblocking and blocking (chunk updates). Every run disables the idle frame cap and
+// NeoForge's early loading window, which hangs while the display sleeps. --shots keeps a screenshot of each lit scene
+// in a folder. The checks play in a fresh flat world, deleted once every check held. The exit code is 0 when every
+// check held or was skipped, 1 when one failed, and 2 when a game could not be started or reached; a client the run
+// started is quit, or else its Gradle run interrupted and ended, once it cannot be reached, does not close on quitting,
+// or the run is stopped.
 import { spawn, spawnSync } from "node:child_process";
 import { existsSync, mkdirSync } from "node:fs";
 import { basename, resolve } from "node:path";
@@ -40,6 +41,7 @@ import {
 import {
   clearRenderer, described, GRAPHICS, otherModsOn, prepareRenderer, rendererLeft, setupOn,
 } from "./renderers.mjs";
+import { SPACINGS } from "./depth-suite.mjs";
 import * as colors from "./playtest/colors.mjs";
 import * as counts from "./playtest/counts.mjs";
 import { depthRun } from "./playtest/depth.mjs";
@@ -52,8 +54,8 @@ import * as packs from "./playtest/packs.mjs";
 import * as particles from "./playtest/particles.mjs";
 import * as ranking from "./playtest/ranking.mjs";
 import {
-  expect, failures, INSIDE_PACK, logLines, noBackend, OWN_RENDERER, packBlooms, PLAIN, RUN, skip, skipped,
-  WORLD_SECONDS,
+  detailStep, expect, failures, INSIDE_PACK, logLines, noBackend, OWN_RENDERER, packBlooms, PLAIN, RUN, skip,
+  skipped, WORLD_SECONDS,
 } from "./playtest/run.mjs";
 import * as settingsScreen from "./playtest/settings.mjs";
 import * as shading from "./playtest/shading.mjs";
@@ -121,6 +123,9 @@ const NEEDS = {
     () => RUN.setup),
 };
 
+/** What --detail takes for the checks: auto, or one light detail held. */
+const DETAILS = ["auto", ...Object.keys(SPACINGS)];
+
 /** The options the command line takes; any other is refused. */
 const OPTIONS = {
   node: { type: "string" },
@@ -134,7 +139,7 @@ const OPTIONS = {
   "ship-shadows": { type: "string", default: "on" },
   "game-fog": { type: "string", default: "on" },
   "surface-grid": { type: "string", default: "on" },
-  "half-res": { type: "string", default: "auto" },
+  detail: { type: "string", default: "auto" },
   "face-normals": { type: "string", default: "on" },
   "moon-yield": { type: "string", default: "on" },
   shots: { type: "string" },
@@ -396,7 +401,7 @@ function backToStart(node, [x, y, z], backend, moonWhole) {
     + `luminel:shipshadows ${RUN.shipShadows}; luminel:gamefog ${RUN.gameFog}; luminel:translucents on; `
     + `luminel:quadpull on; luminel:particles on; luminel:hand on; luminel:surfacegrid ${RUN.surfaceGrid}; `
     + `luminel:smooth on; `
-    + `luminel:facenormals ${RUN.faceNormals}; luminel:coarsedepth off; luminel:halfres ${RUN.halfRes}; `
+    + `luminel:facenormals ${RUN.faceNormals}; luminel:coarsedepth off; ${detailStep(RUN.detail)}; `
     + `luminel:moonyield ${moonWhole ? "off" : RUN.moonYield}; luminel:skypath auto; luminel:shipstandins on; `
     + `luminel:zbins on; luminel:zcells on; luminel:texels once; luminel:ownskip on; luminel:marks off; `
     + `server tp @p ${x} ${y} ${z} 0 0; wait 5t`);
@@ -641,9 +646,9 @@ async function main() {
   RUN.surfaceGrid = options["surface-grid"];
   RUN.faceNormals = options["face-normals"];
   RUN.moonYield = options["moon-yield"];
-  RUN.halfRes = options["half-res"];
-  if (!["on", "off", "auto"].includes(RUN.halfRes)) {
-    console.error("--half-res takes on, off or auto");
+  RUN.detail = options.detail;
+  if (!DETAILS.includes(RUN.detail)) {
+    console.error(`--detail takes ${DETAILS.join(", ")}`);
     return 2;
   }
   const settings = [RUN.shipShadows, RUN.gameFog, RUN.surfaceGrid, RUN.faceNormals, RUN.moonYield];
@@ -663,7 +668,7 @@ async function main() {
   let chosen = CHECKS.filter((check) => (named.length ? named.includes(check.name) : !options.smoke || check.smoke));
   if (options["depth-run"] !== undefined) {
     try {
-      if (settings.includes("off") || RUN.halfRes !== "auto") {
+      if (settings.includes("off") || RUN.detail !== "auto") {
         throw new Error("--depth-run sets its own rendering controls");
       }
       chosen = [depthRun(options, named, nodesPlayed[0])];

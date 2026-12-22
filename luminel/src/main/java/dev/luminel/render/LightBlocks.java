@@ -183,6 +183,8 @@ public final class LightBlocks {
      * skipped them; the shader's {@code LUMINEL_OWN_SHADED}.
      */
     static final int OWN_SHADED = 8192;
+    /** Where the bits past those hold how far apart the pixels shaded lie ({@link LightDetail#spacing}). */
+    static final int SPACING_SHIFT = 14;
 
     /** A far light's box ({@link #farBoxes}): its least corner, then its most, each along the world's three axes. */
     private static final int AXES = 3;
@@ -316,8 +318,8 @@ public final class LightBlocks {
     /**
      * Writes the frame's block in rows of four: (width, height, light count, depth already 0 to 1 rather than
      * OpenGL's -1 to 1), ({@code farDepth}, any light with shadows, what the scene holds as {@code SCENE_} bits, the
-     * entries' ({@link VisibilityVolumes#entryBits}), {@link #COUNTED} and {@link #ABOARD_SOURCES}, the mask's place in
-     * the volumes' texture),
+     * entries' ({@link VisibilityVolumes#entryBits}), {@link #COUNTED}, {@link #ABOARD_SOURCES} and past
+     * {@link #SPACING_SHIFT} the light spacing, the mask's place in the volumes' texture),
      * the inverse of {@code modelView}, (the camera's place in its block, the down face's shade), (the camera's block
      * modulo the {@link GameLightGrid}'s edge, the up face's shade), then the tiles ({@link TiledLights#writeFrame}),
      * the mask's row, as {@code entries} last ordered the lights, the bins ({@link TiledLights#writeBins}), and

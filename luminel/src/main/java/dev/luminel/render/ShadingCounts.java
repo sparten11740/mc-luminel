@@ -3,9 +3,9 @@ package dev.luminel.render;
 import java.util.StringJoiner;
 
 /**
- * How many frames our renderer lit by each light shader, how many of those at half the resolution, and how many split
- * by distance: the share of a scene's frames each shader draws, read through windows each reader keeps, so one reader's
- * read cuts no other's.
+ * How many frames our renderer lit by each light shader, how many of those at only some pixels ({@link LightDetail}),
+ * said to be at half as when every 2nd was the only choice, and how many split by distance: the share of a scene's
+ * frames each shader draws, read through windows each reader keeps, so one reader's read cuts no other's.
  */
 public final class ShadingCounts {
     /** What the status adds to a shader's name for a frame split by distance, its near pixels drawn once. */
@@ -15,7 +15,7 @@ public final class ShadingCounts {
     private final long[] atHalf = new long[DepthGpu.Shading.values().length];
     private long split;
 
-    /** Counts a frame lit by that shader, at half the resolution or not, split by distance or not. */
+    /** Counts a frame lit by that shader, at only some pixels or not, split by distance or not. */
     void count(DepthGpu.Shading shading, boolean half, boolean splitByDistance) {
         frames[shading.ordinal()]++;
         atHalf[shading.ordinal()] += half ? 1 : 0;
@@ -37,7 +37,7 @@ public final class ShadingCounts {
         }
 
         /**
-         * Each shader's frames in the window by its name, those at half the resolution where any were, then those split
+         * Each shader's frames in the window by its name, those at only some pixels where any were, then those split
          * by distance where any were.
          */
         public String peek() {

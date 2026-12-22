@@ -1,6 +1,6 @@
 #version 330
 
-// The depth renderer's light shader keeping the light of every other pixel of every other row at half the resolution,
+// The depth renderer's light shader for only the pixels the light detail keeps,
 // for a frame in which a light standing in for its block's own game light still fades, a light's volume partial.
 #define HALF_LIGHT
 #define STAND_IN

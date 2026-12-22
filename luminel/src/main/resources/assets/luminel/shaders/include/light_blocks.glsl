@@ -39,6 +39,10 @@
 // The play tests' bit having a pixel on a light's own block shaded with the lights standing in, as before it skipped
 // them (depth_lights.glsl's ownSkipped).
 #define LUMINEL_OWN_SHADED 8192
+// The bits past those hold the frame's light spacing (render.LightDetail): 1 where every pixel is shaded, else every
+// so many pixels of every so many rows, 2 to 4 (depth_lights.glsl's HALF_LIGHT).
+#define LUMINEL_SPACING_SHIFT 14
+#define LUMINEL_SPACING_MASK 7
 
 // The alpha Luminel's particle shader gives an opaque particle drawn before the lights' pass, as from 26.1 or under
 // Iris without a pack, which that pass then leaves alone: 254 of 255, where the game's opaque geometry writes 255.
@@ -49,7 +53,8 @@ const float LUMINEL_FULL_BRIGHT_MARK = 253.0 / 255.0;
 layout(std140) uniform LuminelFrame {
     // Rows, floats unless marked: 0 the screen's size in pixels, the light count (int), 1 for zero-to-one depth (int);
     // 1 the depth where nothing was drawn (1, or 0 reversed), 1 when a light has shadows, what the scene holds
-    // (LUMINEL_SCENE_, the entries' and play-test bits), the mask's place in the volumes' texture, x | y << 16 (ints);
+    // (LUMINEL_SCENE_, the entries' and play-test bits, the light spacing), the mask's place in the volumes' texture,
+    // x | y << 16 (ints);
     // 2-5 the columns of the matrix from view space to world relative to the camera; 6 the camera within its block, the
     // dimension's down-facing shade; 7 the camera's block modulo the game light grid's edge, the up-facing shade; 8 the
     // tiles' rectangle of view slopes; 9 the rectangle holding every listed light;

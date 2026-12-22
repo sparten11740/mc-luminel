@@ -18,7 +18,7 @@ import {
   readPointsSteady, readSteady, ROOM_CAMERA_HEIGHT, ROOM_HALF, SETTLE, shownRgb, shutTheSky, SPOT, STILL, stillApart,
   STRIP_BLOCK_LIGHT, SURFACE, tint, untilDark, volumesAtWork, wallBlocks, WALL_EAST,
 } from "./pad.mjs";
-import { expect, RUN } from "./run.mjs";
+import { detailStep, expect, RUN } from "./run.mjs";
 
 // The strip lying on the pad: its half length and height over the pad, in blocks, and its light blue.
 const STAND_IN_HALF = 2;
@@ -1073,15 +1073,15 @@ function checkStandInEdge(node, start) {
     loadingResources(node, `luminel:packs on ${EDGE_STRIP.pack}`);
     must(node, runs.flatMap((run) => run.blocks).map((block) => `server setblock ${block}`).join("; "));
     runs.filter((run) => run.summon).forEach((run) => must(node, run.summon));
-    const alone = runs.map((run) => edgeShots(node, run, "luminel:halfres off"));
+    const alone = runs.map((run) => edgeShots(node, run, "luminel:detail whole"));
     must(node, runs.map((run, at) => `luminel:light add edge${at} ${run.ends} color=${EDGE_COLOR} `
       + `reach=${EDGE_REACH} facing=0,1,0 standin=on`).join("; "));
     const rows = must(node, "luminel:lights").rows;
     const standsIn = runs.map((run, at) => rows.find((row) => row.name === `edge${at}`)?.stands_in_for);
     expect(runs.every((run, at) => standsIn[at] === run.lightBlocks), "each run's light stands in for its light blocks",
       `${standsIn.join(", ")} blocks, of ${runs.map((run) => run.lightBlocks).join(", ")}`);
-    for (const [setting, resolution] of [["off", "full"], ["on", "half"]]) {
-      const lit = runs.map((run) => edgeShots(node, run, `luminel:halfres ${setting}`,
+    for (const resolution of ["full", "half"]) {
+      const lit = runs.map((run) => edgeShots(node, run, detailStep(resolution),
         `stand-in-edge-${run.name}-${resolution}`));
       const specks = runs.map((run, at) => lit[at].map((shots, view) => edgeSpecks(shots, alone[at][view])));
       runs.forEach((run, at) => specks[at].forEach((inView, view) => keepSpeckled(node,
@@ -1091,7 +1091,7 @@ function checkStandInEdge(node, start) {
       edgeSeen(runs, specks));
     }
   } finally {
-    send(node, `?luminel:light clear; ?luminel:halfres ${RUN.halfRes}; ?server kill @e[tag=${EDGE_BAR.tag}]`);
+    send(node, `?luminel:light clear; ?${detailStep(RUN.detail)}; ?server kill @e[tag=${EDGE_BAR.tag}]`);
     send(node, runs.flatMap((run) => run.blocks).map((block) => `?server setblock `
       + `${block.split(" ").slice(0, 3).join(" ")} minecraft:air`).join("; "));
     send(node, `?luminel:packs off ${EDGE_STRIP.pack}`);
@@ -2523,7 +2523,7 @@ function checkSkyPath(node, start) {
       + `reach=${STRIP_BLOCK_LIGHT} facing=0,1,0`);
     skyPathJudged(node, "on the wall the gradient's run lights", dark);
   } finally {
-    send(node, "?luminel:light clear; ?luminel:skypath auto; ?luminel:halfres auto");
+    send(node, "?luminel:light clear; ?luminel:skypath auto; ?luminel:detail auto");
     send(node, `?server fill ${pillar} minecraft:air; ?server fill ${wallBlocks(center)} minecraft:air`);
   }
 }
@@ -2541,8 +2541,8 @@ function skyPathPicture(node, setting) {
  * one shader to the other, and most must hold still; unlit, the frame without the lights.
  */
 function skyPathJudged(node, scene, unlit) {
-  for (const half of ["off", "on"]) {
-    send(node, `luminel:halfres ${half}`);
+  for (const detail of ["full", "half"]) {
+    send(node, detailStep(detail));
     const frames = { standin: [], auto: [] };
     for (let at = 0; at < SKY_PATH_READS; at++) {
       frames.standin.push(skyPathPicture(node, "standin"));
@@ -2555,7 +2555,7 @@ function skyPathJudged(node, scene, unlit) {
       + [...new Set(frames.auto.map((frame) => frame.shader))].join("/");
     const held = shaders === "stand-in against sky" && compared.apart === 0 && compared.still >= SKY_PATH_STILL
       && lit >= SKY_PATH_LIT_SHARE;
-    expect(held, `${scene}, at ${half === "on" ? "half" : "full"} resolution, the sky path draws the moonlit frame`
+    expect(held, `${scene}, at ${detail} resolution, the sky path draws the moonlit frame`
       + " as the stand-in shader did, pixel by pixel",
     `${shaders}; of the ${(compared.still * 100).toFixed(1)}% of pixels holding still in both shaders' frames, `
       + `${compared.apart} differ from one shader to the other, by ${compared.most} at most; the lights move `
