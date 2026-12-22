@@ -16,7 +16,7 @@ const FADED = "wait 10t";
 const BROKEN = "{ \"shadows\": ";
 const SLIDER = "Lights Drawn";
 // Every other setting's button, clicked through its choices, and the most any has.
-const BUTTONS = ["Shadows", "Water", "Force", "Keep", "F3", "Renderer"];
+const BUTTONS = ["Light Detail", "Shadows", "Water", "Force", "Keep", "F3", "Renderer"];
 const MOST_CHOICES = 5;
 
 function settingsFile(node) {
@@ -84,6 +84,22 @@ function checkChoice(node) {
   photograph(node, "settings", true);
 }
 
+// The light details in the order the button clicks through them, by their labels.
+const DETAILS = [["Every 2nd Pixel", "half"], ["Every 3rd Pixel", "third"], ["Every 4th Pixel", "quarter"],
+  ["Every Pixel", "full"], ["Auto", "auto"]];
+
+/** Every light detail clicked through from auto: each is drawn at once and kept. */
+function checkDetail(node) {
+  const seen = DETAILS.map(([name, word]) => {
+    const label = click(node, "Light Detail");
+    const drawn = String(must(node, "luminel:status").light_detail).split(",")[0];
+    return { right: label === `Light Detail: ${name}`, label, word, drawn, file: kept(node).lightDetail };
+  });
+  expect(seen.every(({ right, word, drawn, file }) => right && drawn === word && file === word),
+    "each light detail is drawn at once, though the game is paused, and is kept",
+    seen.map(({ label, drawn, file }) => `${label}, drawn ${drawn}, the file ${file}`).join("; "));
+}
+
 /** The renderer off, then back to auto. */
 function checkRenderer(node) {
   const seen = ["Renderer: Off", "Renderer: Auto"].map((wanted) => {
@@ -142,6 +158,7 @@ function checkSettings(node, start) {
     before = labels(node);
     click(node, "Reset");
     checkChoice(node);
+    checkDetail(node);
     checkRenderer(node);
     checkReset(node);
     checkBroken(node);
