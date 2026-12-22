@@ -4,6 +4,7 @@ import com.google.gson.JsonElement;
 import com.google.gson.JsonPrimitive;
 import dev.luminel.LuminelClient;
 import dev.luminel.render.LightBlocks;
+import dev.luminel.render.LightDetail;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
@@ -16,6 +17,14 @@ public final class Settings {
     /** The numbers of lights the slider stops at, up to the renderer's own cap, finer where each costs the most. */
     private static final List<Integer> LIGHT_STEPS = List.of(8, 16, 24, 32, 48, 64, 96, 128, 192);
 
+    /** Every pixel last, so a click past "auto" never picks the slowest first. */
+    private static final List<LightDetail> DETAILS = List.of(LightDetail.AUTO, LightDetail.HALF, LightDetail.THIRD,
+        LightDetail.QUARTER, LightDetail.FULL);
+
+    static final Setting<LightDetail> LIGHT_DETAIL = new Setting<>(ClientConfig.LIGHT_DETAIL, false,
+        ClientConfig.DEFAULTS.lightDetail(), client -> DETAILS, client -> client.depthLights().lightDetail(),
+        (client, detail) -> client.depthLights().lightDetail(detail), Settings::detailLabel,
+        detail -> new JsonPrimitive(detail.word())).forOursOnly();
     static final Setting<Integer> MAX_LIGHTS = new Setting<>(ClientConfig.MAX_LIGHTS, true,
         ClientConfig.DEFAULTS.maxLights(), client -> lightSteps(mostLights(client), LightBlocks.MAX_LIGHTS),
         Settings::mostLights, LuminelClient::maxLights, Settings::lightsLabel, ClientConfig::maxLightsJson);
@@ -38,7 +47,7 @@ public final class Settings {
 
     /** The screen's groups, top to bottom. */
     static final List<Group> GROUPS = List.of(
-        new Group("performance", List.of(MAX_LIGHTS, SHADOWS, TRANSLUCENTS)),
+        new Group("performance", List.of(LIGHT_DETAIL, MAX_LIGHTS, SHADOWS, TRANSLUCENTS)),
         new Group("display", List.of(UNDER_SHADER_PACKS, FULL_BRIGHT, DEBUG_LINE, BACKEND)));
 
     private Settings() {
@@ -80,6 +89,10 @@ public final class Settings {
     /** The most lights drawn as set now, a number no lower than the renderer's cap being as many as it takes. */
     private static int mostLights(LuminelClient client) {
         return client.maxLights() < LightBlocks.MAX_LIGHTS ? client.maxLights() : ClientConfig.BACKENDS_CAP;
+    }
+
+    private static Component detailLabel(LightDetail detail) {
+        return Component.translatable(LIGHT_DETAIL.key() + "." + detail.word());
     }
 
     private static Component lightsLabel(int most) {
