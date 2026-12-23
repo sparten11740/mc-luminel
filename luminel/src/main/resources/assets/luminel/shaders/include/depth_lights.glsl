@@ -21,7 +21,8 @@
 // pixels round it that lie on its own surface, the nearer the more, marking in the depth it writes a pixel where none
 // does, which HALF_FILL shades whole, apart, so the composite holds none of shade()'s registers. Both take a pixel's
 // normal as the full pass does (shadingNormal) and share light by a world axis only where the normal is taken wholly
-// for it, so a pixel by a seam, whose normal may lie off both faces there, takes no kept pixel's light. OWN_SKIP,
+// for it, so a pixel by a seam, whose normal may lie off both faces there, takes no kept pixel's light. Only a pixel
+// on the plane of one face that all of the kept ones round it lie on takes theirs untried (sharedFace). OWN_SKIP,
 // beside HALF_COMPOSITE in the first pass, lets go too a pixel the fill would write as shown (shownAsIs), for a frame
 // whose table of own blocks holds any; any other frame's is drawn without that code, which slows it even where it lets
 // nothing go. With TRANSLUCENT HALF_LIGHT and HALF_COMPOSITE draw the second pass so, screened as it is: its light owes
@@ -1390,6 +1391,61 @@ vec4 keptColor(ivec2 pixel, vec4 kept) {
     return vec4(shown + kept.rgb * luminelHalfShare(shown, keptShare(code)), 1.0);
 }
 
+// How much a kept pixel round a pixel counts, by how near it lies: bilinear, in whole numbers, so at a spacing of 2 all
+// round a pixel weigh alike, by a power of two, exactly. It is offset from the pixel's base, past from it, in pixels.
+float keptNear(ivec2 offset, ivec2 past) {
+    int spacing = luminelSpacing();
+    ivec2 near = abs(spacing * (1 - offset) - past);
+    return float(near.x * near.y);
+}
+
+#ifndef TRANSLUCENT
+// Whether every kept pixel round a pixel was lit facing one world axis, none on a light's own block, and lies within
+// tolerance of that face's plane through the pixel, as on most of a wall or floor: light is then what they give it,
+// and its normal is not rebuilt from the depths round it. So where a thing narrower than the kept pixels lie apart
+// stands on the face, as a stem or a post, the pixels at its foot within tolerance of the plane take the face's light.
+// Not on the screen's border, where a rebuilt normal mirrors the neighbor missing (normalAt). base, past and keptSize
+// are as for keptLit; shown is the pixel's picture.
+bool sharedFace(ivec2 pixel, ivec2 base, ivec2 past, ivec2 keptSize, vec3 position, vec3 shown, float tolerance,
+    out vec3 light) {
+    light = vec3(0.0);
+    // The one at base is always there.
+    int first = int(texelFetch(HalfLightSampler, base, 0).a + 0.5) - 1;
+    int axis = first & (LUMINEL_HALF_SHARE_CODE - 1);
+    if (first < 0 || first >= LUMINEL_HALF_OWN_BLOCK_CODE || axis == 0 || any(equal(pixel, ivec2(0)))
+        || any(equal(pixel, ivec2(screenSize()) - 1))) {
+        return false;
+    }
+    vec3 face = vec3(0.0);
+    face[(axis - 1) / 2] = 1.0;
+    vec3 normal = face * mat3(luminelViewToWorld());
+    float weight = 0.0;
+    for (int at = 0; at < 4; at++) {
+        ivec2 offset = ivec2(at % 2, at / 2);
+        ivec2 kept = base + offset;
+        if (all(lessThanEqual(offset, past))) {
+            // Past the target's last ones a seam may run with none kept beyond it to tell.
+            if (any(greaterThanEqual(kept, keptSize))) {
+                return false;
+            }
+            vec4 texel = texelFetch(HalfLightSampler, kept, 0);
+            int code = int(texel.a + 0.5) - 1;
+            ivec2 keptPixel = kept * luminelSpacing();
+            vec3 apart = viewPosition(keptPixel, texelFetch(DepthSampler, keptPixel, 0).r) - position;
+            if (code < 0 || code >= LUMINEL_HALF_OWN_BLOCK_CODE || (code & (LUMINEL_HALF_SHARE_CODE - 1)) != axis
+                || abs(dot(apart, normal)) > tolerance) {
+                return false;
+            }
+            float counts = keptNear(offset, past);
+            light += counts * texel.rgb * luminelHalfShare(shown, keptShare(code + 1));
+            weight += counts;
+        }
+    }
+    light /= weight;
+    return true;
+}
+#endif
+
 // Whether a kept pixel round a pixel was lit; where none was, nothing adds. Those round it are base and, on an axis the
 // pixel lies past base on, the next; past, in pixels, is how far. The target's last ones may have none after them.
 bool keptLit(ivec2 base, ivec2 past, ivec2 keptSize) {
@@ -1466,6 +1522,17 @@ vec4 composite(ivec2 pixel, out bool fill) {
     }
     vec3 position = viewPosition(pixel, depth);
     ivec2 keptSize = textureSize(HalfLightSampler, 0);
+    vec3 shown = halfShown(pixel);
+    float tolerance = LUMINEL_HALF_PLANE_LEAST + LUMINEL_HALF_PLANE_SHARE * length(position);
+#ifndef TRANSLUCENT
+    vec3 faceLight;
+    if (sharedFace(pixel, base, past, keptSize, position, shown, tolerance, faceLight)) {
+        if (all(equal(faceLight, vec3(0.0))) || halfLeftAsDrawn(pixel)) {
+            discard;
+        }
+        return vec4(shown + faceLight, 1.0);
+    }
+#endif
     bool lit = keptLit(base, past, keptSize);
     // Before the normal: with no kept pixel round it lit nothing adds, and with no light in its tile and bin, or its
     // cell where cut, the fill finds none.
@@ -1476,7 +1543,6 @@ vec4 composite(ivec2 pixel, out bool fill) {
     bool facesAxis;
     vec3 normal = shadingNormal(pixel, depth, position, viewToWorld, LUMINEL_HALF_BLOCK_FACES, facesAxis);
     int axis = luminelAxisOf(mat3(viewToWorld) * normal, facesAxis);
-    float tolerance = LUMINEL_HALF_PLANE_LEAST + LUMINEL_HALF_PLANE_SHARE * length(position);
 #ifdef TRANSLUCENT
     if (!lit) {
         fill = !keptCounts(base, past, keptSize, position, normal, axis, tolerance);
@@ -1486,7 +1552,6 @@ vec4 composite(ivec2 pixel, out bool fill) {
         return vec4(0.0, 0.0, 0.0, 1.0);
     }
 #endif
-    vec3 shown = halfShown(pixel);
     vec3 light = vec3(0.0);
     float weight = 0.0;
     bool whole = false;
@@ -1497,9 +1562,7 @@ vec4 composite(ivec2 pixel, out bool fill) {
             vec4 texel = texelFetch(HalfLightSampler, kept, 0);
             float counts = halfWeight(texel, kept * spacing, position, normal, axis, tolerance);
             whole = whole || counts < 0.0;
-            // Bilinear, in whole numbers: at a spacing of 2 all round a pixel weigh alike, by a power of two, so exactly.
-            ivec2 near = abs(spacing * (1 - offset) - past);
-            counts = max(counts, 0.0) * float(near.x * near.y);
+            counts = max(counts, 0.0) * keptNear(offset, past);
             light += counts * texel.rgb * luminelHalfShare(shown, keptShare(int(texel.a + 0.5)));
             weight += counts;
         }
