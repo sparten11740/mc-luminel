@@ -9,6 +9,11 @@ import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.ModifyVariable;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
+//? if >=26.4 {
+import net.minecraft.client.renderer.LevelTargetBundle;
+import org.spongepowered.asm.mixin.Final;
+import org.spongepowered.asm.mixin.Shadow;
+//?}
 
 /^*
  * Hands {@link SolidPass} the moments inside 26.3's main render pass that no event can use, the pass being open:
@@ -32,10 +37,18 @@ abstract class SolidPassMixin {
         + "Lnet/minecraft/client/renderer/chunk/ChunkSectionsToRender$ImprovedFogTextures;ZZ)V";
         ^///?} else
         + "Lcom/mojang/renderpearl/api/textures/GpuTextureView;Z)V";
+    //? if >=26.4 {
+    /^* The frame's render targets, the mask of the boats' hulls among them. ^/
+    @Shadow
+    @Final
+    private LevelTargetBundle targets;
+    //?}
 
     @ModifyVariable(method = CLASSIC, require = 0, argsOnly = true,
         at = @At(value = "INVOKE", target = FEATURES, shift = At.Shift.AFTER))
     private RenderPass luminel$beforeTranslucentTerrain(RenderPass open) {
+        //? if >=26.4
+        /^SolidPass.waterMask(targets.waterMask.get());^/
         return SolidPass.beforeTranslucentTerrain(open);
     }
 

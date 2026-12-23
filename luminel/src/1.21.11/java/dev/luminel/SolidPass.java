@@ -25,6 +25,10 @@ public final class SolidPass {
     private static boolean drawn;
     /^* The pass opened in place of the game's, closed once its transparent part is drawn; null while none is. ^/
     private static RenderPass reopened;
+    //? if >=26.4 {
+    /^* The mask of the boats' hulls, which the water is left out of; the game binds it to its main pass once. ^/
+    private static RenderTarget waterMask;
+    //?}
 
     private SolidPass() {
     }
@@ -35,6 +39,13 @@ public final class SolidPass {
         drawn = false;
     }
 
+    //? if >=26.4 {
+    /^* Keeps the mask of the boats' hulls the game bound to its main pass, for the passes opened in its place. ^/
+    public static void waterMask(RenderTarget mask) {
+        waterMask = mask;
+    }
+
+    //?}
     /^* Whether this frame was drawn before the translucent terrain; asked once, after the main pass. ^/
     static boolean took() {
         boolean took = drawn;
@@ -94,7 +105,10 @@ public final class SolidPass {
         client.drawFrame(frame);
     }
 
-    /^* Opens a pass onto the main target as the game's main pass is: clearing nothing, the default uniforms bound. ^/
+    /^*
+     * Opens a pass onto the main target as the game's main pass is, clearing nothing, with all bound that the game
+     * binds as it opens its own: the default uniforms, and from 26.4 the mask of the boats' hulls.
+     ^/
     private static RenderPass reopen() {
         RenderTarget target = Minecraft.getInstance().gameRenderer.mainRenderTarget();
         reopened = RenderSystem.getDevice().createCommandEncoder().createRenderPass(() -> "Main",
@@ -102,6 +116,10 @@ public final class SolidPass {
             /^net.minecraft.client.renderer.RenderPassLayouts.COLOR_DEPTH,^/
             target.getColorTextureView(), Optional.empty(), target.getDepthTextureView(), OptionalDouble.empty());
         RenderSystem.bindDefaultUniforms(reopened);
+        //? if >=26.4 {
+        reopened.setUniform("WaterMaskSampler", waterMask.getColorTextureView(),
+            RenderSystem.getSamplerCache().getClampToEdge(com.mojang.renderpearl.api.textures.FilterMode.NEAREST));
+        //?}
         return reopened;
     }
     //? if >=26.4 && fabric {

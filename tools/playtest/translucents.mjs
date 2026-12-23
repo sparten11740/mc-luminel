@@ -8,9 +8,9 @@ import { minecraftAtLeast } from "../nodes.mjs";
 import { must, mustAll, send } from "../blockpilot.mjs";
 import { itemStack, loadingResources, testPackFolder, writePackMeta } from "./light-files.mjs";
 import {
-  addLight, CAMERA_HEIGHT, change, faceTheWall, FACE_CAMERA_HIGH, fillBlocks, layPad, LIT, litShare, onFace, onPad,
-  LIGHT_REACH, over, photograph, pos, read, readPicture, readPoints, SETTLE, SPOT, STILL, stillApart, SURFACE, tint,
-  WALL_EAST, wallBlocks,
+  addLight, apart, CAMERA_HEIGHT, change, faceTheWall, FACE_CAMERA_HIGH, fillBlocks, layPad, LIGHT_REACH, LIT, litShare,
+  onFace, onPad, over, photograph, pos, read, readPicture, readPoints, readPointsSteady, SETTLE, shownRgb, SPOT, STILL,
+  stillApart, SURFACE, tint, WALL_EAST, wallBlocks,
 } from "./pad.mjs";
 import { plainPng } from "./shading.mjs";
 import { detailStep, expect, PLAIN, RUN } from "./run.mjs";
@@ -52,6 +52,15 @@ const WATER_SETTLE = "40t";
 // The camera the pool is photographed from: how far south of it and how high over the pad, in blocks.
 const POOL_CAMERA_SOUTH = 7;
 const POOL_CAMERA_HIGH = 4;
+// The boat afloat on the pool: its height over the pad, the light beside the pool, so far south of the boat and over
+// the pad with a reach that ends short of the water, the camera's height over the pad, how far north of the boat's
+// middle, past its side, the water is read, and how far round each spot, in blocks.
+const BOAT_FLOATS = 0.8;
+const BOAT_LIGHT = [5, 1];
+const BOAT_LIGHT_REACH = 1;
+const BOAT_CAMERA_HIGH = 5;
+const BOAT_WATER_NORTH = 1.4;
+const BOAT_SPOT = 0.15;
 // A mod's overlay: a red square two blocks wide at full strength. Standing upright, how far east of the glass wall's
 // far face or west of its near one its middle lies; lying flat, how far over the water's surface, in blocks.
 const OVERLAY = "strength=1";
@@ -493,6 +502,38 @@ function checkWater(node, start) {
   checkSunkLight(node, start);
 }
 
+/**
+ * A boat afloat keeps the water out of its hull, and the water round it shows, with a light beside the pool as without:
+ * from 26.4 the game draws the water by a mask of the boats' hulls, which it binds to its main pass once, and with a
+ * light Luminel opens another in that pass's place. The light reaches neither spot, so both are to read alike.
+ */
+function checkBoat(node, start) {
+  const pool = onPad(layPad(node, start), -POOL_WEST);
+  const blocks = poolBlocks(pool);
+  const points = { hull: over(pool, WATER_SURFACE), water: over(onPad(pool, 0, -BOAT_WATER_NORTH), WATER_SURFACE) };
+  const [south, high] = BOAT_LIGHT;
+  try {
+    fillBlocks(node, blocks.rim, "white_concrete");
+    fillBlocks(node, blocks.water, "water");
+    must(node, `server summon minecraft:${minecraftAtLeast(node, "1.21.2") ? "oak_boat" : "boat"} `
+      + `${over(pool, BOAT_FLOATS).join(" ")} {Rotation:[90f,0f],Tags:["luminel_boat"]}; `
+      + `camera at ${pos(over(pool, BOAT_CAMERA_HIGH))} look ${pos(pool)}; wait ${WATER_SETTLE}`);
+    const unlit = readPointsSteady(node, "", points, BOAT_SPOT);
+    photograph(node, "boat-unlit");
+    const lit = readPointsSteady(node, addLight("boat", over(onPad(pool, 0, south), high), "red", BOAT_LIGHT_REACH),
+      points, BOAT_SPOT);
+    photograph(node, "boat");
+    const drawn = must(node, "luminel:status").drawn;
+    expect(drawn === 1 && apart(unlit, lit) <= STILL && apart(unlit.hull, unlit.water) > STILL,
+      "a boat afloat keeps the water out of its hull and the water round it shows, with a light beside as without",
+      `${drawn} drawn; hull ${shownRgb(unlit.hull)} without, ${shownRgb(lit.hull)} with; water `
+        + `${shownRgb(unlit.water)} without, ${shownRgb(lit.water)} with`);
+  } finally {
+    send(node, `?luminel:light remove boat; ?server kill @e[tag=luminel_boat]; ?server fill ${blocks.rim} `
+      + "minecraft:air; ?camera reset");
+  }
+}
+
 /** Keeps a screenshot of the pool from the south, looking down on its water. */
 function photographPool(node, pool, scene) {
   must(node, `camera at ${pos(over(onPad(pool, 0, POOL_CAMERA_SOUTH), POOL_CAMERA_HIGH))} look ${pos(pool)}; `
@@ -715,6 +756,8 @@ export const CHECKS = [
       + " pixel by pixel, and glass placed or pushed within reach shows lit from its first frame" },
   { name: "water", needs: ["drawing", "own-shading", "translucents"], run: checkWater,
     about: "a red light tints a pool's surface, over the floor it lights through the water" },
+  { name: "boat", needs: ["drawing", "own-shading"], run: checkBoat,
+    about: "a boat afloat keeps the water out of its hull with a light beside the pool as without" },
   { name: "translucent-half", needs: ["drawing", "own-shading", "translucents"], run: checkTranslucentHalf,
     about: "glass set in a wall, glass and panes before it and a pool read alike with the second pass shading"
       + " every pixel or only every 2nd, 3rd or 4th of every such row" },
