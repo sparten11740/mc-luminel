@@ -84,6 +84,8 @@ public final class LightShaders {
         TRANSLUCENT_COMPOSITES.stream()).toList();
     /** The game's particle shader with the lights added to each particle's light. */
     public static final ResourceLocation PARTICLES = ResourceLocation.fromNamespaceAndPath(Luminel.MOD_ID, "particle");
+    /** It for pieces of blocks and items, which show strong light as the wall they came from does. */
+    public static final ResourceLocation PIECES = ResourceLocation.fromNamespaceAndPath(Luminel.MOD_ID, "piece");
     /** The shader drawing the lightmap the first-person hand is drawn by ({@link HandLight}). */
     public static final ResourceLocation HAND = ResourceLocation.fromNamespaceAndPath(Luminel.MOD_ID, "hand_light");
     /** The shader drawing mods' textured quads, which reads no block. */
@@ -106,6 +108,7 @@ public final class LightShaders {
     private static ShaderInstance partialTranslucent;
     private static ShaderInstance wrappingTranslucent;
     private static ShaderInstance particles;
+    private static ShaderInstance pieces;
     private static ShaderInstance hand;
     private static ShaderInstance quads;
     /** Each shader's blocks' indices in the program it draws with, asked again only as it names another. */
@@ -151,6 +154,7 @@ public final class LightShaders {
             programs.add(new Program(name, FORMAT, shader -> translucentHalfLoaded(name, shader), false));
         }
         programs.add(new Program(PARTICLES, DefaultVertexFormat.PARTICLE, LightShaders::particlesLoaded, true));
+        programs.add(new Program(PIECES, DefaultVertexFormat.PARTICLE, LightShaders::piecesLoaded, true));
         programs.add(new Program(HAND, FORMAT, LightShaders::handLoaded, false));
         programs.add(new Program(QUADS, DefaultVertexFormat.POSITION_TEX_COLOR, shader -> quads = shader, false));
         return programs;
@@ -280,6 +284,11 @@ public final class LightShaders {
         particles = checked(shader, LIT_POINT_BLOCKS) ? shader : null;
     }
 
+    /** Takes the pieces' shader as loaded, checked likewise. */
+    private static void piecesLoaded(ShaderInstance shader) {
+        pieces = checked(shader, LIT_POINT_BLOCKS) ? shader : null;
+    }
+
     /** Takes the hand's shader as loaded, checked for the blocks it reads; it has no projection. */
     private static void handLoaded(ShaderInstance shader) {
         hand = fits(shader, LIT_POINT_BLOCKS) ? shader : null;
@@ -293,6 +302,11 @@ public final class LightShaders {
     /** The particle shader, or null while it has not loaded. */
     public static ShaderInstance particles() {
         return particles;
+    }
+
+    /** The shader of pieces of blocks and items, or null while it has not loaded. */
+    public static ShaderInstance pieces() {
+        return pieces;
     }
 
     /** The shader of mods' textured quads, or null while it has not loaded. */

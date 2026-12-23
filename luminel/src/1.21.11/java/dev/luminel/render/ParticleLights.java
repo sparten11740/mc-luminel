@@ -3,12 +3,15 @@ package dev.luminel.render;
 import com.mojang.blaze3d.pipeline.RenderPipeline;
 import com.mojang.blaze3d.systems.RenderPass;
 import java.util.function.BiConsumer;
+import net.minecraft.client.renderer.texture.TextureAtlas;
+import net.minecraft.resources.Identifier;
 
 /**
  * The lights on the game's particles from 1.21.11: once lights are drawn, the game draws its particles by Luminel's
  * particle pipelines ({@link LightPipelines#particles}) in place of its own, each given the blocks and textures the
  * lights were drawn with; opaque particles drawn before the lights' pass, as from 26.1 or under Iris without a pack,
- * those of the frame before.
+ * those of the frame before. Layers sampling the block or the item atlas are pieces of blocks and items, mods' own
+ * particles there among them, which show strong light as a wall does.
  * The loaders' mixins hand over the render pass each layer of particles is drawn in and the pipeline it is drawn by;
  * should they not apply, particles keep the game's light alone.
  */
@@ -20,6 +23,8 @@ public final class ParticleLights {
     private static BiConsumer<RenderPass, RenderPipeline> binding;
     /** The render pass the game is drawing particles in. */
     private static RenderPass drawing;
+    /** Whether the layer being drawn is of pieces of blocks and items, by the atlas its sprites lie in. */
+    private static boolean pieces;
     /** How many layers of particles have been drawn by Luminel's pipelines since last asked. */
     private static int swapped;
     /** Whether the frame's lights are still to be drawn, so the blocks bound are the frame before's. */
@@ -45,6 +50,12 @@ public final class ParticleLights {
     /** Notes the render pass the game draws a group of particles in. */
     public static void drawingIn(RenderPass pass) {
         drawing = pass;
+        pieces = false;
+    }
+
+    /** Notes the atlas the sprites of the layer drawn next lie in. */
+    public static void drawingFrom(Identifier atlas) {
+        pieces = atlas.equals(TextureAtlas.LOCATION_BLOCKS) || atlas.equals(TextureAtlas.LOCATION_ITEMS);
     }
 
     /**
@@ -52,7 +63,8 @@ public final class ParticleLights {
      * lit, the render pass they are drawn in given what it reads.
      */
     public static RenderPipeline pipeline(RenderPipeline game) {
-        RenderPipeline ours = binding == null || drawing == null ? null : LightPipelines.particles(game, beforeLights);
+        RenderPipeline ours = binding == null || drawing == null ? null
+            : LightPipelines.particles(game, beforeLights, pieces);
         if (ours == null
             //? if >=26.3
             /*|| !LoadedPipelines.has(ours)*/

@@ -1,7 +1,8 @@
 #version 330
 
 // The game's particle vertex shader on 1.21.1 with Luminel's lights added to each particle's light
-// (luminel:particle_light.glsl), which the game's own particle fragment shader follows (render.ParticleLights).
+// (luminel:particle_light.glsl), which the game's own particle fragment shader follows, or for pieces of blocks and
+// items piece.fsh, which alone reads the last two outputs (render.ParticleLights).
 
 #define LUMINEL_STAND_IN
 #define PARTIAL_VOLUMES
@@ -44,6 +45,9 @@ uniform int FogShape;
 out float vertexDistance;
 out vec2 texCoord0;
 out vec4 vertexColor;
+// The light past white, and the particle's own color with the brightest channel of the game's light on it.
+out vec3 pastWhite;
+out vec4 pieceColor;
 
 void main() {
     gl_Position = ProjMat * ModelViewMat * vec4(Position, 1.0);
@@ -54,6 +58,8 @@ void main() {
     /*vertexDistance = fog_distance(ModelViewMat, Position, FogShape);*/
     texCoord0 = UV0;
     vec3 view = (ModelViewMat * vec4(Position, 1.0)).xyz;
-    vertexColor = Color * luminelParticleLight(texelFetch(Sampler2, UV2 / 16, 0),
-        texelFetch(SteadyLightmapSampler, UV2 / 16, 0).rgb, Position, view, float(UV2.x) / float(LUMINEL_LIGHT_LEVELS));
+    vec3 steadyLight = texelFetch(SteadyLightmapSampler, UV2 / 16, 0).rgb;
+    vertexColor = Color * luminelParticleLight(texelFetch(Sampler2, UV2 / 16, 0), steadyLight, Position, view,
+        float(UV2.x) / float(LUMINEL_LIGHT_LEVELS), pastWhite);
+    pieceColor = vec4(Color.rgb, luminelBrightest(steadyLight));
 }

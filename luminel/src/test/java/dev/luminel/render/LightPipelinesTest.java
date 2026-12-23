@@ -2,6 +2,7 @@ package dev.luminel.render;
 //? if >=1.21.11 {
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
@@ -15,6 +16,8 @@ import java.util.Map;
 import java.util.Set;
 import java.util.stream.Collectors;
 import org.junit.jupiter.api.Test;
+//? if <26.4
+import net.minecraft.client.renderer.RenderPipelines;
 //? if >=26.1 {
 /*import com.mojang.blaze3d.pipeline.ColorTargetState;
 import com.mojang.blaze3d.pipeline.DepthStencilState;
@@ -93,6 +96,28 @@ class LightPipelinesTest {
     void theHandsPipelineNamesWhatItsShaderDeclares() throws IOException {
         RenderPipeline hand = LightPipelines.handLight();
         assertNamesWhatItsStagesAsk(hand, ShaderDeclarations.of(HAND_SHADER, defines(hand)));
+    }
+
+    /** Pieces of blocks and items are drawn by pipelines of their own, marked as particles are, by their own shader. */
+    @Test
+    void piecesTakeTheirOwnPipelines() {
+        //? if >=26.4 {
+        /*RenderPipeline opaque = PipelineLayouts.particle(false);
+        RenderPipeline translucent = PipelineLayouts.particle(true);
+        *///?} else {
+        RenderPipeline opaque = RenderPipelines.OPAQUE_PARTICLE;
+        RenderPipeline translucent = RenderPipelines.TRANSLUCENT_PARTICLE;
+        //?}
+        for (RenderPipeline game : List.of(opaque, translucent)) {
+            for (boolean beforeLights : new boolean[] {false, true}) {
+                RenderPipeline particles = LightPipelines.particles(game, beforeLights, false);
+                RenderPipeline pieces = LightPipelines.particles(game, beforeLights, true);
+                assertFalse(defines(particles).contains(ShaderContract.PIECES_DEFINE));
+                assertTrue(defines(pieces).contains(ShaderContract.PIECES_DEFINE));
+                assertEquals(LightPipelines.marks(particles), LightPipelines.marks(pieces));
+                assertTrue(LightPipelines.all().containsAll(List.of(particles, pieces)));
+            }
+        }
     }
 
     /** Mods' quads' pipelines, fogged or not, name the texture their shaders sample and the blocks they import. */

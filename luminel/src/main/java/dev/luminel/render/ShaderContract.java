@@ -88,6 +88,8 @@ public final class ShaderContract {
     public static final String ITEMS_DEFINE = "ITEMS";
     /** The define of the particle shader for particles drawn before the lights' pass, by the frame before's blocks. */
     public static final String BEFORE_LIGHTS_DEFINE = "BEFORE_LIGHTS";
+    /** The define of the particle shader for pieces of blocks and items, which piece.fsh draws. */
+    public static final String PIECES_DEFINE = "PIECES";
     /** The block such particles read the camera by, against the one those blocks were written for. */
     public static final String PARTICLE_CAMERA_BLOCK = "LuminelParticleCamera";
     /** The bytes of that block: a vec4. */

@@ -79,6 +79,8 @@ public final class LightPipelines {
     private static final Identifier SHADER = Identifier.fromNamespaceAndPath(Luminel.MOD_ID, "core/depth_lights");
     /** The particle vertex shader with the lights, which the game's own particle fragment shader follows. */
     private static final Identifier PARTICLE_SHADER = Identifier.fromNamespaceAndPath(Luminel.MOD_ID, "core/particle");
+    /** The fragment shader of pieces of blocks and items, which show strong light as the wall they came from does. */
+    private static final Identifier PIECE_SHADER = Identifier.fromNamespaceAndPath(Luminel.MOD_ID, "core/piece");
     /** The fragment shader drawing the hand's lightmap from the game's. */
     private static final Identifier HAND_SHADER = Identifier.fromNamespaceAndPath(Luminel.MOD_ID, "core/hand_light");
     /** The shaders of mods' quads, the vertex and the fragment shader under the same name. */
@@ -147,11 +149,14 @@ public final class LightPipelines {
     private static final RenderPipeline PLAIN_QUADS = makeQuads(false);
     /**
      * The game's opaque and translucent particle pipelines with Luminel's particle shader, and its opaque one for
-     * particles drawn before the frame's lights.
+     * particles drawn before the frame's lights; and each for pieces of blocks and items.
      */
-    private static final RenderPipeline OPAQUE_PARTICLES = particles(false, false);
-    private static final RenderPipeline TRANSLUCENT_PARTICLES = particles(true, false);
-    private static final RenderPipeline PARTICLES_BEFORE_LIGHTS = particles(false, true);
+    private static final RenderPipeline OPAQUE_PARTICLES = particles(false, false, false);
+    private static final RenderPipeline TRANSLUCENT_PARTICLES = particles(true, false, false);
+    private static final RenderPipeline PARTICLES_BEFORE_LIGHTS = particles(false, true, false);
+    private static final RenderPipeline OPAQUE_PIECES = particles(false, false, true);
+    private static final RenderPipeline TRANSLUCENT_PIECES = particles(true, false, true);
+    private static final RenderPipeline PIECES_BEFORE_LIGHTS = particles(false, true, true);
     private static final RenderPipeline HAND_LIGHT = makeHandLight();
 
     private LightPipelines() {
@@ -214,7 +219,8 @@ public final class LightPipelines {
     /** Every pipeline, for each loader to register with the game. */
     public static List<RenderPipeline> all() {
         List<RenderPipeline> all = new ArrayList<>(List.of(FOGGED_QUADS, PLAIN_QUADS, OPAQUE_PARTICLES,
-            TRANSLUCENT_PARTICLES, PARTICLES_BEFORE_LIGHTS, HAND_LIGHT, HALF_COMPOSITE, OWN_SKIP_COMPOSITE));
+            TRANSLUCENT_PARTICLES, PARTICLES_BEFORE_LIGHTS, OPAQUE_PIECES, TRANSLUCENT_PIECES, PIECES_BEFORE_LIGHTS,
+            HAND_LIGHT, HALF_COMPOSITE, OWN_SKIP_COMPOSITE));
         List<Variants> variants = new ArrayList<>(List.of(TRANSLUCENTS, TRANSLUCENT_HALF, TRANSLUCENT_COMPOSITE));
         for (Map<DepthGpu.Shading, Variants> family : List.of(FIRST, HALF, FILL, NEAR, FAR, HALF_NEAR, HALF_FAR)) {
             variants.addAll(family.values());
@@ -227,39 +233,47 @@ public final class LightPipelines {
 
     /**
      * The pipeline drawing a layer of particles with the lights in place of the game's, or null for one it keeps: an
-     * opaque layer drawn before the frame's lights by those of the frame before.
+     * opaque layer drawn before the frame's lights by those of the frame before, one of {@code pieces} of blocks and
+     * items by the pipelines of those.
      */
-    public static RenderPipeline particles(RenderPipeline game, boolean beforeLights) {
+    public static RenderPipeline particles(RenderPipeline game, boolean beforeLights, boolean pieces) {
         //? if >=26.4 {
-        /*if (game == PipelineLayouts.particle(false)) {
-            return beforeLights ? PARTICLES_BEFORE_LIGHTS : OPAQUE_PARTICLES;
-        }
-        return game == PipelineLayouts.particle(true) ? TRANSLUCENT_PARTICLES : null;
+        /*RenderPipeline opaque = PipelineLayouts.particle(false);
+        RenderPipeline translucent = PipelineLayouts.particle(true);
         *///?} else {
-        if (game == RenderPipelines.OPAQUE_PARTICLE) {
-            return beforeLights ? PARTICLES_BEFORE_LIGHTS : OPAQUE_PARTICLES;
-        }
-        return game == RenderPipelines.TRANSLUCENT_PARTICLE ? TRANSLUCENT_PARTICLES : null;
+        RenderPipeline opaque = RenderPipelines.OPAQUE_PARTICLE;
+        RenderPipeline translucent = RenderPipelines.TRANSLUCENT_PARTICLE;
         //?}
+        if (game == translucent) {
+            return pieces ? TRANSLUCENT_PIECES : TRANSLUCENT_PARTICLES;
+        }
+        if (game != opaque) {
+            return null;
+        }
+        if (beforeLights) {
+            return pieces ? PIECES_BEFORE_LIGHTS : PARTICLES_BEFORE_LIGHTS;
+        }
+        return pieces ? OPAQUE_PIECES : OPAQUE_PARTICLES;
     }
 
     /** Whether a particle pipeline marks the particles it draws as lit already, for the lights' pass to leave. */
     public static boolean marks(RenderPipeline particles) {
-        return particles == PARTICLES_BEFORE_LIGHTS;
+        return particles == PARTICLES_BEFORE_LIGHTS || particles == PIECES_BEFORE_LIGHTS;
     }
 
     /**
      * The game's particle pipeline, opaque or translucent, with Luminel's particle vertex shader and what it reads: the
      * lights' blocks and textures, and for opaque particles drawn before the lights' pass, as from 26.1 or under Iris
-     * without a pack, the camera against the frame before's.
+     * without a pack, the camera against the frame before's; with the fragment shader of {@code pieces} for those.
      */
-    private static RenderPipeline particles(boolean translucent, boolean beforeLights) {
+    private static RenderPipeline particles(boolean translucent, boolean beforeLights, boolean pieces) {
         //? if >=26.4 {
         /*RenderPipeline.Builder builder = PipelineLayouts.particleBuilder(translucent)
         *///?} else
         RenderPipeline.Builder builder = RenderPipeline.builder(RenderPipelines.PARTICLE_SNIPPET)
             .withLocation(Identifier.fromNamespaceAndPath(Luminel.MOD_ID, "pipeline/"
-                + (translucent ? "translucent" : "opaque") + "_particle" + (beforeLights ? "_before_lights" : "")))
+                + (translucent ? "translucent" : "opaque") + (pieces ? "_piece" : "_particle")
+                + (beforeLights ? "_before_lights" : "")))
             .withVertexShader(PARTICLE_SHADER)
             .withShaderDefine(ShaderContract.MAX_LIGHTS_DEFINE, LightBlocks.MAX_LIGHTS)
             .withShaderDefine(ShaderContract.PARTIAL_DEFINE)
@@ -268,6 +282,9 @@ public final class LightPipelines {
         if (beforeLights) {
             builder.withShaderDefine(ShaderContract.BEFORE_LIGHTS_DEFINE);
             blocks.add(ShaderContract.PARTICLE_CAMERA_BLOCK);
+        }
+        if (pieces) {
+            builder.withShaderDefine(ShaderContract.PIECES_DEFINE).withFragmentShader(PIECE_SHADER);
         }
         read(builder, blocks, ShaderContract.particleShaderSamplers());
         //? if <26.1 {

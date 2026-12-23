@@ -817,7 +817,7 @@ public final class DepthLightRenderer implements DepthGpu {
     /** The particle shader reads the pass's textures and the blocks as last written, bound again as particles draw. */
     @Override
     public void lightParticles(Pass pass) {
-        ParticleLights.light(pass == null ? null : () -> prepareParticles(pass));
+        ParticleLights.light(pass == null ? null : shader -> readLights(shader, pass));
     }
 
     @Override
@@ -839,10 +839,6 @@ public final class DepthLightRenderer implements DepthGpu {
     /** Every particle is drawn once the lights are, reading the frame's own blocks. */
     @Override
     public void particlesSeenFrom(double x, double y, double z) {
-    }
-
-    private void prepareParticles(Pass pass) {
-        readLights(LightShaders.particles(), pass);
     }
 
     /** Gives a shader adding the lights the pass's textures, the steady lightmap and the blocks as last written. */

@@ -5,7 +5,8 @@
 import { minecraftAtLeast } from "../nodes.mjs";
 import { must, mustAll, send } from "../blockpilot.mjs";
 import {
-  fillBlocks, layPad, LIGHT_REACH, meanOf, onPad, over, photograph, pos, readPicture, SETTLE, SPOT, STILL, tint,
+  channels, fillBlocks, layPad, LIGHT_REACH, meanOf, onPad, over, photograph, pos, readPicture, SETTLE, SPOT, STILL,
+  tint,
 } from "./pad.mjs";
 import { expect } from "./run.mjs";
 
@@ -105,6 +106,26 @@ const TORCH_LEVEL = 9;
 const PIECE_BLUED = 20;
 const PIECE_PIXELS = 200;
 const PIECES_LOSE = 0.01;
+// A strong warm light, as a headlamp's, between a broken block and a whole one of its kind beside it, both seen from
+// the south under a roof, as in a cave: where the whole one and the light stand from the broken one's foot, how high
+// the roof lies and how far it reaches, and the part of the frame the whole one's face fills.
+const WHOLE_EAST = 2;
+const STRONG_AT = [1, 0.9, 3];
+const STRONG_WARM = "ffe0b0";
+const STRONG_WARM_REACH = 32;
+const STRONG_COUNT = 5;
+// The wait for a block's pieces to be gone, the longest lived 40 ticks.
+const PIECES_GONE = "60t";
+const ROOF_HIGH = 4;
+const ROOF_HALF = 7;
+const WHOLE_CROP = "0.78,0.28,0.89,0.47";
+const STRONG_BLOCKS = ["stone", "dirt"];
+// How bright the pieces may be against the whole block, which the game's tint leaves at 60% by daylight. In the dark a
+// wall shows a light's color, the paler the brighter, so theirs lies between the whole block's and the light's: how
+// much less and more saturated it may be, 0 to 1.
+const PIECE_BRIGHT = [0.5, 1.1];
+const PIECE_PALER = 0.03;
+const PIECE_RICHER = 0.12;
 
 /** The spot a kind is burst at, by its place in the row. */
 function spotOf(center, index) {
@@ -361,10 +382,8 @@ function piecesBlued(node, foot, crop) {
   const lamp = `${light(from([-MINER_WEST, MINER_EYE, 0]), "blue", LAMP_REACH)} `
     + `aim=${MINER_WEST},${0.5 - MINER_EYE},0 cone=${LAMP_CONE}`;
   const blueness = (step) => {
-    const { file } = must(node, `${step}; wait ${SETTLE}; screenshot 1280 hud=off crop=${crop}`);
-    const { channels, bytes } = readPicture(file);
-    return Array.from({ length: bytes.length / channels }, (_, at) => tint({ r: bytes[at * channels],
-      g: bytes[at * channels + 1], b: bytes[at * channels + 2] }, "b"));
+    must(node, `${step}; wait ${SETTLE}`);
+    return pixelsOf(node, crop).map((color) => tint(color, "b"));
   };
   const unlit = blueness("luminel:light clear");
   const rise = (step) => blueness(step).map((blue, at) => blue - unlit[at]);
@@ -401,7 +420,8 @@ function piecesInDarkAndTorchlight(node, foot, kind) {
   }
 }
 
-function checkBlockParticles(node, start) {
+/** Runs a check over a black platform before a black wall, handed the middle of its top, seen from the south. */
+function onBlackPlatform(node, start, check) {
   const center = layPad(node, start);
   const [x, y, z] = center.map(Math.floor);
   const foot = over(center, 1);
@@ -412,6 +432,15 @@ function checkBlockParticles(node, start) {
     [platform, wall].forEach((corners) => fillBlocks(node, corners, "black_concrete"));
     const camera = foot.map((coordinate, axis) => coordinate + PIECES_CAMERA[axis]);
     must(node, `camera at ${pos(camera)} look ${pos(foot)}; wait ${SETTLE}`);
+    check(foot);
+  } finally {
+    send(node, `?camera reset; ?server gamemode creative @p; ?server tp @p ${start.join(" ")}; `
+      + `?server fill ${wall} minecraft:air; ?server fill ${platform} minecraft:air`);
+  }
+}
+
+function checkBlockParticles(node, start) {
+  onBlackPlatform(node, start, (foot) => {
     for (const { name, ...lit } of PIECES.map((kind) => piecesInDarkAndTorchlight(node, foot, kind))) {
       expect(Object.values(lit).every(({ pixels, lose }) => pixels >= PIECE_PIXELS && lose <= PIECES_LOSE),
         `pieces of a ${name} block turn blue by a point light and by a spot at the eyes, and as much beside a light `
@@ -419,10 +448,63 @@ function checkBlockParticles(node, start) {
         Object.entries(lit).map(([by, { pixels, lose }]) => `${by}: ${pixels} pixels, ${(lose * 100).toFixed(1)}% `
           + "lose it").join("; "));
     }
+  });
+}
+
+/** A picture's pixels as colors. */
+function pixelsOf(node, crop) {
+  const { channels: each, bytes } = readPicture(must(node, `screenshot 1280 hud=off crop=${crop}`).file);
+  return Array.from({ length: bytes.length / each }, (_, at) => ({ r: bytes[at * each], g: bytes[at * each + 1],
+    b: bytes[at * each + 2] }));
+}
+
+const lumaOf = ({ r, g, b }) => 0.2126 * r + 0.7152 * g + 0.0722 * b;
+/** How far a color is from gray, 0 to 1. */
+const saturation = ({ r, g, b }) => (Math.max(r, g, b) - Math.min(r, g, b)) / Math.max(r, g, b, 1);
+
+/** The mean color of a broken block's pieces and of a whole one beside them, by a strong warm light. */
+function piecesBesideWhole(node, foot, block) {
+  const [x, y, z] = foot.map(Math.floor);
+  const [, broken] = PIECES;
+  const strong = `${light(foot.map((at, axis) => at + STRONG_AT[axis]), STRONG_WARM, STRONG_WARM_REACH)} `
+    + `count=${STRONG_COUNT}`;
+  try {
+    must(node, `server setblock ${x} ${y} ${z} minecraft:${block}; server setblock ${x + WHOLE_EAST} ${y} ${z} `
+      + `minecraft:${block}; server gamemode ${broken.mode} @p; server tp @p ${foot[0] - MINER_WEST} ${foot[1]} `
+      + `${foot[2]} -90 ${MINER_PITCH}; luminel:light clear; wait ${SETTLE}`);
+    must(node, `${broken.make(`${x},${y},${z}`)}; tick freeze; ${strong}; wait ${SETTLE}`);
+    const held = pixelsOf(node, broken.crop);
+    const whole = pixelsOf(node, WHOLE_CROP);
+    photograph(node, `piece-colors-${block}`);
+    must(node, `tick unfreeze; wait ${PIECES_GONE}`);
+    const gone = pixelsOf(node, broken.crop);
+    const pieces = held.filter((lit, at) => lumaOf(lit) - lumaOf(gone[at]) >= PIECE_BLUED);
+    return { block, pixels: pieces.length, piece: meanOf(pieces), whole: meanOf(whole) };
   } finally {
-    send(node, `?camera reset; ?server gamemode creative @p; ?server tp @p ${start.join(" ")}; `
-      + `?server fill ${wall} minecraft:air; ?server fill ${platform} minecraft:air`);
+    send(node, `?tick unfreeze; ?luminel:light remove particles; ?server setblock ${x} ${y} ${z} minecraft:air; `
+      + `?server setblock ${x + WHOLE_EAST} ${y} ${z} minecraft:air`);
   }
+}
+
+function checkPieceColors(node, start) {
+  onBlackPlatform(node, start, (foot) => {
+    const [x, y, z] = foot.map(Math.floor);
+    const roof = `${x - ROOF_HALF} ${y + ROOF_HIGH} ${z - ROOF_HALF} `
+      + `${x + ROOF_HALF} ${y + ROOF_HIGH} ${z + ROOF_HALF}`;
+    fillBlocks(node, roof, "black_concrete");
+    for (const { block, pixels, piece, whole } of STRONG_BLOCKS.map((kind) => piecesBesideWhole(node, foot, kind))) {
+      const bright = lumaOf(piece) / lumaOf(whole);
+      const [colorful, least, most] = [saturation(piece), saturation(whole) - PIECE_PALER,
+        saturation(channels(STRONG_WARM)) + PIECE_RICHER];
+      expect(pixels >= PIECE_PIXELS && bright >= PIECE_BRIGHT[0] && bright <= PIECE_BRIGHT[1]
+        && colorful >= least && colorful <= most,
+      `by a warm light counting as ${STRONG_COUNT}, pieces of ${block} look like the whole block beside them, `
+        + "nearly as bright and colored by the light as it is",
+      `pieces ${told(piece)}, the block ${told(whole)}: ${(bright * 100).toFixed(0)}% as bright, saturation `
+        + `${colorful.toFixed(2)} for ${least.toFixed(2)} to ${most.toFixed(2)}, ${pixels} pixels`);
+    }
+    send(node, `?server fill ${roof} minecraft:air`);
+  });
 }
 
 export const CHECKS = [
@@ -432,4 +514,7 @@ export const CHECKS = [
   { name: "block-particles", needs: ["drawing", "particles", "spot-lights"], run: checkBlockParticles,
     about: "pieces of a mined and of a broken block take a point light and a spot at the eyes, beside a light block as"
       + " in the dark" },
+  { name: "piece-colors", needs: ["drawing", "particles"], run: checkPieceColors,
+    about: "by a strong warm light, pieces of stone and dirt look like the whole block beside them, in brightness and"
+      + " color" },
 ];

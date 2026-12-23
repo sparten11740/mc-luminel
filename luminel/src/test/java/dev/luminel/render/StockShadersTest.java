@@ -42,8 +42,8 @@ class StockShadersTest {
     void onlyUnblendedFillsShareTheirWholePrograms() {
         Set<String> all = names(false);
         Set<String> shared = names(true);
-        assertEquals(68, all.size());
-        assertEquals(53, shared.size());
+        assertEquals(69, all.size());
+        assertEquals(54, shared.size());
         for (String name : all) {
             boolean fill = name.endsWith("_fill");
             boolean unblended = name.startsWith("depth_lights_sky") || name.startsWith("depth_lights_stand_in");

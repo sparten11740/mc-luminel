@@ -3,10 +3,10 @@
 /*#extension GL_ARB_separate_shader_objects : require*/
 
 // The game's particle vertex shader with Luminel's lights added to each particle's light (luminel:particle_light.glsl),
-// which the game's own particle fragment shader follows in Luminel's particle pipelines (render.ParticleLights). The
-// pipeline defines MAX_LIGHTS, and BEFORE_LIGHTS for opaque particles drawn before the lights' pass (from 26.1, or
-// under Iris without a pack); on 26.3 Stonecutter renames the imports to #include. No import may stand inside
-// a `//? if` block here: the game expands an import even in a comment.
+// which the game's own particle fragment shader follows in Luminel's particle pipelines (render.ParticleLights), or
+// piece.fsh where the pipeline defines PIECES. It defines MAX_LIGHTS too, and BEFORE_LIGHTS for opaque particles drawn
+// before the lights' pass (from 26.1, or under Iris without a pack); on 26.3 Stonecutter renames the imports to
+// #include. No import may stand inside a `//? if` block here: the game expands an import even in a comment.
 
 #define LUMINEL_STAND_IN
 
@@ -72,6 +72,16 @@ layout(location = 1) out float cylindricalVertexDistance;
 layout(location = 2) out vec2 texCoord0;
 layout(location = 3) out vec4 vertexColor;
 *///?}
+#ifdef PIECES
+// The light past white, and the particle's own color with the brightest channel of the game's light on it.
+//? if <26.3 {
+out vec3 pastWhite;
+out vec4 pieceColor;
+//?} else {
+/*layout(location = 4) out vec3 pastWhite;
+layout(location = 5) out vec4 pieceColor;
+*///?}
+#endif
 
 // The game's light on the particle from its lightmap, and from the steady one.
 vec4 gameLight() {
@@ -89,14 +99,19 @@ void main() {
     cylindricalVertexDistance = fog_cylindrical_distance(Position);
     texCoord0 = UV0;
     float ownLight = float(UV2.x) / float(LUMINEL_LIGHT_LEVELS);
+    vec3 past;
 #ifdef BEFORE_LIGHTS
     // Lit by the frame before's lights, from its camera, and marked so that this frame's pass leaves it alone.
     vec3 fromLights = Position + ParticleCamera.xyz;
     vertexColor = Color * luminelParticleLight(gameLight(), steadyGameLight(), fromLights,
-        luminelParticleView(fromLights), ownLight);
+        luminelParticleView(fromLights), ownLight, past);
     vertexColor.a = vertexColor.a < 0.1 ? vertexColor.a : LUMINEL_PARTICLE_MARK;
 #else
     vec3 view = (ModelViewMat * vec4(Position, 1.0)).xyz;
-    vertexColor = Color * luminelParticleLight(gameLight(), steadyGameLight(), Position, view, ownLight);
+    vertexColor = Color * luminelParticleLight(gameLight(), steadyGameLight(), Position, view, ownLight, past);
+#endif
+#ifdef PIECES
+    pastWhite = past;
+    pieceColor = vec4(Color.rgb, luminelBrightest(steadyGameLight()));
 #endif
 }
