@@ -65,6 +65,11 @@ public final class ParticleLights {
     public static RenderPipeline pipeline(RenderPipeline game) {
         RenderPipeline ours = binding == null || drawing == null ? null
             : LightPipelines.particles(game, beforeLights, pieces);
+        //? if >=26.3 {
+        /*if (pieces && ours != null && !LoadedPipelines.has(ours)) {
+            ours = LightPipelines.particles(game, beforeLights, false);
+        }
+        *///?}
         if (ours == null
             //? if >=26.3
             /*|| !LoadedPipelines.has(ours)*/

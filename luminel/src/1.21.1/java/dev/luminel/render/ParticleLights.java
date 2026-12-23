@@ -32,7 +32,8 @@ public final class ParticleLights {
 
     /** Just before the game draws a batch of particles: by Luminel's shader instead, if lit, where it took its own. */
     public static void beforeDraw() {
-        ShaderInstance ours = pieces() ? LightShaders.pieces() : LightShaders.particles();
+        ShaderInstance ours = pieces() && LightShaders.pieces() != null ? LightShaders.pieces()
+            : LightShaders.particles();
         ShaderInstance game = RenderSystem.getShader();
         if (preparing == null || ours == null || game != GameRenderer.getParticleShader()
             || !LightShaders.bindBlocks(ours, LightShaders.LIT_POINT_BLOCKS)) {
