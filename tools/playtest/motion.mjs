@@ -21,9 +21,17 @@ const CAMERA_SECONDS = 0.3;
 const JUMP = 4;
 const TILE = 8;
 // How much more of the frame may jump than in 1080p at every 2nd pixel: on an M1 Max plants read up to 1.11 times as
-// much, and the few pixels at seams and a wall's foot, 0.002% and 0.008% there, up to 0.0025% of the frame more.
+// much, and the few pixels at seams and a wall's foot, 0.002% and 0.008% there, up to 0.0025% of the frame more; at
+// 1.21.1 the wall's foot reads 0.0113%, and 0.0175% at 1440p, 0.0034% more than 1.25 times as much, and runs
+// differ by up to 0.0006%.
 const MOST_TIMES = 1.25;
-const MOST_OVER = 0.00003;
+const MOST_OVER = 0.00005;
+// The most the worst tile by a bright light at a glowing wall's foot may read at each detail in its window, in steps,
+// whatever the others do, as a change that unsteadies all of them alike passes the above. An RTX 5090 laptop reads at
+// most 3.0, 5.9 and 7.3 at 1.21.11, an M1 Max 3.3 and 6.4 at 1.21.1. The share that jumps differs by version too much
+// to be held so. A pixel beside a light block is shaded whole; given the light of whatever kept pixels lie off the
+// block instead, even one to one side, the tile reads 8.1, 16.3 and 21.6.
+const FOOT_MOST = { half: 4, third: 7, quarter: 9 };
 // The least share of the frame a step must change, or the camera did not move.
 const LEAST_MOVED = 0.1;
 
@@ -148,13 +156,15 @@ const share = (value) => `${(value * 100).toFixed(4)}%`;
 
 /**
  * Reads a paused scene in motion at each window's own detail, and with the camera still, and holds them; then with the
- * shader broken as a control has it, if one is given that shows there.
+ * shader broken as a control has it, if one is given that shows there. `limits`, by detail, are the most its worst tile
+ * may read, whatever the others do, in a window of the size asked for: a lower one reads more.
  */
-function holdsInMotion(node, scene, view, control) {
+function holdsInMotion(node, scene, view, { control, limits } = {}) {
   const at = ([size, detail]) => {
     const { display } = sizeWindow(node, size);
     const read = readMotion(node, view, [detail]);
-    return { ...read.details[detail], detail, size: `${display.width} x ${display.height}`, moved: read.leastMoved };
+    return { ...read.details[detail], detail, size: `${display.width} x ${display.height}`, moved: read.leastMoved,
+      asSized: display.width === size[0] && display.height === size[1] };
   };
   const yard = at(YARDSTICK);
   const still = readMotion(node, view, [YARDSTICK[1]], 0).details[YARDSTICK[1]];
@@ -164,8 +174,19 @@ function holdsInMotion(node, scene, view, control) {
   expect(yard.moved >= LEAST_MOVED && still.worst === 0 && still.tile === 0,
     `${scene}: the paused camera moves the picture, and held still changes nothing`,
     `a step changes ${share(yard.moved)} of the frame at least, none ${share(still.worst)}`);
+  const holdsAlone = (read) => {
+    if (limits && !read.asSized) {
+      skip("light-detail-motion wall's foot", `the limit at the detail ${read.detail} is for a larger window`,
+        read.size);
+    } else if (limits) {
+      expect(read.tile <= limits[read.detail], `${scene}, at the detail ${read.detail}: from step to step no tile's`
+        + ` error changes by more than ${limits[read.detail]} steps of 255`, seen(read));
+    }
+  };
+  holdsAlone(yard);
   for (const window of HELD) {
     const read = at(window);
+    holdsAlone(read);
     expect(read.jumped <= most, `${scene}: from step to step no more pixels' error jumps than in 1080p at every 2nd `
       + `pixel, by ${MOST_TIMES} times and ${share(MOST_OVER)} of the frame`, `${seen(read)}; ${seen(yard)}`);
   }
@@ -200,13 +221,14 @@ function checkMotion(node, start) {
     must(node, "cmd luminel debugline off");
     withFoliage(node, start, ({ camera, look, light }) => {
       must(node, `${light}; wait 60t`);
-      paused(() => holdsInMotion(node, "a field of ferns and flowers", { camera, look }, anyPlane));
+      paused(() => holdsInMotion(node, "a field of ferns and flowers", { camera, look }, { control: anyPlane }));
     });
     withStripRoom(node, start, ({ place, camera, look }) => {
       must(node, `luminel:shadows on; ${place("on")}; wait 65t`);
       paused(() => holdsInMotion(node, "a room of strips and its seams", { camera, look }));
     });
-    withOwnBlocks(node, start, (view) => holdsInMotion(node, "a bright light at a far wall's foot", view));
+    withOwnBlocks(node, start, (view) => holdsInMotion(node, "a bright light at a far wall's foot", view,
+      { limits: FOOT_MOST }));
   } finally {
     send(node, `?luminel:pause off; ?cmd luminel debugline on; ?${back}; ?${detailStep(RUN.detail)}; ?camera reset`);
   }
@@ -215,5 +237,5 @@ function checkMotion(node, start) {
 export const CHECKS = [
   { name: "light-detail-motion", needs: ["drawing", "own-pass", "stand-ins", "shadows"], run: checkMotion,
     about: "as the camera moves a pixel at a time, the light holds as still at 1440p and 4K as at 1080p, though fewer"
-      + " of the pixels are shaded" },
+      + " of the pixels are shaded, and by a glowing wall's foot within limits of its own" },
 ];
