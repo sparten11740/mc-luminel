@@ -125,7 +125,13 @@ GPU calls behind `DepthGpu` and a short shader header.
   The latter needs the game's projection, including view bobbing.
 - Minecraft's own full-bright art gets relit. Mods can mark theirs with alpha 253. Custom particle
   render types, clouds and weather stay unlit. Only the nearest translucent layer gets light, and
-  stained glass adds no color of its own.
+  stained glass adds no color of its own. A slime, a ghost seen as a spectator or a stained-glass item
+  hides the light on the surface seen through it, as only the nearest depth is lit.
+- With improved transparency from 26.3, entities drawn blended, such as slimes and players' skins, are
+  drawn with the water: they take the second pass's light, which reads no surface color and pales them,
+  and cover the quads mods add before the translucents.
+- On Fabric from 26.4, `LevelRenderContext.renderPass()` gives other mods the game's own pass, which is
+  closed once Luminel has drawn. Hand them the pass opened in its place.
 - A strip can flatten the texture of a surface where the grid lacks color data. This affects ships,
   contraptions, block entities, plants and surfaces beyond 48 blocks.
 - Tests capture three partial-block issues. The diagonal gap beside a partially filled block closes.

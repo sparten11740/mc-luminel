@@ -11,14 +11,18 @@ import org.spongepowered.asm.mixin.injection.ModifyVariable;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
 /^*
- * Hands {@link SolidPass} the moments inside 26.3's main render pass that no event can use, the pass being open: the
- * end of its solid part and the translucent terrain drawn, each given the open pass and answering the one the game
- * goes on with. Not required: should a call change, the lights go on once the main pass has closed, as before.
+ * Hands {@link SolidPass} the moments inside 26.3's main render pass that no event can use, the pass being open:
+ * the entities all drawn, blended ones too, and the translucent terrain drawn, each given the open pass and answering
+ * the one the game goes on with. With improved transparency, which draws blended entities and that terrain in one, the
+ * first is the solid pass closed. Not required: should a call change, the lights go on once the main pass has closed.
  ^/
 @Mixin(LevelRenderer.class)
 abstract class SolidPassMixin {
     private static final String CLASSIC = "executeClassicTransparency";
     private static final String IMPROVED = "executeOit";
+    /^* The draw of what is blended but terrain: players' skins, slimes, name tags, glass items, the block outline. ^/
+    private static final String FEATURES = "Lnet/minecraft/client/renderer/feature/FeatureRenderDispatcher"
+        + "$PreparedFrame;executeTranslucent(Lcom/mojang/renderpearl/api/commands/RenderPass;)V";
     /^* The draw of a group of the terrain's layers, of which the classic transparent part draws the translucent. ^/
     private static final String TERRAIN = "Lnet/minecraft/client/renderer/chunk/ChunkSectionsToRender;renderGroup("
         + "Lnet/minecraft/client/renderer/chunk/ChunkSectionLayerGroup;"
@@ -29,9 +33,10 @@ abstract class SolidPassMixin {
         ^///?} else
         + "Lcom/mojang/renderpearl/api/textures/GpuTextureView;Z)V";
 
-    @ModifyVariable(method = CLASSIC, require = 0, argsOnly = true, at = @At("HEAD"))
-    private RenderPass luminel$atSolid(RenderPass open) {
-        return SolidPass.atSolid(open);
+    @ModifyVariable(method = CLASSIC, require = 0, argsOnly = true,
+        at = @At(value = "INVOKE", target = FEATURES, shift = At.Shift.AFTER))
+    private RenderPass luminel$beforeTranslucentTerrain(RenderPass open) {
+        return SolidPass.beforeTranslucentTerrain(open);
     }
 
     @ModifyVariable(method = CLASSIC, require = 0, argsOnly = true,
@@ -46,7 +51,7 @@ abstract class SolidPassMixin {
     }
 
     @Inject(method = IMPROVED, require = 0, at = @At("HEAD"))
-    private void luminel$atSolidClosed(CallbackInfo callback) {
+    private void luminel$atSolid(CallbackInfo callback) {
         SolidPass.atSolid();
     }
 

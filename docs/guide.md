@@ -723,6 +723,9 @@ The exact draw order depends on the player's graphics settings.
 The opaque pass includes solid blocks, entities and block entities. Luminel also lights anything your mod draws
 before the light pass, plus anything that writes depth after water and glass.
 
+Improved transparency on 26.3 and later treats blended entities, such as slimes and player skins, like water. They look
+paler under a light, and they cover quads from the two early batches that float in front of them.
+
 ### Textured quads
 
 Call `textured(id)` on any of the three batches to add texture coordinates to each corner. Both `u` and `v` run

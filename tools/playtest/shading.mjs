@@ -269,13 +269,19 @@ function pngChunk(type, data) {
 
 /** A PNG image of that side, every pixel the texel given as red, green, blue and alpha. */
 export function plainPng(side, texel) {
+  return paintedPng(side, side, () => texel);
+}
+
+/** A PNG image of that size, each pixel the texel, red, green, blue and alpha, given for its x and y. */
+export function paintedPng(width, height, texelAt) {
   const header = Buffer.alloc(13);
-  header.writeUInt32BE(side, 0);
-  header.writeUInt32BE(side, 4);
+  header.writeUInt32BE(width, 0);
+  header.writeUInt32BE(height, 4);
   header.set([8, 6], 8);
-  const row = Buffer.from([0, ...Array(side).fill(texel).flat()]);
+  const rows = Array.from({ length: height }, (_, y) =>
+    Buffer.from([0, ...Array.from({ length: width }, (_, x) => texelAt(x, y)).flat()]));
   return Buffer.concat([Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]), pngChunk("IHDR", header),
-    pngChunk("IDAT", deflateSync(Buffer.concat(Array(side).fill(row)))), pngChunk("IEND", Buffer.alloc(0))]);
+    pngChunk("IDAT", deflateSync(Buffer.concat(rows))), pngChunk("IEND", Buffer.alloc(0))]);
 }
 
 /** Writes the alpha check's pack into its folder. */

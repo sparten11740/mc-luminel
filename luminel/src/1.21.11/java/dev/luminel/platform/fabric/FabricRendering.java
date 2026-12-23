@@ -27,11 +27,11 @@ import net.minecraft.client.renderer.state.level.CameraRenderState;
 
 /**
  * The wiring into Fabric's render events, handing {@link LevelFrame} its moments: as the level's render state is
- * extracted, where the view, camera and frustum are kept; once the opaque terrain and entities are drawn, so entities
- * are lit and water draws over a lit floor (from 26.3 the mixin draws at the end of the solid part, with a
- * fallback after the main render pass closes); once the translucent terrain is drawn, before 26.3 (1.21.11's
- * only such moment being the end of its main pass); and once the whole level is drawn, through the mixin
- * {@code GameRendererMixin}.
+ * extracted, where the view, camera and frustum are kept; once the opaque terrain and all entities are drawn (from
+ * 26.1 those drawn blended, as players' skins, come last), so entities are lit and water draws over a lit floor (from
+ * 26.3 the mixin draws there, with a fallback after the main render pass closes); once the translucent terrain is
+ * drawn, before 26.3 (1.21.11's only such moment being the end of its main pass); and once the whole level is drawn,
+ * through the mixin {@code GameRendererMixin}.
  */
 public final class FabricRendering {
     /** The wiring the mixin reaches, once the client has started. */
@@ -74,7 +74,8 @@ public final class FabricRendering {
         /*LevelExtractionEvents.END_EXTRACTION.register(rendering::keepView);
         *///?}
         //? if >=26.1 && <26.3 {
-        /*LevelRenderEvents.AFTER_SOLID_FEATURES.register(context -> rendering.atOpaque());
+        /*// 26.1 runs AFTER_TRANSLUCENT_FEATURES with those features still in their buffers.
+        LevelRenderEvents.BEFORE_TRANSLUCENT_TERRAIN.register(context -> rendering.atOpaque());
         LevelRenderEvents.AFTER_TRANSLUCENT_TERRAIN.register(context -> client.afterTranslucents());
         *///?} else if >=26.4 {
         /*rendering.wireAfterPass();*///?} else if >=26.3 {

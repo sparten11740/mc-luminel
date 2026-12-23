@@ -35,6 +35,9 @@ import net.minecraft.client.renderer.chunk.ChunkSectionLayer;
  * Read from the sections the game draws this frame, the block entities it draws whatever is in view, the level's
  * entities, the block looked at and the gizmos gathered; anything else a mod draws with depth between the two moments
  * is not known to it.
+ *
+ * <p>From 26.1 what entities and block entities draw, and from 26.2 the outline and the gizmos too, comes before the
+ * first pass. In reach they still keep the second, which finds nothing of them to light.
  */
 public final class TranslucentDraws {
     /**

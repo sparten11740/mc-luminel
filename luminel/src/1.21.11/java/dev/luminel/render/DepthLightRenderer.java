@@ -437,7 +437,7 @@ public final class DepthLightRenderer implements DepthGpu {
         /*return Minecraft.getInstance().gameRenderer.useImprovedTransparency();*/
     }
 
-    /** On 26.3 once the lights go on at the end of the main pass's solid part, which {@code SolidPass} notes. */
+    /** On 26.3 once the lights go on before the main pass's translucent terrain, which {@code SolidPass} notes. */
     @Override
     public boolean translucentsFollow() {
         //? if <26.3
@@ -448,7 +448,7 @@ public final class DepthLightRenderer implements DepthGpu {
     //? if >=26.3 {
     /*
 
-    /^* Notes that the game hands over the end of its main pass's solid part, where the lights go on from then. ^/
+    /^* Notes that the game hands over the moment before its translucent terrain, where the lights go on from then. ^/
     public static void drawnBeforeTranslucents() {
         beforeTranslucents = true;
     }

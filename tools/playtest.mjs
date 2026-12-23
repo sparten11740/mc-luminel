@@ -47,6 +47,7 @@ import * as counts from "./playtest/counts.mjs";
 import { depthRun } from "./playtest/depth.mjs";
 import * as detail from "./playtest/detail.mjs";
 import * as diagnostics from "./playtest/diagnostics.mjs";
+import * as entities from "./playtest/entities.mjs";
 import * as fullBright from "./playtest/full-bright.mjs";
 import * as hand from "./playtest/hand.mjs";
 import * as lightFiles from "./playtest/light-files.mjs";
@@ -73,8 +74,8 @@ import * as walls from "./playtest/walls.mjs";
  * player starts and luminel:status as it starts. A smoke check plays on every node; needs are named in {@link NEEDS};
  * one judging what a light adds over the moonlit pad against the pad without it plays with the moon's light whole.
  */
-const CHECKS = [start, packs, lights, shading, colors, ranking, walls, translucents, particles, hand, strips, standIns,
-  counts, fullBright, detail, motion, lightFiles, ships, settingsScreen,
+const CHECKS = [start, packs, lights, shading, colors, ranking, walls, translucents, entities, particles, hand, strips,
+  standIns, counts, fullBright, detail, motion, lightFiles, ships, settingsScreen,
   diagnostics].flatMap((topic) => topic.CHECKS);
 
 /** A need judged from luminel:status, skipping the check with why and what was seen where it is not met. */

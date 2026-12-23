@@ -11,16 +11,17 @@ import java.util.OptionalDouble;
 import net.minecraft.client.Minecraft;
 
 /^*
- * The moments inside 26.3's main render pass, which the loaders' mixins hand over: the end of its solid part, where
- * the lights go on the opaque world, and the translucent terrain drawn, where they go on that. With the game's
- * classic transparency both lie inside one open render pass, whose depth cannot be read, so the pass is closed and
- * one like it opened for the game to go on with; with its improved transparency the solid pass has closed already.
+ * The moments inside 26.3's main render pass, which the loaders' mixins hand over: all but the translucent terrain
+ * drawn, where the lights go on the opaque world and the entities, and that terrain drawn, where they go on that. With
+ * the game's classic transparency both lie inside one open render pass, whose depth cannot be read, so the pass is
+ * closed and one like it opened for the game to go on with. With its improved transparency, which draws blended
+ * entities and that terrain in one, the first is the end of the solid pass, closed already.
  ^/
 public final class SolidPass {
     private static LuminelClient client;
     /^* The frame handed over before the level was drawn, which these moments draw. ^/
     private static Frame frame;
-    /^* Whether this frame was drawn at the solid part's end, leaving the moment after the main pass nothing. ^/
+    /^* Whether this frame was drawn before the translucent terrain, leaving the moment after the main pass nothing. ^/
     private static boolean drawn;
     /^* The pass opened in place of the game's, closed once its transparent part is drawn; null while none is. ^/
     private static RenderPass reopened;
@@ -34,7 +35,7 @@ public final class SolidPass {
         drawn = false;
     }
 
-    /^* Whether this frame was drawn at the solid part's end; asked once, after the main pass. ^/
+    /^* Whether this frame was drawn before the translucent terrain; asked once, after the main pass. ^/
     static boolean took() {
         boolean took = drawn;
         drawn = false;
@@ -42,10 +43,10 @@ public final class SolidPass {
     }
 
     /^*
-     * The solid part's end inside the open main pass: draws the frame in its place and answers the pass the game goes
-     * on with, the same one while there is nothing to draw.
+     * All but the translucent terrain drawn in the open main pass: draws the frame in its place and answers the pass
+     * the game goes on with, the same one while there is nothing to draw.
      ^/
-    public static RenderPass atSolid(RenderPass open) {
+    public static RenderPass beforeTranslucentTerrain(RenderPass open) {
         DepthLightRenderer.drawnBeforeTranslucents();
         if (!draws()) {
             return open;
@@ -63,7 +64,7 @@ public final class SolidPass {
         }
     }
     //?}
-    /^* The translucent terrain drawn in the pass opened at the solid part's end: lights it, in that pass's place. ^/
+    /^* The translucent terrain drawn in the pass opened before it: lights it, in that pass's place. ^/
     public static RenderPass afterTranslucentTerrain(RenderPass open) {
         if (open != reopened || !client.awaitsTranslucents()) {
             return open;

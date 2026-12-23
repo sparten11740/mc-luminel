@@ -33,9 +33,9 @@ public final class LevelFrame {
     }
 
     /**
-     * Once the opaque world is drawn: draws the lights unless a shader pack, whose passes would paint over them, is in
-     * use. On 26.3 the wiring hands over the main render pass's end, and the frame is drawn here only if
-     * {@link SolidPass} did not draw it at the end of the pass's solid part.
+     * Once the opaque world and the entities are drawn: draws the lights unless a shader pack, whose passes would paint
+     * over them, is in use. On 26.3 the wiring hands over the main render pass's end, and the frame is drawn here only
+     * if {@link SolidPass} did not draw it before the pass's translucent terrain.
      */
     public static void atOpaque(LuminelClient client, Matrix4fc modelView, Vec3 cameraPos, Frustum cullFrustum) {
         //? if >=26.3 {
