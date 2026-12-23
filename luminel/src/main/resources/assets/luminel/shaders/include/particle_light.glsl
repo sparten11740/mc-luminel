@@ -7,21 +7,23 @@
 // How far a particle's own block light stands above its block's for it to glow wholly, in levels: the least step its
 // light takes, as a flame's or a spark's rises with its age. A glowing particle keeps its color and takes no light.
 const float LUMINEL_PARTICLE_GLOWS_BY = 1.0 / 16.0;
-// The block light from which a particle past the game light's grid counts as glowing.
+// The block light a particle glowing by its own light is drawn with, or rises to: past the game light's grid it counts
+// as glowing from there.
 const float LUMINEL_PARTICLE_GLOWS_FAR = 15.0;
 
 // How far a particle glows by its own light, 0 to 1: its block light, own, above that of the block at place, as
-// luminelGridPlace gives it, and of the six beside it, from the grid near the camera, and past the grid by its block
-// light alone.
+// luminelGridPlace gives it, from the grid near the camera, and past the grid by its block light alone.
 float luminelParticleGlow(float own, vec3 place, vec3 view) {
-    ivec3 block = ivec3(floor(luminelInGrid(place, intBitsToFloat(Frame[7].xyz))));
-    float level = luminelGameLightLevels(luminelGameLightByte(block)).x;
-    if (own > level) {
-        // The game reads its light at its middle, maybe in the block beside this corner's: only more is its own.
-        vec3 most = max(luminelGameLightRow(block, ivec3(1, 0, 0), false, false),
-            max(luminelGameLightRow(block, ivec3(0, 1, 0), false, false),
-                luminelGameLightRow(block, ivec3(0, 0, 1), false, false)));
-        level = luminelGameLightLevels(max(most.r, max(most.g, most.b))).x;
+    vec3 inGrid = luminelInGrid(place, intBitsToFloat(Frame[7].xyz));
+    float level = luminelGameLightLevels(luminelGameLightByte(ivec3(floor(inGrid)))).x;
+    // The game reads whole levels where the particle's middle is, half a block off at most, so in one of the eight
+    // blocks nearest this corner. A particle's own light adds parts of a level or is the brightest.
+    if (own > level && own < LUMINEL_PARTICLE_GLOWS_FAR && fract(own) == 0.0) {
+        ivec3 least = ivec3(floor(inGrid - 0.5));
+        for (int at = 0; at < 8; at++) {
+            ivec3 near = least + ivec3(at & 1, (at >> 1) & 1, at >> 2);
+            level = max(level, luminelGameLightLevels(luminelGameLightByte(near)).x);
+        }
     }
     float byGrid = clamp((own - level) / LUMINEL_PARTICLE_GLOWS_BY, 0.0, 1.0);
     return mix(step(LUMINEL_PARTICLE_GLOWS_FAR, own), byGrid, luminelGameLightNear(view));

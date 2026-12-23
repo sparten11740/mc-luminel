@@ -90,20 +90,23 @@ const MINER_WEST = 2.5;
 const MINER_EYE = 1.62;
 const MINER_PITCH = 29;
 // How the pieces are made, and the part of the frame they are read in once held still, x0,y0,x1,y1, clear of the player
-// and of the block dug: digging drops one a tick by the face, breaking bursts 64.
+// and of the block dug: digging drops one a tick by the face, breaking bursts 64, those that live longest lying on the
+// platform by the last, their lower corners in it.
 const PIECES = [
   { name: "mined", mode: "survival", make: () => "mouse down left; wait 30t", crop: "0.35,0.1,0.415,0.55" },
   { name: "broken", mode: "creative", make: (block) => `mine ${block}; wait 5t`, crop: "0.33,0.1,0.7,0.55" },
+  { name: "landed", mode: "creative", make: (block) => `mine ${block}; wait 14t`, crop: "0.3,0.1,0.75,0.6" },
 ];
 // Blue lights, as torchlight leaves blue the most room: a point near the block and a spot at the player's eyes.
 const POINT_AT = [-1.2, 1.2, 0.5];
 const LAMP_REACH = 16;
 const LAMP_CONE = "14,40";
 // The light block beside the pieces, as a torch. A pixel is a piece's where a light turns it so much bluer in the dark,
-// 0-255, and loses that light where less than half is left beside the light block; how many a scene must hold, and the
-// most of them that may lose it, as a share.
+// 0-255, and loses that light where less of it than PIECE_KEEPS is left beside the light block; how many a scene must
+// hold, and the most of them that may lose it, as a share.
 const TORCH_LEVEL = 9;
 const PIECE_BLUED = 20;
+const PIECE_KEEPS = 0.8;
 const PIECE_PIXELS = 200;
 const PIECES_LOSE = 0.01;
 // A strong warm light, as a headlamp's, between a broken block and a whole one of its kind beside it, both seen from
@@ -393,7 +396,8 @@ function piecesBlued(node, foot, crop) {
 /** Of the pixels a light turns blue in the dark, how many, and the share that loses it beside the light block. */
 function piecesLosing(dark, torchlit) {
   const pieces = dark.map((rise, at) => [rise, torchlit[at]]).filter(([rise]) => rise >= PIECE_BLUED);
-  return { pixels: pieces.length, lose: pieces.filter(([rise, left]) => left < rise / 2).length / pieces.length };
+  const losing = pieces.filter(([rise, left]) => left < rise * PIECE_KEEPS);
+  return { pixels: pieces.length, lose: losing.length / pieces.length };
 }
 
 /**
@@ -443,7 +447,7 @@ function checkBlockParticles(node, start) {
   onBlackPlatform(node, start, (foot) => {
     for (const { name, ...lit } of PIECES.map((kind) => piecesInDarkAndTorchlight(node, foot, kind))) {
       expect(Object.values(lit).every(({ pixels, lose }) => pixels >= PIECE_PIXELS && lose <= PIECES_LOSE),
-        `pieces of a ${name} block turn blue by a point light and by a spot at the eyes, and as much beside a light `
+        `${name} pieces of a block turn blue by a point light and by a spot at the eyes, and as much beside a light `
           + `block of level ${TORCH_LEVEL}`,
         Object.entries(lit).map(([by, { pixels, lose }]) => `${by}: ${pixels} pixels, ${(lose * 100).toFixed(1)}% `
           + "lose it").join("; "));
