@@ -21,11 +21,12 @@ const CAMERA_SECONDS = 0.3;
 const JUMP = 4;
 const TILE = 8;
 // How much more of the frame may jump than in 1080p at every 2nd pixel: on an M1 Max plants read up to 1.11 times as
-// much, and the few pixels at seams and a wall's foot, 0.002% and 0.008% there, up to 0.0025% of the frame more; at
-// 1.21.1 the wall's foot reads 0.0113%, and 0.0175% at 1440p, 0.0034% more than 1.25 times as much, and runs
-// differ by up to 0.0006%.
+// much, and the few pixels at seams and a wall's foot, 0.002% and 0.008% there, up to 0.0025% of the frame more. At
+// 1.21.1 the foot of a glowing wall reads 0.0113%, and 0.0175% at 1440p, 0.0034% more than 1.25 times as much, and runs
+// differ by up to 0.0006%, so it alone may read more over.
 const MOST_TIMES = 1.25;
-const MOST_OVER = 0.00005;
+const MOST_OVER = 0.00003;
+const FOOT_OVER = 0.00005;
 // The most the worst tile by a bright light at a glowing wall's foot may read at each detail in its window, in steps,
 // whatever the others do, as a change that unsteadies all of them alike passes the above. An RTX 5090 laptop reads at
 // most 3.0, 5.9 and 7.3 at 1.21.11, an M1 Max 3.3 and 6.4 at 1.21.1. The share that jumps differs by version too much
@@ -157,9 +158,10 @@ const share = (value) => `${(value * 100).toFixed(4)}%`;
 /**
  * Reads a paused scene in motion at each window's own detail, and with the camera still, and holds them; then with the
  * shader broken as a control has it, if one is given that shows there. `limits`, by detail, are the most its worst tile
- * may read, whatever the others do, in a window of the size asked for: a lower one reads more.
+ * may read, whatever the others do, in a window of the size asked for: a lower one reads more. `over` is how much more
+ * of the frame may jump past MOST_TIMES.
  */
-function holdsInMotion(node, scene, view, { control, limits } = {}) {
+function holdsInMotion(node, scene, view, { control, limits, over = MOST_OVER } = {}) {
   const at = ([size, detail]) => {
     const { display } = sizeWindow(node, size);
     const read = readMotion(node, view, [detail]);
@@ -168,7 +170,7 @@ function holdsInMotion(node, scene, view, { control, limits } = {}) {
   };
   const yard = at(YARDSTICK);
   const still = readMotion(node, view, [YARDSTICK[1]], 0).details[YARDSTICK[1]];
-  const most = yard.jumped * MOST_TIMES + MOST_OVER;
+  const most = yard.jumped * MOST_TIMES + over;
   const seen = (read) => `${share(read.jumped)} at the detail ${read.detail} in ${read.size}, the worst tile by `
     + `${read.tile.toFixed(1)}`;
   expect(yard.moved >= LEAST_MOVED && still.worst === 0 && still.tile === 0,
@@ -188,7 +190,7 @@ function holdsInMotion(node, scene, view, { control, limits } = {}) {
     const read = at(window);
     holdsAlone(read);
     expect(read.jumped <= most, `${scene}: from step to step no more pixels' error jumps than in 1080p at every 2nd `
-      + `pixel, by ${MOST_TIMES} times and ${share(MOST_OVER)} of the frame`, `${seen(read)}; ${seen(yard)}`);
+      + `pixel, by ${MOST_TIMES} times and ${share(over)} of the frame`, `${seen(read)}; ${seen(yard)}`);
   }
   if (control) {
     withControl(node, control, () => {
@@ -228,7 +230,7 @@ function checkMotion(node, start) {
       paused(() => holdsInMotion(node, "a room of strips and its seams", { camera, look }));
     });
     withOwnBlocks(node, start, (view) => holdsInMotion(node, "a bright light at a far wall's foot", view,
-      { limits: FOOT_MOST }));
+      { limits: FOOT_MOST, over: FOOT_OVER }));
   } finally {
     send(node, `?luminel:pause off; ?cmd luminel debugline on; ?${back}; ?${detailStep(RUN.detail)}; ?camera reset`);
   }
