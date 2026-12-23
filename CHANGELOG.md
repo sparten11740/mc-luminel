@@ -1,5 +1,32 @@
 # Changelog
 
+## 1.5.0 (2026-12-23)
+
+Lighting runs faster at the default setting for 1080p. Bright lights no longer wash out mobs and players.
+
+### For players
+
+- **When you break a block, the pieces look like the block they came from.** In a strong beam, like the one from a
+  headlamp, the pieces used to look dull and gray against a bright wall. Luminel's lamps now light the pieces even if
+  there's a torch nearby.
+- **Mobs and players keep their texture right next to a bright light.** Up close, they used to turn one flat color. They
+  look a bit darker there than before, and so do plants. A mob standing on a dark slab right by a light can still show a
+  faint line.
+- **Faster lighting.** We compared 1.5.0 with 1.4.0 in a room full of strip lights at 1080p on an RTX 5090 laptop
+  running Minecraft 1.21.11. At every 2nd pixel, the default at 1080p, the lighting pass took 10% less time and the
+  whole frame took 3% less. At every 4th pixel, the lighting pass took 17% less time and the whole frame took 5% less.
+  Fields of plants take about 0.01 ms longer per frame. There's no speedup with **Light Detail** set to **Full**.
+- **On NVIDIA cards, the first start after the update can take a minute or more.** This should only happen once. If
+  **every** start takes that long, the driver's shader cache may be full. On Windows, close the game and delete the
+  contents of `%LOCALAPPDATA%\NVIDIA\GLCache`.
+
+### For mod and shader pack authors
+
+- The Java API hasn't changed. You can keep your current minimum Luminel version.
+- If Minecraft's particle shader draws your mod's particles, strong light now affects them the same way it affects
+  pieces of broken blocks. This applies to particles on the block atlas and, in Minecraft 1.21.11 and later, the item
+  atlas. Particles that glow by themselves keep their look.
+
 ## 1.4.1 (2026-12-23)
 
 Two fixes for Minecraft 26.1 and later. Older versions haven't changed.
