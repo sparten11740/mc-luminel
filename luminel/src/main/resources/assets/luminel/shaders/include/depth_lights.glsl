@@ -1316,6 +1316,13 @@ uniform sampler2D HalfLightSampler;
 // each block away: clear of a stair's riser, a layer of snow and an item frame on a wall.
 const float LUMINEL_HALF_PLANE_LEAST = 0.01;
 const float LUMINEL_HALF_PLANE_SHARE = 0.001;
+// How far a pixel may lie off the plane of the kept ones round it and take their light with no normal of its own to try
+// (sharedFace), in blocks: less than half as high as a carpet, so its side, however few pixels high, takes neither the
+// floor's light nor its top's; and how much more by the depth's rounding, for each block away and each the plane passes
+// the camera by. Two steps of a 24-bit depth, the game's nearest at 0.05 blocks, move a pixel by 2.4e-6 of its distance
+// squared along its line of sight, and off the plane by as much of that as the line leans to it.
+const float LUMINEL_SHARED_FACE_LEAST = 0.004;
+const float LUMINEL_SHARED_FACE_ROUNDING = 2.5e-6;
 // What halfWeight gives for a kept pixel the pixel is shaded whole beside: one on a light's own block, whose faces keep
 // their own glow, or one on the pixel's plane facing another axis, a seam running between them.
 const float LUMINEL_HALF_WHOLE = -1.0;
@@ -1400,14 +1407,13 @@ float keptNear(ivec2 offset, ivec2 past) {
 }
 
 #ifndef TRANSLUCENT
-// Whether every kept pixel round a pixel was lit facing one world axis, none on a light's own block, and lies within
-// tolerance of that face's plane through the pixel, as on most of a wall or floor: light is then what they give it,
-// and its normal is not rebuilt from the depths round it. So where a thing narrower than the kept pixels lie apart
-// stands on the face, as a stem or a post, the pixels at its foot within tolerance of the plane take the face's light.
-// Not on the screen's border, where a rebuilt normal mirrors the neighbor missing (normalAt). base, past and keptSize
-// are as for keptLit; shown is the pixel's picture.
-bool sharedFace(ivec2 pixel, ivec2 base, ivec2 past, ivec2 keptSize, vec3 position, vec3 shown, float tolerance,
-    out vec3 light) {
+// Whether every kept pixel round a pixel was lit facing one world axis, none on a light's own block, and lies on that
+// face's plane through the pixel (LUMINEL_SHARED_FACE_LEAST), as on most of a wall or floor: light is then what they
+// give it, shown its picture, and its normal is not rebuilt from the depths round it. So a pixel of something else that
+// close to the plane, at the foot of a stem or a post or by an edge, takes the face's light. Not on the screen's
+// border, where a rebuilt normal mirrors the neighbor missing (normalAt). base, past and keptSize are as for keptLit.
+bool sharedFace(ivec2 pixel, ivec2 base, ivec2 past, ivec2 keptSize, vec3 position, out vec3 shown, out vec3 light) {
+    shown = vec3(0.0);
     light = vec3(0.0);
     // The one at base is always there.
     int first = int(texelFetch(HalfLightSampler, base, 0).a + 0.5) - 1;
@@ -1419,6 +1425,9 @@ bool sharedFace(ivec2 pixel, ivec2 base, ivec2 past, ivec2 keptSize, vec3 positi
     vec3 face = vec3(0.0);
     face[(axis - 1) / 2] = 1.0;
     vec3 normal = face * mat3(luminelViewToWorld());
+    float tolerance = LUMINEL_SHARED_FACE_LEAST
+        + LUMINEL_SHARED_FACE_ROUNDING * length(position) * abs(dot(position, normal));
+    shown = halfShown(pixel);
     float weight = 0.0;
     for (int at = 0; at < 4; at++) {
         ivec2 offset = ivec2(at % 2, at / 2);
@@ -1522,15 +1531,14 @@ vec4 composite(ivec2 pixel, out bool fill) {
     }
     vec3 position = viewPosition(pixel, depth);
     ivec2 keptSize = textureSize(HalfLightSampler, 0);
-    vec3 shown = halfShown(pixel);
-    float tolerance = LUMINEL_HALF_PLANE_LEAST + LUMINEL_HALF_PLANE_SHARE * length(position);
 #ifndef TRANSLUCENT
+    vec3 faceShown;
     vec3 faceLight;
-    if (sharedFace(pixel, base, past, keptSize, position, shown, tolerance, faceLight)) {
+    if (sharedFace(pixel, base, past, keptSize, position, faceShown, faceLight)) {
         if (all(equal(faceLight, vec3(0.0))) || halfLeftAsDrawn(pixel)) {
             discard;
         }
-        return vec4(shown + faceLight, 1.0);
+        return vec4(faceShown + faceLight, 1.0);
     }
 #endif
     bool lit = keptLit(base, past, keptSize);
@@ -1543,6 +1551,7 @@ vec4 composite(ivec2 pixel, out bool fill) {
     bool facesAxis;
     vec3 normal = shadingNormal(pixel, depth, position, viewToWorld, LUMINEL_HALF_BLOCK_FACES, facesAxis);
     int axis = luminelAxisOf(mat3(viewToWorld) * normal, facesAxis);
+    float tolerance = LUMINEL_HALF_PLANE_LEAST + LUMINEL_HALF_PLANE_SHARE * length(position);
 #ifdef TRANSLUCENT
     if (!lit) {
         fill = !keptCounts(base, past, keptSize, position, normal, axis, tolerance);
@@ -1552,6 +1561,7 @@ vec4 composite(ivec2 pixel, out bool fill) {
         return vec4(0.0, 0.0, 0.0, 1.0);
     }
 #endif
+    vec3 shown = halfShown(pixel);
     vec3 light = vec3(0.0);
     float weight = 0.0;
     bool whole = false;
