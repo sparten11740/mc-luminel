@@ -44,11 +44,15 @@ const UNEVEN = [1921, 1081];
 const LAST_LINES = 3;
 const LAST_APART = 0.002;
 // The controls, resource packs breaking the shader as each names, and the details each must take past those limits: the
-// kept pixels taken off a pixel's own plane too, and weighed alike however far off, which shows most at every 4th.
+// kept pixels taken off a pixel's own plane too, as its rebuilt normal has it and, apart, where all lie on one face
+// (sharedFace), and weighed alike however far off, which shows most at every 4th.
 const SHADER = "depth_lights.glsl";
 export const CONTROLS = [
   { pack: "luminel-any-plane", broken: "light taken from off a pixel's plane", details: ["half", "third", "quarter"],
     from: "const float LUMINEL_HALF_PLANE_LEAST = 0.01;", to: "const float LUMINEL_HALF_PLANE_LEAST = 100.0;" },
+  { pack: "luminel-any-shared-face", broken: "a face's light taken from off its plane",
+    details: ["half", "third", "quarter"], from: "const float LUMINEL_SHARED_FACE_LEAST = 0.004;",
+    to: "const float LUMINEL_SHARED_FACE_LEAST = 100.0;" },
   { pack: "luminel-equal-weights", broken: "the kept pixels weighed alike", details: ["quarter"],
     from: "ivec2 near = abs(spacing * (1 - offset) - past);", to: "ivec2 near = ivec2(1);" },
 ];
