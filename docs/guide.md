@@ -820,7 +820,8 @@ and lets the light pass through walls.
 Outside shader packs, Luminel applies Minecraft's fog to lights and quads. Water, stained glass and ice catch a
 little light from either side on the nearest layer. Players can turn this off with `"translucents": false`.
 
-Luminel also lights the player's hand and particles, up to daylight brightness. Flames and sparks keep their glow.
+Luminel also lights the player's hand and particles, up to daylight brightness. Pieces of broken blocks and items can
+get brighter, like the block they came from. Flames and sparks keep their glow.
 Your particles work too if they use Minecraft's particle shader or pipelines.
 
 ![A pool and a stained-glass window at night](images/translucents.jpg)
