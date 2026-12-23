@@ -5,7 +5,7 @@
 import { minecraftAtLeast } from "../nodes.mjs";
 import { must, mustAll, send } from "../blockpilot.mjs";
 import {
-  fillBlocks, layPad, LIGHT_REACH, meanOf, onPad, over, photograph, pos, SETTLE, SPOT, STILL, tint,
+  fillBlocks, layPad, LIGHT_REACH, meanOf, onPad, over, photograph, pos, readPicture, SETTLE, SPOT, STILL, tint,
 } from "./pad.mjs";
 import { expect } from "./run.mjs";
 
@@ -78,6 +78,33 @@ const WARM_ROUNDS = 3;
 const NOON = 6000;
 const MIDNIGHT = 18000;
 const DAY_ROUNDS = 4;
+// Pieces of a white block on a black platform, before a black wall: the platform's half width, how far north the wall
+// stands and how high, and the camera from the block's foot, looking north.
+const PLATFORM_HALF = 3;
+const PIECES_WALL_NORTH = 3;
+const PIECES_WALL_HIGH = 3;
+const PIECES_CAMERA = [0, 0.5, 3];
+// The player from the block's foot, facing it, their eye over their feet, and how far down they look, in degrees.
+const MINER_WEST = 2.5;
+const MINER_EYE = 1.62;
+const MINER_PITCH = 29;
+// How the pieces are made, and the part of the frame they are read in once held still, x0,y0,x1,y1, clear of the player
+// and of the block dug: digging drops one a tick by the face, breaking bursts 64.
+const PIECES = [
+  { name: "mined", mode: "survival", make: () => "mouse down left; wait 30t", crop: "0.35,0.1,0.415,0.55" },
+  { name: "broken", mode: "creative", make: (block) => `mine ${block}; wait 5t`, crop: "0.33,0.1,0.7,0.55" },
+];
+// Blue lights, as torchlight leaves blue the most room: a point near the block and a spot at the player's eyes.
+const POINT_AT = [-1.2, 1.2, 0.5];
+const LAMP_REACH = 16;
+const LAMP_CONE = "14,40";
+// The light block beside the pieces, as a torch. A pixel is a piece's where a light turns it so much bluer in the dark,
+// 0-255, and loses that light where less than half is left beside the light block; how many a scene must hold, and the
+// most of them that may lose it, as a share.
+const TORCH_LEVEL = 9;
+const PIECE_BLUED = 20;
+const PIECE_PIXELS = 200;
+const PIECES_LOSE = 0.01;
 
 /** The spot a kind is burst at, by its place in the row. */
 function spotOf(center, index) {
@@ -328,8 +355,81 @@ function checkParticles(node, start, status) {
   }
 }
 
+/** How much bluer a point light, and a spot at the player's eyes, turn each pixel of pieces held still. */
+function piecesBlued(node, foot, crop) {
+  const from = ([x, y, z]) => [foot[0] + x, foot[1] + y, foot[2] + z];
+  const lamp = `${light(from([-MINER_WEST, MINER_EYE, 0]), "blue", LAMP_REACH)} `
+    + `aim=${MINER_WEST},${0.5 - MINER_EYE},0 cone=${LAMP_CONE}`;
+  const blueness = (step) => {
+    const { file } = must(node, `${step}; wait ${SETTLE}; screenshot 1280 hud=off crop=${crop}`);
+    const { channels, bytes } = readPicture(file);
+    return Array.from({ length: bytes.length / channels }, (_, at) => tint({ r: bytes[at * channels],
+      g: bytes[at * channels + 1], b: bytes[at * channels + 2] }, "b"));
+  };
+  const unlit = blueness("luminel:light clear");
+  const rise = (step) => blueness(step).map((blue, at) => blue - unlit[at]);
+  return { point: rise(light(from(POINT_AT), "blue")), spot: rise(lamp) };
+}
+
+/** Of the pixels a light turns blue in the dark, how many, and the share that loses it beside the light block. */
+function piecesLosing(dark, torchlit) {
+  const pieces = dark.map((rise, at) => [rise, torchlit[at]]).filter(([rise]) => rise >= PIECE_BLUED);
+  return { pixels: pieces.length, lose: pieces.filter(([rise, left]) => left < rise / 2).length / pieces.length };
+}
+
+/**
+ * Pieces of a block, made by the player and then held still by frozen ticks, so that every reading is of the same
+ * pieces: by each light, how they lose it beside a light block against in the dark (piecesLosing).
+ */
+function piecesInDarkAndTorchlight(node, foot, kind) {
+  const [x, y, z] = foot.map(Math.floor);
+  const torch = `${x} ${y} ${z - 1}`;
+  try {
+    must(node, `server setblock ${x} ${y} ${z} minecraft:white_concrete; server gamemode ${kind.mode} @p; `
+      + `server tp @p ${foot[0] - MINER_WEST} ${foot[1]} ${foot[2]} -90 ${MINER_PITCH}; wait ${SETTLE}`);
+    must(node, `${kind.make(`${x},${y},${z}`)}; tick freeze; ?release; wait ${SETTLE}`);
+    const dark = piecesBlued(node, foot, kind.crop);
+    photograph(node, `block-particles-${kind.name}-dark`);
+    must(node, `server setblock ${torch} minecraft:light[level=${TORCH_LEVEL}]; wait ${SETTLE}`);
+    const torchlit = piecesBlued(node, foot, kind.crop);
+    photograph(node, `block-particles-${kind.name}-torch`);
+    return { name: kind.name, point: piecesLosing(dark.point, torchlit.point),
+      spot: piecesLosing(dark.spot, torchlit.spot) };
+  } finally {
+    send(node, `?release; ?tick unfreeze; ?luminel:light remove particles; ?server setblock ${torch} minecraft:air; `
+      + `?server setblock ${x} ${y} ${z} minecraft:air`);
+  }
+}
+
+function checkBlockParticles(node, start) {
+  const center = layPad(node, start);
+  const [x, y, z] = center.map(Math.floor);
+  const foot = over(center, 1);
+  const platform = `${x - PLATFORM_HALF} ${y} ${z - PLATFORM_HALF} ${x + PLATFORM_HALF} ${y} ${z + PLATFORM_HALF}`;
+  const wall = `${x - PLATFORM_HALF} ${y + 1} ${z - PIECES_WALL_NORTH} ${x + PLATFORM_HALF} ${y + PIECES_WALL_HIGH} `
+    + `${z - PIECES_WALL_NORTH}`;
+  try {
+    [platform, wall].forEach((corners) => fillBlocks(node, corners, "black_concrete"));
+    const camera = foot.map((coordinate, axis) => coordinate + PIECES_CAMERA[axis]);
+    must(node, `camera at ${pos(camera)} look ${pos(foot)}; wait ${SETTLE}`);
+    for (const { name, ...lit } of PIECES.map((kind) => piecesInDarkAndTorchlight(node, foot, kind))) {
+      expect(Object.values(lit).every(({ pixels, lose }) => pixels >= PIECE_PIXELS && lose <= PIECES_LOSE),
+        `pieces of a ${name} block turn blue by a point light and by a spot at the eyes, and as much beside a light `
+          + `block of level ${TORCH_LEVEL}`,
+        Object.entries(lit).map(([by, { pixels, lose }]) => `${by}: ${pixels} pixels, ${(lose * 100).toFixed(1)}% `
+          + "lose it").join("; "));
+    }
+  } finally {
+    send(node, `?camera reset; ?server gamemode creative @p; ?server tp @p ${start.join(" ")}; `
+      + `?server fill ${wall} minecraft:air; ?server fill ${platform} minecraft:air`);
+  }
+}
+
 export const CHECKS = [
   { name: "particles", needs: ["drawing", "particles"], run: checkParticles,
     about: "white dust and campfire smoke redden by a red light, smoke no brighter than daylight, glowing ones keep"
       + " their own light" },
+  { name: "block-particles", needs: ["drawing", "particles", "spot-lights"], run: checkBlockParticles,
+    about: "pieces of a mined and of a broken block take a point light and a spot at the eyes, beside a light block as"
+      + " in the dark" },
 ];

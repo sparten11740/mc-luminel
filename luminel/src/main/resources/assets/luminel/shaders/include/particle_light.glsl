@@ -11,10 +11,18 @@ const float LUMINEL_PARTICLE_GLOWS_BY = 1.0 / 16.0;
 const float LUMINEL_PARTICLE_GLOWS_FAR = 15.0;
 
 // How far a particle glows by its own light, 0 to 1: its block light, own, above that of the block at place, as
-// luminelGridPlace gives it, from the grid near the camera, and past the grid by its block light alone.
+// luminelGridPlace gives it, and of the six beside it, from the grid near the camera, and past the grid by its block
+// light alone.
 float luminelParticleGlow(float own, vec3 place, vec3 view) {
     ivec3 block = ivec3(floor(luminelInGrid(place, intBitsToFloat(Frame[7].xyz))));
     float level = luminelGameLightLevels(luminelGameLightByte(block)).x;
+    if (own > level) {
+        // The game reads its light at its middle, maybe in the block beside this corner's: only more is its own.
+        vec3 most = max(luminelGameLightRow(block, ivec3(1, 0, 0), false, false),
+            max(luminelGameLightRow(block, ivec3(0, 1, 0), false, false),
+                luminelGameLightRow(block, ivec3(0, 0, 1), false, false)));
+        level = luminelGameLightLevels(max(most.r, max(most.g, most.b))).x;
+    }
     float byGrid = clamp((own - level) / LUMINEL_PARTICLE_GLOWS_BY, 0.0, 1.0);
     return mix(step(LUMINEL_PARTICLE_GLOWS_FAR, own), byGrid, luminelGameLightNear(view));
 }
