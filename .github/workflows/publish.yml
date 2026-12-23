@@ -2,9 +2,15 @@ name: publish
 
 # Run by hand only, by the owner releasing a version (Actions, publish, Run workflow, or `gh workflow run publish.yml`):
 # builds and checks the API and its test kit, then uploads both, signed, to Maven Central's portal as one deployment,
-# which waits there until the owner presses Publish. It never releases anything itself (docs/releasing.md).
+# which waits there until the owner presses Publish. It never releases anything itself (docs/releasing.md). Mod releases
+# that leave the API and the test kit as they are upload nothing.
 on:
   workflow_dispatch:
+    inputs:
+      anyway:
+        description: Upload though neither API dump differs from the latest version on Maven Central
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -45,6 +51,18 @@ jobs:
           persist-credentials: false
           # The whole history, which checkApiDump reads the dump committed before from.
           fetch-depth: 0
+      - name: Check that the API or its test kit has changed
+        if: ${{ !inputs.anyway }}
+        run: |
+          latest=$(curl -sSf https://repo1.maven.org/maven2/dev/luminel/luminel-api/maven-metadata.xml \
+            | sed -n 's:.*<release>\(.*\)</release>.*:\1:p')
+          git rev-parse -q --verify "refs/tags/v$latest" > /dev/null \
+            || { echo "::error::No tag for $latest, the latest version on Maven Central."; exit 1; }
+          if git diff --quiet -I '^version ' "v$latest" -- luminel-api/api luminel-api-testkit/api; then
+            echo "::error::Both API dumps are those of $latest, the latest version on Maven Central. To upload a fix" \
+              "that no dump shows, run this with \"anyway\" ticked (docs/releasing.md)."
+            exit 1
+          fi
       - uses: actions/setup-java@b843ebf9b913146b38da2eaa7aeddf76074ae1ad # v6.1.0
         with:
           distribution: temurin

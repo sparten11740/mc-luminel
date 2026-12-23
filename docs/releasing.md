@@ -89,6 +89,10 @@ The [publish workflow](../.github/workflows/publish.yml) uploads two signed arti
 Portal in one deployment. **The owner publishes them by hand after inspecting the deployment.**
 Once published, a version is permanent. A correction requires a new version.
 
+Skip this part when a mod release leaves the API and test kit as they are. The workflow compares both API
+dumps with the latest version on Central and stops if they match. If you fixed something the dumps don't
+show, such as a bug in the test kit, tick **anyway** when you run it.
+
 | Maven coordinates | What consumers use it for |
 | --- | --- |
 | `dev.luminel:luminel-api` | Compiling a mod against Luminel |
