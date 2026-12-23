@@ -1,5 +1,16 @@
 # Changelog
 
+## 1.4.1 (2026-12-23)
+
+Two fixes for Minecraft 26.1 and later. Older versions haven't changed.
+
+- **Boats no longer crash the game.** On **26.4 and 26.4.1** with **Vulkan**, which Minecraft uses there by default, the
+  game crashed when a boat and water, ice or stained glass were in view while any Luminel light was on, even one out of
+  sight. With OpenGL, water showed inside the boat. **Improved Transparency** wasn't affected.
+- **Players and slimes keep their texture in colored light.** On **26.1 and later**, player skins and slimes looked pale
+  and flat near a light, and a mod's glow could vanish in front of a player. With Improved Transparency on 26.3 and
+  later, both still happen, because Minecraft draws players together with water there.
+
 ## 1.4.0 (2026-12-22)
 
 Luminel has a settings screen now, and lighting runs a lot faster at 1440p and 4K. Mods built for 1.x still work.
