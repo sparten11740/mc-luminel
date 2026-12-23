@@ -135,8 +135,8 @@ GPU calls behind `DepthGpu` and a short shader header.
   its place.
 - From 26.1 slime, honey, ice and stained-glass blocks take the first pass's light while a piston moves
   them and the second's at rest, so their look changes as they stop.
-- A strip can flatten the texture of a surface where the grid lacks color data. This affects ships,
-  contraptions, block entities, plants and surfaces beyond 48 blocks.
+- A strip can flatten the texture of a surface beyond 48 blocks, where the grid lacks color data. Right by a
+  light, ships, contraptions, block entities and plants read darker than a block of the same color.
 - Tests capture three partial-block issues. The diagonal gap beside a partially filled block closes.
   A corner band near a shelf, door or slab edge shows a step of about 10, a regression. Another band
   appears behind a step lower than the cell sampled.

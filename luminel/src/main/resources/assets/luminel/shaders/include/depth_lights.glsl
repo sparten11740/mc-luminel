@@ -115,7 +115,7 @@ struct Lit {
     float hangsIn;
     vec3 surface;
     // luminelNearSource of that surface and its block.
-    vec2 nearSource;
+    vec3 nearSource;
     // Whether a light worked the surface out again (onSurface); on a light's own block, whether one will (addStandIns).
     bool surfaceRedone;
     // What the lights are screened into: the scene, less stand-in blocks' game light as far as their lights cover it.
@@ -475,7 +475,7 @@ void surfaceUnder(vec4 color, inout Lit lit) {
     vec3 steadyLight = luminelGameLightUnder(vec4(lit.steadyFromGrid, lit.fromGrid.a), lit.near, lit.faceShade,
         texelFetch(SteadyLightmapSampler, texel, 0).rgb, aboard).rgb;
     lit.surface = luminelSurface(lit.scene, gameLight.rgb, steadyLight, gameLight.a, lit.block);
-    lit.nearSource = luminelNearSource(lit.surface, lit.block);
+    lit.nearSource = luminelNearSource(lit.surface, lit.block, lit.near);
 #ifdef HALF_LIGHT
     lit.surfaceShare = luminelPictureShare(lit.scene, steadyLight, gameLight.a, lit.block);
 #endif
@@ -1160,7 +1160,7 @@ Shaded shade(ivec2 pixel) {
     lit.mayBeShadowed = Frame[1].y != 0 ? luminelMayBeShadowed(lit.volumePlace, Frame[11], Frame[1].w) : 0;
     lit.hangsIn = -1.0;
     lit.surface = vec3(1.0);
-    lit.nearSource = vec2(0.0, 1.0);
+    lit.nearSource = vec3(0.0, 1.0, 0.0);
     lit.surfaceRedone = false;
     lit.light = vec3(0.0);
     lit.fourths = vec3(0.0);

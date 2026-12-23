@@ -577,10 +577,12 @@ vec3 luminelSurface(vec3 scene, vec3 gameLight, vec3 steadyLight, float shading,
 
 // How a surface grows a light near its source, worked out once a surface (luminelOnSurface): x the gain right at the
 // source, LUMINEL_NEAR_SOURCE_GAIN times its share of white, 0 at white; y the most a light grows, till that share
-// shows white, and 1 wherever x is 0, as luminelOnSurface takes y at every distance there. The share is its face's
-// color's as far as that is known and the pixel reads as one of the face's texels, so they grow alike and keep their
-// texture; else the pixel's own.
-vec2 luminelNearSource(vec3 surface, LuminelBlock block) {
+// shows white, and 1 wherever x is 0, as luminelOnSurface takes y at every distance there; z how fast the growth
+// slows. The share is its face's color's as far as that is known and the pixel reads as one of the face's texels, so
+// they grow alike and keep their texture; else the pixel's own. In the surface grid (near, luminelGameLightNear) a
+// pixel without a block's color is a mob's, a player's or a plant's: its texels would each reach white alone and turn
+// one flat color, so z slows them and a brighter one stays the brighter. Past the grid blocks have none either.
+vec3 luminelNearSource(vec3 surface, LuminelBlock block, float near) {
     float own = max(max(surface.r, surface.g), surface.b);
     float faceShare = min(max(max(block.color.r, block.color.g), block.color.b) / LUMINEL_SURFACE_WHITE, 1.0);
     float apart = (own / max(faceShare, LUMINEL_SURFACE_LEAST_LIGHT) - 1.0)
@@ -588,17 +590,17 @@ vec2 luminelNearSource(vec3 surface, LuminelBlock block) {
     float brightest = mix(own, faceShare, block.known * exp(-apart * apart));
     float gain = brightest < 1.0 ? LUMINEL_NEAR_SOURCE_GAIN * brightest : 0.0;
     float most = brightest > 0.0 ? 1.0 / brightest : 1.0;
-    return vec2(gain, most);
+    return vec3(gain, most, gain * brightest * max(near - block.known, 0.0));
 }
 
 // The color one light shows on a surface: light and distanceSquared from luminelShadeMeasured, times luminelSurface's
 // surface, grown within about a block of its source by nearSource but the face never past what white shows, so a strip
 // lights gray concrete by it in its color while black wool stays dark. The surface's hue is kept.
-vec3 luminelOnSurface(vec3 light, vec3 surface, vec2 nearSource, float distanceSquared) {
+vec3 luminelOnSurface(vec3 light, vec3 surface, vec3 nearSource, float distanceSquared) {
     float gain = nearSource.y;
     if (nearSource.x > 0.0) {
         float near = exp(-distanceSquared / (LUMINEL_NEAR_SOURCE_REACH * LUMINEL_NEAR_SOURCE_REACH));
-        gain = min(1.0 + nearSource.x * near, nearSource.y);
+        gain = min((1.0 + nearSource.x * near) / (1.0 + nearSource.z * near), nearSource.y);
     }
     return light * surface * gain;
 }

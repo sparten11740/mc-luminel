@@ -153,6 +153,11 @@ const STONE_OFF = 0.06;
 const STONE_CAMERA_HIGH = 4;
 const STONE_REDDER = 1.2;
 const STONE_GREEN_KEPT = 0.8;
+// The entity-by-strip check, stone of block displays in the stone's place: how many times as red it must read, less
+// than the stone, as it grows less (1.18 on 1.21.11), and the displays' tag. While each texel grew to white alone it
+// kept 0.74 of its contrast.
+const DISPLAY_REDDER = 1.1;
+const DISPLAY_TAG = "luminel_stone";
 // The own-glow check's blocks, east of the center and up (the sea lantern over the glowstone's top), their lights'
 // reach, how far past each outer face the pad is read, in blocks, and how much bluer it must turn.
 const OWN_GLOW_BLOCKS = [["glowstone", -1, 0], ["sea_lantern", 1, 2]];
@@ -1199,24 +1204,26 @@ function contrastAlong(reading, spots) {
   return { contrast: meanContrast, ...meanOf(names.map((name) => reading[name])) };
 }
 
-function checkStoneByStrip(node, start) {
+/**
+ * Reads the stone by a strip on the pad, `lay` laying the stone in the pad's middle, by its blocks' light alone and
+ * under the strip, and has `judge` say what must hold of the two and the share of contrast kept.
+ */
+function readStoneByStrip(node, start, { name, lay, about, judge }) {
   const center = layPad(node, start);
   const [x, y, z] = center.map(Math.floor);
   const cells = `${x - 1} ${y} ${z - 1} ${x + 1} ${y} ${z - 1}`;
   const ends = [x - 1, x + 2].map((east) => pos([east, y + STONE_OFF, z - STONE_OFF])).join(" ");
   const spots = texelSpots(center);
   try {
-    layPatch(node, center, 1, "stone");
+    lay(center);
     fillBlocks(node, cells, `light[level=${STRIP_BLOCK_LIGHT}]`);
     must(node, `camera at ${pos(over(center, STONE_CAMERA_HIGH))} look ${pos(center)}`);
     const alone = contrastAlong(readPoints(node, `wait ${STAND_IN_SETTLE}`, spots, TEXEL_SPOT), spots);
     must(node, `luminel:light add strip ${ends} color=ff0000 reach=${STRIP_BLOCK_LIGHT} facing=0,1,0 standin=on`);
     const under = contrastAlong(readPoints(node, `wait ${STAND_IN_SETTLE}`, spots, TEXEL_SPOT), spots);
-    photograph(node, "stone-by-strip");
+    photograph(node, name);
     const kept = under.contrast / alone.contrast;
-    expect(kept >= TEXTURE_KEPT[0] && kept <= TEXTURE_KEPT[1] && under.r >= STONE_REDDER * alone.r
-      && under.g <= STONE_GREEN_KEPT * alone.g,
-      "stone right by a strip standing in keeps its texture, lit in the strip's red",
+    expect(judge(alone, under, kept), about,
       `contrast along the strip ${alone.contrast.toFixed(3)} by its blocks' light alone, ${under.contrast.toFixed(3)} `
       + `under it (${kept.toFixed(2)} kept), red ${alone.r.toFixed(1)}, ${under.r.toFixed(1)}, green `
       + `${alone.g.toFixed(1)}, ${under.g.toFixed(1)}`);
@@ -1224,6 +1231,34 @@ function checkStoneByStrip(node, start) {
     send(node, "?luminel:light remove strip");
     send(node, `?server fill ${cells} minecraft:air`);
     send(node, `?server fill ${x - 1} ${y - 1} ${z - 1} ${x + 1} ${y - 1} ${z + 1} minecraft:white_concrete`);
+  }
+}
+
+function checkStoneByStrip(node, start) {
+  readStoneByStrip(node, start, { name: "stone-by-strip", lay: (center) => layPatch(node, center, 1, "stone"),
+    about: "stone right by a strip standing in keeps its texture, lit in the strip's red",
+    judge: (alone, under, kept) => kept >= TEXTURE_KEPT[0] && kept <= TEXTURE_KEPT[1]
+      && under.r >= STONE_REDDER * alone.r && under.g <= STONE_GREEN_KEPT * alone.g });
+}
+
+/** The same stone as block displays in holes in the pad, whose cells hold no block and so no block's color. */
+function checkEntityByStrip(node, start) {
+  const lay = (center) => {
+    layPatch(node, center, 1, "air");
+    const [x, y, z] = center.map(Math.floor);
+    for (let at = 0; at < 9; at++) {
+      const place = [x - 1 + at % 3, y - 1, z - 1 + Math.floor(at / 3)].join(" ");
+      must(node, `server summon block_display ${place} {block_state:${displayState(node, "stone")},`
+        + `brightness:{sky:0,block:${STRIP_BLOCK_LIGHT}},Tags:["${DISPLAY_TAG}"]}`);
+    }
+  };
+  try {
+    readStoneByStrip(node, start, { name: "entity-by-strip", lay,
+      about: "an entity right by a strip keeps its texture, lit in the strip's red",
+      judge: (alone, under, kept) => kept >= TEXTURE_KEPT[0] && kept <= TEXTURE_KEPT[1]
+        && under.r >= DISPLAY_REDDER * alone.r && under.g <= STONE_GREEN_KEPT * alone.g });
+  } finally {
+    send(node, `?server kill @e[tag=${DISPLAY_TAG}]`);
   }
 }
 
@@ -2656,6 +2691,8 @@ export const CHECKS = [
     about: "a dim room's blackstone keeps its texture under a strip, and reads no brighter the dimmer the room" },
   { name: "stone-by-strip", needs: ["drawing", "stand-ins"], run: checkStoneByStrip,
     about: "stone right by a strip standing in keeps its texture, lit in the strip's red" },
+  { name: "entity-by-strip", needs: ["drawing", "stand-ins"], run: checkEntityByStrip,
+    about: "an entity right by a strip keeps its texture, lit in the strip's red" },
   { name: "own-glow", needs: ["drawing", "stand-ins"], run: checkOwnGlow,
     about: "a glowing block's light standing in leaves the block's own faces as the game lights them" },
   { name: "stand-in-provenance", needs: ["drawing", "stand-ins", "shadows"], run: checkStandInProvenance,
