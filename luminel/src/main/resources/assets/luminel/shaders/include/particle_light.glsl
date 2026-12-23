@@ -119,7 +119,8 @@ vec3 luminelParticleView(vec3 fromCamera) {
 // lights reaching the vertex added together as the light shader adds them, no channel past white, and fewer of them
 // as the particle glows by its own light (ownLight, its block light level). steadyLight is gameLight from the steady
 // lightmap; fromCamera is the vertex's place from the camera along the world's axes, view the same in view space.
-// past is the light that cap leaves out, which a block's piece shows as a wall does (piece_light.glsl).
+// past is what of the lights' plain sum that leaves out, by the cap or by luminelTogether easing several lights before
+// it, which a block's piece shows as a wall does (piece_light.glsl).
 vec4 luminelParticleLight(vec4 gameLight, vec3 steadyLight, vec3 fromCamera, vec3 view, float ownLight,
     out vec3 past) {
     mat4 viewToWorld = mat4(intBitsToFloat(Frame[2]), intBitsToFloat(Frame[3]), intBitsToFloat(Frame[4]),

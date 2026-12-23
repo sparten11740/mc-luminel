@@ -160,7 +160,10 @@ public final class LightShaders {
         return programs;
     }
 
-    /** Lets go of the shaders the loader loaded, as they are closed for the next load. */
+    /**
+     * Lets go of the shaders the loader loaded, as they are closed for the next load; not of the core ones, which the
+     * game has loaded anew by then.
+     */
     static void forget() {
         Arrays.fill(FIRST_PASS_LOADED, null);
         Arrays.fill(TRANSLUCENT_HALF_LOADED, null);
