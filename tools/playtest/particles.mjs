@@ -8,7 +8,7 @@ import {
   channels, fillBlocks, layPad, LIGHT_REACH, meanOf, onPad, over, photograph, pos, readPicture, SETTLE, SPOT, STILL,
   tint,
 } from "./pad.mjs";
-import { expect } from "./run.mjs";
+import { expect, skip } from "./run.mjs";
 
 // The spots the kinds are burst at: how far east of the pad's center and how high over the pad, in blocks, and how far
 // apart north to south, where a light gives its neighbors' spots under a tenth of what it gives its own.
@@ -95,7 +95,8 @@ const MINER_PITCH = 29;
 const PIECES = [
   { name: "mined", mode: "survival", make: () => "mouse down left; wait 30t", crop: "0.35,0.1,0.415,0.55" },
   { name: "broken", mode: "creative", make: (block) => `mine ${block}; wait 5t`, crop: "0.33,0.1,0.7,0.55" },
-  { name: "landed", mode: "creative", make: (block) => `mine ${block}; wait 14t`, crop: "0.3,0.1,0.75,0.6" },
+  { name: "landed", mode: "creative", make: (block) => `mine ${block}; wait 14t`, crop: "0.3,0.1,0.75,0.6",
+    scattered: true },
 ];
 // Blue lights, as torchlight leaves blue the most room: a point near the block and a spot at the player's eyes.
 const POINT_AT = [-1.2, 1.2, 0.5];
@@ -109,6 +110,12 @@ const PIECE_BLUED = 20;
 const PIECE_KEEPS = 0.8;
 const PIECE_PIXELS = 200;
 const PIECES_LOSE = 0.01;
+// The first version whose client holds its particles still as ticks freeze. Before it each reading is of a fresh break,
+// so a pixel is held to the middle one in the dark, not to itself: how much of that a piece's must keep, less than
+// PIECE_KEEPS, as pieces lie nearer to the light or farther off, the point light reaching as far as the spot for it.
+// Those scattered over the ground lie past the spot's cone too, so they are not read there.
+const HOLDS_PIECES = "1.20.3";
+const FRESH_KEEPS = 0.25;
 // A strong warm light, as a headlamp's, between a broken block and a whole one of its kind beside it, both seen from
 // the south under a roof, as in a cave: where the whole one and the light stand from the broken one's foot, how high
 // the roof lies and how far it reaches, and the part of the frame the whole one's face fills.
@@ -379,45 +386,79 @@ function checkParticles(node, start, status) {
   }
 }
 
-/** How much bluer a point light, and a spot at the player's eyes, turn each pixel of pieces held still. */
-function piecesBlued(node, foot, crop) {
+/** The steps adding the point light beside the pieces, reaching so far, and the spot at the player's eyes. */
+function pieceLights(foot, reach = LIGHT_REACH) {
   const from = ([x, y, z]) => [foot[0] + x, foot[1] + y, foot[2] + z];
-  const lamp = `${light(from([-MINER_WEST, MINER_EYE, 0]), "blue", LAMP_REACH)} `
-    + `aim=${MINER_WEST},${0.5 - MINER_EYE},0 cone=${LAMP_CONE}`;
+  const eyes = light(from([-MINER_WEST, MINER_EYE, 0]), "blue", LAMP_REACH);
+  return { point: light(from(POINT_AT), "blue", reach),
+    spot: `${eyes} aim=${MINER_WEST},${0.5 - MINER_EYE},0 cone=${LAMP_CONE}` };
+}
+
+/** How much bluer each light turns each pixel of pieces held still. */
+function piecesBlued(node, foot, crop) {
   const blueness = (step) => {
     must(node, `${step}; wait ${SETTLE}`);
     return pixelsOf(node, crop).map((color) => tint(color, "b"));
   };
   const unlit = blueness("luminel:light clear");
   const rise = (step) => blueness(step).map((blue, at) => blue - unlit[at]);
-  return { point: rise(light(from(POINT_AT), "blue")), spot: rise(lamp) };
+  const { point, spot } = pieceLights(foot);
+  return { point: rise(point), spot: rise(spot) };
 }
 
 /** Of the pixels a light turns blue in the dark, how many, and the share that loses it beside the light block. */
 function piecesLosing(dark, torchlit) {
   const pieces = dark.map((rise, at) => [rise, torchlit[at]]).filter(([rise]) => rise >= PIECE_BLUED);
   const losing = pieces.filter(([rise, left]) => left < rise * PIECE_KEEPS);
-  return { pixels: pieces.length, lose: losing.length / pieces.length };
+  return { pixels: pieces.length, lose: losing.length / Math.max(pieces.length, 1) };
 }
 
-/**
- * Pieces of a block, made by the player and then held still by frozen ticks, so that every reading is of the same
- * pieces: by each light, how they lose it beside a light block against in the dark (piecesLosing).
- */
+/** Pieces held still by frozen ticks, so that every reading is of the same ones: how they lose each light. */
+function piecesHeld(node, foot, kind, torch) {
+  const [x, y, z] = foot.map(Math.floor);
+  must(node, `${kind.make(`${x},${y},${z}`)}; tick freeze; ?release; wait ${SETTLE}`);
+  const dark = piecesBlued(node, foot, kind.crop);
+  photograph(node, `block-particles-${kind.name}-dark`);
+  must(node, `${torch}; wait ${SETTLE}`);
+  const torchlit = piecesBlued(node, foot, kind.crop);
+  photograph(node, `block-particles-${kind.name}-torch`);
+  return { point: piecesLosing(dark.point, torchlit.point), spot: piecesLosing(dark.spot, torchlit.spot) };
+}
+
+/** The pixels of pieces just made by a light added before, told from the scene by its picture once they are gone. */
+function freshPieces(node, foot, kind, lit) {
+  const [x, y, z] = foot.map(Math.floor);
+  send(node, `?server setblock ${x} ${y} ${z} minecraft:white_concrete`);
+  must(node, `${lit}; wait ${SETTLE}`);
+  const made = pixelsOf(node, kind.crop, `${kind.make(`${x},${y},${z}`)}; `);
+  const gone = pixelsOf(node, kind.crop, `?release; wait ${PIECES_GONE}; `);
+  return made.filter((color, at) => lumaOf(color) - lumaOf(gone[at]) >= PIECE_BLUED).map((color) => tint(color, "b"));
+}
+
+/** Where ticks hold no pieces still (HOLDS_PIECES): how fresh ones lose each light, a break a reading. */
+function piecesFresh(node, foot, kind, torch) {
+  const lights = pieceLights(foot, LAMP_REACH);
+  const read = () => Object.entries(lights).map(([by, lit]) => [by, freshPieces(node, foot, kind, lit)]);
+  const dark = Object.fromEntries(read());
+  must(node, `${torch}; wait ${SETTLE}`);
+  return Object.fromEntries(read().map(([by, torchlit]) => {
+    const middle = dark[by].sort((one, other) => one - other)[Math.floor(dark[by].length / 2)];
+    const losing = torchlit.filter((blue) => blue < middle * FRESH_KEEPS);
+    return [by, { pixels: Math.min(dark[by].length, torchlit.length),
+      lose: losing.length / Math.max(torchlit.length, 1) }];
+  }));
+}
+
+/** Pieces of a block, made by the player: by each light, how they lose it beside a light block against in the dark. */
 function piecesInDarkAndTorchlight(node, foot, kind) {
   const [x, y, z] = foot.map(Math.floor);
   const torch = `${x} ${y} ${z - 1}`;
+  const losing = minecraftAtLeast(node, HOLDS_PIECES) ? piecesHeld : piecesFresh;
   try {
     must(node, `server setblock ${x} ${y} ${z} minecraft:white_concrete; server gamemode ${kind.mode} @p; `
       + `server tp @p ${foot[0] - MINER_WEST} ${foot[1]} ${foot[2]} -90 ${MINER_PITCH}; wait ${SETTLE}`);
-    must(node, `${kind.make(`${x},${y},${z}`)}; tick freeze; ?release; wait ${SETTLE}`);
-    const dark = piecesBlued(node, foot, kind.crop);
-    photograph(node, `block-particles-${kind.name}-dark`);
-    must(node, `server setblock ${torch} minecraft:light[level=${TORCH_LEVEL}]; wait ${SETTLE}`);
-    const torchlit = piecesBlued(node, foot, kind.crop);
-    photograph(node, `block-particles-${kind.name}-torch`);
-    return { name: kind.name, point: piecesLosing(dark.point, torchlit.point),
-      spot: piecesLosing(dark.spot, torchlit.spot) };
+    return { name: kind.name, ...losing(node, foot, kind,
+      `server setblock ${torch} minecraft:light[level=${TORCH_LEVEL}]`) };
   } finally {
     send(node, `?release; ?tick unfreeze; ?luminel:light remove particles; ?server setblock ${torch} minecraft:air; `
       + `?server setblock ${x} ${y} ${z} minecraft:air`);
@@ -444,8 +485,11 @@ function onBlackPlatform(node, start, check) {
 }
 
 function checkBlockParticles(node, start) {
+  const read = PIECES.filter((kind) => !kind.scattered || minecraftAtLeast(node, HOLDS_PIECES));
+  PIECES.filter((kind) => !read.includes(kind)).forEach(({ name }) => skip(`${name} pieces of a block by a light`,
+    `before ${HOLDS_PIECES} frozen ticks hold no particles still, and those of each new break land elsewhere`));
   onBlackPlatform(node, start, (foot) => {
-    for (const { name, ...lit } of PIECES.map((kind) => piecesInDarkAndTorchlight(node, foot, kind))) {
+    for (const { name, ...lit } of read.map((kind) => piecesInDarkAndTorchlight(node, foot, kind))) {
       expect(Object.values(lit).every(({ pixels, lose }) => pixels >= PIECE_PIXELS && lose <= PIECES_LOSE),
         `${name} pieces of a block turn blue by a point light and by a spot at the eyes, and as much beside a light `
           + `block of level ${TORCH_LEVEL}`,
@@ -455,9 +499,9 @@ function checkBlockParticles(node, start) {
   });
 }
 
-/** A picture's pixels as colors. */
-function pixelsOf(node, crop) {
-  const { channels: each, bytes } = readPicture(must(node, `screenshot 1280 hud=off crop=${crop}`).file);
+/** Runs steps, if any, and takes a picture right after them: its pixels as colors. */
+function pixelsOf(node, crop, steps = "") {
+  const { channels: each, bytes } = readPicture(must(node, `${steps}screenshot 1280 hud=off crop=${crop}`).file);
   return Array.from({ length: bytes.length / each }, (_, at) => ({ r: bytes[at * each], g: bytes[at * each + 1],
     b: bytes[at * each + 2] }));
 }
@@ -475,9 +519,9 @@ function piecesBesideWhole(node, foot, block) {
   try {
     must(node, `server setblock ${x} ${y} ${z} minecraft:${block}; server setblock ${x + WHOLE_EAST} ${y} ${z} `
       + `minecraft:${block}; server gamemode ${broken.mode} @p; server tp @p ${foot[0] - MINER_WEST} ${foot[1]} `
-      + `${foot[2]} -90 ${MINER_PITCH}; luminel:light clear; wait ${SETTLE}`);
-    must(node, `${broken.make(`${x},${y},${z}`)}; tick freeze; ${strong}; wait ${SETTLE}`);
-    const held = pixelsOf(node, broken.crop);
+      + `${foot[2]} -90 ${MINER_PITCH}; ${strong}; wait ${SETTLE}`);
+    // Read at once, as the pieces live on where frozen ticks do not hold them (HOLDS_PIECES).
+    const held = pixelsOf(node, broken.crop, `${broken.make(`${x},${y},${z}`)}; tick freeze; `);
     const whole = pixelsOf(node, WHOLE_CROP);
     photograph(node, `piece-colors-${block}`);
     must(node, `tick unfreeze; wait ${PIECES_GONE}`);
