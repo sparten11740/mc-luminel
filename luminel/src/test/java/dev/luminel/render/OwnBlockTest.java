@@ -146,7 +146,7 @@ class OwnBlockTest {
     @Test
     void aFrameFillsTheTableOnlyForAShaderStandingInAndThePlayTestsBitTurnsTheSkipOff() throws IOException {
         String lights = Files.readString(Path.of(System.getProperty("luminel.sources"))
-            .resolve("main/java/dev/luminel/render/DepthLights.java"));
+            .resolve("main/java/dev/luminel/render/DepthLights.java")).replace("\r\n", "\n");
         assertTrue(lights.contains(String.join("\n",
             "        if (gpu.drawnBy(shading).standsIn()) {",
             "            ownBlocks.frame(drawnAt -> blocks.forEachWritten(taken, drawnAt), camera.x, camera.y, "

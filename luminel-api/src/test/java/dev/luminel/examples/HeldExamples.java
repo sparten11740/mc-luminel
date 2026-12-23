@@ -22,7 +22,7 @@ final class HeldExamples {
 
     /** The Java examples in the document whose path the system property of that name gives. */
     static List<String> in(String documentProperty) throws IOException {
-        Matcher examples = JAVA_EXAMPLE.matcher(Files.readString(Path.of(System.getProperty(documentProperty))));
+        Matcher examples = JAVA_EXAMPLE.matcher(read(Path.of(System.getProperty(documentProperty))));
         List<String> found = new ArrayList<>();
         while (examples.find()) {
             found.add(examples.group(1));
@@ -42,9 +42,14 @@ final class HeldExamples {
         List<String> sources = new ArrayList<>();
         try (Stream<Path> files = Files.list(folder)) {
             for (Path file : files.filter(path -> path.toString().endsWith(".java")).toList()) {
-                sources.add(Files.readString(file));
+                sources.add(read(file));
             }
         }
         return sources;
+    }
+
+    /** A file's text, its lines ending alike however git checked it out. */
+    private static String read(Path file) throws IOException {
+        return Files.readString(file).replace("\r\n", "\n");
     }
 }

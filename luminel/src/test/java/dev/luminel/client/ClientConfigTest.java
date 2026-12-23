@@ -6,6 +6,7 @@ import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.junit.jupiter.api.Assumptions.assumeFalse;
+import static org.junit.jupiter.api.Assumptions.assumeTrue;
 
 import com.google.gson.JsonParser;
 import com.google.gson.JsonPrimitive;
@@ -199,7 +200,7 @@ class ClientConfigTest {
     void whereTheFolderTakesNoFileTheOldFileStaysAndNoCopyIsLeft() throws IOException {
         Path file = folder.resolve("luminel.json");
         Files.writeString(file, "{\"shadows\": true}");
-        assertTrue(folder.toFile().setWritable(false));
+        assumeTrue(folder.toFile().setWritable(false), "Windows makes no folder read-only");
         try {
             assumeFalse(Files.isWritable(folder), "this user may write anywhere");
             IOException refused = assertThrows(IOException.class,
