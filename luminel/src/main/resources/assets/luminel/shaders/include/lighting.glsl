@@ -579,18 +579,21 @@ vec3 luminelSurface(vec3 scene, vec3 gameLight, vec3 steadyLight, float shading,
 // source, LUMINEL_NEAR_SOURCE_GAIN times its share of white, 0 at white; y the most a light grows, till that share
 // shows white, and 1 wherever x is 0, as luminelOnSurface takes y at every distance there; z how fast the growth
 // slows. The share is its face's color's as far as that is known and the pixel reads as one of the face's texels, so
-// they grow alike and keep their texture; else the pixel's own. In the surface grid (near, luminelGameLightNear) a
-// pixel without a block's color is a mob's, a player's or a plant's: its texels would each reach white alone and turn
-// one flat color, so z slows them and a brighter one stays the brighter. Past the grid blocks have none either.
+// they grow alike and keep their texture; else the pixel's own, and its texels would each reach white alone and turn
+// one flat color. So in the surface grid (near, luminelGameLightNear) z slows them as far as they do not read so, and a
+// brighter one stays the brighter: a mob's, also where it stands in a block's cell, a player's, a plant's, a block
+// entity's, a ship's, a moving block's, one of a section not read yet, or a speck unlike the rest of its face. Past the
+// grid no block's color is known.
 vec3 luminelNearSource(vec3 surface, LuminelBlock block, float near) {
     float own = max(max(surface.r, surface.g), surface.b);
     float faceShare = min(max(max(block.color.r, block.color.g), block.color.b) / LUMINEL_SURFACE_WHITE, 1.0);
     float apart = (own / max(faceShare, LUMINEL_SURFACE_LEAST_LIGHT) - 1.0)
         / (LUMINEL_FACE_SPREAD * block.contrast + LUMINEL_FACE_ROUNDING);
-    float brightest = mix(own, faceShare, block.known * exp(-apart * apart));
+    float reads = block.known * exp(-apart * apart);
+    float brightest = mix(own, faceShare, reads);
     float gain = brightest < 1.0 ? LUMINEL_NEAR_SOURCE_GAIN * brightest : 0.0;
     float most = brightest > 0.0 ? 1.0 / brightest : 1.0;
-    return vec3(gain, most, gain * brightest * max(near - block.known, 0.0));
+    return vec3(gain, most, gain * brightest * max(near - reads, 0.0));
 }
 
 // The color one light shows on a surface: light and distanceSquared from luminelShadeMeasured, times luminelSurface's
