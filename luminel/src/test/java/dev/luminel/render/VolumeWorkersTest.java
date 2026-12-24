@@ -17,12 +17,13 @@ import org.junit.jupiter.api.Test;
 
 /**
  * The visibility volumes and the mask's planes worked out on workers: the same, texel for texel, as worked out at once;
- * work for a light that moved or went dropped, uncounted, whether given up before it ran or done before the light moved
- * on; no more jobs in hand than the workers take; a light placed just as another takes a copy of its volume, but works
- * its own out once a block in its box changed, and the volume it copies is worked into by none meanwhile; a light
- * taking over another's place takes its volume and plane over at once; the mask marked in a copy that takes its place,
- * emptied where the window moved meanwhile, a mask job left unfinished as the volumes are cleared dropped before
- * another marks the same copy; and the copy of the grid a job reads kept as it was copied.
+ * a light going on or turning faster than the work shown its volumes late, none given up, and none made anew once it
+ * stands, but its first only where that sees it, so none shines through a wall; work for a light that came back to the
+ * volume shown, or went, dropped, uncounted; no more jobs in hand than the workers take; a light placed just as another
+ * takes a copy of its volume, but works its own out once a block in its box changed, and the volume it copies is worked
+ * into by none meanwhile; a light taking over another's place takes its volume and plane over at once; the mask marked
+ * in a copy that takes its place, emptied where the window moved meanwhile, a mask job left unfinished as the volumes
+ * are cleared dropped before another marks the same copy; and the copy of the grid a job reads kept as it was copied.
  */
 class VolumeWorkersTest {
     /** The camera, in the middle of a block, so the camera's block is (100, 64, -200). */
@@ -33,7 +34,8 @@ class VolumeWorkersTest {
     private static final int RED_GLASS = GlassTints.tint(new float[] {0.6F, 0.2F, 0.2F, 0.46F, 0F});
     /** The most frames the threads' test waits for its volumes, each a millisecond apart. */
     private static final int MOST_FRAMES = 5000;
-    /** Where a light's entry holds its rectangle's place, in bytes. */
+    /** Where a light's entry holds its box's place and its rectangle's, in bytes. */
+    private static final int BOX = 32;
     private static final int PLACE = 40;
 
     private long now;
@@ -56,29 +58,136 @@ class VolumeWorkersTest {
     }
 
     @Test
-    void workForALightThatMovedOrWentIsDroppedAndNotCounted() {
+    void aLightGoingOnFasterThanTheWorkIsShownItsVolumesLate() {
+        goesOnShownItsVolumesLate(1);
+        goesOnShownItsVolumesLate(2);
+        goesOnShownItsVolumesLate(3);
+    }
+
+    /** Has a light go on by a fifth of a block a frame, each volume taking so many frames, then stand. */
+    private void goesOnShownItsVolumesLate(int framesAJob) {
+        VisibilityVolumes volumes = new VisibilityVolumes(() -> now, jobs.workers(Integer.MAX_VALUE));
+        OcclusionGrid grid = grid();
+        Lamp borne = Lamp.point(90.5, 70.5, -199.5, 8);
+        jobs.holding = false;
+        volumes.frame(grid, List.of(borne), CAMERA);
+        for (int frame = 1; frame <= 60; frame++) {
+            borne.shift = frame * 0.2;
+            jobs.holding = true;
+            volumes.frame(grid, List.of(borne), CAMERA);
+            if (frame % framesAJob == 0) {
+                jobs.letGo();
+            }
+        }
+        jobs.holding = true;
+        volumes.frame(grid, List.of(borne), CAMERA);
+        assertEquals(1 + 60 / framesAJob, volumes.made(), "a volume for each job, none given up");
+        assertEquals(boxAt(102.5), boxOf(volumes, borne), 1, "shown where it was as the last was begun");
+        jobs.letGo();
+        volumes.frame(grid, List.of(borne), CAMERA);
+        volumes.frame(grid, List.of(borne), CAMERA);
+        assertEquals(boxAt(102.5), boxOf(volumes, borne), "once it stands, where it is");
+        long made = volumes.made();
+        for (int frame = 0; frame < 5; frame++) {
+            volumes.frame(grid, List.of(borne), CAMERA);
+        }
+        assertEquals(made, volumes.made(), "and none anew as it stands");
+    }
+
+    @Test
+    void aTurningLightIsShownItsVolumesLate() {
+        VisibilityVolumes volumes = new VisibilityVolumes(() -> now, jobs.workers(Integer.MAX_VALUE));
+        OcclusionGrid grid = grid();
+        Lamp turning = Lamp.strip(100.5, 70.5, -199.5, 100.5, 71.5, -199.5, 8, 1, 0, 0);
+        volumes.frame(grid, List.of(turning), CAMERA);
+        for (int frame = 1; frame <= 10; frame++) {
+            turning.face(Math.toRadians(80 * frame));
+            jobs.holding = true;
+            volumes.frame(grid, List.of(turning), CAMERA);
+            jobs.letGo();
+        }
+        volumes.frame(grid, List.of(turning), CAMERA);
+        assertEquals(11, volumes.made(), "80 degrees on by each frame's end");
+    }
+
+    @Test
+    void aLightsFirstVolumeIsShownElsewhereOnlyWhereItSeesTheLight() {
+        assertFalse(shownFirstVolumeAt(50.5, 150.5), "moved 100 blocks on");
+        assertFalse(shownFirstVolumeAt(100.5, 103.5), "moved behind the wall");
+        assertTrue(shownFirstVolumeAt(100.5, 97.5), "moved as far in the open");
+    }
+
+    /**
+     * Whether a light placed at one x and moved to another before its first volume, beside a wall at 102, is done shows
+     * that there; in any case it shows its own next.
+     */
+    private boolean shownFirstVolumeAt(double from, double to) {
+        VisibilityVolumes volumes = new VisibilityVolumes(() -> now, jobs.workers(Integer.MAX_VALUE));
+        OcclusionGrid grid = walledGrid();
+        Lamp light = Lamp.point(from, 70.5, -199.5, 8);
+        jobs.holding = true;
+        volumes.frame(grid, List.of(light), CAMERA);
+        light.shift = to - from;
+        volumes.frame(grid, List.of(light), CAMERA);
+        jobs.letGo();
+        jobs.holding = true;
+        volumes.frame(grid, List.of(light), CAMERA);
+        boolean shown = !volumes.waiting(light);
+        assertEquals(shown ? 1 : 0, volumes.made());
+        jobs.letGo();
+        volumes.frame(grid, List.of(light), CAMERA);
+        assertFalse(volumes.waiting(light));
+        assertEquals(boxAt(to), boxOf(volumes, light), "its own");
+        return shown;
+    }
+
+    @Test
+    void aLightOfAnotherReachBehindAWallKeepsItsVolumeUntilItsOwnIsDone() {
+        VisibilityVolumes volumes = new VisibilityVolumes(() -> now, jobs.workers(Integer.MAX_VALUE));
+        OcclusionGrid grid = walledGrid();
+        Lamp light = Lamp.point(96.5, 70.5, -199.5, 8);
+        volumes.frame(grid, List.of(light), CAMERA);
+        light.reach = 9;
+        light.shift = 4;
+        jobs.holding = true;
+        volumes.frame(grid, List.of(light), CAMERA);
+        light.shift = 7;
+        volumes.frame(grid, List.of(light), CAMERA);
+        jobs.letGo();
+        jobs.holding = true;
+        volumes.frame(grid, List.of(light), CAMERA);
+        assertEquals(1, volumes.made(), "the first of its new reach dropped, as it does not see it");
+        assertEquals(boxAt(96.5), boxOf(volumes, light));
+        jobs.letGo();
+        volumes.frame(grid, List.of(light), CAMERA);
+        assertEquals(boxAt(103.5) - 1, boxOf(volumes, light), "its own, a block larger");
+    }
+
+    /** The grid of {@link #grid} with a wall at x 102, larger than the lights' reach. */
+    private OcclusionGrid walledGrid() {
+        OcclusionGrid grid = grid();
+        for (int at = 0; at < 24 * 24; at++) {
+            grid.set(102, 58 + at / 24, -211 + at % 24, true);
+        }
+        return grid;
+    }
+
+    @Test
+    void workForALightThatCameBackOrWentIsDroppedAndNotCounted() {
         VisibilityVolumes volumes = new VisibilityVolumes(() -> now, jobs.workers(Integer.MAX_VALUE));
         OcclusionGrid grid = grid();
         Lamp moving = Lamp.point(100.5, 70.5, -199.5, 8);
+        volumes.frame(grid, List.of(moving), CAMERA);
+        moving.shift = 3;
         jobs.holding = true;
         volumes.frame(grid, List.of(moving), CAMERA);
         moving.shift = 1;
         volumes.frame(grid, List.of(moving), CAMERA);
         jobs.letGo();
         volumes.frame(grid, List.of(moving), CAMERA);
-        assertEquals(1, volumes.made(), "the work for where it was dropped, that for where it is shown");
-        assertFalse(volumes.waiting(moving));
-        moving.shift = 2;
-        jobs.holding = true;
-        volumes.frame(grid, List.of(moving), CAMERA);
-        jobs.letGo();
-        moving.shift = 3;
-        jobs.holding = true;
-        volumes.frame(grid, List.of(moving), CAMERA);
-        assertEquals(1, volumes.made(), "the work done for where it was before it moved on, dropped as taken back");
-        jobs.letGo();
-        volumes.frame(grid, List.of(moving), CAMERA);
-        assertEquals(2, volumes.made(), "that for where it is shown");
+        assertEquals(2, volumes.made(), "the work for where it was given up, the volume shown nearer; that for where it"
+            + " is done");
+        assertEquals(boxAt(101.5), boxOf(volumes, moving));
         jobs.holding = true;
         Lamp gone = Lamp.point(95.5, 70.5, -199.5, 8);
         volumes.frame(grid, List.of(moving, gone), CAMERA);
@@ -86,6 +195,16 @@ class VolumeWorkersTest {
         jobs.letGo();
         volumes.frame(grid, List.of(), CAMERA);
         assertEquals(2, volumes.made(), "the work for a light gone with its grid dropped");
+    }
+
+    /** What the box of a light of reach 8 at that x begins at, as its entry says. */
+    private static int boxAt(double x) {
+        return (int) Math.floor(x) - 8 - 100;
+    }
+
+    /** What the box of the volume a light shows begins at along x, from the camera's block. */
+    private static int boxOf(VisibilityVolumes volumes, DrawnLight light) {
+        return (entry(volumes, light).getInt(BOX) & 1023) - VisibilityVolumes.ORIGIN_BIAS;
     }
 
     @Test
@@ -372,12 +491,19 @@ class VolumeWorkersTest {
     /** A light as a backend is handed it, with shadows: a point, or a strip facing one way, which a test may move. */
     private static final class Lamp implements DrawnLight {
         private final double[] ends;
-        private final float reach;
         private final double[] facing;
+        /** Its reach, which a test may change. */
+        float reach;
         /** How far along x it has been moved, in blocks. */
         double shift;
         /** The light whose place it took over, or null. */
         DrawnLight tookOver;
+
+        /** Turns it about the vertical to so many radians from east. */
+        void face(double turned) {
+            facing[0] = Math.cos(turned);
+            facing[2] = Math.sin(turned);
+        }
 
         private Lamp(double[] ends, float reach, double[] facing) {
             this.ends = ends;

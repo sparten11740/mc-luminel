@@ -335,6 +335,63 @@ final class VisibilityVolume {
             && Math.abs(light.z2() - ends[5]) <= tolerance;
     }
 
+    /**
+     * Whether it serves a light that went on or turned while it was worked out, in place of {@code shown}, or of none
+     * for null: worked out from no farther off where the light shines from now. No distance or angle bars it, else a
+     * light going on by more in the time the work takes would show its old volume until it stops. The reach must match,
+     * as cells past the old one count as clear, whatever hides them.
+     */
+    boolean servesLate(DrawnLight light, VisibilityVolume shown) {
+        return light.reach() == reach
+            && (shown == null || shown.reach != reach || apartSquared(light) <= shown.apartSquared(light));
+    }
+
+    /**
+     * Whether where the light shines from now is seen from where this shone, as its finished shares say: so shown, it
+     * brings light through no wall into the room of a light that went on out of sight. A light shining from a block
+     * stopping light, as a lamp, is seen by any cell beside that block.
+     */
+    boolean sees(DrawnLight light) {
+        double offX = light.facingX() * FACING_LIFT - leastX;
+        double offY = light.facingY() * FACING_LIFT - leastY;
+        double offZ = light.facingZ() * FACING_LIFT - leastZ;
+        return seesPlace(light.x1() + offX, light.y1() + offY, light.z1() + offZ)
+            && seesPlace(light.x2() + offX, light.y2() + offY, light.z2() + offZ);
+    }
+
+    /** Whether light shining from a place, in blocks from the box's corner, is seen from where this shone. */
+    private boolean seesPlace(double x, double y, double z) {
+        int cellX = (int) Math.floor(x);
+        int cellY = (int) Math.floor(y);
+        int cellZ = (int) Math.floor(z);
+        int cell = cellAt(cellX, cellY, cellZ);
+        int source = cell < 0 ? -1 : sourceAt(cellX, cellY, cellZ, x, y, z);
+        if (source < 0 || source != cell || (flags[cell] & (SOLID | GLASS)) == 0) {
+            return lit(source);
+        }
+        return lit(cell) || lit(cellAt(cellX - 1, cellY, cellZ)) || lit(cellAt(cellX + 1, cellY, cellZ))
+            || lit(cellAt(cellX, cellY - 1, cellZ)) || lit(cellAt(cellX, cellY + 1, cellZ))
+            || lit(cellAt(cellX, cellY, cellZ - 1)) || lit(cellAt(cellX, cellY, cellZ + 1));
+    }
+
+    /** Whether any light reaches a cell, -1 for one outside the box. */
+    private boolean lit(int cell) {
+        return cell >= 0 && (shares[cell] & FULL) > 0;
+    }
+
+    /** The squares of how far the ends it was worked out to shine from lie from those the light shines from, summed. */
+    private double apartSquared(DrawnLight light) {
+        double liftX = (light.facingX() - facing[0]) * FACING_LIFT;
+        double liftY = (light.facingY() - facing[1]) * FACING_LIFT;
+        double liftZ = (light.facingZ() - facing[2]) * FACING_LIFT;
+        return squared(light.x1() - ends[0] + liftX, light.y1() - ends[1] + liftY, light.z1() - ends[2] + liftZ)
+            + squared(light.x2() - ends[3] + liftX, light.y2() - ends[4] + liftY, light.z2() - ends[5] + liftZ);
+    }
+
+    private static double squared(double x, double y, double z) {
+        return x * x + y * y + z * z;
+    }
+
     /** Whether the grid has changed anywhere since the volume was last found as it is, so that it may be stale. */
     boolean mayBeStale(Occupancy grid) {
         return grid.changes() != gridMark;
@@ -836,30 +893,33 @@ final class VisibilityVolume {
     }
 
     /**
-     * Has the light shine from a cell its stretch passes through, {@code t} the way along the stretch to the middle of
-     * the part within it: that cell if its block neither stops nor tints light, else the cell beyond the nearest face
-     * if the stretch lies within {@link #LAMP_DEPTH} of it and that cell's block does neither, else the block itself,
-     * as a lamp, or glass whose light is its own. In a block stopping light only in part, the place is first taken out
-     * of the shape where it lies within it ({@link #escapeShape}), and the light shines from the cell it then lies in.
+     * Has the light shine from a cell its stretch passes through, or from the one it shines from instead
+     * ({@link #sourceAt}), {@code t} the way along the stretch to the middle of the part within it.
      */
     private void shineFrom(int x, int y, int z, double t) {
         int cellX = clamp(x, sizeX);
         int cellY = clamp(y, sizeY);
         int cellZ = clamp(z, sizeZ);
+        addSource(sourceAt(cellX, cellY, cellZ, fromX + alongX * t, fromY + alongY * t, fromZ + alongZ * t));
+    }
+
+    /**
+     * The cell a light at a place in a cell, in blocks from the box's corner, shines from: that cell if its block
+     * neither stops nor tints light, else the cell beyond the nearest face if the place lies within
+     * {@link #LAMP_DEPTH} of it and that cell's block does neither, else the block itself, as a lamp, or glass whose
+     * light is its own. In a block stopping light only in part, the place is first taken out of the shape where it lies
+     * within it ({@link #escapeShape}), and the light shines from the cell it then lies in.
+     */
+    private int sourceAt(int cellX, int cellY, int cellZ, double x, double y, double z) {
         int cell = index(cellX, cellY, cellZ);
-        double placeX = fromX + alongX * t;
-        double placeY = fromY + alongY * t;
-        double placeZ = fromZ + alongZ * t;
-        if ((flags[cell] & SHAPED) != 0 && escapeShape(cellX, cellY, cellZ, placeX, placeY, placeZ)) {
-            addSource(cellOf(escapeX, escapeY, escapeZ));
-            return;
+        if ((flags[cell] & SHAPED) != 0 && escapeShape(cellX, cellY, cellZ, x, y, z)) {
+            return cellOf(escapeX, escapeY, escapeZ);
         }
         if ((flags[cell] & (SOLID | GLASS)) == 0) {
-            addSource(cell);
-            return;
+            return cell;
         }
-        int beyond = beyondNearFace(cellX, cellY, cellZ, placeX, placeY, placeZ);
-        addSource(beyond >= 0 ? beyond : cell);
+        int beyond = beyondNearFace(cellX, cellY, cellZ, x, y, z);
+        return beyond >= 0 ? beyond : cell;
     }
 
     /**

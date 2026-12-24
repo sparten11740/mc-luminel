@@ -145,6 +145,55 @@ class VisibilityVolumeTest {
     private final Map<Long, Integer> shaped = new HashMap<>();
 
     @Test
+    void aVolumeServesALightThatWentOnWhereTheOneShownWasWorkedOutNoNearer() {
+        VisibilityVolume[] at = new VisibilityVolume[5];
+        for (int x = 0; x < at.length; x++) {
+            at[x] = fitted(point(x, Y, 0, 8));
+        }
+        DrawnLight light = point(3, Y, 0, 8);
+        assertTrue(at[2].servesLate(light, at[0]), "from nearer");
+        assertTrue(at[4].servesLate(light, at[1]), "from nearer, past it");
+        assertTrue(at[2].servesLate(light, at[4]), "from as near, as it is the newer");
+        assertFalse(at[0].servesLate(light, at[2]), "from farther");
+        assertTrue(at[0].servesLate(point(300, Y, 0, 8), null), "from however far, with none shown");
+        assertFalse(at[2].servesLate(point(3, Y, 0, 9), at[0]), "of another reach");
+        assertTrue(at[0].servesLate(light, fitted(point(3, Y, 0, 9))), "of its reach, the one shown of another");
+        assertTrue(fitted(strip(3, 100)).servesLate(strip(3, 200), fitted(strip(3, 0))), "turned less, though by 100");
+        assertFalse(fitted(strip(3, 0)).servesLate(strip(3, 50), fitted(strip(3, 20))), "turned more than that shown");
+    }
+
+    @Test
+    void aVolumeSeesALightWhereItsOwnLightReaches() {
+        fill(3, Y - 9, -9, 3, Y + 9, 9);
+        fill(-5, Y, 0, -4, Y, 0);
+        VisibilityVolume volume = new VisibilityVolume();
+        volume.copyFrom(worked(point(0.5, Y + 0.5, 0.5, 8)));
+        assertTrue(volume.sees(point(0.5, Y + 0.5, 4.5, 8)), "in the open");
+        assertFalse(volume.sees(point(5.5, Y + 0.5, 0.5, 8)), "behind the wall");
+        assertFalse(volume.sees(point(100.5, Y + 0.5, 0.5, 8)), "out of its box");
+        assertFalse(volume.sees(point(-6.5, Y + 7.5, 7.5, 8)), "past its reach");
+        assertTrue(volume.sees(point(3.5, Y + 0.5, 0.5, 8)), "a lamp in the wall");
+        assertTrue(volume.sees(point(-3.5, Y + 0.5, 0.5, 8)), "a lamp facing it");
+        assertTrue(volume.sees(point(3.1, Y + 0.5, 0.5, 8)), "just within the wall's near face");
+        assertFalse(volume.sees(point(3.9, Y + 0.5, 0.5, 8)), "just within its far face");
+        assertTrue(volume.sees(new TestLight(3, Y + 0.5, 0.5, 3, Y + 2.5, 0.5, 8, -1, 0, 0)), "a strip on its face");
+        assertFalse(volume.sees(new TestLight(4, Y + 0.5, 0.5, 4, Y + 2.5, 0.5, 8, 1, 0, 0)), "one on its far face");
+        assertFalse(volume.sees(new TestLight(1.5, Y + 0.5, 0.5, 5.5, Y + 0.5, 0.5, 8, 0, 0, 0)), "one end behind it");
+    }
+
+    /** An upright strip at that x, turned so many degrees about the vertical. */
+    private static DrawnLight strip(double x, double turned) {
+        double turn = Math.toRadians(turned);
+        return new TestLight(x, Y, 0, x, Y + 1, 0, 8, Math.cos(turn), 0, Math.sin(turn));
+    }
+
+    private static VisibilityVolume fitted(DrawnLight light) {
+        VisibilityVolume volume = new VisibilityVolume();
+        volume.fit(light);
+        return volume;
+    }
+
+    @Test
     void openAirLetsAllOfTheLightThrough() {
         VisibilityVolume volume = worked(point(0.5, Y + 0.5, 0.5, 8));
         assertEquals(17, volume.sizeX);

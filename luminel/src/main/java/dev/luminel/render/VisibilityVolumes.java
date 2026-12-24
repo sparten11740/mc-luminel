@@ -29,8 +29,8 @@ import org.joml.Matrix4dc;
  * copy of that one's volume ({@link Fitting}).
  *
  * <p>Each volume shows the one last worked out while the next is worked out into a spare, so the render thread never
- * reads what a worker writes; work for a light that has moved on, gone or is read from a grid no longer kept is given
- * up and dropped. The jobs are handed over in the order the volumes are due, those missing first, then the ship volumes
+ * reads what a worker writes; work that no longer serves its light ({@link VisibilityVolume#servesLate}) is given up
+ * and dropped. The jobs are handed over in the order the volumes are due, those missing first, then the ship volumes
  * of lights in the world, then the nearest, at most as many as the workers may have in hand.
  *
  * <p>The first {@link ShadowMask#LIGHTS} lights reaching round the camera each hold a plane of the mask
@@ -326,6 +326,11 @@ public final class VisibilityVolumes implements LightBlocks.ShadowEntries {
             spare = volume == null || volume.readers > 0 ? null : volume;
         }
 
+        /** The volume last worked out, if it has it still and read it from that grid, or null. */
+        VisibilityVolume lastOf(Occupancy read) {
+            return kept() != null && readFrom == read ? done : null;
+        }
+
         /** The volume it has, shown or waiting for a place, or null. */
         Shown kept() {
             return shown != null ? shown : homeless;
@@ -418,13 +423,23 @@ public final class VisibilityVolumes implements LightBlocks.ShadowEntries {
         }
 
         /**
-         * Whether its result still serves its volume: the same light, fitted the same as the volume it works into or,
-         * for a copy, the one it copies, which no job writes; read from the same grid.
+         * Whether its result still serves its volume, by the fitting of the volume it works into or, for a copy, of the
+         * one it copies, which no job writes: the same light, read from the same grid.
          */
         boolean stillFor(Kept k) {
             VisibilityVolume fitted = work == Work.COPY ? from : into;
-            return !k.forgotten && k.grid == grid && fitted.fits(k.light, MOVE_TOLERANCE)
-                && lifted == k.light.hasFacing();
+            return !k.forgotten && k.grid == grid && lifted == k.light.hasFacing()
+                && (fitted.fits(k.light, MOVE_TOLERANCE) || fitted.servesLate(k.light, k.lastOf(grid)));
+        }
+
+        /**
+         * Whether the volume finished may be shown: as the first of its light's reach only where it sees the light, so
+         * that none shines through a wall it went behind.
+         */
+        boolean mayShow(Kept k) {
+            VisibilityVolume last = k.lastOf(grid);
+            return last != null && last.reach == into.reach || into.fits(k.light, MOVE_TOLERANCE)
+                || into.sees(k.light);
         }
 
         @Override
@@ -744,7 +759,7 @@ public final class VisibilityVolumes implements LightBlocks.ShadowEntries {
     /**
      * Takes back the jobs the workers have finished: a volume worked out or taken on is shown, keeping its place in
      * the texture while its size holds, and the one it replaces kept as the spare; one checked and found as it was is
-     * counted so; a job given up, or whose light moved on, went or was forgotten meanwhile, is dropped.
+     * counted so; a job given up, or whose result no longer serves, is dropped.
      */
     private void takeBack() {
         Iterator<VolumeJob> all = inHand.iterator();
@@ -769,7 +784,8 @@ public final class VisibilityVolumes implements LightBlocks.ShadowEntries {
     }
 
     private void takeBack(Kept k, VolumeJob job) {
-        boolean serves = job.cleared == cleared && !job.givenUp && job.stillFor(k);
+        boolean serves = job.cleared == cleared && !job.givenUp && job.stillFor(k)
+            && (!job.worked || job.mayShow(k));
         if (serves && job.work == Work.CHECK && !job.worked) {
             k.done.foundAt(job.blocks.changes());
         }
