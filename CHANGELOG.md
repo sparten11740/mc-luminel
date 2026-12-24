@@ -1,5 +1,21 @@
 # Changelog
 
+## 1.5.1 (2026-12-24)
+
+Shadows now keep up with a light you carry.
+
+### For players
+
+- **Shadows follow a light you carry, even at low frame rates.** At around 30 fps they used to stand still while you
+  walked, and walls you passed could stay dark until you stopped. Fast-turning spotlights had the same problem. Lights
+  that stand still look the same as before.
+
+### For mod and shader pack authors
+
+- The Java API hasn't changed. You can keep your current minimum Luminel version.
+- This affects lights that move every frame, for example through a pose. You don't need to change anything.
+- A light can still keep old shadows for too long if its reach changes all the time.
+
 ## 1.5.0 (2026-12-23)
 
 Lighting runs faster at the default setting for 1080p. Bright lights no longer wash out mobs and players.
