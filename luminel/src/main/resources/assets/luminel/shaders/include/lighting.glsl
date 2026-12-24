@@ -187,7 +187,8 @@ float luminelStretchLambert(vec3 normal, vec3 toStart, vec3 along, float lengthS
     float endHeight = startHeight + dot(normal, along);
     float startSquared = dot(toStart, toStart);
     float startAlong = dot(toStart, along);
-    float endSquared = startSquared + 2.0 * startAlong + lengthSquared;
+    // Held at 0: by a long stretch's end it may round below, and the root taken of it is NaN, a black pixel.
+    float endSquared = max(startSquared + 2.0 * startAlong + lengthSquared, 0.0);
     float across = startSquared + startAlong;
     bool startLower = startHeight < endHeight;
     float lower = min(startHeight, endHeight);
