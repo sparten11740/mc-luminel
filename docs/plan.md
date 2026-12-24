@@ -146,6 +146,26 @@ GPU calls behind `DepthGpu` and a short shader header.
 - Tests capture three partial-block issues. The diagonal gap beside a partially filled block closes.
   A corner band near a shelf, door or slab edge shows a step of about 10, a regression. Another band
   appears behind a step lower than the cell sampled.
+- Offer shadow quality presets for players, with today's look as the default. Consider budgets for the time
+  spent updating shadows each frame, for memory and for the number of lights casting dynamic shadows, each
+  apart from the light count and reach. Update visible, near and overdue lights first and reuse cached
+  results that still hold. Lower settings mustn't let light through walls.
+- Let players and mobs cast moving silhouettes onto the world under Luminel's lights. Ideas to explore,
+  none of them fixed: keep the cached block visibility and add a small dynamic shadow pass for a few
+  important lights, starting with spot lights, which need only one view. Cull entities by each light's
+  reach and cone, reuse a posed entity's geometry for every light in a frame, and update a map only when its
+  light or a caster moves, changes pose or leaves. Cap the work per frame. Check frame times and artifacts
+  on OpenGL and Vulkan. The presets above would set how many lights get this pass.
+- One masked lamp in view makes a frame among 256 lights 16% longer at half detail on an RTX 5090, as the masks'
+  programs then draw every pixel. Mark the pixels its cone reaches and draw only those by them.
+- A spot light counts as in view where its reach is, even if it shines away from the camera. Test the sphere round its
+  cone instead, except for lights standing in for a box.
+- With improved transparency from 26.3, rain, particles and slimes hide the beam behind them, and with water or
+  stained glass in view a beam shows through players. Both need how clear each pixel is.
+- A first start on NVIDIA compiles for over a minute, in step with the programs' size. Compile the 18 for Fabulous
+  graphics' items only for players who use those, then time whether the programs for wrapping shadow volumes can draw
+  partial ones too, and one program both details. GL contexts of our own were 20 to 30% faster than the driver's
+  threads but stopped the game's thread for 7 to 17 seconds at once.
 - Two experiments remain on branches. `probe-standin-packed` keeps a third light and puts both grids
   in one texture. `work-fourth-layer` reads the side share on top of a lectern's board.
 
