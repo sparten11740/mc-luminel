@@ -650,7 +650,8 @@ vec3 skyYielded(vec3 base, vec3 skyPart, vec3 mixed) {
     float yielding = added * added / max(sky * sky + added * added, LUMINEL_LEAST_LUMINANCE * LUMINEL_LEAST_LUMINANCE);
     float most = dot(mixed * (1.0 - base), LUMINEL_LUMINANCE)
         / max(dot((1.0 - mixed) * skyPart, LUMINEL_LUMINANCE), LUMINEL_LEAST_LUMINANCE);
-    return pow(mix(withSky, withoutSky, min(yielding, most)), vec3(1.0 / LUMINEL_DISPLAY_GAMMA));
+    // Held as luminelReachStandIn's: yielding may come out a hair past 1.
+    return pow(max(mix(withSky, withoutSky, min(yielding, most)), vec3(0.0)), vec3(1.0 / LUMINEL_DISPLAY_GAMMA));
 }
 
 // What a pixel written unblended finishes with: its base with the lights (mixed) screened in, as the blend would, the

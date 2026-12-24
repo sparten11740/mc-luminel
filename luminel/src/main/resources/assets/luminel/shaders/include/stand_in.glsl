@@ -130,7 +130,8 @@ void luminelReachStandIn(inout LuminelStandInReach sum, vec4 color, float part, 
     sum.hueWeight += hueWeight;
     sum.like += luminelLikeGameLight(hue) * hueWeight;
     sum.weight += weight;
-    float unreached = 1.0 - reached;
+    // Held at 0: a share may round past 1, and pow of a negative is NaN, a black pixel.
+    float unreached = max(1.0 - reached, 0.0);
     if (part <= 0.0) {
         unreached = 1.0;
     } else if (part != 1.0) {
