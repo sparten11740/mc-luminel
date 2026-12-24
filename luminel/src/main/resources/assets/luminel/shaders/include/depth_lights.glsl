@@ -454,7 +454,7 @@ bool hangsInPlot(vec4 color, Lit lit) {
 // What of a light's color (w) its surface at a pixel depends on: the lightmap texel it hangs in and whether it hangs
 // in its plot's light (hangsInPlot); nothing for one that does not where the grid's light is the pixel's whole.
 float surfaceKey(vec4 color, Lit lit) {
-    int hangs = int(color.w + 0.5) % LUMINEL_STANDS_IN;
+    int hangs = luminelWritten(color) % LUMINEL_STANDS_IN;
     if (!hangsInPlot(color, lit)) {
         if (lit.near >= 1.0) {
             return 0.0;

@@ -576,6 +576,15 @@ class LightBlocksTest {
     }
 
     @Test
+    void theShaderReadsALightsWUnrounded() throws IOException {
+        assertTrue(lightingGlsl().contains("int luminelWritten(vec4 color) {\n    return int(color.w);\n}\n"),
+            "from 2^23 on, which the marks pass, adding a half would make odd numbers the next");
+        for (String include : List.of("lighting.glsl", "depth_lights.glsl", "stand_in.glsl", "particle_light.glsl")) {
+            assertFalse(shaderInclude(include).contains("color.w + "), include + " reads it through luminelWritten");
+        }
+    }
+
+    @Test
     void aWriterKeptFromFrameToFrameWritesEachFrameAsAFreshOneWould() {
         List<Light> first = List.of(point(20, 0, 0), point(0, 1, 0), point(-20, 0, 0), point(20, 0, 5));
         List<Light> second = List.of(point(-20, 0, 0), point(1, 0, 0), point(20, 2, 0));

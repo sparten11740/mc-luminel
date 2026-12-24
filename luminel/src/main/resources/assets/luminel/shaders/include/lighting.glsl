@@ -424,16 +424,22 @@ const float LUMINEL_NEAR_SOURCE_REACH = 1.0;
 const float LUMINEL_FACE_SPREAD = 4.0;
 const float LUMINEL_FACE_ROUNDING = 0.1;
 
+// The whole number written in a light's color's w. Not rounded: from 2^23 on, which it passes, adding a half is itself
+// rounded, to the even number, and makes every odd one the next.
+int luminelWritten(vec4 color) {
+    return int(color.w);
+}
+
 // The game's lightmap texel for where a light hangs, from its color's w: across the block light, up the sky light. A
 // surface beyond the grid of the game's light round the camera is taken to lie in that light.
 ivec2 luminelGameLightTexel(vec4 color) {
-    int levels = int(color.w + 0.5) % LUMINEL_ABOARD_SHIP;
+    int levels = luminelWritten(color) % LUMINEL_ABOARD_SHIP;
     return ivec2(levels / LUMINEL_LIGHT_LEVELS, levels - levels / LUMINEL_LIGHT_LEVELS * LUMINEL_LIGHT_LEVELS);
 }
 
 // Whether a light lies aboard one of Sable's ships, whose blocks the game lights by their plot, not the camera's grid.
 bool luminelAboardShip(vec4 color) {
-    return int(color.w + 0.5) / LUMINEL_ABOARD_SHIP % 2 == 1;
+    return luminelWritten(color) / LUMINEL_ABOARD_SHIP % 2 == 1;
 }
 
 // What a light placed standing in for its block's own game light (Light.standingIn) adds to its color's w, past a
@@ -452,7 +458,7 @@ bool luminelStandsIn(vec4 color) {
 
 // A standing-in light's marks past the first: its share's steps and its fade's.
 int luminelStandInMarks(vec4 color) {
-    return max(int(color.w + 0.5) / LUMINEL_STANDS_IN - 1, 0);
+    return max(luminelWritten(color) / LUMINEL_STANDS_IN - 1, 0);
 }
 
 // How far a standing-in light has taken its blocks' game light over, 0 to 1, from its marks.
