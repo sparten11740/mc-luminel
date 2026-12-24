@@ -1,5 +1,21 @@
 # Changelog
 
+## 1.5.2 (2026-12-24)
+
+Fixes black patches near lights on some graphics cards.
+
+### For players
+
+- **No more black patches around some lights.** On some graphics cards, walls and the ground near a light such as a neon
+  sign could turn completely black, in shadows by day and probably over much larger areas at night. We got the report
+  from a player with a GTX 1050.
+- **The first start after the update can take a minute or more on NVIDIA cards,** as the shaders have changed. This
+  should only happen once.
+
+### For mod and shader pack authors
+
+- The Java API hasn't changed. You can keep your current minimum Luminel version.
+
 ## 1.5.1 (2026-12-24)
 
 Shadows now keep up with a light you carry.
