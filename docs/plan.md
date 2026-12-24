@@ -89,6 +89,8 @@ GPU calls behind `DepthGpu` and a short shader header.
 - Verify that each check fails without its fix. Give each feature an off switch to use as a control.
 - Pin renderer and shader pack downloads, verify their hashes and keep them out of Git.
   Disable the B3D validation layer for Sodium runs on NeoForge.
+- Before a release that changes the shaders' arithmetic, run `node tools/slips.mjs`. It plays them with every
+  division rounded up, then down, as other graphics cards may.
 - Record the checks in the commit message.
 
 ## Open
