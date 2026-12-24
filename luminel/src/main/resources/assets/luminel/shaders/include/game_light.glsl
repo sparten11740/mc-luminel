@@ -5,9 +5,6 @@
 // luminelLightmapColor and luminelSteadyLightmapColor (levels 0 to 15 and between) are defined: not declared here,
 // as Veil fails on a function declared without its body.
 
-// How far off a lit surface, along its normal, the grid is read, in blocks: the middle of the block of air the game
-// lights the face by.
-const float LUMINEL_GAME_LIGHT_LIFT = 0.5;
 // What a solid block of the three round a face's corner counts for, against air's 1, in the mean of the corner's four
 // blocks: the game's ambient occlusion.
 const float LUMINEL_SOLID_SHADE = 0.2;
@@ -99,7 +96,7 @@ vec4 luminelGameLightUnder(vec4 fromGrid, float near, float faceShade, vec3 hang
 
 // The game's light on a pixel's surface and its shading, for luminelSurface: xyz the light, w the shading for the
 // face's facing (faceShades: the dimension's down and up) and corners, steady the light without the lightmap's flicker.
-// gridPlace is luminelGridPlace of the place LUMINEL_GAME_LIGHT_LIFT off the surface, cameraInGrid the camera's block
+// gridPlace is luminelGridPlace of the place LUMINEL_VOLUME_LIFT off the surface, cameraInGrid the camera's block
 // modulo the grid's edge; hanging, the light where the pixel's light hangs, and hangingSteady likewise, serve beyond
 // the grid and for a light aboard a ship, whose plot the grid lacks; everyTexel as luminelGameLightRow's.
 vec4 luminelGameLightAt(vec3 viewPosition, vec3 worldNormal, vec3 gridPlace, vec3 cameraInGrid, vec3 hanging,

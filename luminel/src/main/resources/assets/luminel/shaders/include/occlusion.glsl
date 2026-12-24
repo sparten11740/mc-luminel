@@ -10,10 +10,10 @@ const float LUMINEL_SHADOWS_FADE_FROM = 40.0;
 const float LUMINEL_SHADOWS_GONE_AT = 48.0;
 // The least a light must add to some channel for its volume to be read: less does not show on an 8-bit target.
 const float LUMINEL_FAINTEST = 1.0 / 255.0;
-// How far off a lit surface, along its normal, the volumes are read, in blocks: in the cell of air before the face, so
-// its neighbors in that layer are interpolated and not the face's own block; a 64th short of half a block, so a place
-// off a face at a whole block, or off a half block's top, lies a little within a cell and never on the edge between
-// two, where rounding would choose either.
+// How far off a lit surface, along its normal, the volumes and the game's light are read, in blocks: in the cell of air
+// before the face, so its neighbors in that layer are interpolated and not the face's own block; a 64th short of half a
+// block, so a place off a face at a whole block, or off a half block's top, lies a little within a cell and never on
+// the edge between two, where rounding would choose either.
 const float LUMINEL_VOLUME_LIFT = 0.5 - 1.0 / 64.0;
 // What a volume's place from the camera's block is shifted by to fit ten bits an axis.
 const int LUMINEL_VOLUME_ORIGIN_BIAS = 512;

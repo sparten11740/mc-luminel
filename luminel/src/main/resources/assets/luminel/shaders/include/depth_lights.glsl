@@ -150,7 +150,7 @@ bool everyTexel() {
 // (luminelGameLightUnder).
 void readGameLight(inout Lit lit, mat4 viewToWorld) {
     vec3 worldNormal = mat3(viewToWorld) * lit.normal;
-    vec3 gridPlace = luminelGridPlace(lit.position + lit.normal * LUMINEL_GAME_LIGHT_LIFT, viewToWorld,
+    vec3 gridPlace = luminelGridPlace(lit.position + lit.normal * LUMINEL_VOLUME_LIFT, viewToWorld,
         intBitsToFloat(Frame[6].xyz));
     vec2 faceShades = vec2(intBitsToFloat(Frame[6].w), intBitsToFloat(Frame[7].w));
     lit.fromGrid = luminelGameLightAt(lit.position, worldNormal, gridPlace, intBitsToFloat(Frame[7].xyz), vec3(0.0),
@@ -608,7 +608,7 @@ bool skyKept() {
 LuminelGameLights readStandInLight(inout Lit lit, mat4 viewToWorld, bool standIns, out vec3 skyPart,
     out LuminelFaceLayer layer) {
     vec3 worldNormal = mat3(viewToWorld) * lit.normal;
-    vec3 gridPlace = luminelGridPlace(lit.position + lit.normal * LUMINEL_GAME_LIGHT_LIFT, viewToWorld,
+    vec3 gridPlace = luminelGridPlace(lit.position + lit.normal * LUMINEL_VOLUME_LIFT, viewToWorld,
         intBitsToFloat(Frame[6].xyz));
     vec2 faceShades = vec2(intBitsToFloat(Frame[6].w), intBitsToFloat(Frame[7].w));
     vec3 sky;
