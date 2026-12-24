@@ -104,6 +104,9 @@ public final class PlayTestCommands {
     private static final String NONE = "none";
     /** The word that has the script's lights sway to and fro along x, a step a tick. */
     private static final String SWAY = "sway";
+    /** The words that have the player bear the script's lights, and that leave them where they were last drawn. */
+    private static final String BEARER = "bearer";
+    private static final String HELD = "held";
     /** The words that have the script's two groups set at once give their lights by key, by index or by place. */
     private static final String KEY = "key";
     private static final String ORDER = "order";
@@ -130,6 +133,8 @@ public final class PlayTestCommands {
     private WatchedFrames watched;
     /** The frames' work recorded since luminel:work started, or null while none is. */
     private WorkFrames work;
+    /** The pose by which the player last bore the script's lights. */
+    private BearerPose bearer = new BearerPose(0);
 
     private PlayTestCommands(LuminelClient client) {
         this.client = client;
@@ -621,13 +626,19 @@ public final class PlayTestCommands {
             .group(HELP_GROUP)
             .form(form -> form.keyword("pose", SHIP).arg("at", ArgType.POSITION))
             .form(form -> form.keyword("pose", SWAY).arg("blocks", ArgType.NUMBER).arg("ticks", ArgType.INT))
+            .form(form -> form.keyword("pose", BEARER, HELD))
             .form(form -> form.keyword("pose", NONE))
+            .option("turning", "how fast a bearer's lights turn about them besides, in degrees a second; 0 unless"
+                + " given", ArgType.NUMBER)
             .help("from the next frame has the script's lights follow the pose of the Sable ship whose plot holds"
                 + " <at>, the lights read in its plot's coordinates, as a mod's own pose for a ship may give them; or"
                 + " sway <blocks> to and fro along x over <ticks>, moved once a tick as a mod moving its lights from"
-                + " its tick would, for timing the volumes of lights on the move; or puts them back in the world's"
+                + " its tick would, for timing the volumes of lights on the move; or bearer, which has the player bear"
+                + " them, read from their feet and turned as they look, moved each frame as a mod's headlamp is; or"
+                + " held, which leaves a bearer's lights where they were last drawn; or puts them back in the world's"
                 + " coordinates")
-            .field("pose", "ship, sway or none, as asked")
+            .field("pose", "ship, sway, bearer, held or none, as asked")
+            .field("at", "for held, the place in the world of the bearer's feet as the lights were last drawn")
             .example("luminel:pose ship 20481034.5,130.5,20481034.5"));
         BlockpilotApi.register(Luminel.MOD_ID, CommandSpec.query("contraption", commands::contraption)
             .group(HELP_GROUP)
@@ -1413,6 +1424,14 @@ public final class PlayTestCommands {
         if (args.word("pose").equals(SWAY)) {
             lights.follow(new SwayPose(args.number("blocks", 1), Math.max(1, args.integer("ticks", 1))));
             return Result.ok(new Fields().put("pose", SWAY));
+        }
+        if (args.word("pose").equals(BEARER)) {
+            bearer = new BearerPose(args.numberOption("turning", 0));
+            lights.follow(bearer);
+            return Result.ok(new Fields().put("pose", BEARER));
+        }
+        if (args.word("pose").equals(HELD)) {
+            return Result.ok(new Fields().put("pose", HELD).put("at", bearer.hold()));
         }
         Position at = context.resolve(args.position("at"));
         lights.follow(new ShipPose(client.sable(), at.x(), at.z()));
