@@ -5,6 +5,7 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 
 import dev.luminel.api.SpotMask;
 import dev.luminel.api.engine.EngineSide;
+import dev.luminel.backend.MaskState;
 import dev.luminel.lights.DrawnLight;
 import java.io.IOException;
 import java.lang.reflect.Method;
@@ -271,5 +272,27 @@ class MaskImagesTest {
         reloads++;
         assertEquals(List.of(-1), frame(lamp));
         assertEquals(List.of(0xFF0000), frame(lamp));
+    }
+
+    @Test
+    void eachMasksStateIsToldAsLongAsItLasts() {
+        packs.put("mymod:broken.png", null);
+        Lamp broken = new Lamp(SpotMask.of("mymod:broken.png"));
+        Lamp missing = new Lamp(SpotMask.of("mymod:missing.png"));
+        Lamp made = new Lamp(plain(RED));
+        assertEquals(MaskState.NOT_SEEN, images.state(made.light));
+        jobs.holding = true;
+        frame(broken, missing, made);
+        assertEquals(MaskState.LOADING, images.state(made.light));
+        jobs.letGo();
+        frame(broken, missing, made);
+        frame();
+        frame();
+        assertEquals(List.of(MaskState.BROKEN, MaskState.MISSING, MaskState.SHOWN), List.of(broken, missing, made)
+            .stream().map(lamp -> images.state(lamp.light)).toList(), "asked long after, out of view");
+        Lamp[] all = lamps(17);
+        frame(all);
+        frame(all);
+        assertEquals(1, Arrays.stream(all).filter(lamp -> images.state(lamp.light) == MaskState.NO_ROOM).count());
     }
 }

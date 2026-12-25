@@ -27,6 +27,11 @@ record MaskedPrograms<P>(LatePrograms<P> programs, Function<Masked, List<P>> of)
         return programs.ready(of.apply(form));
     }
 
+    /** Whether a frame wanting that form shows no masks until the game loads its shaders again. */
+    boolean refused(Masked wanted) {
+        return programs.refused(of.apply(wanted)) && programs.refused(of.apply(wanted.meanwhile()));
+    }
+
     /** Whether a program for some frame is refused until the game loads its shaders again. */
     boolean refused() {
         return Masked.FORMS.stream().anyMatch(form -> programs.refused(of.apply(form)));

@@ -30,7 +30,8 @@ class MaskedProgramsTest {
         assertEquals(PER_LIGHT, programs.drawn(FADING));
         late.frame();
         assertEquals(PER_LIGHT, programs.drawn(FADING), "its own is refused");
-        assertTrue(programs.refused(), "drawn all the same, but mods are told");
+        assertFalse(programs.refused(FADING), "drawn all the same");
+        assertTrue(programs.refused(), "but mods are told");
         assertEquals(new Masked(null, false), new Masked(null, false).meanwhile());
     }
 

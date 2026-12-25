@@ -98,6 +98,11 @@ public interface Backend {
         return true;
     }
 
+    /** How a light's mask fares, for the debugging commands; asked of a light with one alone. */
+    default MaskState maskState(DrawnLight light) {
+        return MaskState.NOT_DRAWN_HERE;
+    }
+
     /** A line on how the backend is doing, for the status command (what its pass costs), or null when it has none. */
     default String report() {
         return null;

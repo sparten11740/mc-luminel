@@ -3,6 +3,7 @@ package dev.luminel.client;
 import dev.luminel.LuminelClient;
 import dev.luminel.api.LightPriority;
 import dev.luminel.api.LightStatus;
+import dev.luminel.backend.MaskState;
 import dev.luminel.lights.DrawnLight;
 import dev.luminel.lights.Inspection;
 import dev.luminel.lights.LightReason;
@@ -155,13 +156,22 @@ public final class DebugReport {
 
     /**
      * A light's line, colored by how it stood: {@code before} it, whose and what it is, then {@code details}, then
-     * whether it was drawn or why not.
+     * whether it was drawn or why not, and how its mask fares.
      */
     private static MutableComponent line(LuminelClient client, Inspection.LightRow row, String before,
         String details) {
-        String text = String.format(Locale.ROOT, "%s%s #%d %s%s: %s", before, row.owner(), row.group(), row.kind(),
-            details, outcome(client, row));
+        String text = String.format(Locale.ROOT, "%s%s #%d %s%s: %s%s", before, row.owner(), row.group(), row.kind(),
+            details, outcome(client, row), mask(client, row));
         return Component.literal(text).withStyle(style -> style.withColor(row.state().look().rgb()));
+    }
+
+    /** How a light's mask fares, or nothing for a light without one or not drawn though its image is up. */
+    private static String mask(LuminelClient client, Inspection.LightRow row) {
+        if (row.light().mask() == null) {
+            return "";
+        }
+        MaskState state = client.activeBackend().maskState(row.light());
+        return state == MaskState.SHOWN && !row.state().drawn() ? "" : ", mask " + state.word();
     }
 
     /** The stand-in box a light stands in for now, which it must have, in words. */

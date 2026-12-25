@@ -5,6 +5,7 @@ import dev.luminel.Luminel;
 import dev.luminel.api.SpotMask;
 import dev.luminel.api.engine.EngineSide;
 import dev.luminel.api.engine.MaskImage;
+import dev.luminel.backend.MaskState;
 import dev.luminel.lights.DrawnLight;
 import java.io.IOException;
 import java.io.InputStream;
@@ -67,8 +68,8 @@ final class MaskImages implements LightBlocks.Masks {
         }
     }
 
-    /** An image as a worker left it: its levels, or why it failed. */
-    private record Outcome(MaskLevels levels, String problem) {
+    /** An image as a worker left it: its levels, or how it failed and why. */
+    private record Outcome(MaskLevels levels, MaskState failed, String problem) {
     }
 
     /** An image being read, the lights waiting for it and the frame they last asked. */
@@ -87,11 +88,11 @@ final class MaskImages implements LightBlocks.Masks {
             try {
                 MaskLevels.Pixels pixels = image.texture() == null
                     ? new MaskLevels.Pixels(image.width(), image.height(), image.argb()) : files.read(image.texture());
-                outcome = pixels == null ? new Outcome(null, "is in no resource pack")
-                    : new Outcome(MaskLevels.of(pixels), null);
+                outcome = pixels == null ? new Outcome(null, MaskState.MISSING, "is in no resource pack")
+                    : new Outcome(MaskLevels.of(pixels), null, null);
             } catch (Throwable broken) {
                 // Errors too: one without an outcome, as out of memory, would keep its slot for good.
-                outcome = new Outcome(null, "can't be read (" + broken + ")");
+                outcome = new Outcome(null, MaskState.BROKEN, "can't be read (" + broken + ")");
             }
         }
 
@@ -113,8 +114,8 @@ final class MaskImages implements LightBlocks.Masks {
     /** The image each light shone through, in this frame and the one before. */
     private Map<DrawnLight, MaskImage> shone = new IdentityHashMap<>();
     private Map<DrawnLight, MaskImage> shoneBefore = new IdentityHashMap<>();
-    /** The images failed as the game's resources are loaded now; and what has been logged, once each. */
-    private final Set<MaskImage> unreadable = new HashSet<>();
+    /** The images failed as the game's resources are loaded now, and how; and what has been logged, once each. */
+    private final Map<MaskImage, MaskState> unreadable = new HashMap<>();
     private final Set<String> logged = new HashSet<>();
     private int reloads;
     private long frame;
@@ -160,7 +161,7 @@ final class MaskImages implements LightBlocks.Masks {
             shone.put(light, image);
             return slot.place;
         }
-        if (unreadable.contains(image)) {
+        if (unreadable.containsKey(image)) {
             return NOT_HELD;
         }
         awaited.computeIfAbsent(image, asked -> new ArrayList<>()).add(light);
@@ -208,12 +209,25 @@ final class MaskImages implements LightBlocks.Masks {
         awaited.clear();
     }
 
+    /** How a light's mask fares, for the debugging commands. */
+    MaskState state(DrawnLight light) {
+        MaskImage image = EngineSide.maskImage(light.mask());
+        if (held.containsKey(image)) {
+            return MaskState.SHOWN;
+        }
+        if (unreadable.containsKey(image)) {
+            return unreadable.get(image);
+        }
+        return refused.contains(image) ? MaskState.NO_ROOM
+            : underWay.containsKey(image) ? MaskState.LOADING : MaskState.NOT_SEEN;
+    }
+
     /** Takes an image as a worker left it into a slot, unless no light asks for it any more. */
     private void take(Reading reading, Supplier<DepthGpu.Texture> texture) {
         MaskImage image = reading.image;
         MaskLevels levels = reading.outcome.levels();
         if (levels == null) {
-            unreadable.add(image);
+            unreadable.put(image, reading.outcome.failed());
             logOnce(image.toString(), "The mask " + image + " " + reading.outcome.problem()
                 + ", so its lights shine plain");
             return;

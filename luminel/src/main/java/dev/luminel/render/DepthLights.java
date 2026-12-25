@@ -4,6 +4,7 @@ import dev.luminel.api.Light;
 import dev.luminel.backend.Backend;
 import dev.luminel.backend.Capabilities;
 import dev.luminel.backend.Frame;
+import dev.luminel.backend.MaskState;
 import dev.luminel.compat.Sable;
 import dev.luminel.lights.DrawnLight;
 import dev.luminel.lights.LightKind;
@@ -131,6 +132,8 @@ public final class DepthLights implements Backend {
     private DepthGpu.Texture paletteTexture;
     /** The masks' texture, made as the first image is up. */
     private DepthGpu.Texture maskTexture;
+    /** How the programs drawing masks fared in the last frame that wanted them. */
+    private MaskState maskPrograms = MaskState.LOADING;
     private GameLightGrid uploadedSurfaces;
     /** Whether the surface grid's texture may hold a grid no longer kept, to be blanked before it is read. */
     private boolean surfacesStale;
@@ -277,6 +280,12 @@ public final class DepthLights implements Backend {
     @Override
     public boolean showed(DrawnLight light) {
         return !missingPass && !volumes.waiting(light);
+    }
+
+    @Override
+    public MaskState maskState(DrawnLight light) {
+        MaskState image = maskImages.state(light);
+        return image == MaskState.SHOWN ? maskPrograms : image;
     }
 
     /**
@@ -663,7 +672,14 @@ public final class DepthLights implements Backend {
         if (!blocks.anyMasked()) {
             return null;
         }
-        return gpu.maskedPrograms().drawn(new DepthGpu.Masked(shading, spacing > 1 && !gpu.halfRefused()));
+        MaskedPrograms<?> programs = gpu.maskedPrograms();
+        DepthGpu.Masked wanted = new DepthGpu.Masked(shading, spacing > 1 && !gpu.halfRefused());
+        DepthGpu.Masked drawn = programs.drawn(wanted);
+        if (shading != null) {
+            maskPrograms = drawn != null ? MaskState.SHOWN
+                : programs.refused(wanted) ? MaskState.BROKEN : MaskState.LOADING;
+        }
+        return drawn;
     }
 
     private DepthGpu.Texture maskTexture() {
