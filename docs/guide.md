@@ -699,9 +699,6 @@ A few things to know:
   everything else.
 - **Water and glass.** Seen through water or glass, a beam is dimmer. Stained glass colors a beam that shines through
   it, but not one you only see through it.
-- **Rain, smoke and slimes.** On 26.3 and later with Improved Transparency, they hide the part of a beam behind them.
-  At night, rain in front of a beam shows as dark streaks. With water or stained glass in view, a beam also shines
-  faintly through players.
 - **Name tags.** A beam behind a name tag brightens the tag too.
 - **Your own quads.** With Fabulous graphics, [quads](#textured-quads) from `afterTranslucents()` lie on top of beams.
 - **Shadows.** All lights with shadows share one limited space, with a beam or without. About 50 lights with a reach of

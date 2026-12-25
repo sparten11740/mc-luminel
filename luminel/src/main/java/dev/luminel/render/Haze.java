@@ -123,6 +123,11 @@ final class Haze {
         HazeBlock.tellApart(block);
     }
 
+    /** Has the beams that wait dimmed by how opaque what lies before them is; whether that can be told. */
+    boolean emptyAlpha() {
+        return gpu.emptyAlpha(frame);
+    }
+
     boolean seesThrough() {
         return through;
     }
@@ -158,6 +163,7 @@ final class Haze {
         } else if (target.held() && target.freeNow(System.nanoTime())) {
             release();
         }
+        gpu.fillAlpha();
     }
 
     /** Lets a frame's beams go undrawn. */

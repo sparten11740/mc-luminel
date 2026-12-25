@@ -25,6 +25,8 @@ class PipelineShadersCompileTest {
         List<RenderPipeline> pipelines = new ArrayList<>(LightPipelinesTest.plain());
         pipelines.addAll(LightPipelinesTest.masked());
         pipelines.addAll(LightPipelinesTest.HAZES);
+        //? if >=26.3
+        /*pipelines.add(LightPipelines.ALPHA_FILLED);*/
         for (RenderPipeline pipeline : pipelines) {
             Map<String, String> defines = new TreeMap<>(pipeline.getShaderDefines().values());
             pipeline.getShaderDefines().flags().forEach(flag -> defines.put(flag, ""));

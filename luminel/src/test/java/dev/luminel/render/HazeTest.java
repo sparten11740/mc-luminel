@@ -24,6 +24,7 @@ class HazeTest {
 
     private final List<String> calls = new ArrayList<>();
     private boolean refuses;
+    private boolean emptied;
     private boolean ready = true;
     private boolean richReady = true;
     /** The beams last drawn. */
@@ -47,6 +48,21 @@ class HazeTest {
         @Override
         public boolean refused() {
             return false;
+        }
+
+        @Override
+        public boolean emptyAlpha(Frame frame) {
+            calls.add("empty");
+            emptied = true;
+            return true;
+        }
+
+        @Override
+        public void fillAlpha() {
+            if (emptied) {
+                calls.add("fill");
+            }
+            emptied = false;
         }
 
         @Override
@@ -78,11 +94,15 @@ class HazeTest {
     }
 
     private static void beam(Haze haze) {
+        lay(haze);
+        haze.draw();
+    }
+
+    private static void lay(Haze haze) {
         LightBlocks blocks = new LightBlocks();
         TiledLights tiled = new TiledLights();
         int written = HazeBlockTest.written(blocks, tiled, List.of(SPOT));
         haze.lit(FRAME, null, blocks, List.of(SPOT), written, tiled.roundCamera(), SCREEN);
-        haze.draw();
     }
 
     @Test
@@ -134,6 +154,26 @@ class HazeTest {
         richReady = true;
         beam(glass);
         assertEquals(new HazeBlock.Beams(0, 1), last);
+    }
+
+    /** Once the level is drawn, whether the beams were drawn, refused or let go since. */
+    @Test
+    void thePicturesAlphaIsFilledAgainWhateverBecameOfTheBeams() {
+        lay(haze);
+        assertTrue(haze.emptyAlpha());
+        haze.draw();
+        assertEquals(List.of("empty", "draw", "fill"), calls);
+        calls.clear();
+        lay(haze);
+        haze.emptyAlpha();
+        haze.forget();
+        haze.draw();
+        assertEquals("fill", calls.get(calls.size() - 1));
+        refuses = true;
+        lay(haze);
+        haze.emptyAlpha();
+        haze.draw();
+        assertEquals(List.of("empty", "draw", "release", "fill"), calls.subList(calls.size() - 4, calls.size()));
     }
 
     @Test

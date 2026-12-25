@@ -20,12 +20,21 @@ final class HazeDraws implements HazeGpu {
         LightPipelines.HAZE_PICTURE);
     private static final List<RenderPipeline> ALL = List.of(LightPipelines.HAZE_DEPTHS, LightPipelines.HAZE,
         LightPipelines.HAZE_PICTURE, LightPipelines.HAZE_RICH);
+    //? if >=26.3 {
+    /*/^* What a frame whose clear things tell how opaque they are is drawn by besides. ^/
+    private static final List<RenderPipeline> BY_ALPHA = List.of(LightPipelines.HAZE_BY_ALPHA,
+        LightPipelines.ALPHA_EMPTIED, LightPipelines.ALPHA_FILLED);
+    *///?}
 
     /** What holds the blocks, and keeps the depth before a frame's water and glass or with them. */
     private final DepthLightRenderer lights;
     private final PassClock clock;
     private final HalfLightTarget depthTarget = new HalfLightTarget();
     private final HalfLightTarget sumTarget = new HalfLightTarget();
+    private final DepthLightRenderer.ColorCopy pictureCopy =
+        new DepthLightRenderer.ColorCopy("Luminel haze picture copy");
+    /** The frame whose picture's alpha is emptied, or null. */
+    private Frame emptied;
 
     HazeDraws(DepthLightRenderer lights, PassClock clock) {
         this.lights = lights;
@@ -46,7 +55,9 @@ final class HazeDraws implements HazeGpu {
     public void draw(Frame frame, DepthGpu.Pass pass, HazeBlock.Beams beams, int spacing) {
         GpuTextureView depths = depthTarget.view(frame.target(), spacing);
         GpuTextureView sum = sumTarget.view(frame.target(), spacing);
-        Drawing drawing = new Drawing(frame, pass, depths, sum, lights.masks(pass));
+        RenderPipeline picture = emptied == null ? LightPipelines.HAZE_PICTURE : LightPipelines.HAZE_BY_ALPHA;
+        GpuTextureView shown = emptied == null ? null : lights.copied(frame, pictureCopy);
+        Drawing drawing = new Drawing(frame, pass, depths, sum, lights.masks(pass), shown);
         lights.readyUnread(LightPipelines.HAZE);
         try (RenderPass drawn = into(LightPipelines.HAZE_DEPTHS, depths, true)) {
             quads(drawn, LightPipelines.HAZE_DEPTHS, drawing, HazeBlock.DEPTHS_QUAD, 1);
@@ -55,17 +66,45 @@ final class HazeDraws implements HazeGpu {
             quads(drawn, LightPipelines.HAZE, drawing, HazeBlock.FIRST_BEAM, beams.plain());
             quads(drawn, LightPipelines.HAZE_RICH, drawing, HazeBlock.FIRST_BEAM + beams.plain(), beams.rich());
         }
-        try (RenderPass drawn = into(LightPipelines.HAZE_PICTURE, frame.target().getColorTextureView(), false)) {
-            quads(drawn, LightPipelines.HAZE_PICTURE, drawing, HazeBlock.PICTURE_QUAD, 1);
+        try (RenderPass drawn = into(picture, frame.target().getColorTextureView(), false)) {
+            quads(drawn, picture, drawing, HazeBlock.PICTURE_QUAD, 1);
+        }
+    }
+    //? if >=26.3 {
+
+    /*/^* The game blends its clear things into the picture last, alpha as well, whatever it draws them with. ^/
+    @Override
+    public boolean emptyAlpha(Frame frame) {
+        if (!lights.shaderTransparency() || !LatePipelines.PROGRAMS.ready(BY_ALPHA)) {
+            return false;
+        }
+        writeAlpha(frame, LightPipelines.ALPHA_EMPTIED);
+        emptied = frame;
+        return true;
+    }
+
+    @Override
+    public void fillAlpha() {
+        if (emptied != null) {
+            writeAlpha(emptied, LightPipelines.ALPHA_FILLED);
+            emptied = null;
         }
     }
 
+    private static void writeAlpha(Frame frame, RenderPipeline pipeline) {
+        try (RenderPass drawn = into(pipeline, frame.target().getColorTextureView(), false)) {
+            DepthLightRenderer.setPipeline(drawn, pipeline);
+            drawn.draw(DepthLightRenderer.TRIANGLE_VERTICES, 1, 0, 0);
+        }
+    }
+    *///?}
+
     /**
-     * What the pipelines read: a frame, its lights' pass, the depths of each texel's pixels, the beams' sum and the
-     * masks' texture.
+     * What the pipelines read: a frame, its lights' pass, the depths of each texel's pixels, the beams' sum, the
+     * masks' texture and the picture so far, null where none reads it.
      */
     private record Drawing(Frame frame, DepthGpu.Pass pass, GpuTextureView depths, GpuTextureView sum,
-        DepthGpu.Texture masks) {
+        DepthGpu.Texture masks, GpuTextureView picture) {
     }
 
     private static RenderPass into(RenderPipeline pipeline, GpuTextureView view, boolean cleared) {
@@ -95,6 +134,7 @@ final class HazeDraws implements HazeGpu {
         DepthLightRenderer.bind(drawn, pipeline, ShaderContract.HAZE_SAMPLER, by.sum, linear);
         DepthLightRenderer.bind(drawn, pipeline, ShaderContract.VOLUME_SAMPLER, by.pass.volumes());
         DepthLightRenderer.bind(drawn, pipeline, ShaderContract.MASK_SAMPLER, by.masks);
+        DepthLightRenderer.bind(drawn, pipeline, ShaderContract.PICTURE_SAMPLER, by.picture, nearest);
         lights.bindUnread(drawn, pipeline);
         DepthLightRenderer.drawQuads(drawn, first, count);
     }
@@ -108,5 +148,6 @@ final class HazeDraws implements HazeGpu {
     public void release() {
         depthTarget.close();
         sumTarget.close();
+        pictureCopy.close();
     }
 }

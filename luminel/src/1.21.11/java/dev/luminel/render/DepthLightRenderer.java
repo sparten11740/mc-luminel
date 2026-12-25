@@ -64,7 +64,7 @@ public final class DepthLightRenderer implements DepthGpu {
     /** The usage of a texture to sample that is drawn into. */
     private static final int DRAWN_INTO_USAGE = GpuTexture.USAGE_RENDER_ATTACHMENT | GpuTexture.USAGE_TEXTURE_BINDING;
     /** The vertices of the triangle the hand's lightmap is drawn with, over its whole target. */
-    private static final int TRIANGLE_VERTICES = 3;
+    static final int TRIANGLE_VERTICES = 3;
     /** The usage of the depth's copy, which overlay quads are tested against too. */
     private static final int DEPTH_COPY_USAGE = SAMPLED_COPY_USAGE | GpuTexture.USAGE_RENDER_ATTACHMENT;
     //? if <26.3 {
@@ -256,7 +256,7 @@ public final class DepthLightRenderer implements DepthGpu {
     }
 
     /** A copy of a target's color for a pass to read, since a pass cannot read what it writes; null until taken. */
-    private static final class ColorCopy {
+    static final class ColorCopy {
         private final String label;
         private GpuTexture texture;
         private GpuTextureView view;
@@ -433,6 +433,11 @@ public final class DepthLightRenderer implements DepthGpu {
             return;
         }
         sceneView = sceneCopy.take(frame.target().getColorTexture());
+    }
+
+    /** The picture as drawn by now, copied over the scene's copy, done with by then, or apart where none is kept. */
+    GpuTextureView copied(Frame frame, ColorCopy apart) {
+        return (textureBarrier() == null ? sceneCopy : apart).take(frame.target().getColorTexture());
     }
 
     /**

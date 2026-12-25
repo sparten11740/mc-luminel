@@ -176,6 +176,16 @@ public final class LightPipelines {
     static final RenderPipeline HAZE_PICTURE = haze("haze_composite", "haze_composite", SCREENED, List.of(Block.HAZE),
         List.of(ShaderContract.HAZE_SAMPLER, ShaderContract.HAZE_DEPTH_SAMPLER, ShaderContract.DEPTH_SAMPLER,
             ShaderContract.DEPTH_BEFORE_SAMPLER));
+    /** The picture's by its alpha, which from 26.3 says how opaque what lies before the beams is. */
+    static final RenderPipeline HAZE_BY_ALPHA = haze("haze_by_alpha", "haze_composite", SCREENED, List.of(Block.HAZE),
+        List.of(ShaderContract.HAZE_SAMPLER, ShaderContract.HAZE_DEPTH_SAMPLER, ShaderContract.DEPTH_SAMPLER,
+            ShaderContract.DEPTH_BEFORE_SAMPLER, ShaderContract.PICTURE_SAMPLER), ShaderContract.HAZE_ALPHA_DEFINE);
+    //? if >=26.3 {
+    /*/^* Those emptying the picture's alpha and filling it again. ^/
+    static final RenderPipeline ALPHA_EMPTIED =
+        alpha("alpha_emptied", new BlendFunction(BlendFactor.ZERO, BlendFactor.ZERO));
+    static final RenderPipeline ALPHA_FILLED = alpha("alpha_filled", null);
+    *///?}
 
     private LightPipelines() {
     }
@@ -459,6 +469,25 @@ public final class LightPipelines {
         return named(builder.build(), samplers);
     }
 
+    //? if >=26.3 {
+    /*/^* A pipeline writing the picture's alpha alone, 1 but for the blend, by the game's triangle over all of it. ^/
+    private static RenderPipeline alpha(String name, BlendFunction blend) {
+        RenderPipeline.Builder builder = RenderPipeline.builder()
+            .withLocation(Identifier.fromNamespaceAndPath(Luminel.MOD_ID, "pipeline/" + name))
+            .withVertexShader(Identifier.withDefaultNamespace("core/screenquad"))
+            .withFragmentShader(Identifier.fromNamespaceAndPath(Luminel.MOD_ID, "core/alpha"))
+            .withPrimitiveTopology(PrimitiveTopology.TRIANGLES);
+        //? if <26.4 {
+        builder.withColorTargetState(new ColorTargetState(Optional.ofNullable(blend), TARGET_FORMAT,
+            ColorTargetState.WRITE_ALPHA));
+        //?} else {
+        /^builder.withColorTargetState(
+            new ColorTargetState(Optional.ofNullable(blend), ColorTargetState.WRITE_ALPHA));
+        ^///?}
+        return named(builder.build(), samplers(List.of()));
+    }
+
+    *///?}
     /** The pipeline drawing mods' quads, faded by the game's fog or not. */
     public static RenderPipeline quads(boolean fogged) {
         return fogged ? FOGGED_QUADS : PLAIN_QUADS;

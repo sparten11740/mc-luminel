@@ -522,12 +522,17 @@ public final class DepthLights implements Backend {
     }
 
     /**
-     * Has the frame's beams seen through water and glass where the game is about to draw any in view: by the depth
-     * before them, the second pass's copy or, where it takes none, one of their own.
+     * Has the frame's beams seen through water and glass where the game is about to draw any in view, and through all
+     * that is clear where the picture tells how clear it is: by the depth before them, the second pass's copy or, where
+     * it takes none, one of their own.
      */
     private void beamsSeenThrough() {
         Frame frame = haze.waiting();
-        if (frame != null && gpu.translucentTerrainInView()) {
+        if (frame == null) {
+            return;
+        }
+        boolean told = haze.emptyAlpha();
+        if (told || gpu.translucentTerrainInView()) {
             haze.seeThrough();
             if (!gpu.translucentsComposited() && !awaitsTranslucents() && gpu.ready(frame)) {
                 gpu.copyDepth(frame);

@@ -168,7 +168,7 @@ class LightPipelinesTest {
 
     /** The pipelines of the lights' beams in the air, in the order drawn. */
     static final List<RenderPipeline> HAZES = List.of(LightPipelines.HAZE_DEPTHS, LightPipelines.HAZE,
-        LightPipelines.HAZE_RICH, LightPipelines.HAZE_PICTURE);
+        LightPipelines.HAZE_RICH, LightPipelines.HAZE_PICTURE, LightPipelines.HAZE_BY_ALPHA);
 
     /**
      * The pipelines of the lights' beams in the air name what their shaders declare and bind what they name; neither
@@ -176,8 +176,9 @@ class LightPipelinesTest {
      */
     @Test
     void theHazesPipelinesNameWhatTheirShadersDeclare() throws IOException {
-        List<String> shaders = List.of("haze_depths.fsh", "haze.fsh", "haze.fsh", "haze_composite.fsh");
-        for (int at = 0; at < shaders.size(); at++) {
+        List<String> shaders = List.of("haze_depths.fsh", "haze.fsh", "haze.fsh", "haze_composite.fsh",
+            "haze_composite.fsh");
+        for (int at = 0; at < HAZES.size(); at++) {
             RenderPipeline pipeline = HAZES.get(at);
             String name = pipeline.getLocation().toString();
             assertNamesWhatItsStagesAsk(pipeline, ShaderDeclarations.of("haze.vsh", defines(pipeline)),
@@ -190,6 +191,17 @@ class LightPipelinesTest {
             assertEquals(at < 3, writesAlpha(pipeline), name + ": the picture's alpha is left as it is");
         }
     }
+    //? if >=26.3 {
+
+    /*@Test
+    void thePicturesAlphaIsEmptiedAndFilledAlone() {
+        for (RenderPipeline alpha : List.of(LightPipelines.ALPHA_EMPTIED, LightPipelines.ALPHA_FILLED)) {
+            assertEquals(ColorTargetState.WRITE_ALPHA, colorTarget(alpha).writeMask(), alpha.toString());
+            assertEquals(alpha == LightPipelines.ALPHA_EMPTIED, blended(alpha), alpha.toString());
+            assertFalse(LightPipelines.all().contains(alpha), alpha.toString());
+        }
+    }
+    *///?}
 
     /**
      * A vertex shader handing on a matrix hands on nothing else: on Vulkan 26.2 numbers a shader's outputs one by one,

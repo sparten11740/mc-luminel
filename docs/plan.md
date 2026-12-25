@@ -162,8 +162,9 @@ GPU calls behind `DepthGpu` and a short shader header.
 - A spot light reaching past 32 blocks that turns fast is cut off at its old cone's edge until its shadows are worked
   out anew, about a tenth of a second. Work out a wider cone while it turns. One that turns without room for its
   shadows has the whole texture packed again each time. Leave it out until some room goes free.
-- With improved transparency from 26.3, rain, particles and slimes hide the beam behind them, and with water or
-  stained glass in view a beam shows through players. Both need how clear each pixel is.
+- With improved transparency wide clear things before and behind a beam, as glass and a slime, dim it together, and
+  so does rain too dense to see past to either side. A rain drop before a beam before something the game counts as
+  clear but opaque, as a player, stays a dark streak on it.
 - A first start on NVIDIA compiles for over a minute, in step with the programs' size. Time whether the programs for
   wrapping shadow volumes can draw partial ones too, and one program both details. GL contexts of our own were 20 to
   30% faster than the driver's threads but stopped the game's thread for 7 to 17 seconds at once.

@@ -19,6 +19,19 @@ public interface HazeGpu {
      */
     void draw(Frame frame, DepthGpu.Pass pass, HazeBlock.Beams beams, int spacing);
 
+    /**
+     * Empties the picture's alpha, in which the game's improved transparency then leaves how opaque what is clear at
+     * each pixel is, for {@link #draw} to dim the beams behind by; false where the game does not, or while the shaders
+     * for it are not there.
+     */
+    default boolean emptyAlpha(Frame frame) {
+        return false;
+    }
+
+    /** Fills the picture's alpha again if {@link #emptyAlpha} has emptied it. */
+    default void fillAlpha() {
+    }
+
     /** What times the three passes together. */
     PassClock clock();
 

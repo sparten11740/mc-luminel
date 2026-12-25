@@ -100,6 +100,10 @@ public final class ShaderContract {
     public static final String PIECES_DEFINE = "PIECES";
     /** The nearest and the farthest depth of the pixels each texel of the beams' target stands for. */
     public static final String HAZE_DEPTH_SAMPLER = "HazeDepthSampler";
+    /** Has the pass putting the beams into the picture dim them by how opaque clear things are. */
+    public static final String HAZE_ALPHA_DEFINE = "HAZE_ALPHA";
+    /** The copy of the picture whose alpha says that. */
+    public static final String PICTURE_SAMPLER = "PictureSampler";
     /** What the pass putting the beams into the picture reads them, added up, from. */
     public static final String HAZE_SAMPLER = "HazeSampler";
     /** The block such particles read the camera by, against the one those blocks were written for. */
