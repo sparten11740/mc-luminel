@@ -18,8 +18,11 @@ final class PixelUploads {
     private PixelUploads() {
     }
 
-    /** Writes into the texture bound to {@code GL_TEXTURE_2D}, its rows packed, as the caller's unpack state says. */
-    static void write(int x, int y, int width, int height, ByteBuffer texels) {
+    /**
+     * Writes into a mip level of the texture bound to {@code GL_TEXTURE_2D}, its rows packed, as the caller's unpack
+     * state says.
+     */
+    static void write(int level, int x, int y, int width, int height, ByteBuffer texels) {
         if (texels.remaining() < width * height * TEXEL_BYTES) {
             // GL would refuse it without a word and keep the old texels.
             throw new IllegalArgumentException(texels.remaining() + " bytes for " + width + "x" + height + " texels");
@@ -30,7 +33,8 @@ final class PixelUploads {
         GL15C.glBindBuffer(GL21C.GL_PIXEL_UNPACK_BUFFER, buffer);
         // A fresh store each write, so none waits for the GPU to copy the last; the driver frees that one once it has.
         GL15C.glBufferData(GL21C.GL_PIXEL_UNPACK_BUFFER, texels, GL15C.GL_STREAM_DRAW);
-        GL11C.glTexSubImage2D(GL11C.GL_TEXTURE_2D, 0, x, y, width, height, GL11C.GL_RGBA, GL11C.GL_UNSIGNED_BYTE, 0L);
+        GL11C.glTexSubImage2D(GL11C.GL_TEXTURE_2D, level, x, y, width, height, GL11C.GL_RGBA, GL11C.GL_UNSIGNED_BYTE,
+            0L);
         GL15C.glBindBuffer(GL21C.GL_PIXEL_UNPACK_BUFFER, 0);
     }
 }

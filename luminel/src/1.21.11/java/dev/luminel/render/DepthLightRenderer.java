@@ -186,22 +186,30 @@ public final class DepthLightRenderer implements DepthGpu {
         private final GpuTexture texture;
         private final GpuTextureView view;
         private final FilterMode filter;
+        /** Its mip levels; a sampler without mips holds every read to the first. */
+        private final int levels;
 
         Rgba8(String label, int width, int height, boolean linear) {
+            this(label, width, height, linear, 1);
+        }
+
+        Rgba8(String label, int width, int height, boolean linear, int levels) {
             GpuDevice device = RenderSystem.getDevice();
             //? if <26.2 {
-            texture = device.createTexture(() -> label, SAMPLED_COPY_USAGE, TextureFormat.RGBA8, width, height, 1, 1);
+            texture = device.createTexture(() -> label, SAMPLED_COPY_USAGE, TextureFormat.RGBA8, width, height, 1,
+                levels);
             //?} else {
             /*texture = device.createTexture(() -> label, SAMPLED_COPY_USAGE, GpuFormat.RGBA8_UNORM, width, height,
-                1, 1);
+                1, levels);
             *///?}
             view = device.createTextureView(texture);
             filter = linear ? FilterMode.LINEAR : FilterMode.NEAREST;
+            this.levels = levels;
         }
 
         @Override
-        public void write(int x, int y, int width, int height, ByteBuffer texels) {
-            writeTexels(texture, x, y, width, height, texels);
+        public void write(int level, int x, int y, int width, int height, ByteBuffer texels) {
+            writeTexels(texture, level, x, y, width, height, texels);
         }
 
         @Override
@@ -211,7 +219,7 @@ public final class DepthLightRenderer implements DepthGpu {
         }
 
         GpuSampler sampler() {
-            return RenderSystem.getSamplerCache().getClampToEdge(filter);
+            return RenderSystem.getSamplerCache().getClampToEdge(filter, levels > 1);
         }
     }
 
@@ -219,11 +227,11 @@ public final class DepthLightRenderer implements DepthGpu {
      * Writes RGBA8 texels through a buffer the GPU copies from in order, so no pass in flight reading the texture is
      * waited for; before 26.2 a texture NeoForge's dev validation wraps is written from memory, as the game writes.
      */
-    static void writeTexels(GpuTexture texture, int x, int y, int width, int height, ByteBuffer texels) {
+    static void writeTexels(GpuTexture texture, int level, int x, int y, int width, int height, ByteBuffer texels) {
         //? if <26.2 {
         if (!(texture instanceof GlTexture held)) {
-            RenderSystem.getDevice().createCommandEncoder().writeToTexture(texture, texels, NativeImage.Format.RGBA, 0,
-                0, x, y, width, height);
+            RenderSystem.getDevice().createCommandEncoder().writeToTexture(texture, texels, NativeImage.Format.RGBA,
+                level, 0, x, y, width, height);
             return;
         }
         GlStateManager._bindTexture(held.glId());
@@ -231,11 +239,11 @@ public final class DepthLightRenderer implements DepthGpu {
         GlStateManager._pixelStore(GL11.GL_UNPACK_SKIP_ROWS, 0);
         GlStateManager._pixelStore(GL11.GL_UNPACK_SKIP_PIXELS, 0);
         GlStateManager._pixelStore(GL11.GL_UNPACK_ALIGNMENT, TEXEL_BYTES);
-        PixelUploads.write(x, y, width, height, texels);
+        PixelUploads.write(level, x, y, width, height, texels);
         //?} else {
         /*CommandEncoder encoder = RenderSystem.getDevice().createCommandEncoder();
         GpuBufferSlice staged = encoder.transientMemory().uploadStaging(texels, TEXEL_BYTES, GpuBuffer.USAGE_COPY_SRC);
-        encoder.copyBufferToTexture(staged, 0, 0, width, height, texture, x, y, width, height, 0, 0);
+        encoder.copyBufferToTexture(staged, 0, 0, width, height, texture, x, y, width, height, level, 0);
         *///?}
     }
 
@@ -351,6 +359,11 @@ public final class DepthLightRenderer implements DepthGpu {
     @Override
     public Texture texture(String label, int width, int height, boolean linear) {
         return new Rgba8(label, width, height, linear);
+    }
+
+    @Override
+    public Texture mippedTexture(String label, int width, int height, int levels) {
+        return new Rgba8(label, width, height, true, levels);
     }
 
     /** On 26.3 only the bytes written are copied in; the shaders read no further. */

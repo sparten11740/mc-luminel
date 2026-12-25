@@ -14,8 +14,13 @@ import org.joml.Matrix4fc;
 public interface DepthGpu {
     /** An RGBA8 texture of the renderer's, clamped to its edges. */
     interface Texture {
-        /** Writes a rectangle of texels, its rows one after another. */
-        void write(int x, int y, int width, int height, ByteBuffer texels);
+        /** Writes a rectangle of a mip level's texels, its rows one after another. */
+        void write(int level, int x, int y, int width, int height, ByteBuffer texels);
+
+        /** Writes a rectangle of the first level's, a texture's one level unless made with more. */
+        default void write(int x, int y, int width, int height, ByteBuffer texels) {
+            write(0, x, y, width, height, texels);
+        }
 
         /** Frees the texture. */
         void close();
@@ -159,6 +164,9 @@ public interface DepthGpu {
 
     /** Makes a texture, read with linear filtering between its texels or texel by texel. */
     Texture texture(String label, int width, int height, boolean linear);
+
+    /** Makes a texture of so many mip levels, read with linear filtering within a level and between two. */
+    Texture mippedTexture(String label, int width, int height, int levels);
 
     /**
      * Writes a uniform block for this frame's pass, as far as {@code written} holds it; a block a frame leaves

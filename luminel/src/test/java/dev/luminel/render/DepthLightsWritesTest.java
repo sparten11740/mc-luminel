@@ -39,7 +39,7 @@ class DepthLightsWritesTest {
         }
 
         @Override
-        public void write(int x, int y, int width, int height, ByteBuffer texels) {
+        public void write(int level, int x, int y, int width, int height, ByteBuffer texels) {
             assertTrue(y + height <= rows, height + " rows written into " + rows);
             writes++;
         }

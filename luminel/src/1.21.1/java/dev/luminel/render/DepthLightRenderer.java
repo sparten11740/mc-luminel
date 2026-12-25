@@ -127,13 +127,13 @@ public final class DepthLightRenderer implements DepthGpu {
     private record GlTexture(int id) implements Texture {
         /** The game leaves the pixel store as its last upload set it, so the rows are told to be packed in turn. */
         @Override
-        public void write(int x, int y, int width, int height, ByteBuffer texels) {
+        public void write(int level, int x, int y, int width, int height, ByteBuffer texels) {
             GlStateManager._bindTexture(id);
             GlStateManager._pixelStore(GL11.GL_UNPACK_ROW_LENGTH, 0);
             GlStateManager._pixelStore(GL11.GL_UNPACK_SKIP_ROWS, 0);
             GlStateManager._pixelStore(GL11.GL_UNPACK_SKIP_PIXELS, 0);
             GlStateManager._pixelStore(GL11.GL_UNPACK_ALIGNMENT, TEXEL_BYTES);
-            PixelUploads.write(x, y, width, height, texels);
+            PixelUploads.write(level, x, y, width, height, texels);
             GlStateManager._bindTexture(0);
         }
 
@@ -191,6 +191,19 @@ public final class DepthLightRenderer implements DepthGpu {
     @Override
     public Texture texture(String label, int width, int height, boolean linear) {
         return new GlTexture(rgba8(width, height, linear ? GL11.GL_LINEAR : GL11.GL_NEAREST));
+    }
+
+    /** Every level is made and the last named, as a texture lacking one its filter may ask for reads black. */
+    @Override
+    public Texture mippedTexture(String label, int width, int height, int levels) {
+        int made = rgba8(width, height, GL11.GL_LINEAR);
+        GlStateManager._texParameter(GL11.GL_TEXTURE_2D, GL11.GL_TEXTURE_MIN_FILTER, GL11.GL_LINEAR_MIPMAP_LINEAR);
+        GlStateManager._texParameter(GL11.GL_TEXTURE_2D, GL12.GL_TEXTURE_MAX_LEVEL, levels - 1);
+        for (int level = 1; level < levels; level++) {
+            GlStateManager._texImage2D(GL11.GL_TEXTURE_2D, level, GL11.GL_RGBA8, width >> level, height >> level, 0,
+                GL11.GL_RGBA, GL11.GL_UNSIGNED_BYTE, null);
+        }
+        return new GlTexture(made);
     }
 
     /** Makes an RGBA8 texture of that size and filtering, clamped to its edges, and leaves it bound. */

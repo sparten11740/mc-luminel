@@ -40,6 +40,13 @@ public final class LightBlocks {
      * camera's block: they reach 64 blocks, past which a block lights nothing the game light's grid holds.
      */
     static final int SOURCE_STEPS = 512;
+    /**
+     * Where a mask's fourth int holds the share let through past its image's edge, in 255ths, and the image's width and
+     * height less one, above its slot in the masks' texture.
+     */
+    static final int MASK_OUTSIDE_SHIFT = 6;
+    static final int MASK_WIDTH_SHIFT = 14;
+    static final int MASK_HEIGHT_SHIFT = 22;
     /** How far a box's corner is shifted on each axis, in blocks, so the shader reads it from ten bits unsigned. */
     static final int BOX_BIAS = 512;
     /** The bits of a box's corner on each axis. */
@@ -224,6 +231,22 @@ public final class LightBlocks {
          * in world blocks, x, y, z twice ({@link GameLight#aboardSource}).
          */
         int into(DrawnLight light, double[] ends);
+    }
+
+    /** The images lights shine through, as the masks' texture holds them this frame ({@link MaskImages}). */
+    @FunctionalInterface
+    public interface Masks {
+        /** What {@link #place} answers for an image the texture doesn't hold. */
+        int NOT_HELD = -1;
+        /** Holding no image. */
+        Masks NONE = light -> NOT_HELD;
+
+        /**
+         * The slot of the image a light with a mask, about to be written, shines through, with the image's width and
+         * height less one at {@link #MASK_WIDTH_SHIFT} and {@link #MASK_HEIGHT_SHIFT}; {@link #NOT_HELD} for none, the
+         * light then shining as the plain beam.
+         */
+        int place(DrawnLight light);
     }
 
     /** Where a frame draws each light: its ends in world blocks, x, y, z, then x, y, z, into {@code ends}. */

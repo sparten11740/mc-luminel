@@ -40,6 +40,6 @@ public final class RegisteredLightsTexture extends AbstractTexture implements Li
         GlStateManager._pixelStore(GL11.GL_UNPACK_SKIP_ROWS, 0);
         GlStateManager._pixelStore(GL11.GL_UNPACK_SKIP_PIXELS, 0);
         GlStateManager._pixelStore(GL11.GL_UNPACK_ALIGNMENT, ROW_ALIGNMENT);
-        PixelUploads.write(0, 0, ShaderPackLights.WIDTH, ShaderPackLights.HEIGHT, contents);
+        PixelUploads.write(0, 0, 0, ShaderPackLights.WIDTH, ShaderPackLights.HEIGHT, contents);
     }
 }
