@@ -13,9 +13,9 @@ import {
 import { detailStep, expect, loggedSince, logLines, logMark, RUN } from "./run.mjs";
 import { awaitMaskPrograms, paintedPng } from "./shading.mjs";
 
-const PACK = "luminel-test-masks";
+export const PACK = "luminel-test-masks";
 const ABOUT = "Luminel's play tests: images for spot lights to shine through";
-const ID = "luminel_test:textures/mask/";
+export const ID = "luminel_test:textures/mask/";
 const WHITE = [255, 255, 255, 255];
 const BLACK = [0, 0, 0, 255];
 const CLEAR = [255, 255, 255, 0];

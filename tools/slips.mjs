@@ -1,8 +1,8 @@
 #!/usr/bin/env node
-// Plays a light standing in, a strip, a wall and masks with every division of Luminel's shaders a hair too great, then
-// a hair too small, as another graphics card may round them: a power or root of a number just below 0 is NaN there, a
-// black patch no check sees here. Each way is a resource pack made from the shaders as they are. For before a release
-// that touches the shaders' arithmetic; it takes some minutes. Fails where a check does.
+// Plays a light standing in, a strip, a wall, masks and a beam in the air with every division of Luminel's shaders a
+// hair too great, then a hair too small, as another graphics card may round them: a power or root of a number just
+// below 0 is NaN there, a black patch no check sees here. Each way is a resource pack made from the shaders as they
+// are. For before a release that touches the shaders' arithmetic; it takes some minutes. Fails where a check does.
 //
 //   node tools/slips.mjs [--node <node>] [check...]
 import { spawnSync } from "node:child_process";
@@ -18,8 +18,9 @@ const PACK = "luminel-slips";
 const DESCRIPTION = "Luminel's divisions, rounded otherwise";
 // What a divisor is multiplied by, some steps of a float off 1, for quotients that much greater or smaller.
 const SLIPS = { greater: "0.9999998", smaller: "1.0000002" };
-// The first finds the black patch of 1.5.1; masks have programs of their own; quiet, that the packs' shaders compile.
-const CHECKS = ["stand-in", "cove", "walls", "mask-letter", "quiet"];
+// The first finds the black patch of 1.5.1; masks and beams have programs of their own, haze-air's beams run along
+// walls and past them; quiet, that the packs' shaders compile.
+const CHECKS = ["stand-in", "cove", "walls", "mask-letter", "haze-air", "quiet"];
 
 // How many times at most the client is asked to quit, and how long it is given each time, in seconds.
 const QUITS = 10;

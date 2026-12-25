@@ -42,6 +42,10 @@ import java.util.Map;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
 import net.minecraft.client.Minecraft;
+//? if >=1.21.11 {
+import net.minecraft.client.gui.components.debug.DebugScreenEntries;
+import net.minecraft.client.gui.components.debug.DebugScreenEntryStatus;
+//?}
 import net.minecraft.client.gui.screens.PauseScreen;
 import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.core.BlockPos;
@@ -74,6 +78,7 @@ public final class PlayTestCommands {
     private static final String ASKED = "asked";
     private static final String ALWAYS = "always";
     private static final String WHOLE = "whole";
+    private static final String SPACED = "spaced";
     /** The prefix of the names a grid's lights are placed by: grid0, grid1, ... */
     private static final String GRID_NAME = "grid";
     /** The words that draw the lights under a shader pack, or leave them out under one. */
@@ -190,6 +195,7 @@ public final class PlayTestCommands {
             .field("after_lights", "whether mods are told once each frame's light is on the picture, as the API tells"
                 + " mods: only while Luminel's own renderer draws")
             .field("spot_masks", "whether spot lights shine through their masks, as the API tells mods")
+            .field("haze", "whether spot lights' beams show in the air, as the API tells mods")
             .field("keeps_full_bright", "whether pixels marked full-bright are left as drawn once a mod marks, as the"
                 + " API tells mods")
             .field("marks_full_bright", "whether any mod marks pixels full-bright, the test owner by luminel:marks")
@@ -295,6 +301,7 @@ public final class PlayTestCommands {
             .option("maskoutside", "the share of light let past the image's edge, from 0 to 1; 0 unless given",
                 ArgType.NUMBER)
             .option("maskup", "the way the image's top points, x,y,z; up unless given", ArgType.POSITION)
+            .option("haze", "how thick the air looks in a spot light's beam, from 0 to 1", ArgType.NUMBER)
             .option("group", "a or b: places it in that one of the script's two groups given their lights at once, as"
                 + " luminel:groups says, passing it from the other in the same tick, which sets its lights first; one"
                 + " by one with a handle unless given, but moved in the group it is in; with clear, clears that group"
@@ -410,6 +417,12 @@ public final class PlayTestCommands {
                 + " light, or draw them unfogged, so that the check of the game's fog can be seen to fail")
             .field("setting", "on or off, as asked")
             .example("luminel:gamefog off"));
+        BlockpilotApi.register(Luminel.MOD_ID, CommandSpec.query("borders", commands::borders)
+            .group(HELP_GROUP)
+            .keyword("setting", ON, OFF)
+            .help("shows the chunk borders or hides them, as F3 and G do; the game draws them on top of everything")
+            .field("setting", "on or off, as asked")
+            .example("luminel:borders on"));
         BlockpilotApi.register(Luminel.MOD_ID, CommandSpec.query("translucents", commands::translucents)
             .group(HELP_GROUP)
             .keyword("setting", ON, OFF)
@@ -466,6 +479,14 @@ public final class PlayTestCommands {
             .field("was_width", "the window's width before, in screen points")
             .field("was_height", "its height before")
             .example("luminel:window 800 450"));
+        BlockpilotApi.register(Luminel.MOD_ID, CommandSpec.query("haze", commands::haze)
+            .group(HELP_GROUP)
+            .keyword("setting", SPACED, WHOLE)
+            .help("from the next frame has spot lights' beams worked out as far apart as players have them, or at"
+                + " every pixel to hold those to; answers what the last frame drew")
+            .field("beams", "the beams the last frame drew")
+            .field("target", "the size of the target beams add up in, or none while none is kept")
+            .example("luminel:haze whole"));
         BlockpilotApi.register(Luminel.MOD_ID, CommandSpec.query("surfacegrid", commands::surfaceGrid)
             .group(HELP_GROUP)
             .keyword("setting", ON, OFF)
@@ -765,6 +786,7 @@ public final class PlayTestCommands {
             .put("stand_ins", status.standIns())
             .put("after_lights", status.afterLights())
             .put("spot_masks", status.spotMasks())
+            .put("haze", status.haze())
             .put("keeps_full_bright", status.keepsFullBright())
             .put("marks_full_bright", client.registry().marksFullBright())
             .put("standing_in", client.depthLights().standInsSummary())
@@ -921,10 +943,19 @@ public final class PlayTestCommands {
                 .standInShare((float) args.numberOption("share", before == null ? 1 : before.standInShare()))
                 .countsAs((float) args.numberOption("count", before == null ? 1 : before.countsAs()))
                 .standInBox(boxOf(args.option("box"), before));
-            return masked(facing(light, args, before), args, before);
+            return hazed(masked(facing(light, args, before), args, before), args, before);
         } catch (IllegalArgumentException e) {
             throw new CommandException("bad_light", e.getMessage());
         }
+    }
+
+    /** A spot light with the haze a call gives, or {@code before}'s; any other as it is. */
+    private static Light hazed(Light light, Args args, Light before) throws CommandException {
+        if (!(light instanceof SpotLight spot)) {
+            return light;
+        }
+        float kept = before instanceof SpotLight earlier ? earlier.haze() : 0F;
+        return spot.haze((float) args.numberOption("haze", kept));
     }
 
     /** A spot light through the mask a call gives, or {@code before}'s, with the settings given; any other as it is. */
@@ -1222,6 +1253,20 @@ public final class PlayTestCommands {
         return Result.ok(new Fields().put("setting", on ? ON : OFF));
     }
 
+    /** What luminel:borders answers: the chunk borders are shown, or hidden. */
+    private Result borders(CommandContext context, Args args) {
+        boolean on = args.word("setting").equals(ON);
+        //? if >=1.21.11 {
+        Minecraft.getInstance().debugEntries.setStatus(DebugScreenEntries.CHUNK_BORDERS,
+            on ? DebugScreenEntryStatus.ALWAYS_ON : DebugScreenEntryStatus.NEVER);
+        //?} else {
+        /*if (Minecraft.getInstance().debugRenderer.switchRenderChunkborder() != on) {
+            Minecraft.getInstance().debugRenderer.switchRenderChunkborder();
+        }
+        *///?}
+        return Result.ok(new Fields().put("setting", on ? ON : OFF));
+    }
+
     /** What luminel:translucents answers: a second pass lights translucent geometry, or it is left unlit. */
     private Result translucents(CommandContext context, Args args) {
         boolean on = args.word("setting").equals(ON);
@@ -1241,6 +1286,14 @@ public final class PlayTestCommands {
         boolean on = args.word("setting").equals(ON);
         client.depthLights().hand(on);
         return Result.ok(new Fields().put("setting", on ? ON : OFF).put("hand", handName()));
+    }
+
+    /** What luminel:haze answers: the beams the last frame drew and their target. */
+    private Result haze(CommandContext context, Args args) {
+        DepthLights drawing = client.depthLights();
+        drawing.hazeAtEveryPixel(args.word("setting").equals(WHOLE));
+        String target = drawing.hazeTarget();
+        return Result.ok(new Fields().put("beams", drawing.hazeBeams()).put("target", target == null ? NONE : target));
     }
 
     /** What luminel:surfacegrid answers: surfaces' colors come from the surface grid, or off the picture alone. */

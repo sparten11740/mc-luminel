@@ -52,7 +52,7 @@ export function stepped({ camera, look }, height, step) {
 }
 
 /** A frame's signed error against the frame shaded whole, part by part, a channel after another. */
-function errorOf(whole, frame) {
+export function errorOf(whole, frame) {
   return frame.map((part, index) => {
     const { bytes, channels, width, height } = part;
     const error = new Int16Array(width * height * 3);
@@ -69,7 +69,7 @@ function errorOf(whole, frame) {
  * How two frames' errors differ: the share of pixels by more than JUMP in a channel, and the most a tile's mean does,
  * in which an error that only moves on with its surface cancels out.
  */
-function changeOf(before, after) {
+export function changeOf(before, after) {
   let [jumped, pixels, left] = [0, 0, 0];
   let worst = { tile: 0, place: [0, 0] };
   before.forEach(({ width, height, error }, index) => {

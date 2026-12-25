@@ -16,7 +16,7 @@ const FADED = "wait 10t";
 const BROKEN = "{ \"shadows\": ";
 const SLIDER = "Lights Drawn";
 // Every other setting's button, clicked through its choices, and the most any has.
-const BUTTONS = ["Light Detail", "Shadows", "Water", "Force", "Keep", "F3", "Renderer"];
+const BUTTONS = ["Light Detail", "Shadows", "Water", "Light Beams", "Force", "Keep", "F3", "Renderer"];
 const MOST_CHOICES = 5;
 
 function settingsFile(node) {
