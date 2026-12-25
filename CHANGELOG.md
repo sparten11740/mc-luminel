@@ -1,5 +1,56 @@
 # Changelog
 
+## 1.6.0 (2026-12-25)
+
+Spotlights can now project images and shine much farther, and you can see their beams in the air.
+
+### For players
+
+- **You can see a spotlight's beam in the air,** like a searchlight in fog. Mods can turn this on for their spotlights.
+  Solid blocks and closed doors stop the beam, while fences and iron bars let it through. Stained glass colors it and
+  fog dims it. You can turn beams off in Luminel's settings. On 26.3 and later with Improved Transparency, rain in
+  front of a beam shows up as dark streaks at night. With water or stained glass in view, beams also shine faintly
+  through players there.
+- **Spotlights can project images.** Mods can use a spotlight like a slide projector. The image shapes the beam in the
+  air, too. If the image comes from a file, you can replace it with a resource pack.
+- **Spotlights can shine up to 96 blocks,** three times as far as before. Mods can light a whole stadium with a few
+  lamps. They don't shine through walls, even far away from you.
+- **Minecraft 26.4.1 with NeoForge** (beta). Use the 26.4 file for both versions. Fabric still has its own file for
+  26.4.1.
+- **Mobs keep their colors next to lamps outdoors.** Under the open sky, a black sheep next to a lantern used to look
+  brown.
+- **Slabs and stairs now use the light from the block they're in.** The tops of slabs used to pick up light from the
+  block above.
+- **Very long light strips no longer have black specks at the ends** when they lie flat against a wall.
+- **The first start is much faster on NVIDIA cards.** After some updates, your graphics driver has to compile Luminel's
+  shaders again. On an RTX 5090 laptop, that took 160 seconds on 26.3 and now takes about 60. Older versions are faster
+  too, and so is 26.4 if you use OpenGL.
+- **The loading screen shows what's going on.** While the shaders compile, you can see how far along they are. It takes
+  a little longer if you use a mod that puts images in spotlights.
+- **Fewer shaders to compile on 1.21.11** unless you play with Fabulous graphics. If you switch to Fabulous later, a
+  screen shows the rest compiling once. You can press Esc and keep playing.
+
+### For mod and shader pack authors
+
+- **`SpotLight.mask(SpotMask)`** puts an image in front of a spotlight. You can load the image from a file or create it
+  in code. Create the mask by the end of client setup so Luminel can compile its shaders behind the loading screen.
+- **`SpotLight.haze(float)`** makes the beam visible in the air. Values range from 0 (clear) to 1 (dense fog).
+- **`SpotLight.lens(float)`** lets the beam start as wide as the lamp instead of at a point.
+- **`SpotLight.farReach(float)`** lets a spotlight reach up to 96 blocks. `reach` still stops at 32. Wide cones reach
+  less far, and these lamps need a lot of the space for shadows. Under a shader pack or with Veil they reach 32. The
+  guide says how many fit.
+- **`LuminelApi.status().spotMasks()` and `.haze()`** tell you whether Luminel is drawing masks and beams right now.
+  You can use these checks to decide when to draw your own.
+- **Shader packs with Luminel support** draw neither masks nor beams. The same goes for the Veil backend. If a player
+  forces Luminel's lights over another pack, masks work but beams don't.
+- **`luminel.glsl`** has a fix for black specks at the ends of long strips. Update your copy if your pack includes it.
+- **Lights that use none of this cost nothing extra** that we could measure. On an RTX 5090 laptop at 1080p, one beam in
+  view makes a frame 0.13 ms longer. Eight make it 0.25 ms longer, and forty 0.8 ms. In a typical scene, eight masks add
+  0.02 ms. In a scene with hundreds of lights, one mask in view adds 0.6 ms.
+- **The test kit's `Status`** now has `spotMasks(boolean)` and `haze(boolean)` so you can test your fallback.
+- **Mods built for 1.0 to 1.5 still work.** Raise your minimum to 1.6.0 only if you use masks, `haze`, `lens` or
+  `farReach`.
+
 ## 1.5.2 (2026-12-24)
 
 Fixes black patches near lights on some graphics cards.
