@@ -70,12 +70,18 @@ public final class LitQuads {
      */
     @CheckReturnValue
     public TexturedQuads textured(String texture) {
+        String checked = checkedTexture(texture);
+        budget.check();
+        return new TexturedQuads(batch, new QuadBatch.Kind(additive, checked));
+    }
+
+    /** A texture's id as given, refused unless it is one. */
+    static String checkedTexture(String texture) {
         if (texture == null || !TEXTURE.matcher(texture).matches()) {
             throw new IllegalArgumentException("A texture's id is namespace:path, of a-z, 0-9, _, . and -, the path"
                 + " also / between segments, none empty, \".\" or \"..\", not " + texture);
         }
-        budget.check();
-        return new TexturedQuads(batch, new QuadBatch.Kind(additive, texture));
+        return texture;
     }
 
     /**

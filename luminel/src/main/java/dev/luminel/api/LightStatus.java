@@ -1,5 +1,6 @@
 package dev.luminel.api;
 
+import dev.luminel.api.engine.StatusBuilder;
 import java.util.Objects;
 import java.util.OptionalInt;
 import java.util.Set;
@@ -10,8 +11,7 @@ import java.util.Set;
  */
 public final class LightStatus {
     /** Nothing drawn: the status before Luminel starts. */
-    static final LightStatus NONE = new LightStatus("none", false, OptionalInt.empty(), Set.of(), false, false, false,
-        false, false);
+    static final LightStatus NONE = new LightStatus(new StatusBuilder());
 
     private final String backend;
     private final boolean drawing;
@@ -22,18 +22,19 @@ public final class LightStatus {
     private final boolean standIns;
     private final boolean afterLights;
     private final boolean keepsFullBright;
+    private final boolean spotMasks;
 
-    LightStatus(String backend, boolean drawing, OptionalInt maxLights, Set<Class<? extends Light>> kinds,
-        boolean shaderPack, boolean shadows, boolean standIns, boolean afterLights, boolean keepsFullBright) {
-        this.backend = backend;
-        this.drawing = drawing;
-        this.maxLights = drawing ? maxLights : OptionalInt.empty();
-        this.kinds = Set.copyOf(kinds);
-        this.shaderPack = shaderPack;
-        this.shadows = shadows;
-        this.standIns = standIns;
-        this.afterLights = afterLights;
-        this.keepsFullBright = keepsFullBright;
+    LightStatus(StatusBuilder built) {
+        backend = built.backend();
+        drawing = built.drawing();
+        maxLights = drawing ? built.maxLights() : OptionalInt.empty();
+        kinds = built.kinds();
+        shaderPack = built.shaderPack();
+        shadows = built.shadows();
+        standIns = built.standIns();
+        afterLights = built.afterLights();
+        keepsFullBright = built.keepsFullBright();
+        spotMasks = built.spotMasks();
     }
 
     /**
@@ -105,18 +106,26 @@ public final class LightStatus {
         return keepsFullBright;
     }
 
+    /**
+     * Whether the renderer shines spot lights through their {@link SpotLight#mask masks}. When false they shine as
+     * plain beams.
+     */
+    public boolean spotMasks() {
+        return spotMasks;
+    }
+
     @Override
     public boolean equals(Object other) {
         return other instanceof LightStatus status && backend.equals(status.backend) && drawing == status.drawing
             && maxLights.equals(status.maxLights) && kinds.equals(status.kinds) && shaderPack == status.shaderPack
             && shadows == status.shadows && standIns == status.standIns && afterLights == status.afterLights
-            && keepsFullBright == status.keepsFullBright;
+            && keepsFullBright == status.keepsFullBright && spotMasks == status.spotMasks;
     }
 
     @Override
     public int hashCode() {
         return Objects.hash(backend, drawing, maxLights, kinds, shaderPack, shadows, standIns, afterLights,
-            keepsFullBright);
+            keepsFullBright, spotMasks);
     }
 
     @Override
@@ -125,6 +134,7 @@ public final class LightStatus {
         return "LightStatus[" + backend + (drawing ? ", drawing" : ", not drawing") + ", " + most + ", "
             + kinds.stream().map(Class::getSimpleName).sorted().toList() + (shaderPack ? ", shader pack" : "")
             + (shadows ? ", shadows" : "") + (standIns ? ", stand-ins" : "")
-            + (afterLights ? ", after lights" : "") + (keepsFullBright ? ", keeps full-bright" : "") + "]";
+            + (afterLights ? ", after lights" : "") + (keepsFullBright ? ", keeps full-bright" : "")
+            + (spotMasks ? ", spot masks" : "") + "]";
     }
 }

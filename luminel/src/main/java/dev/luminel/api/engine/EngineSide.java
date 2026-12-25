@@ -7,6 +7,7 @@ import dev.luminel.api.LightStatus;
 import dev.luminel.api.LitFrame;
 import dev.luminel.api.LitQuads;
 import dev.luminel.api.LuminelApi;
+import dev.luminel.api.SpotMask;
 import java.nio.ByteBuffer;
 import java.util.List;
 import java.util.Objects;
@@ -45,6 +46,9 @@ public final class EngineSide {
 
         /** Returns the stand-in box or null if the light has none. */
         BlockBox standInBox(Light light);
+
+        /** Returns the mask's image. */
+        MaskImage maskImage(SpotMask mask);
 
         /** Returns the complete quads in this batch as a read-only buffer. */
         ByteBuffer corners(LitQuads quads);
@@ -98,6 +102,11 @@ public final class EngineSide {
      */
     public static BlockBox standInBox(Light light) {
         return internals().standInBox(Objects.requireNonNull(light, "light"));
+    }
+
+    /** Returns the mask's image, by which the renderer keeps it. */
+    public static MaskImage maskImage(SpotMask mask) {
+        return internals().maskImage(Objects.requireNonNull(mask, "mask"));
     }
 
     /**

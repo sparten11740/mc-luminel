@@ -67,21 +67,28 @@ final class Shine {
 
     /** Facing the direction given, of any length; none faces every way. */
     Shine facing(double nx, double ny, double nz) {
+        double[] way = unit(nx, ny, nz, "facing");
+        return way == null
+            ? new Shine(color, intensity, reach, 0, 0, 0, standsIn, share, smooth, box, count)
+            : new Shine(color, intensity, reach, way[0], way[1], way[2], standsIn, share, smooth, box, count);
+    }
+
+    /** A direction given, made unit length, or null for none, refused unless finite, {@code what} naming it. */
+    static double[] unit(double nx, double ny, double nz, String what) {
         if (!Double.isFinite(nx) || !Double.isFinite(ny) || !Double.isFinite(nz)) {
-            throw new IllegalArgumentException("A light's facing is a finite direction, not " + nx + " " + ny + " "
-                + nz);
+            throw new IllegalArgumentException("A light's " + what + " is a finite direction, not " + nx + " " + ny
+                + " " + nz);
         }
         // Scaled by its largest part first, so no length overflows or vanishes; + 0.0 turns a -0.0 into 0.0.
         double largest = Math.max(Math.abs(nx), Math.max(Math.abs(ny), Math.abs(nz)));
         if (largest == 0) {
-            return new Shine(color, intensity, reach, 0, 0, 0, standsIn, share, smooth, box, count);
+            return null;
         }
         double x = nx / largest;
         double y = ny / largest;
         double z = nz / largest;
         double length = Math.sqrt(x * x + y * y + z * z);
-        return new Shine(color, intensity, reach, x / length + 0.0, y / length + 0.0, z / length + 0.0, standsIn,
-            share, smooth, box, count);
+        return new double[] {x / length + 0.0, y / length + 0.0, z / length + 0.0};
     }
 
     /** Aimed the way given, of any length; none keeps the aim. */
@@ -116,7 +123,7 @@ final class Shine {
     }
 
     /** A value as given, refused unless finite, {@code what} naming it. */
-    private static float finite(float value, String what) {
+    static float finite(float value, String what) {
         if (!Float.isFinite(value)) {
             throw new IllegalArgumentException("A light's " + what + " is a finite number, not " + value);
         }

@@ -1,5 +1,8 @@
 package dev.luminel.api;
 
+import java.util.Objects;
+import java.util.Optional;
+
 /**
  * A beam aimed from one point. Angles run from the center to the edge, so a 30-degree outer angle makes a beam 60
  * degrees across. A pose rotates the aim. Blocks cast shadows as they would for a point at the source.
@@ -21,20 +24,23 @@ public final class SpotLight extends Light {
     private final double z;
     private final float innerAngle;
     private final float outerAngle;
+    /** The image it shines through, or null for none. */
+    private final SpotMask mask;
 
-    private SpotLight(double x, double y, double z, Shine shine, float innerAngle, float outerAngle) {
+    private SpotLight(double x, double y, double z, Shine shine, float innerAngle, float outerAngle, SpotMask mask) {
         super(shine);
         this.x = x;
         this.y = y;
         this.z = z;
         this.innerAngle = innerAngle;
         this.outerAngle = outerAngle;
+        this.mask = mask;
     }
 
     /** Creates a full-strength white beam aimed straight down at a finite position in blocks. */
     public static SpotLight at(double x, double y, double z) {
         return new SpotLight(coordinate(x), coordinate(y), coordinate(z), AIMED_DOWN, DEFAULT_INNER_ANGLE,
-            DEFAULT_OUTER_ANGLE);
+            DEFAULT_OUTER_ANGLE, null);
     }
 
     /** Returns the X coordinate in blocks. */
@@ -64,12 +70,12 @@ public final class SpotLight extends Light {
 
     /** Returns a copy at a new position in blocks. Coordinates must be finite. */
     public SpotLight movedTo(double x, double y, double z) {
-        return new SpotLight(coordinate(x), coordinate(y), coordinate(z), shine(), innerAngle, outerAngle);
+        return new SpotLight(coordinate(x), coordinate(y), coordinate(z), shine(), innerAngle, outerAngle, mask);
     }
 
     /** Aims along a finite vector of any length. A zero vector keeps the current aim. */
     public SpotLight aim(double dx, double dy, double dz) {
-        return new SpotLight(x, y, z, shine().aim(dx, dy, dz), innerAngle, outerAngle);
+        return new SpotLight(x, y, z, shine().aim(dx, dy, dz), innerAngle, outerAngle, mask);
     }
 
     /** Returns the X component of the unit aim vector. */
@@ -98,27 +104,40 @@ public final class SpotLight extends Light {
                 + " and " + outerDegrees);
         }
         float outer = Math.min(Math.max(outerDegrees, 0F), MAX_ANGLE);
-        return new SpotLight(x, y, z, shine(), Math.min(Math.max(innerDegrees, 0F), outer), outer);
+        return new SpotLight(x, y, z, shine(), Math.min(Math.max(innerDegrees, 0F), outer), outer, mask);
+    }
+
+    /**
+     * Shines the beam through an image. Pass null to remove it. The cone keeps shaping the beam. The mask leaves the
+     * {@link LightKey} unchanged.
+     */
+    public SpotLight mask(SpotMask mask) {
+        return new SpotLight(x, y, z, shine(), innerAngle, outerAngle, mask);
+    }
+
+    /** Returns the image the beam shines through, or empty if none is set. */
+    public Optional<SpotMask> mask() {
+        return Optional.ofNullable(mask);
     }
 
     @Override
     public SpotLight color(int rgb) {
-        return new SpotLight(x, y, z, shine().color(rgb), innerAngle, outerAngle);
+        return new SpotLight(x, y, z, shine().color(rgb), innerAngle, outerAngle, mask);
     }
 
     @Override
     public SpotLight intensity(float intensity) {
-        return new SpotLight(x, y, z, shine().intensity(intensity), innerAngle, outerAngle);
+        return new SpotLight(x, y, z, shine().intensity(intensity), innerAngle, outerAngle, mask);
     }
 
     @Override
     public SpotLight reach(float blocks) {
-        return new SpotLight(x, y, z, shine().reach(blocks), innerAngle, outerAngle);
+        return new SpotLight(x, y, z, shine().reach(blocks), innerAngle, outerAngle, mask);
     }
 
     @Override
     public SpotLight standsIn(boolean standsIn) {
-        return new SpotLight(x, y, z, shine().standsIn(standsIn), innerAngle, outerAngle);
+        return new SpotLight(x, y, z, shine().standsIn(standsIn), innerAngle, outerAngle, mask);
     }
 
     @Override
@@ -128,22 +147,22 @@ public final class SpotLight extends Light {
 
     @Override
     public SpotLight standInShare(float share) {
-        return new SpotLight(x, y, z, shine().share(share), innerAngle, outerAngle);
+        return new SpotLight(x, y, z, shine().share(share), innerAngle, outerAngle, mask);
     }
 
     @Override
     public SpotLight standInBox(BlockBox box) {
-        return new SpotLight(x, y, z, shine().box(box), innerAngle, outerAngle);
+        return new SpotLight(x, y, z, shine().box(box), innerAngle, outerAngle, mask);
     }
 
     @Override
     public SpotLight countsAs(float lights) {
-        return new SpotLight(x, y, z, shine().count(lights), innerAngle, outerAngle);
+        return new SpotLight(x, y, z, shine().count(lights), innerAngle, outerAngle, mask);
     }
 
     @Override
     public SpotLight smooth(boolean on) {
-        return new SpotLight(x, y, z, shine().smooth(on), innerAngle, outerAngle);
+        return new SpotLight(x, y, z, shine().smooth(on), innerAngle, outerAngle, mask);
     }
 
     @Override
@@ -151,7 +170,7 @@ public final class SpotLight extends Light {
         return other instanceof SpotLight light && Double.compare(x, light.x) == 0
             && Double.compare(y, light.y) == 0 && Double.compare(z, light.z) == 0
             && Float.compare(innerAngle, light.innerAngle) == 0 && Float.compare(outerAngle, light.outerAngle) == 0
-            && shine().equals(light.shine());
+            && Objects.equals(mask, light.mask) && shine().equals(light.shine());
     }
 
     @Override
@@ -161,12 +180,13 @@ public final class SpotLight extends Light {
         hash = 31 * hash + Double.hashCode(z);
         hash = 31 * hash + Float.hashCode(innerAngle);
         hash = 31 * hash + Float.hashCode(outerAngle);
+        hash = 31 * hash + Objects.hashCode(mask);
         return 31 * hash + shine().hashCode();
     }
 
     @Override
     public String toString() {
         return "SpotLight[" + x + " " + y + " " + z + ", cone " + innerAngle + " to " + outerAngle + " degrees, "
-            + shine() + "]";
+            + shine() + (mask == null ? "" : ", mask " + mask) + "]";
     }
 }

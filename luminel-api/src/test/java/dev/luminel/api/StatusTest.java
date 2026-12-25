@@ -29,6 +29,7 @@ class StatusTest {
         assertFalse(none.standIns());
         assertFalse(none.afterLights());
         assertFalse(none.keepsFullBright());
+        assertFalse(none.spotMasks());
         assertEquals(LightStatus.NONE, none);
     }
 
@@ -36,7 +37,7 @@ class StatusTest {
     void theStatusSaysWhatItWasBuiltWith() {
         LightStatus depth = new StatusBuilder().backend("depth").drawing(true).maxLights(256)
             .kinds(Set.of(PointLight.class)).shaderPack(true).shadows(true).standIns(true).afterLights(true)
-            .keepsFullBright(true).build();
+            .keepsFullBright(true).spotMasks(true).build();
         assertEquals("depth", depth.backend());
         assertTrue(depth.drawing());
         assertEquals(OptionalInt.of(256), depth.maxLights());
@@ -46,7 +47,8 @@ class StatusTest {
         assertTrue(depth.standIns());
         assertTrue(depth.afterLights());
         assertTrue(depth.keepsFullBright());
-        assertTrue(depth.toString().endsWith(", keeps full-bright]"), depth.toString());
+        assertTrue(depth.spotMasks());
+        assertTrue(depth.toString().endsWith(", keeps full-bright, spot masks]"), depth.toString());
     }
 
     @Test
@@ -80,6 +82,7 @@ class StatusTest {
         assertEquals(shadowed, new StatusBuilder().shadows(true).backend("depth").build());
         assertEquals(shadowed.hashCode(), new StatusBuilder().shadows(true).backend("depth").build().hashCode());
         assertNotEquals(shadowed, new StatusBuilder().backend("depth").build());
+        assertNotEquals(shadowed, new StatusBuilder().backend("depth").shadows(true).spotMasks(true).build());
         LightStatus drawn = new StatusBuilder().backend("depth").drawing(true).build();
         assertNotEquals(drawn, new StatusBuilder().backend("depth").drawing(true).maxLights(0).build());
         assertNotEquals(shadowed, new StatusBuilder().backend("depth").shadows(true).keepsFullBright(true).build());

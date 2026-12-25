@@ -1,4 +1,4 @@
-version 1.5.2
+version 1.6.0-alpha.2
 public abstract sealed class dev.luminel.api.AbstractLightGroup permits dev.luminel.api.LightGroup, dev.luminel.api.KeyedLightGroup, dev.luminel.api.HandleLightGroup {
   public boolean shadows();
   public boolean smooth();
@@ -186,6 +186,7 @@ public final class dev.luminel.api.LightStatus {
   public boolean keepsFullBright();
   public boolean shaderPack();
   public boolean shadows();
+  public boolean spotMasks();
   public boolean standIns();
   public int hashCode();
   public java.lang.String backend();
@@ -319,6 +320,7 @@ public final class dev.luminel.api.SpotLight extends dev.luminel.api.Light {
   public dev.luminel.api.SpotLight cone(float, float);
   public dev.luminel.api.SpotLight countsAs(float);
   public dev.luminel.api.SpotLight intensity(float);
+  public dev.luminel.api.SpotLight mask(dev.luminel.api.SpotMask);
   public dev.luminel.api.SpotLight movedTo(double, double, double);
   public dev.luminel.api.SpotLight reach(float);
   public dev.luminel.api.SpotLight smooth(boolean);
@@ -336,10 +338,28 @@ public final class dev.luminel.api.SpotLight extends dev.luminel.api.Light {
   public float outerAngle();
   public int hashCode();
   public java.lang.String toString();
+  public java.util.Optional<dev.luminel.api.SpotMask> mask();
   public static dev.luminel.api.SpotLight at(double, double, double);
   public static final float DEFAULT_INNER_ANGLE;
   public static final float DEFAULT_OUTER_ANGLE;
   public static final float MAX_ANGLE;
+}
+
+public final class dev.luminel.api.SpotMask {
+  public boolean equals(java.lang.Object);
+  public dev.luminel.api.SpotMask angle(float);
+  public dev.luminel.api.SpotMask outside(float);
+  public dev.luminel.api.SpotMask up(double, double, double);
+  public double upX();
+  public double upY();
+  public double upZ();
+  public float outside();
+  public int hashCode();
+  public java.lang.String toString();
+  public java.util.Optional<java.lang.Float> angle();
+  public java.util.Optional<java.lang.String> texture();
+  public static dev.luminel.api.SpotMask draw(int, int, java.util.function.IntBinaryOperator);
+  public static dev.luminel.api.SpotMask of(java.lang.String);
 }
 
 public final class dev.luminel.api.TexturedQuads {
@@ -351,6 +371,7 @@ public final class dev.luminel.api.engine.EngineSide {
   public static dev.luminel.api.BlockBox standInBox(dev.luminel.api.Light);
   public static dev.luminel.api.LitFrame newFrame(org.joml.Matrix4fc, double, double, double, float);
   public static dev.luminel.api.engine.GroupSettings settings(dev.luminel.api.AbstractLightGroup);
+  public static dev.luminel.api.engine.MaskImage maskImage(dev.luminel.api.SpotMask);
   public static final int COLOR_AT;
   public static final int CORNER_BYTES;
   public static final int UV_AT;
@@ -383,12 +404,25 @@ public final class dev.luminel.api.engine.GroupSettings {
   public static dev.luminel.api.engine.GroupSettings none();
 }
 
+public final class dev.luminel.api.engine.MaskImage {
+  public boolean equals(java.lang.Object);
+  public int hashCode();
+  public int height();
+  public int width();
+  public int[] argb();
+  public java.lang.String texture();
+  public java.lang.String toString();
+  public static dev.luminel.api.engine.MaskImage pixels(int, int, int[]);
+  public static dev.luminel.api.engine.MaskImage texture(java.lang.String);
+}
+
 public final class dev.luminel.api.engine.StatusBuilder {
   public boolean afterLights();
   public boolean drawing();
   public boolean keepsFullBright();
   public boolean shaderPack();
   public boolean shadows();
+  public boolean spotMasks();
   public boolean standIns();
   public dev.luminel.api.LightStatus build();
   public dev.luminel.api.engine.StatusBuilder afterLights(boolean);
@@ -399,6 +433,7 @@ public final class dev.luminel.api.engine.StatusBuilder {
   public dev.luminel.api.engine.StatusBuilder maxLights(int);
   public dev.luminel.api.engine.StatusBuilder shaderPack(boolean);
   public dev.luminel.api.engine.StatusBuilder shadows(boolean);
+  public dev.luminel.api.engine.StatusBuilder spotMasks(boolean);
   public dev.luminel.api.engine.StatusBuilder standIns(boolean);
   public dev.luminel.api.engine.StatusBuilder();
   public java.lang.String backend();
@@ -418,6 +453,7 @@ public interface dev.luminel.api.engine.EngineSide$Internals {
   public abstract dev.luminel.api.LightStatus status(dev.luminel.api.engine.StatusBuilder);
   public abstract dev.luminel.api.LitFrame frame(org.joml.Matrix4fc, double, double, double, float);
   public abstract dev.luminel.api.engine.GroupSettings settings(dev.luminel.api.AbstractLightGroup);
+  public abstract dev.luminel.api.engine.MaskImage maskImage(dev.luminel.api.SpotMask);
   public abstract java.nio.ByteBuffer corners(dev.luminel.api.LitQuads);
   public abstract java.util.List<java.lang.String> textures(dev.luminel.api.LitQuads);
   public abstract void leaseRanOut(dev.luminel.api.AbstractLightGroup);

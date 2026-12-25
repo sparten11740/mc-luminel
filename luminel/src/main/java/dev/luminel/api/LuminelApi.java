@@ -3,6 +3,7 @@ package dev.luminel.api;
 import dev.luminel.api.engine.EngineSide;
 import dev.luminel.api.engine.GroupSettings;
 import dev.luminel.api.engine.LightEngine;
+import dev.luminel.api.engine.MaskImage;
 import dev.luminel.api.engine.StatusBuilder;
 import java.io.IOException;
 import java.io.InputStream;
@@ -37,7 +38,7 @@ import org.joml.Matrix4fc;
 public final class LuminelApi {
     /** The API's version, the mod's major.minor, held to the build's by a test; private so no mod compiles it in. */
     private static final int MAJOR = 1;
-    private static final int MINOR = 5;
+    private static final int MINOR = 6;
     /**
      * Alpha value for opaque, full-bright pixels that should keep their original color. Set
      * {@link LightOwner#marksFullBright} and check {@link LightStatus#keepsFullBright()} before relying on the mark.
@@ -197,8 +198,7 @@ public final class LuminelApi {
 
         @Override
         public LightStatus status(StatusBuilder built) {
-            return new LightStatus(built.backend(), built.drawing(), built.maxLights(), built.kinds(),
-                built.shaderPack(), built.shadows(), built.standIns(), built.afterLights(), built.keepsFullBright());
+            return new LightStatus(built);
         }
 
         @Override
@@ -209,6 +209,11 @@ public final class LuminelApi {
         @Override
         public BlockBox standInBox(Light light) {
             return light.shine().box;
+        }
+
+        @Override
+        public MaskImage maskImage(SpotMask mask) {
+            return mask.image();
         }
 
         @Override

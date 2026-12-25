@@ -20,6 +20,7 @@ public final class StatusBuilder {
     private boolean standIns;
     private boolean afterLights;
     private boolean keepsFullBright;
+    private boolean spotMasks;
 
     /** Sets the renderer ID. */
     public StatusBuilder backend(String id) {
@@ -78,6 +79,12 @@ public final class StatusBuilder {
         return this;
     }
 
+    /** Sets whether spot lights shine through their masks. */
+    public StatusBuilder spotMasks(boolean drawn) {
+        spotMasks = drawn;
+        return this;
+    }
+
     /** Reports the renderer ID. */
     public String backend() {
         return backend;
@@ -121,6 +128,11 @@ public final class StatusBuilder {
     /** Reports whether the renderer honors full-bright marks. */
     public boolean keepsFullBright() {
         return keepsFullBright;
+    }
+
+    /** Reports whether spot lights shine through their masks. */
+    public boolean spotMasks() {
+        return spotMasks;
     }
 
     /** Copies the current fields into a status snapshot. */

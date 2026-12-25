@@ -1,4 +1,4 @@
-version 1.5.2
+version 1.6.0-alpha.2
 public final class dev.luminel.testkit.TestLuminel {
   public <K extends java.lang.Object> dev.luminel.testkit.TestLuminel inSight(dev.luminel.api.KeyedLightGroup<K>, K, boolean);
   public <K extends java.lang.Object> dev.luminel.testkit.TestLuminel state(dev.luminel.api.KeyedLightGroup<K>, K, dev.luminel.api.LightState);
@@ -84,6 +84,7 @@ public final class dev.luminel.testkit.TestLuminel$Status {
   public dev.luminel.testkit.TestLuminel$Status maxLights(int);
   public dev.luminel.testkit.TestLuminel$Status shaderPack(boolean);
   public dev.luminel.testkit.TestLuminel$Status shadows(boolean);
+  public dev.luminel.testkit.TestLuminel$Status spotMasks(boolean);
   public dev.luminel.testkit.TestLuminel$Status standIns(boolean);
   public int hashCode();
   public java.lang.String toString();
