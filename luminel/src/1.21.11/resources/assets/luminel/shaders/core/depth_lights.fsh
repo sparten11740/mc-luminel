@@ -29,14 +29,7 @@ vec3 luminelSteadyLightmapColor(vec2 levels) {
 #moj_import <luminel:stand_in.glsl>
 #moj_import <luminel:game_light.glsl>
 #moj_import <minecraft:fog.glsl>
-
-// The game's fog at a place counted from the camera along the world's axes, as its terrain shader works it out: its
-// color, and how far it hides the place.
-vec4 luminelFog(vec3 fromCamera) {
-    return vec4(FogColor.rgb, FogColor.a * total_fog_value(fog_spherical_distance(fromCamera),
-        fog_cylindrical_distance(fromCamera), FogEnvironmentalStart, FogEnvironmentalEnd, FogRenderDistanceStart,
-        FogRenderDistanceEnd));
-}
+#moj_import <luminel:level_fog.glsl>
 
 //? if <26.3 {
 flat in mat4 inverseProjection;

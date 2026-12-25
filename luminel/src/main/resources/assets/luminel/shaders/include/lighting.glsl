@@ -285,6 +285,13 @@ vec4 luminelQuadCorner(int vertex, vec4 slopes, vec4 placing, mat4 projection) {
     return vec4(projected.xy, LUMINEL_QUAD_DEPTH * projected.w, projected.w);
 }
 
+// How much of a light a translucent surface takes, as the pass cannot tell how much of the picture there is the
+// surface and how much the lit floor behind it.
+const float LUMINEL_TRANSLUCENT_STRENGTH = 0.4;
+// The least a translucent surface lies before what was drawn behind it, in blocks: nearer is a block's outline or a
+// decal on it, drawn a hair before the surface, and keeps the surface's light.
+const float LUMINEL_TRANSLUCENT_LEAST_GAP = 1.0 / 32.0;
+
 // Texels a row of the tiles' texture: a row of tiles, each its set of lights in words side by side
 // (render.TiledLights).
 const int LUMINEL_TILE_ROW = 256;

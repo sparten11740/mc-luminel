@@ -128,7 +128,7 @@ class SceneReadTest {
         int keptAt = half.indexOf("drawKept(target, pass, kept,");
         int keptNear = half.indexOf("drawKept(target, pass, half.keptNear(), Written.KEPT_NEAR)");
         assertTrue(keptAt >= 0 && keptAt < together && keptNear >= 0 && keptNear < keptAt
-            && body(renderer, "private void drawKept(").contains("halfFramebuffer, written"),
+            && body(renderer, "private void drawKept(").contains("half.framebuffer(), written"),
             "at half the resolution the kept pixels, which write no scene, come before the draws writing it, those near"
                 + " the camera first in a frame split by distance");
         String newer = Files.readString(sources().resolve("1.21.11/java/dev/luminel/render/DepthLightRenderer.java"));
@@ -164,7 +164,7 @@ class SceneReadTest {
         assertTrue(!ShaderContract.translucentSamplers().contains(ShaderContract.SCENE_SAMPLER),
             "the second pass, drawn once the first has written the scene, reads none of it");
         String hand = body(newer, "public boolean lightHand(Pass pass) {");
-        String unread = body(newer, "private void bindUnread(RenderPass drawn, RenderPipeline pipeline) {");
+        String unread = body(newer, "void bindUnread(RenderPass drawn, RenderPipeline pipeline) {");
         assertTrue(passes.contains("bindUnread(drawn, pipeline);") && hand.contains("bindUnread(drawn,"),
             "every pass of 1.21.11's binds the samplers its pipeline declares unread");
         assertTrue(unread.contains("whiteTexture") && !unread.contains("sceneView") && !unread.contains("target"),

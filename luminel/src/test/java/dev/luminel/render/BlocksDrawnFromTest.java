@@ -11,28 +11,20 @@ import org.junit.jupiter.api.Test;
 
 /**
  * From 1.21.11 up to 26.3 a write maps a light block's buffer without waiting for the GPU, so the renderer rotates a
- * block's ring past the buffer a draw read before writing it again. Every bind of the blocks counts them as drawn from,
- * the particles' and the hand's too. Read from the 1.21.11 tree's source, as no GPU is to be had here.
+ * block's ring past the buffer a draw read before writing it again. What binds the blocks counts them as drawn from.
+ * Read from the 1.21.11 tree's source, as no GPU is to be had here.
  */
 class BlocksDrawnFromTest {
     /** A bind of a block's buffer as last written, however the block is named. */
     private static final Pattern BOUND = Pattern.compile("uniforms\\.get\\([^)]*\\)\\.currentBuffer\\(\\)");
 
     @Test
-    void everyBindOfTheBlocksCountsThemDrawnFromTheParticlesAndTheHandsToo() throws IOException {
+    void whatBindsTheBlocksCountsThemDrawnFrom() throws IOException {
         String renderer = renderer();
-        assertEquals(2, BOUND.matcher(renderer).results().count(), "only the main pass and bindLights bind them");
-        String mainPass = SceneReadTest.body(renderer, "private void draw(RenderTarget target, Pass pass,");
-        assertTrue(BOUND.matcher(mainPass).find() && mainPass.contains("drawnFrom.addAll(Block.WITHOUT_SHIPS);"),
-            "the main pass counts the blocks it binds");
-        String bindLights = SceneReadTest.body(renderer, "private void bindLights(");
-        assertTrue(BOUND.matcher(bindLights).find() && bindLights.contains("for (Block block : Block.LIT_POINTS) {"),
-            "bindLights binds the blocks the lit points read");
-        assertTrue(bindLights.contains("drawnFrom.addAll(Block.LIT_POINTS);"), "bindLights counts the blocks it binds");
-        assertTrue(SceneReadTest.body(renderer, "private void bindParticles(").contains("bindLights(drawn, pipeline, "
-            + "pass);"), "the particles bind the blocks through bindLights");
-        assertTrue(SceneReadTest.body(renderer, "public boolean lightHand(Pass pass) {").contains("bindLights(drawn, "
-            + "hand, pass);"), "the hand binds the blocks through bindLights");
+        assertEquals(1, BOUND.matcher(renderer).results().count(), "only bindBlocks binds them");
+        String binds = SceneReadTest.body(renderer, "void bindBlocks(RenderPass drawn, List<Block> blocks) {");
+        assertTrue(BOUND.matcher(binds).find() && binds.contains("drawnFrom.addAll(blocks);"),
+            "and counts those it binds");
     }
 
     @Test

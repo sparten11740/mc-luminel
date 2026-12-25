@@ -30,8 +30,12 @@ final class GlslCheck {
     /** The compiler, by its name on the PATH, or by the path {@code GLSLANG_VALIDATOR} gives. */
     private static final String COMPILER = "glslangValidator";
     private static final Pattern VERSION = Pattern.compile("^\\s*#version\\b");
-    /** An import, as the game's preprocessor reads it: {@code #moj_import}, or from 26.3 {@code #include}. */
-    private static final Pattern IMPORT = Pattern.compile("^\\s*#(?:moj_import|include)\\s+<(?:(\\w+):)?([\\w./]+)>");
+    /** An import as this version's preprocessor reads it, which leaves the other's to the compiler to refuse. */
+    //? if >=26.3 {
+    /*private static final String IMPORTS = "include";
+    *///?} else
+    private static final String IMPORTS = "moj_import";
+    private static final Pattern IMPORT = Pattern.compile("^\\s*#" + IMPORTS + "\\s+<(?:(\\w+):)?([\\w./]+)>");
     /** An error the compiler gives, with its line in the file it was handed, named by number or, with -V, path. */
     private static final Pattern ERROR = Pattern.compile("^ERROR: (?:\\d+|\\S+\\.(?:vert|frag)):(\\d+):");
     private static final String TERMINATED = "compilation terminated";

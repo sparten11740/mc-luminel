@@ -736,12 +736,7 @@ public final class DepthLightRenderer implements DepthGpu {
             setPipeline(drawn, pipeline);
             drawn.setUniform(LightPipelines.PROJECTION_UNIFORM, RenderSystem.getProjectionMatrixBuffer());
             drawn.setUniform(LightPipelines.FOG_UNIFORM, RenderSystem.getShaderFog());
-            for (Block block : Block.WITHOUT_SHIPS) {
-                //? if <26.3 {
-                drawn.setUniform(block.shaderName(), uniforms.get(block).currentBuffer());
-                //?} else
-                /*drawn.setUniform(block.shaderName(), uniforms.get(block));*/
-            }
+            bindBlocks(drawn, Block.WITHOUT_SHIPS);
             bind(drawn, pipeline, ShaderContract.DEPTH_SAMPLER, target.getDepthTextureView(), nearest);
             bind(drawn, pipeline, ShaderContract.VOLUME_SAMPLER, pass.volumes());
             bind(drawn, pipeline, ShaderContract.TILE_SAMPLER, pass.tiles());
@@ -750,10 +745,8 @@ public final class DepthLightRenderer implements DepthGpu {
             bind(drawn, pipeline, ShaderContract.HALF_LIGHT_SAMPLER, halfView, nearest);
             bindSurface(drawn, pipeline, pass, nearest, scene);
             bindUnread(drawn, pipeline);
-            drawQuad(drawn);
+            drawQuads(drawn, 0, 1);
         }
-        //? if <26.3
-        drawnFrom.addAll(Block.WITHOUT_SHIPS);
     }
 
     /**
@@ -822,14 +815,14 @@ public final class DepthLightRenderer implements DepthGpu {
     }
 
     /** Makes the white texel unread samplers are bound to, before the pass opens, where the pipeline declares any. */
-    private void readyUnread(RenderPipeline pipeline) {
+    void readyUnread(RenderPipeline pipeline) {
         if (!LightPipelines.unread(pipeline).isEmpty()) {
             whiteTexel();
         }
     }
 
     /** Binds the white texel to each sampler the pipeline declares unread. */
-    private void bindUnread(RenderPass drawn, RenderPipeline pipeline) {
+    void bindUnread(RenderPass drawn, RenderPipeline pipeline) {
         for (String sampler : LightPipelines.unread(pipeline)) {
             bindTexture(drawn, sampler, whiteTexture.view, whiteTexture.sampler());
         }
@@ -870,19 +863,24 @@ public final class DepthLightRenderer implements DepthGpu {
         return HandLight.takeSwapped();
     }
 
-    /**
-     * Binds the lights' blocks as last written, the pass's textures and the steady lightmap a pipeline adding the
-     * lights names; before 26.3 the blocks count as drawn from, so their next write rotates past what this read.
-     */
-    private void bindLights(RenderPass drawn, RenderPipeline pipeline, Pass pass) {
-        for (Block block : Block.LIT_POINTS) {
+    /** Binds blocks as last written; before 26.3 they count as drawn from, so their next write rotates past them. */
+    void bindBlocks(RenderPass drawn, List<Block> blocks) {
+        for (Block block : blocks) {
             //? if <26.3 {
             drawn.setUniform(block.shaderName(), uniforms.get(block).currentBuffer());
             //?} else
             /*drawn.setUniform(block.shaderName(), uniforms.get(block));*/
         }
         //? if <26.3
-        drawnFrom.addAll(Block.LIT_POINTS);
+        drawnFrom.addAll(blocks);
+    }
+
+    /**
+     * Binds the lights' blocks as last written, the pass's textures and the steady lightmap a pipeline adding the
+     * lights names.
+     */
+    private void bindLights(RenderPass drawn, RenderPipeline pipeline, Pass pass) {
+        bindBlocks(drawn, Block.LIT_POINTS);
         for (String sampler : ShaderContract.particleSamplers()) {
             bind(drawn, pipeline, sampler, pass.particleTexture(sampler));
         }
@@ -912,17 +910,8 @@ public final class DepthLightRenderer implements DepthGpu {
             handLightmapView = device.createTextureView(handLightmap);
         }
         readyUnread(LightPipelines.handLight());
-        //? if <26.2 {
-        try (RenderPass drawn = device.createCommandEncoder().createRenderPass(() -> "Luminel hand light",
-            handLightmapView, OptionalInt.empty())) {
-        //?} else if >=26.4 {
-        /*try (RenderPass drawn = device.createCommandEncoder().createRenderPass(() -> "Luminel hand light",
-            net.minecraft.client.renderer.RenderPassLayouts.COLOR_ONLY, handLightmapView, Optional.empty())) {
-        *///?} else {
-        /*try (RenderPass drawn = device.createCommandEncoder().createRenderPass(() -> "Luminel hand light",
-            handLightmapView, Optional.empty())) {
-        *///?}
-            RenderPipeline hand = LightPipelines.handLight();
+        RenderPipeline hand = LightPipelines.handLight();
+        try (RenderPass drawn = passInto("Luminel hand light", hand, handLightmapView, false)) {
             setPipeline(drawn, hand);
             bindLights(drawn, hand, pass);
             bind(drawn, hand, ShaderContract.LIGHTMAP_SAMPLER, lightmap(),
@@ -1132,8 +1121,22 @@ public final class DepthLightRenderer implements DepthGpu {
         }
     }
 
+    /** The pass a pipeline draws in, into a view alone, cleared to 0 first or drawn over as it is. */
+    static RenderPass passInto(String label, RenderPipeline pipeline, GpuTextureView into, boolean cleared) {
+        CommandEncoder encoder = RenderSystem.getDevice().createCommandEncoder();
+        //? if <26.2 {
+        return encoder.createRenderPass(() -> label, into, cleared ? OptionalInt.of(NOTHING_KEPT)
+            : OptionalInt.empty());
+        //?} else if >=26.4 {
+        /*return encoder.createRenderPass(() -> label, PipelineLayouts.layout(pipeline), into,
+            cleared ? Optional.of(NOTHING_KEPT) : Optional.empty());
+        *///?} else {
+        /*return encoder.createRenderPass(() -> label, into, cleared ? Optional.of(NOTHING_KEPT) : Optional.empty());
+        *///?}
+    }
+
     /** 26.3 takes the compiled pipeline from the game's cache. */
-    private static void setPipeline(RenderPass drawn, RenderPipeline pipeline) {
+    static void setPipeline(RenderPass drawn, RenderPipeline pipeline) {
         //? if <26.3 {
         drawn.setPipeline(pipeline);
         //?} else if >=26.4 {
@@ -1143,7 +1146,7 @@ public final class DepthLightRenderer implements DepthGpu {
     }
 
     /** Binds one of the pass's textures under a sampler's name, where the pipeline reads that sampler. */
-    private static void bind(RenderPass drawn, RenderPipeline pipeline, String sampler, Texture texture) {
+    static void bind(RenderPass drawn, RenderPipeline pipeline, String sampler, Texture texture) {
         if (LightPipelines.samplers(pipeline).contains(sampler)) {
             Rgba8 bound = (Rgba8) LightPipelines.bound(pipeline, sampler, texture);
             bindTexture(drawn, sampler, bound.view, bound.sampler());
@@ -1151,7 +1154,7 @@ public final class DepthLightRenderer implements DepthGpu {
     }
 
     /** Binds a texture under a sampler's name where the pipeline reads it. */
-    private static void bind(RenderPass drawn, RenderPipeline pipeline, String name, GpuTextureView view,
+    static void bind(RenderPass drawn, RenderPipeline pipeline, String name, GpuTextureView view,
         GpuSampler sampler) {
         if (LightPipelines.samplers(pipeline).contains(name)) {
             bindTexture(drawn, name, LightPipelines.bound(pipeline, name, view),
@@ -1167,14 +1170,17 @@ public final class DepthLightRenderer implements DepthGpu {
         /*drawn.setUniform(name, view, sampler);*/
     }
 
-    /** Draws the quad's six vertices, placed by the shader; before 26.2 through the game's sequential index buffer. */
-    private static void drawQuad(RenderPass pass) {
+    /**
+     * Draws so many quads from the {@code first} on, six vertices each, placed by the shader; before 26.2 through the
+     * game's sequential index buffer.
+     */
+    static void drawQuads(RenderPass pass, int first, int quads) {
         //? if <26.2 {
         RenderSystem.AutoStorageIndexBuffer indices = RenderSystem.getSequentialBuffer(VertexFormat.Mode.TRIANGLES);
-        pass.setIndexBuffer(indices.getBuffer(QUAD_VERTICES), indices.type());
-        pass.drawIndexed(0, 0, QUAD_VERTICES, 1);
+        pass.setIndexBuffer(indices.getBuffer((first + quads) * QUAD_VERTICES), indices.type());
+        pass.drawIndexed(0, first * QUAD_VERTICES, quads * QUAD_VERTICES, 1);
         //?} else
-        /*pass.draw(QUAD_VERTICES, 1, 0, 0);*/
+        /*pass.draw(quads * QUAD_VERTICES, 1, first * QUAD_VERTICES, 0);*/
     }
 
     /** The game's lightmap this frame, a texel per block and sky light level; 26.1 moved it to the game renderer. */

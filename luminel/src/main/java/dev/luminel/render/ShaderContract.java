@@ -181,7 +181,8 @@ public final class ShaderContract {
         /** An entry for each light a ship of Sable's may shadow, read only where a version's shader does. */
         SHIP_SHADOWS("LuminelShipShadows", VisibilityVolumes.SHIP_BLOCK_BYTES);
 
-        /** The blocks of a shader that reads no ships' shadows. */
+        /** The blocks of the light shader, and of one that reads no ships' shadows. */
+        public static final List<Block> LIGHT_SHADER = List.of(FRAME, LIGHTS, QUAD, SHADOWS, SHIP_SHADOWS);
         public static final List<Block> WITHOUT_SHIPS = List.of(FRAME, LIGHTS, QUAD, SHADOWS);
         /**
          * The blocks the shaders lighting points read, a particle's vertices and the hand's lightmap, where they read

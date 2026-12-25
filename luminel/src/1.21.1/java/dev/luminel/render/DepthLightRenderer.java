@@ -37,7 +37,7 @@ import org.lwjgl.opengl.GL45C;
  */
 public final class DepthLightRenderer implements DepthGpu {
     /** The vertices of the quad the lights are drawn with: two triangles. */
-    private static final int QUAD_VERTICES = 6;
+    static final int QUAD_VERTICES = 6;
     /** The game's two triangles per quad in its shared index buffer. */
     private static final int QUAD_INDICES = VertexFormat.Mode.QUADS.indexCount(QuadOrder.QUAD_CORNERS);
     /** The vertices of the triangle the hand's lightmap is drawn with, over its whole target. */
@@ -95,17 +95,8 @@ public final class DepthLightRenderer implements DepthGpu {
     private int sceneTexture;
     /** Whether that is the main color itself, read behind the barrier. */
     private boolean sceneInPlace;
-    /**
-     * The half target the first pass is kept in at half the resolution, RGBA16F, the depth a frame split by distance
-     * marks its kept pixels in beside it, their framebuffer and size.
-     */
-    private int halfTexture;
-    private int halfMarks;
-    private int halfFramebuffer;
-    private int halfWidth;
-    private int halfHeight;
-    /** Whether that framebuffer is complete, checked as it is made. */
-    private boolean halfComplete;
+    /** The target the first pass is kept in at half the resolution, with the marks of a frame split by distance. */
+    private final HalfLightTarget half = new HalfLightTarget(true);
     /**
      * The depth in which the shader putting the kept pixels together marks those it leaves to be shaded whole, of the
      * target's size, its framebuffer, which holds the main color beside it, and its size; 0 until first drawn at half.
@@ -410,7 +401,7 @@ public final class DepthLightRenderer implements DepthGpu {
             split ? LightShaders.half(shading.once(), pass.reads(), DepthGpu.HalfStep.KEEP) : null,
             LightShaders.half(shading, pass.reads(), pass.composite()),
             masked != null ? masked.get(1) : LightShaders.half(shading, pass.reads(), DepthGpu.HalfStep.FILL)) : null;
-        if (half != null && half.loaded() && halfTargetComplete(frame.target(), pass.spacing())
+        if (half != null && half.loaded() && this.half.fits(frame.target(), pass.spacing(), momentBound)
             && marksComplete(frame.target())) {
             drawHalf(frame.target(), pass, half, standIn);
             return new Drawn(true, half.keptNear() != null);
@@ -477,7 +468,7 @@ public final class DepthLightRenderer implements DepthGpu {
         readSurfaces(kept, pass, standIn);
         readSurfaces(together, pass, standIn);
         readSurfaces(fill, pass, standIn);
-        together.setSampler(ShaderContract.HALF_LIGHT_SAMPLER, halfTexture);
+        together.setSampler(ShaderContract.HALF_LIGHT_SAMPLER, this.half.texture());
         if (half.keptNear() != null) {
             readSurfaces(half.keptNear(), pass, standIn);
             drawKept(target, pass, half.keptNear(), Written.KEPT_NEAR);
@@ -500,60 +491,15 @@ public final class DepthLightRenderer implements DepthGpu {
         int y = GlStateManager.Viewport.y();
         int width = GlStateManager.Viewport.width();
         int height = GlStateManager.Viewport.height();
-        RenderSystem.viewport(0, 0, halfWidth, halfHeight);
-        draw(target, pass, kept, halfFramebuffer, written);
+        RenderSystem.viewport(0, 0, half.width(), half.height());
+        draw(target, pass, kept, half.framebuffer(), written);
         RenderSystem.viewport(x, y, width, height);
-    }
-
-    /**
-     * Makes the half target, its marks and their framebuffer at the target's size over the kept pixels' spacing,
-     * rounded up, as that changes; answers whether the framebuffer is complete.
-     */
-    private boolean halfTargetComplete(RenderTarget target, int spacing) {
-        int halfW = LightDetail.kept(target.width, spacing);
-        int halfH = LightDetail.kept(target.height, spacing);
-        if (halfFramebuffer == 0 || halfW != halfWidth || halfH != halfHeight) {
-            releaseHalf();
-            halfWidth = halfW;
-            halfHeight = halfH;
-            halfTexture = TextureUtil.generateTextureId();
-            GlStateManager._bindTexture(halfTexture);
-            GlStateManager._texParameter(GL11.GL_TEXTURE_2D, GL11.GL_TEXTURE_MIN_FILTER, GL11.GL_NEAREST);
-            GlStateManager._texParameter(GL11.GL_TEXTURE_2D, GL11.GL_TEXTURE_MAG_FILTER, GL11.GL_NEAREST);
-            GlStateManager._texParameter(GL11.GL_TEXTURE_2D, GL11.GL_TEXTURE_WRAP_S, GL12.GL_CLAMP_TO_EDGE);
-            GlStateManager._texParameter(GL11.GL_TEXTURE_2D, GL11.GL_TEXTURE_WRAP_T, GL12.GL_CLAMP_TO_EDGE);
-            GlStateManager._texImage2D(GL11.GL_TEXTURE_2D, 0, GL30.GL_RGBA16F, halfW, halfH, 0, GL11.GL_RGBA,
-                GL11.GL_FLOAT, null);
-            GlStateManager._bindTexture(0);
-            halfMarks = marksTexture(halfW, halfH);
-            halfFramebuffer = GlStateManager.glGenFramebuffers();
-            GlStateManager._glBindFramebuffer(GL30.GL_FRAMEBUFFER, halfFramebuffer);
-            GlStateManager._glFramebufferTexture2D(GL30.GL_FRAMEBUFFER, GL30.GL_COLOR_ATTACHMENT0, GL11.GL_TEXTURE_2D,
-                halfTexture, 0);
-            GlStateManager._glFramebufferTexture2D(GL30.GL_FRAMEBUFFER, GL30.GL_DEPTH_ATTACHMENT, GL11.GL_TEXTURE_2D,
-                halfMarks, 0);
-            halfComplete = complete();
-            GlStateManager._glBindFramebuffer(GL30.GL_FRAMEBUFFER, momentBound);
-        }
-        return halfComplete;
     }
 
     /** Whether the target as last made is incomplete, so that every pixel is shaded. */
     @Override
     public boolean halfRefused() {
-        return halfFramebuffer != 0 && !halfComplete;
-    }
-
-    /** Frees the half target and its framebuffer. */
-    private void releaseHalf() {
-        if (halfFramebuffer != 0) {
-            GlStateManager._glDeleteFramebuffers(halfFramebuffer);
-            TextureUtil.releaseTextureId(halfTexture);
-            TextureUtil.releaseTextureId(halfMarks);
-            halfFramebuffer = 0;
-            halfTexture = 0;
-            halfMarks = 0;
-        }
+        return half.refused();
     }
 
     /**
@@ -586,7 +532,7 @@ public final class DepthLightRenderer implements DepthGpu {
     }
 
     /** Makes a depth texture of marks, 32-bit float, read texel by texel. */
-    private static int marksTexture(int width, int height) {
+    static int marksTexture(int width, int height) {
         int made = TextureUtil.generateTextureId();
         GlStateManager._bindTexture(made);
         GlStateManager._texParameter(GL11.GL_TEXTURE_2D, GL11.GL_TEXTURE_MIN_FILTER, GL11.GL_NEAREST);
@@ -637,15 +583,15 @@ public final class DepthLightRenderer implements DepthGpu {
      * then put together and screened in by a shader filling in its own; else whole. Answers which it was.
      */
     private Resolution drawTranslucents(RenderTarget into, int depthBefore, Pass pass, ShaderInstance whole) {
-        List<ShaderInstance> half = pass.masked() != null ? masked(pass.masked())
+        List<ShaderInstance> shaders = pass.masked() != null ? masked(pass.masked())
             : Arrays.asList(LightShaders.translucentKept(pass.reads()),
                 LightShaders.translucentComposite(pass.reads()));
-        if (pass.half() && !half.contains(null) && halfTargetComplete(into, pass.spacing())) {
-            ShaderInstance kept = half.get(0);
-            ShaderInstance together = half.get(1);
+        if (pass.half() && !shaders.contains(null) && half.fits(into, pass.spacing(), momentBound)) {
+            ShaderInstance kept = shaders.get(0);
+            ShaderInstance together = shaders.get(1);
             kept.setSampler(ShaderContract.DEPTH_BEFORE_SAMPLER, depthBefore);
             together.setSampler(ShaderContract.DEPTH_BEFORE_SAMPLER, depthBefore);
-            together.setSampler(ShaderContract.HALF_LIGHT_SAMPLER, halfTexture);
+            together.setSampler(ShaderContract.HALF_LIGHT_SAMPLER, half.texture());
             drawKept(into, pass, kept, Written.KEPT);
             draw(into, pass, together, Written.SCREENED);
             return Resolution.HALF;
@@ -679,12 +625,17 @@ public final class DepthLightRenderer implements DepthGpu {
         setFog(shader);
         int bound = momentBound;
         GlStateManager._glBindFramebuffer(GL30.GL_FRAMEBUFFER, into);
-        for (Block block : Block.values()) {
+        bindBuffers(Block.LIGHT_SHADER);
+        drawQuad(shader, written);
+        GlStateManager._glBindFramebuffer(GL30.GL_FRAMEBUFFER, bound);
+    }
+
+    /** Binds the blocks' buffers, as last written, where the shaders' blocks are bound to. */
+    void bindBuffers(Iterable<Block> blocks) {
+        for (Block block : blocks) {
             GL30.glBindBufferBase(GL31.GL_UNIFORM_BUFFER, LightShaders.binding(block), uniforms[block.ordinal()]);
         }
         GlStateManager._glBindBuffer(GL31.GL_UNIFORM_BUFFER, 0);
-        drawQuad(shader, written);
-        GlStateManager._glBindFramebuffer(GL30.GL_FRAMEBUFFER, bound);
     }
 
     /** Hands the shader the fog the game drew the level with, which its own shaders take the same way. */
@@ -699,7 +650,7 @@ public final class DepthLightRenderer implements DepthGpu {
         shader.FOG_SHAPE.set(RenderSystem.getShaderFogShape().getIndex());
     }
 
-    private static int id(Texture texture) {
+    static int id(Texture texture) {
         return ((GlTexture) texture).id();
     }
 
@@ -746,7 +697,7 @@ public final class DepthLightRenderer implements DepthGpu {
     }
 
     /** Whether the bound framebuffer is complete, saying so in the log when it is not. */
-    private static boolean complete() {
+    static boolean complete() {
         boolean complete = GlStateManager.glCheckFramebufferStatus(GL30.GL_FRAMEBUFFER) == GL30.GL_FRAMEBUFFER_COMPLETE;
         if (!complete) {
             Luminel.LOGGER.error("The light framebuffer is incomplete with the main color texture; the lights are not"
@@ -808,14 +759,15 @@ public final class DepthLightRenderer implements DepthGpu {
             GL11.glDepthRange(NEAR_MARK, NEAR_MARK);
         }
         try {
-            drawVertices(shader, QUAD_VERTICES, written == Written.SCREENED);
+            drawVertices(shader, 0, QUAD_VERTICES, written == Written.SCREENED
+                ? GlStateManager.DestFactor.ONE_MINUS_SRC_COLOR : null);
         } finally {
             restoreAfterDraw(near);
         }
     }
 
     /** Puts back what a draw of the lights set, the depth range too after near pixels, even if the draw threw. */
-    private static void restoreAfterDraw(boolean near) {
+    static void restoreAfterDraw(boolean near) {
         if (near) {
             GL11.glDepthRange(0.0, 1.0);
         }
@@ -837,22 +789,24 @@ public final class DepthLightRenderer implements DepthGpu {
         RenderSystem.depthFunc(test);
     }
 
-    /** Draws that many vertices as triangles by a shader that places them itself, from no vertex buffer. */
-    private void drawVertices(ShaderInstance shader, int vertices, boolean screened) {
+    /**
+     * Draws that many vertices from the {@code first} on as triangles by a shader that places them itself, from no
+     * vertex buffer, over as much of what is there as {@code onto} says, or in its place where null.
+     */
+    void drawVertices(ShaderInstance shader, int first, int vertices, GlStateManager.DestFactor onto) {
         shader.apply();
         GameBlend.restore();
-        if (!screened) {
+        if (onto == null) {
             RenderSystem.disableBlend();
         } else {
             RenderSystem.enableBlend();
-            RenderSystem.blendFunc(GlStateManager.SourceFactor.ONE,
-                GlStateManager.DestFactor.ONE_MINUS_SRC_COLOR);
+            RenderSystem.blendFunc(GlStateManager.SourceFactor.ONE, onto);
         }
         if (noVertices == 0) {
             noVertices = GlStateManager._glGenVertexArrays();
         }
         GlStateManager._glBindVertexArray(noVertices);
-        GL11.glDrawArrays(GL11.GL_TRIANGLES, 0, vertices);
+        GL11.glDrawArrays(GL11.GL_TRIANGLES, first, vertices);
         VertexBuffer.unbind();
         shader.clear();
     }
@@ -890,10 +844,7 @@ public final class DepthLightRenderer implements DepthGpu {
             shader.setSampler(sampler, id(pass.particleTexture(sampler)));
         }
         shader.setSampler(ShaderContract.STEADY_LIGHTMAP_SAMPLER, SteadyLightmap.lightmap(lightmapTexture()));
-        for (Block block : LightShaders.LIT_POINT_BLOCKS) {
-            GL30.glBindBufferBase(GL31.GL_UNIFORM_BUFFER, LightShaders.binding(block), uniforms[block.ordinal()]);
-        }
-        GlStateManager._glBindBuffer(GL31.GL_UNIFORM_BUFFER, 0);
+        bindBuffers(LightShaders.LIT_POINT_BLOCKS);
     }
 
     /**
@@ -1068,7 +1019,7 @@ public final class DepthLightRenderer implements DepthGpu {
         RenderSystem.viewport(0, 0, GameLight.LEVELS, GameLight.LEVELS);
         RenderSystem.disableDepthTest();
         RenderSystem.depthMask(false);
-        drawVertices(shader, TRIANGLE_VERTICES, false);
+        drawVertices(shader, 0, TRIANGLE_VERTICES, null);
         RenderSystem.depthMask(true);
         RenderSystem.enableDepthTest();
         RenderSystem.viewport(x, y, width, height);
@@ -1136,7 +1087,7 @@ public final class DepthLightRenderer implements DepthGpu {
 
     @Override
     public void releaseCopies() {
-        releaseHalf();
+        half.release();
         releaseMarks();
         sceneCopy.release();
         releaseDepthCopy();

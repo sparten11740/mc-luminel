@@ -90,8 +90,10 @@ public final class LightShaders {
     public static final ResourceLocation HAND = ResourceLocation.fromNamespaceAndPath(Luminel.MOD_ID, "hand_light");
     /** The shader drawing mods' textured quads, which reads no block. */
     public static final ResourceLocation QUADS = ResourceLocation.fromNamespaceAndPath(Luminel.MOD_ID, "lit_quads");
-    /** The blocks the shaders lighting points read, the particles' and the hand's: every block but the quad's. */
-    public static final Set<Block> LIT_POINT_BLOCKS = EnumSet.complementOf(EnumSet.of(Block.QUAD));
+    /** The blocks the light shader reads, and those that light points (particles, the hand): all but the quad's. */
+    private static final Set<Block> LIGHT_SHADER_BLOCKS = EnumSet.copyOf(Block.LIGHT_SHADER);
+    public static final Set<Block> LIT_POINT_BLOCKS = EnumSet.of(Block.FRAME, Block.LIGHTS, Block.SHADOWS,
+        Block.SHIP_SHADOWS);
     /** The kinds of uniform Veil passes over in a block when they come as an array. */
     private static final Set<Integer> KINDS_VEIL_KNOWS = Set.of(GL11.GL_INT, GL20.GL_INT_VEC2, GL20.GL_INT_VEC3,
         GL20.GL_INT_VEC4, GL11.GL_FLOAT, GL20.GL_FLOAT_VEC2, GL20.GL_FLOAT_VEC3, GL20.GL_FLOAT_VEC4, GL20.GL_FLOAT_MAT2,
@@ -196,7 +198,7 @@ public final class LightShaders {
         if (whole && !readsPlainly) {
             FIRST_PASS_LOADED[index] = checkedPartial(shader);
         } else {
-            FIRST_PASS_LOADED[index] = checked(shader, EnumSet.allOf(Block.class)) ? shader : null;
+            FIRST_PASS_LOADED[index] = checked(shader, LIGHT_SHADER_BLOCKS) ? shader : null;
         }
         if (share) {
             FIRST_PASS_LOADED[index + FILL_FORM] = FIRST_PASS_LOADED[index];
@@ -210,13 +212,13 @@ public final class LightShaders {
 
     /** Takes a shader of the second pass at half the resolution as loaded under that name if fit. */
     private static void translucentHalfLoaded(ResourceLocation name, ShaderInstance shader) {
-        TRANSLUCENT_HALF_LOADED[TRANSLUCENT_HALF.indexOf(name)] = checked(shader, EnumSet.allOf(Block.class)) ? shader
+        TRANSLUCENT_HALF_LOADED[TRANSLUCENT_HALF.indexOf(name)] = checked(shader, LIGHT_SHADER_BLOCKS) ? shader
             : null;
     }
 
     /** Takes the translucent pass's shader as loaded, checked as the first pass's are. */
     private static void translucentLoaded(ShaderInstance shader) {
-        translucent = checked(shader, EnumSet.allOf(Block.class)) ? shader : null;
+        translucent = checked(shader, LIGHT_SHADER_BLOCKS) ? shader : null;
     }
 
     /** Takes the translucent pass's shader reading partial volumes as loaded, checked likewise. */
@@ -234,7 +236,7 @@ public final class LightShaders {
      * the plain shader, which reads blocks filled in part from any place round them.
      */
     private static ShaderInstance checkedPartial(ShaderInstance shader) {
-        if (checked(shader, EnumSet.allOf(Block.class))) {
+        if (checked(shader, LIGHT_SHADER_BLOCKS)) {
             return shader;
         }
         Luminel.LOGGER.error("The light shader {} reading blocks filled in part failed its check; the plain one is"
@@ -363,7 +365,7 @@ public final class LightShaders {
     }
 
     private static LateShaders.Late masked(ResourceLocation shader) {
-        return new LateShaders.Late(MaskedSources.twin(shader), EnumSet.allOf(Block.class));
+        return new LateShaders.Late(MaskedSources.twin(shader), LIGHT_SHADER_BLOCKS);
     }
 
     /** Of one shader's three, the one reading the volumes as asked if it has loaded, else the next plainer. */
@@ -405,7 +407,7 @@ public final class LightShaders {
      */
     public static boolean bindBlocks(ShaderInstance shader) {
         boolean composites = shader == composite || shader == ownSkipComposite;
-        return bindBlocks(shader, composites ? COMPOSITE_BLOCKS : EnumSet.allOf(Block.class));
+        return bindBlocks(shader, composites ? COMPOSITE_BLOCKS : LIGHT_SHADER_BLOCKS);
     }
 
     /** Binds those blocks of a shader to the renderer's binding points before it draws; false if one is missing. */
