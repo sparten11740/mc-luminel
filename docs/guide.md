@@ -635,9 +635,67 @@ If Luminel can't draw the image, you get the plain beam. That happens when the f
 while a new image loads. `LuminelApi.status().spotMasks()` tells you if the current renderer draws masks at all.
 To find out what happened to one light's image, run `/luminel lights`.
 
-Masks are new in Luminel 1.6. Compile against `dev.luminel:luminel-api:1.6.0` to use them. On an older Luminel your
-mod would crash as it calls them. Raise your lower bound to 1.6.0, or keep them in a class you load only after
-`LuminelApi.atLeast(1, 6)`.
+### Showing the beam in the air
+
+Your spot light can also light up the air it passes through, like a flashlight in a dusty room. Set how thick the air
+looks with `haze`, from 0 (clear, the default) to 1 (dense fog):
+
+```java
+/** A ceiling lamp whose beam shows in the air. */
+final class DustyLamp {
+    private final LightGroup light = LuminelApi.owner("mymod").newGroup().lease(20);
+
+    /** Shines down through slightly dusty air on each client tick. */
+    void tick(double x, double y, double z) {
+        light.set(SpotLight.at(x, y, z).cone(18, 28).reach(16).haze(0.3F));
+    }
+
+    /** Whether to draw your own beam, because Luminel shows none right now. */
+    boolean drawsOwnBeam() {
+        return !LuminelApi.status().haze();
+    }
+}
+```
+
+![Three lamps in a row, their beams from faint to strong](images/beam-strengths.jpg)
+*The same lamp with `haze` at 0.1, 0.3 and 1.*
+
+Start at 0.3 and look at it in the dark. A beam never hides more than half of what's behind it, even at 1.
+
+Walls stop the beam where they stop the light. An [image](#shining-through-an-image) cuts it into shafts, and stained
+glass colors it.
+
+![A window of nine panes thrown on a wall, its shafts crossing the room](images/beam-window.jpg)
+*A lamp with a window mask. You see the image on its way to the wall.*
+
+A few things to know:
+
+- **Look from the side.** You see a beam best from there. If you look straight into the lamp, you see rays around
+  it, not a cone. Your own flashlight shows you almost nothing of its beam.
+- **Distance.** A beam fades out as its lamp gets 40 to 48 blocks away from the camera, even if it shines right past
+  you. Minecraft's fog hides it like everything else.
+- **Water and glass.** Seen through water or glass, a beam is dimmer. Stained glass colors a beam that shines through
+  it, but not one you only see through it.
+- **Rain, smoke and slimes.** On 26.3 and later with Improved Transparency, they hide the part of a beam behind them.
+  At night, rain in front of a beam shows as dark streaks. With water or stained glass in view, a beam also shines
+  faintly through players.
+- **Name tags.** A beam behind a name tag brightens the tag too.
+- **Your own quads.** With Fabulous graphics, [quads](#textured-quads) from `afterTranslucents()` lie on top of beams.
+- **Shadows.** All lights with shadows share one limited space, with a beam or without. About 50 lights with a reach of
+  32 fit at once, or about 120 with a reach of 24. Slabs, stairs and other partial blocks take up more of it. With some
+  in every light's reach, only 15 to 20 lights with a reach of 32 fit. The rest still light up your blocks, but without
+  shadows and without a beam. `/luminel lights` tells you which ones. With `group.shadows(false)` a light needs no space
+  and keeps its beam, but both go straight through walls.
+- **Cost.** On an RTX 5090 laptop at 1080p, one beam in view makes a frame 0.13 ms longer. Eight make it 0.25 ms longer
+  and forty 0.8 ms.
+
+Players can turn beams off with **Light Beams** in Luminel's settings or with `/luminel beams off`.
+`LuminelApi.status().haze()` is `false` then, and also under a shader pack or while Veil draws the lights. If your mod
+has a beam of its own, that's the time to draw it, as `drawsOwnBeam` above does.
+
+Masks and `haze` are new in Luminel 1.6. Compile against `dev.luminel:luminel-api:1.6.0` to use them. On an older
+Luminel your mod would crash as it calls them. Raise your lower bound to 1.6.0, or keep them in a class you load only
+after `LuminelApi.atLeast(1, 6)`.
 
 ## 5. Lights that move
 
@@ -987,7 +1045,7 @@ of the sign, try a few lights. Keep each one within about a block of the farthes
 ## 10. Shader packs
 
 A compatible pack draws Luminel's lights with its own fog and bloom. The backend shows up as `shaderpack`.
-It supports all three light types, without shadows, stand-ins or masks. `LuminelApi.drawing()` is true,
+It supports all three light types, without shadows, stand-ins, masks or beams. `LuminelApi.drawing()` is true,
 but `calledThisFrame()` is false. Use your own pass for halos. The full-bright mark has no effect.
 
 With other packs, Luminel stays off unless the player enables `"drawUnderShaderPacks": true`. If you're writing
