@@ -649,11 +649,12 @@ public final class TestLuminel {
 
         /**
          * Models Luminel's depth renderer with all light shapes, a cap of 256, shadows, stand-ins, the after-lights
-         * pass, full-bright support and spot masks.
+         * pass, full-bright support, spot masks and beams in the air.
          */
         public static Status ownRenderer() {
             return new Status(new StatusBuilder().backend("depth").drawing(true).maxLights(256).kinds(EVERY_KIND)
-                .shadows(true).standIns(true).afterLights(true).keepsFullBright(true).spotMasks(true));
+                .shadows(true).standIns(true).afterLights(true).keepsFullBright(true).spotMasks(true)
+                .haze(true));
         }
 
         /** Changes the renderer ID reported to the mod. */
@@ -709,6 +710,11 @@ public final class TestLuminel {
             return new Status(builder().spotMasks(drawn));
         }
 
+        /** Sets whether the renderer draws spot lights' beams in the air. */
+        public Status haze(boolean drawn) {
+            return new Status(builder().haze(drawn));
+        }
+
         /** Returns the snapshot that {@link LuminelApi#status()} will report when this value is installed. */
         public LightStatus status() {
             return status;
@@ -718,7 +724,8 @@ public final class TestLuminel {
             StatusBuilder builder = new StatusBuilder().backend(status.backend()).drawing(status.drawing())
                 .kinds(status.kinds()).shaderPack(status.shaderPack()).shadows(status.shadows())
                 .standIns(status.standIns()).afterLights(status.afterLights())
-                .keepsFullBright(status.keepsFullBright()).spotMasks(status.spotMasks());
+                .keepsFullBright(status.keepsFullBright()).spotMasks(status.spotMasks())
+                .haze(status.haze());
             maxLights.ifPresent(builder::maxLights);
             return builder;
         }

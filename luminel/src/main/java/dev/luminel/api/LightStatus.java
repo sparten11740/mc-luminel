@@ -23,6 +23,7 @@ public final class LightStatus {
     private final boolean afterLights;
     private final boolean keepsFullBright;
     private final boolean spotMasks;
+    private final boolean haze;
 
     LightStatus(StatusBuilder built) {
         backend = built.backend();
@@ -35,6 +36,7 @@ public final class LightStatus {
         afterLights = built.afterLights();
         keepsFullBright = built.keepsFullBright();
         spotMasks = built.spotMasks();
+        haze = built.haze();
     }
 
     /**
@@ -114,18 +116,28 @@ public final class LightStatus {
         return spotMasks;
     }
 
+    /**
+     * Whether the renderer draws spot lights' beams in the air ({@link SpotLight#haze}). False while the player has
+     * them turned off, under a shader pack, with another renderer or where the device can't draw them, so a mod can
+     * show a beam of its own instead.
+     */
+    public boolean haze() {
+        return haze;
+    }
+
     @Override
     public boolean equals(Object other) {
         return other instanceof LightStatus status && backend.equals(status.backend) && drawing == status.drawing
             && maxLights.equals(status.maxLights) && kinds.equals(status.kinds) && shaderPack == status.shaderPack
             && shadows == status.shadows && standIns == status.standIns && afterLights == status.afterLights
-            && keepsFullBright == status.keepsFullBright && spotMasks == status.spotMasks;
+            && keepsFullBright == status.keepsFullBright && spotMasks == status.spotMasks
+            && haze == status.haze;
     }
 
     @Override
     public int hashCode() {
         return Objects.hash(backend, drawing, maxLights, kinds, shaderPack, shadows, standIns, afterLights,
-            keepsFullBright, spotMasks);
+            keepsFullBright, spotMasks, haze);
     }
 
     @Override
@@ -135,6 +147,6 @@ public final class LightStatus {
             + kinds.stream().map(Class::getSimpleName).sorted().toList() + (shaderPack ? ", shader pack" : "")
             + (shadows ? ", shadows" : "") + (standIns ? ", stand-ins" : "")
             + (afterLights ? ", after lights" : "") + (keepsFullBright ? ", keeps full-bright" : "")
-            + (spotMasks ? ", spot masks" : "") + "]";
+            + (spotMasks ? ", spot masks" : "") + (haze ? ", haze" : "") + "]";
     }
 }

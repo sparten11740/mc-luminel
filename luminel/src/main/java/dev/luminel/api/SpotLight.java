@@ -26,8 +26,10 @@ public final class SpotLight extends Light {
     private final float outerAngle;
     /** The image it shines through, or null for none. */
     private final SpotMask mask;
+    private final float haze;
 
-    private SpotLight(double x, double y, double z, Shine shine, float innerAngle, float outerAngle, SpotMask mask) {
+    private SpotLight(double x, double y, double z, Shine shine, float innerAngle, float outerAngle, SpotMask mask,
+        float haze) {
         super(shine);
         this.x = x;
         this.y = y;
@@ -35,12 +37,13 @@ public final class SpotLight extends Light {
         this.innerAngle = innerAngle;
         this.outerAngle = outerAngle;
         this.mask = mask;
+        this.haze = haze;
     }
 
     /** Creates a full-strength white beam aimed straight down at a finite position in blocks. */
     public static SpotLight at(double x, double y, double z) {
         return new SpotLight(coordinate(x), coordinate(y), coordinate(z), AIMED_DOWN, DEFAULT_INNER_ANGLE,
-            DEFAULT_OUTER_ANGLE, null);
+            DEFAULT_OUTER_ANGLE, null, 0F);
     }
 
     /** Returns the X coordinate in blocks. */
@@ -70,12 +73,12 @@ public final class SpotLight extends Light {
 
     /** Returns a copy at a new position in blocks. Coordinates must be finite. */
     public SpotLight movedTo(double x, double y, double z) {
-        return new SpotLight(coordinate(x), coordinate(y), coordinate(z), shine(), innerAngle, outerAngle, mask);
+        return new SpotLight(coordinate(x), coordinate(y), coordinate(z), shine(), innerAngle, outerAngle, mask, haze);
     }
 
     /** Aims along a finite vector of any length. A zero vector keeps the current aim. */
     public SpotLight aim(double dx, double dy, double dz) {
-        return new SpotLight(x, y, z, shine().aim(dx, dy, dz), innerAngle, outerAngle, mask);
+        return new SpotLight(x, y, z, shine().aim(dx, dy, dz), innerAngle, outerAngle, mask, haze);
     }
 
     /** Returns the X component of the unit aim vector. */
@@ -104,7 +107,7 @@ public final class SpotLight extends Light {
                 + " and " + outerDegrees);
         }
         float outer = Math.min(Math.max(outerDegrees, 0F), MAX_ANGLE);
-        return new SpotLight(x, y, z, shine(), Math.min(Math.max(innerDegrees, 0F), outer), outer, mask);
+        return new SpotLight(x, y, z, shine(), Math.min(Math.max(innerDegrees, 0F), outer), outer, mask, haze);
     }
 
     /**
@@ -112,7 +115,7 @@ public final class SpotLight extends Light {
      * {@link LightKey} unchanged.
      */
     public SpotLight mask(SpotMask mask) {
-        return new SpotLight(x, y, z, shine(), innerAngle, outerAngle, mask);
+        return new SpotLight(x, y, z, shine(), innerAngle, outerAngle, mask, haze);
     }
 
     /** Returns the image the beam shines through, or empty if none is set. */
@@ -120,24 +123,45 @@ public final class SpotLight extends Light {
         return Optional.ofNullable(mask);
     }
 
+    /**
+     * Sets how thick the air looks in the beam, from 0 (clear) to 1 (dense fog). 0.1 is a hint of dust, 0.3 a beam
+     * you can't miss in a dark room. It never hides more than half of what lies behind it. Initially 0. Clamped to 0
+     * through 1. Must be finite. The haze leaves the {@link LightKey} unchanged.
+     *
+     * <p>The beam fades out as the light gets 40 to 48 blocks from the camera, even where the beam itself is nearer.
+     * Blocks stop it as they stop the light: without shadows, set so or turned off by the player, it passes through
+     * walls. A light that asks for shadows and finds no room for them shows no beam. All lights with shadows share that
+     * room: about 50 with a reach of 32 fit, more with a shorter reach, fewer near slabs, stairs and other partial
+     * blocks.
+     */
+    public SpotLight haze(float thickness) {
+        float held = Math.min(Math.max(Shine.finite(thickness, "haze"), 0F), 1F);
+        return new SpotLight(x, y, z, shine(), innerAngle, outerAngle, mask, held);
+    }
+
+    /** Returns how thick the air looks in the beam, initially 0. */
+    public float haze() {
+        return haze;
+    }
+
     @Override
     public SpotLight color(int rgb) {
-        return new SpotLight(x, y, z, shine().color(rgb), innerAngle, outerAngle, mask);
+        return new SpotLight(x, y, z, shine().color(rgb), innerAngle, outerAngle, mask, haze);
     }
 
     @Override
     public SpotLight intensity(float intensity) {
-        return new SpotLight(x, y, z, shine().intensity(intensity), innerAngle, outerAngle, mask);
+        return new SpotLight(x, y, z, shine().intensity(intensity), innerAngle, outerAngle, mask, haze);
     }
 
     @Override
     public SpotLight reach(float blocks) {
-        return new SpotLight(x, y, z, shine().reach(blocks), innerAngle, outerAngle, mask);
+        return new SpotLight(x, y, z, shine().reach(blocks), innerAngle, outerAngle, mask, haze);
     }
 
     @Override
     public SpotLight standsIn(boolean standsIn) {
-        return new SpotLight(x, y, z, shine().standsIn(standsIn), innerAngle, outerAngle, mask);
+        return new SpotLight(x, y, z, shine().standsIn(standsIn), innerAngle, outerAngle, mask, haze);
     }
 
     @Override
@@ -147,22 +171,22 @@ public final class SpotLight extends Light {
 
     @Override
     public SpotLight standInShare(float share) {
-        return new SpotLight(x, y, z, shine().share(share), innerAngle, outerAngle, mask);
+        return new SpotLight(x, y, z, shine().share(share), innerAngle, outerAngle, mask, haze);
     }
 
     @Override
     public SpotLight standInBox(BlockBox box) {
-        return new SpotLight(x, y, z, shine().box(box), innerAngle, outerAngle, mask);
+        return new SpotLight(x, y, z, shine().box(box), innerAngle, outerAngle, mask, haze);
     }
 
     @Override
     public SpotLight countsAs(float lights) {
-        return new SpotLight(x, y, z, shine().count(lights), innerAngle, outerAngle, mask);
+        return new SpotLight(x, y, z, shine().count(lights), innerAngle, outerAngle, mask, haze);
     }
 
     @Override
     public SpotLight smooth(boolean on) {
-        return new SpotLight(x, y, z, shine().smooth(on), innerAngle, outerAngle, mask);
+        return new SpotLight(x, y, z, shine().smooth(on), innerAngle, outerAngle, mask, haze);
     }
 
     @Override
@@ -170,7 +194,8 @@ public final class SpotLight extends Light {
         return other instanceof SpotLight light && Double.compare(x, light.x) == 0
             && Double.compare(y, light.y) == 0 && Double.compare(z, light.z) == 0
             && Float.compare(innerAngle, light.innerAngle) == 0 && Float.compare(outerAngle, light.outerAngle) == 0
-            && Objects.equals(mask, light.mask) && shine().equals(light.shine());
+            && Objects.equals(mask, light.mask) && Float.compare(haze, light.haze) == 0
+            && shine().equals(light.shine());
     }
 
     @Override
@@ -181,12 +206,13 @@ public final class SpotLight extends Light {
         hash = 31 * hash + Float.hashCode(innerAngle);
         hash = 31 * hash + Float.hashCode(outerAngle);
         hash = 31 * hash + Objects.hashCode(mask);
+        hash = 31 * hash + Float.hashCode(haze);
         return 31 * hash + shine().hashCode();
     }
 
     @Override
     public String toString() {
         return "SpotLight[" + x + " " + y + " " + z + ", cone " + innerAngle + " to " + outerAngle + " degrees, "
-            + shine() + (mask == null ? "" : ", mask " + mask) + "]";
+            + shine() + (mask == null ? "" : ", mask " + mask) + (haze == 0F ? "" : ", haze " + haze) + "]";
     }
 }

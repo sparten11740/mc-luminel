@@ -1,4 +1,4 @@
-version 1.6.0-alpha.3
+version 1.6.0-alpha.4
 public abstract sealed class dev.luminel.api.AbstractLightGroup permits dev.luminel.api.LightGroup, dev.luminel.api.KeyedLightGroup, dev.luminel.api.HandleLightGroup {
   public boolean shadows();
   public boolean smooth();
@@ -183,6 +183,7 @@ public final class dev.luminel.api.LightStatus {
   public boolean drawing();
   public boolean draws(java.lang.Class<? extends dev.luminel.api.Light>);
   public boolean equals(java.lang.Object);
+  public boolean haze();
   public boolean keepsFullBright();
   public boolean shaderPack();
   public boolean shadows();
@@ -319,6 +320,7 @@ public final class dev.luminel.api.SpotLight extends dev.luminel.api.Light {
   public dev.luminel.api.SpotLight color(int);
   public dev.luminel.api.SpotLight cone(float, float);
   public dev.luminel.api.SpotLight countsAs(float);
+  public dev.luminel.api.SpotLight haze(float);
   public dev.luminel.api.SpotLight intensity(float);
   public dev.luminel.api.SpotLight mask(dev.luminel.api.SpotMask);
   public dev.luminel.api.SpotLight movedTo(double, double, double);
@@ -334,6 +336,7 @@ public final class dev.luminel.api.SpotLight extends dev.luminel.api.Light {
   public double x();
   public double y();
   public double z();
+  public float haze();
   public float innerAngle();
   public float outerAngle();
   public int hashCode();
@@ -420,6 +423,7 @@ public final class dev.luminel.api.engine.MaskImage {
 public final class dev.luminel.api.engine.StatusBuilder {
   public boolean afterLights();
   public boolean drawing();
+  public boolean haze();
   public boolean keepsFullBright();
   public boolean shaderPack();
   public boolean shadows();
@@ -429,6 +433,7 @@ public final class dev.luminel.api.engine.StatusBuilder {
   public dev.luminel.api.engine.StatusBuilder afterLights(boolean);
   public dev.luminel.api.engine.StatusBuilder backend(java.lang.String);
   public dev.luminel.api.engine.StatusBuilder drawing(boolean);
+  public dev.luminel.api.engine.StatusBuilder haze(boolean);
   public dev.luminel.api.engine.StatusBuilder keepsFullBright(boolean);
   public dev.luminel.api.engine.StatusBuilder kinds(java.util.Set<java.lang.Class<? extends dev.luminel.api.Light>>);
   public dev.luminel.api.engine.StatusBuilder maxLights(int);

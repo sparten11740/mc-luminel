@@ -119,6 +119,24 @@ class LightValuesTest {
     }
 
     @Test
+    void aSpotLightsHazeIsClampedKeptByEveryChangeAndPartOfWhatItIs() {
+        SpotLight clear = SpotLight.at(1, 2, 3);
+        assertEquals(0F, clear.haze());
+        assertEquals(1F, clear.haze(1.5F).haze());
+        assertEquals(0F, clear.haze(-1).haze());
+        assertThrows(IllegalArgumentException.class, () -> clear.haze(Float.NaN));
+        SpotLight hazy = clear.haze(0.3F);
+        assertEquals(0.3F, hazy.movedTo(4, 5, 6).aim(1, 0, 0).cone(10, 20).color(0xFF0000).intensity(0.5F).reach(8)
+            .standsIn(true).standInShare(0.5F).countsAs(2).smooth(false).mask(null).haze());
+        assertNotEquals(clear, hazy);
+        assertEquals(hazy, clear.haze(0.3F));
+        assertEquals(hazy.hashCode(), clear.haze(0.3F).hashCode());
+        assertTrue(hazy.toString().endsWith(", haze 0.3]"), hazy.toString());
+        assertFalse(clear.toString().contains("haze"), clear.toString());
+        assertEquals(LightKey.at(clear), LightKey.at(hazy));
+    }
+
+    @Test
     void aSpotLightIsBuiltFluentlyItsAimMadeUnitLength() {
         SpotLight searchlight = SpotLight.at(1, 2, 3).aim(3, 0, 4).cone(5, 12.5F).color(0xFFF4E0).reach(24);
         assertEquals(0.6, searchlight.aimX(), CLOSE);
