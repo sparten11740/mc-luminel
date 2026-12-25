@@ -20,22 +20,21 @@ final class SpriteMeans {
     static final float[] UNREADABLE = new float[0];
 
     private final Map<TextureAtlasSprite, float[]> means = new IdentityHashMap<>();
-    /** The game's models when the means were read ({@link BlockSurfaces#models}), and how often they have changed. */
-    private Object models;
+    private final Reloads loads;
     private int reloads;
 
-    /**
-     * How often the game has loaded its models again, forgetting every mean as it finds it has: those keeping what
-     * they worked out from the means compare it with their own count.
-     */
+    SpriteMeans(Reloads loads) {
+        this.loads = loads;
+    }
+
+    /** How often the game has loaded its resources again ({@link Reloads}), every mean forgotten as it has. */
     int reloads() {
-        Object now = BlockSurfaces.models();
-        if (models != null && now != models) {
+        int now = loads.count();
+        if (now != reloads) {
             means.clear();
-            reloads++;
+            reloads = now;
         }
-        models = now;
-        return reloads;
+        return now;
     }
 
     /** A sprite's mean, or {@link #UNREADABLE}. */

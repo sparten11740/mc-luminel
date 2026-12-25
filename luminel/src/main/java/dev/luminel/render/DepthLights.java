@@ -64,8 +64,9 @@ public final class DepthLights implements Backend {
     private final LightRegistry registry;
     /** Sable's ships: those near the camera this frame, nearest first, and whether any lies within a box. */
     private final Sable sable;
+    private final Reloads reloads = new Reloads();
     /** The means of the blocks' sprites, which the surfaces' colors and glass's tints both take. */
-    private final SpriteMeans sprites = new SpriteMeans();
+    private final SpriteMeans sprites = new SpriteMeans(reloads);
     /** The blocks round the camera that stop light, and aboard ships, kept while lights with shadows are drawn. */
     private final LevelOcclusion occlusion = new LevelOcclusion(sprites);
     /** The ship that may shadow each of the frame's lights, named afresh each frame. */

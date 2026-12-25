@@ -9,7 +9,6 @@ import net.minecraft.client.resources.model.BakedModel;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.util.RandomSource;
-import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.state.BlockState;
 
 /**
@@ -53,8 +52,11 @@ final class BlockSurfaces {
         return pixels;
     }
 
-    /** Something the game makes anew whenever it loads its models again: stone's model. */
+    /**
+     * Something the game makes anew whenever it loads its models again, and only then: its missing model, which it
+     * holds itself, where a mod may bake a block's anew at any time.
+     */
     static Object models() {
-        return Minecraft.getInstance().getBlockRenderer().getBlockModel(Blocks.STONE.defaultBlockState());
+        return Minecraft.getInstance().getModelManager().getMissingModel();
     }
 }

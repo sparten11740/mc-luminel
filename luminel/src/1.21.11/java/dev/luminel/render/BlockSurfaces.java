@@ -12,7 +12,6 @@ import net.minecraft.world.level.block.state.BlockState;
 //? if <26.1 {
 import net.minecraft.client.renderer.block.model.BakedQuad;
 import net.minecraft.client.renderer.block.model.BlockModelPart;
-import net.minecraft.world.level.block.Blocks;
 //?} else {
 /*import net.minecraft.client.color.block.BlockTintSource;
 import net.minecraft.client.renderer.block.dispatch.BlockStateModelPart;
@@ -73,10 +72,13 @@ final class BlockSurfaces {
         return image.getPixels();
     }
 
-    /** Something the game makes anew whenever it loads its models again. */
+    /**
+     * Something the game makes anew whenever it loads its models again, and only then: before 26.1 its missing model,
+     * which it holds itself, where a mod may bake a block's anew at any time.
+     */
     static Object models() {
         //? if <26.1 {
-        return Minecraft.getInstance().getBlockRenderer().getBlockModel(Blocks.STONE.defaultBlockState());
+        return Minecraft.getInstance().getModelManager().getMissingBlockStateModel();
         //?} else
         /*return Minecraft.getInstance().getModelManager().getBlockStateModelSet();*/
     }
