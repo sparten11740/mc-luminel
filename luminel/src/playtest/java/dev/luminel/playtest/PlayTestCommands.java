@@ -302,6 +302,8 @@ public final class PlayTestCommands {
                 ArgType.NUMBER)
             .option("maskup", "the way the image's top points, x,y,z; up unless given", ArgType.POSITION)
             .option("haze", "how thick the air looks in a spot light's beam, from 0 to 1", ArgType.NUMBER)
+            .option("far", "a spot light's reach past 32 blocks, which the API gives one by a name of its own",
+                ArgType.NUMBER)
             .option("lens", "the radius of a spot light's lens, which its beam starts as wide as, in blocks",
                 ArgType.NUMBER)
             .option("group", "a or b: places it in that one of the script's two groups given their lights at once, as"
@@ -951,14 +953,16 @@ public final class PlayTestCommands {
         }
     }
 
-    /** A spot light with the haze and the lens a call gives, or {@code before}'s; any other as it is. */
+    /** A spot light with the haze, the lens and the far reach a call gives, or {@code before}'s; any other as it is. */
     private static Light hazed(Light light, Args args, Light before) throws CommandException {
         if (!(light instanceof SpotLight spot)) {
             return light;
         }
         SpotLight kept = before instanceof SpotLight earlier ? earlier : spot;
-        return spot.haze((float) args.numberOption("haze", kept.haze())).lens((float) args.numberOption("lens",
-            kept.lens()));
+        float far = (float) args.numberOption("far", args.option("reach") == null ? kept.reach() : 0);
+        return (far > Light.MAX_REACH ? spot.farReach(far) : spot)
+            .haze((float) args.numberOption("haze", kept.haze()))
+            .lens((float) args.numberOption("lens", kept.lens()));
     }
 
     /** A spot light through the mask a call gives, or {@code before}'s, with the settings given; any other as it is. */

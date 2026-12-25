@@ -48,6 +48,7 @@ import { depthRun } from "./playtest/depth.mjs";
 import * as detail from "./playtest/detail.mjs";
 import * as diagnostics from "./playtest/diagnostics.mjs";
 import * as entities from "./playtest/entities.mjs";
+import * as far from "./playtest/far.mjs";
 import * as fullBright from "./playtest/full-bright.mjs";
 import * as hand from "./playtest/hand.mjs";
 import * as haze from "./playtest/haze.mjs";
@@ -84,7 +85,7 @@ import * as walls from "./playtest/walls.mjs";
  */
 const CHECKS = [start, packs, lights, shading, colors, ranking, walls, translucents, entities, particles, hand, strips,
   standIns, counts, masks, maskEdge, fullBright, detail, motion, bearers, lightFiles, ships, settingsScreen,
-  diagnostics, haze, hazeThin, hazeAir, hazeThrough, hazeMask, hazePort].flatMap((topic) => topic.CHECKS);
+  diagnostics, far, haze, hazeThin, hazeAir, hazeThrough, hazeMask, hazePort].flatMap((topic) => topic.CHECKS);
 
 /** A need judged from luminel:status, skipping the check with why and what was seen where it is not met. */
 function need(met, why, seen = () => "") {
