@@ -98,6 +98,11 @@ public interface DrawnLight {
         return coneOuter() < OPEN_CONE;
     }
 
+    /** How strongly its beam shows in the air, from 0 for not at all to 1, for a spot light; 0 for any other. */
+    default float haze() {
+        return 0F;
+    }
+
     /** The mask it shines through, its angle filled in, for a spot light given one; null for none. */
     default SpotMask mask() {
         return null;

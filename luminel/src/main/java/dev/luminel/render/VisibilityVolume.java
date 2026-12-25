@@ -105,6 +105,13 @@ final class VisibilityVolume {
     private static final int[] AROUND = {2, 2, 2};
     /** The one point a cell's share is seen from, unless its block is filled in part: its middle. */
     private static final double[][] MIDDLE = {{0.5, 0.5, 0.5}};
+    /** The points a cell of a light with a beam in the air is seen from within its cone: the middles of its eighths. */
+    private static final double[][] EIGHTHS = {{0.25, 0.25, 0.25}, {0.75, 0.25, 0.25}, {0.25, 0.75, 0.25},
+        {0.75, 0.75, 0.25}, {0.25, 0.25, 0.75}, {0.75, 0.25, 0.75}, {0.25, 0.75, 0.75}, {0.75, 0.75, 0.75}};
+    /** How far outside its cone, in blocks, a cell still takes eight rays: its half diagonal and a read's reach. */
+    private static final double CONE_MARGIN = 1.75;
+    /** What that cone's half-angle is rounded up to a multiple of, in radians. */
+    private static final double CONE_STEP = Math.toRadians(5);
     /** A ray's part within a shape's box shorter than this, a share of the ray, grazes it and passes. */
     private static final double GRAZE = 1e-6;
     /** A block's edge in sixteenths, as shapes' boxes are held. */
@@ -137,6 +144,8 @@ final class VisibilityVolume {
     final double[] ends = new double[6];
     final double[] facing = new double[3];
     float reach;
+    /** The half-angle of the cone whose cells take eight rays, in radians, or 0 for none. */
+    private double cone;
     private boolean lifted;
     /** The grid's count of changes when the work began, to tell whether a block in its box has changed since. */
     long gridMark;
@@ -308,6 +317,7 @@ final class VisibilityVolume {
         facing[2] = light.facingZ();
         reach = light.reach();
         lifted = light.hasFacing();
+        cone = fineCone(light);
         int grown = (int) Math.ceil(light.reach());
         leastX = (int) Math.floor(Math.min(light.x1(), light.x2())) - grown;
         leastY = (int) Math.floor(Math.min(light.y1(), light.y2())) - grown;
@@ -324,10 +334,12 @@ final class VisibilityVolume {
 
     /**
      * Whether the light still has the reach it was last fitted to, and its ends and each part of its facing lie within
-     * {@code tolerance} of what they were; a facing so near moves where a facing light shines from by half as much.
+     * {@code tolerance} of what they were; a facing so near moves where a facing light shines from by half as much;
+     * and no cell its cone reaches lacks its eight rays ({@link #fineCone}).
      */
     boolean fits(DrawnLight light, double tolerance) {
-        return light.reach() == reach && Math.abs(light.facingX() - facing[0]) <= tolerance
+        return light.reach() == reach && fineCone(light) <= cone
+            && Math.abs(light.facingX() - facing[0]) <= tolerance
             && Math.abs(light.facingY() - facing[1]) <= tolerance && Math.abs(light.facingZ() - facing[2]) <= tolerance
             && Math.abs(light.x1() - ends[0]) <= tolerance
             && Math.abs(light.y1() - ends[1]) <= tolerance && Math.abs(light.z1() - ends[2]) <= tolerance
@@ -390,6 +402,25 @@ final class VisibilityVolume {
 
     private static double squared(double x, double y, double z) {
         return x * x + y * y + z * z;
+    }
+
+    /**
+     * The half-angle of the cone a light's volume takes eight rays a cell within, in radians, as the beam it shows in
+     * the air would show a cell's one ray as stairs; 0 for a light without a beam. A step at a time, so that a cone
+     * opening from frame to frame is not worked out anew in each.
+     */
+    private static double fineCone(DrawnLight light) {
+        return light.haze() > 0 ? Math.ceil(light.coneOuter() / CONE_STEP) * CONE_STEP : 0;
+    }
+
+    /** Whether a cell lies outside the cone of the light it is for by more than {@link #CONE_MARGIN}. */
+    private boolean outsideCone(int x, int y, int z) {
+        double awayX = leastX + x + 0.5 - ends[0];
+        double awayY = leastY + y + 0.5 - ends[1];
+        double awayZ = leastZ + z + 0.5 - ends[2];
+        double ahead = awayX * facing[0] + awayY * facing[1] + awayZ * facing[2];
+        double aside = Math.sqrt(Math.max(awayX * awayX + awayY * awayY + awayZ * awayZ - ahead * ahead, 0));
+        return aside * Math.cos(cone) - ahead * Math.sin(cone) > CONE_MARGIN;
     }
 
     /** Whether the grid has changed anywhere since the volume was last found as it is, so that it may be stale. */
@@ -597,7 +628,8 @@ final class VisibilityVolume {
         int x = cell % sizeX;
         int y = cell / sizeX % sizeY;
         int z = cell / (sizeX * sizeY);
-        double[][] points = (flag & SHAPED) != 0 ? named.openPoints(cellShapes[cell] & 0xFF) : MIDDLE;
+        double[][] whole = cone > 0 && !outsideCone(x, y, z) ? EIGHTHS : MIDDLE;
+        double[][] points = (flag & SHAPED) != 0 ? named.openPoints(cellShapes[cell] & 0xFF) : whole;
         float total = 0;
         int within = 0;
         float red = 0;
@@ -1635,6 +1667,7 @@ final class VisibilityVolume {
         System.arraycopy(from.ends, 0, ends, 0, ends.length);
         System.arraycopy(from.facing, 0, facing, 0, facing.length);
         reach = from.reach;
+        cone = from.cone;
         lifted = from.lifted;
         System.arraycopy(from.clearLeast, 0, clearLeast, 0, clearLeast.length);
         System.arraycopy(from.clearMost, 0, clearMost, 0, clearMost.length);

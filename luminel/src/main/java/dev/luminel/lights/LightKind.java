@@ -76,6 +76,11 @@ public enum LightKind {
             SpotMask mask = spot.mask().orElse(null);
             return mask == null || mask.angle().isPresent() ? mask : mask.angle(spot.outerAngle());
         }
+
+        @Override
+        float haze(Light light) {
+            return ((SpotLight) light).haze();
+        }
     };
 
     /** Each kind by the class of its lights. */
@@ -114,6 +119,11 @@ public enum LightKind {
     /** The mask the light shines through, spanning its outer cone unless given an angle; null for none. */
     SpotMask mask(Light light) {
         return null;
+    }
+
+    /** How strongly the light's beam shows in the air, 0 to 1. */
+    float haze(Light light) {
+        return 0F;
     }
 
     /** The kind of that light. */

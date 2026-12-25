@@ -94,6 +94,7 @@ final class PlacedLight implements DrawnLight {
     /** The cone round its facing: inner and outer angles, in radians. */
     private float coneInner;
     private float coneOuter;
+    private float haze;
     /** Its facing as last set, in the group's coordinates, of unit length or zero, and whether it is not zero. */
     private final double[] givenFacing = new double[3];
     private boolean faces;
@@ -224,6 +225,7 @@ final class PlacedLight implements DrawnLight {
         plotGridAsked &= wasX == middleX() && wasZ == middleZ();
         coneInner = kind.coneInner(set);
         coneOuter = kind.coneOuter(set);
+        haze = kind.haze(set);
         kind.facing(set, givenFacing);
         faces = givenFacing[0] != 0 || givenFacing[1] != 0 || givenFacing[2] != 0;
         mask = kind.mask(set);
@@ -656,6 +658,11 @@ final class PlacedLight implements DrawnLight {
     @Override
     public float coneOuter() {
         return coneOuter;
+    }
+
+    @Override
+    public float haze() {
+        return haze;
     }
 
     @Override
