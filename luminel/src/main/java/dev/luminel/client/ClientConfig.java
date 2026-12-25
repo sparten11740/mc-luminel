@@ -31,6 +31,7 @@ import java.util.function.Function;
  *                             bloom, fog and shadows; false by default, so mods keep their own fallbacks
  * @param shadows              whether solid blocks stop the lights that ask; true by default
  * @param translucents         whether a second pass lights water, glass and ice; true by default
+ * @param beams                whether spot lights' beams show in the air where a mod asks for it; true by default
  * @param maxLights            the most lights drawn at once, from 1; "auto" in the file ({@link #BACKENDS_CAP} here)
  *                             for as many as the backend takes
  * @param lightDetail          how many pixels our renderer works the lights out at: "auto" by the window's size,
@@ -40,13 +41,13 @@ import java.util.function.Function;
  * @param debugLine            whether the debug screen shows Luminel's line; true by default
  */
 public record ClientConfig(String backend, boolean drawUnderShaderPacks, boolean shadows, boolean translucents,
-    int maxLights, LightDetail lightDetail, boolean fullBright, boolean debugLine) {
+    boolean beams, int maxLights, LightDetail lightDetail, boolean fullBright, boolean debugLine) {
     /** The setting that leaves the pick to this version's own order of preference, or the cap to the backend. */
     public static final String AUTO = "auto";
     /** The most lights drawn at once when the file says "auto": as many as the backend takes. */
     public static final int BACKENDS_CAP = Integer.MAX_VALUE;
     /** The settings when the file says nothing. */
-    public static final ClientConfig DEFAULTS = new ClientConfig(AUTO, false, true, true, BACKENDS_CAP,
+    public static final ClientConfig DEFAULTS = new ClientConfig(AUTO, false, true, true, true, BACKENDS_CAP,
         LightDetail.AUTO, true, true);
     /** The file's name in the game's config folder. */
     static final String FILE = Luminel.MOD_ID + ".json";
@@ -55,6 +56,7 @@ public record ClientConfig(String backend, boolean drawUnderShaderPacks, boolean
     static final String UNDER_SHADER_PACKS = "drawUnderShaderPacks";
     static final String SHADOWS = "shadows";
     static final String TRANSLUCENTS = "translucents";
+    static final String BEAMS = "beams";
     static final String MAX_LIGHTS = "maxLights";
     static final String LIGHT_DETAIL = "lightDetail";
     /** What {@link #LIGHT_DETAIL} replaced, still read where a file lacks that. */
@@ -143,7 +145,8 @@ public record ClientConfig(String backend, boolean drawUnderShaderPacks, boolean
         return new ClientConfig(backend(json.get(BACKEND)),
             truth(json.get(UNDER_SHADER_PACKS), UNDER_SHADER_PACKS, DEFAULTS.drawUnderShaderPacks()),
             truth(json.get(SHADOWS), SHADOWS, DEFAULTS.shadows()),
-            truth(json.get(TRANSLUCENTS), TRANSLUCENTS, DEFAULTS.translucents()), maxLights(json.get(MAX_LIGHTS)),
+            truth(json.get(TRANSLUCENTS), TRANSLUCENTS, DEFAULTS.translucents()),
+            truth(json.get(BEAMS), BEAMS, DEFAULTS.beams()), maxLights(json.get(MAX_LIGHTS)),
             lightDetail(json),
             truth(json.get(FULL_BRIGHT), FULL_BRIGHT, DEFAULTS.fullBright()),
             truth(json.get(DEBUG_LINE), DEBUG_LINE, DEFAULTS.debugLine()));
@@ -219,6 +222,7 @@ public record ClientConfig(String backend, boolean drawUnderShaderPacks, boolean
         json.addProperty(UNDER_SHADER_PACKS, config.drawUnderShaderPacks());
         json.addProperty(SHADOWS, config.shadows());
         json.addProperty(TRANSLUCENTS, config.translucents());
+        json.addProperty(BEAMS, config.beams());
         json.add(MAX_LIGHTS, maxLightsJson(config.maxLights()));
         json.addProperty(LIGHT_DETAIL, config.lightDetail().word());
         json.addProperty(FULL_BRIGHT, config.fullBright());

@@ -60,6 +60,7 @@ afterwards.
 | `lightDetail` | `"auto"` | To save GPU time, Luminel works out the light for some of the pixels and fills in the rest. `"half"` takes every 2nd pixel of every 2nd row, `"third"` every 3rd, `"quarter"` every 4th and `"full"` all of them. `"auto"` goes by your window: half at 1080p, a third at 1440p and a quarter at 4K. Edges stay sharp. In dim colored light, textures can look a little soft. |
 | `shadows` | `true` | Set to `false` to save work at the cost of light shining through walls. |
 | `translucents` | `true` | Set to `false` to skip lighting water, glass and ice. |
+| `beams` | `true` | Set to `false` to hide the beams of spotlights in the air. |
 | `drawUnderShaderPacks` | `false` | Set to `true` to draw over a shader pack that lacks support. |
 | `fullBright` | `true` | Set to `false` to light surfaces that a mod marked to keep their original color, such as a glowing sign face. |
 | `debugLine` | `true` | Set to `false` to hide Luminel's line on the F3 debug screen, or run `/luminel debugline off`. |
@@ -76,13 +77,14 @@ afterwards.
 | `/luminel backend <id>` | Choose a renderer. |
 | `/luminel shadows on\|off` | Toggle shadows. |
 | `/luminel translucents on\|off` | Toggle lighting on water, glass and ice. |
+| `/luminel beams on\|off` | Toggle the beams of spotlights in the air. |
 | `/luminel detail auto\|full\|half\|third\|quarter` | Choose how many pixels Luminel works the light out for. |
 | `/luminel shaderpacks draw\|skip` | Choose whether to draw over a shader pack. |
 | `/luminel fullbright on\|off` | Choose whether marked surfaces keep their original color. |
 | `/luminel debugline on\|off` | Show or hide Luminel's line on the F3 debug screen. |
 
-`backend`, `shadows`, `translucents`, `detail`, `shaderpacks` and `fullbright` override the file until you restart
-the game. `debugline` saves its choice to the file. The settings screen shows what a command changed, but saves only
+`backend`, `shadows`, `translucents`, `beams`, `detail`, `shaderpacks` and `fullbright` override the file until you
+restart the game. `debugline` saves its choice to the file. The settings screen shows what a command changed, but saves only
 what you change on the screen.
 
 Older versions called `lightDetail` `halfResolution`. If your file still has only that, `"off"` gives you full and

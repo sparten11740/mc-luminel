@@ -162,6 +162,8 @@ public final class DepthLights implements Backend {
     private boolean gameFogOn = true;
     /** Whether translucent geometry is lit by a second pass where the version has one: the setting, or a command's. */
     private boolean translucentsOn = true;
+    /** Whether spot lights' beams are drawn in the air: the player's setting, or a command's. */
+    private boolean beamsOn = true;
     /** Whether this frame's beams were drawn before what the game draws on top of everything. */
     private boolean beamsDone;
     /** Whether the pass leaves pixels a mod marked full-bright as drawn: the setting, or a command's. */
@@ -413,8 +415,10 @@ public final class DepthLights implements Backend {
         if (lightsHand() && !frame.shaderPack() && tiled.roundCamera() > 0) {
             handLightmapDrawn = gpu.lightHand(pass);
         }
-        haze.lit(frame, pass, blocks, taken, count, tiled.roundCamera(),
-            new HazeBlock.Screen(frame.target().width, frame.target().height, gpu.depthZeroToOne()));
+        if (beamsOn) {
+            haze.lit(frame, pass, blocks, taken, count, tiled.roundCamera(),
+                new HazeBlock.Screen(frame.target().width, frame.target().height, gpu.depthZeroToOne()));
+        }
         if (!gpu.copiesDepthBeforeTranslucents()) {
             beamsSeenThrough();
         }
@@ -586,7 +590,7 @@ public final class DepthLights implements Backend {
 
     @Override
     public boolean drawsInAir() {
-        return haze.asked();
+        return beamsOn && haze.asked();
     }
 
     @Override
@@ -1059,9 +1063,20 @@ public final class DepthLights implements Backend {
         translucentsOn = on;
     }
 
-    /** Whether spot lights' beams are drawn in the air: on a version that can, the device not having refused to. */
+    /** Whether spot lights' beams are to be drawn in the air: the player's setting, or a command's. */
+    public boolean beams() {
+        return beamsOn;
+    }
+
+    /** Whether they are drawn: with them on, on a version that can, the device not having refused to. */
     public boolean beamsDrawn() {
-        return haze.draws();
+        return beamsOn && haze.draws();
+    }
+
+    /** Draws spot lights' beams in the air from the next frame, or none. */
+    public void beams(boolean on) {
+        beamsOn = on;
+        VisibilityVolume.beams = on;
     }
 
     /** Leaves pixels marked full-bright as drawn from the next frame, once a mod marks, or lights them as any. */

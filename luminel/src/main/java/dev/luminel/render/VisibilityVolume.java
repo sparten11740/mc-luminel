@@ -168,6 +168,8 @@ final class VisibilityVolume {
     ByteBuffer texels;
     /** Whether the box holds a block that tints light, so the texels hold a color a cell. */
     boolean colored;
+    /** Whether beams are drawn at all: the player's setting, without which no light's shadows are worked out finer. */
+    static volatile boolean beams = true;
     /**
      * How many of a renderer's jobs read this volume now, as a copy's source or for the mask, so that none works into
      * it meanwhile; kept by the render thread alone.
@@ -410,7 +412,7 @@ final class VisibilityVolume {
      * opening from frame to frame is not worked out anew in each.
      */
     private static double fineCone(DrawnLight light) {
-        return light.haze() > 0 ? Math.ceil(light.coneOuter() / CONE_STEP) * CONE_STEP : 0;
+        return beams && light.haze() > 0 ? Math.ceil(light.coneOuter() / CONE_STEP) * CONE_STEP : 0;
     }
 
     /** Whether a cell lies outside the cone of the light it is for by more than {@link #CONE_MARGIN}. */

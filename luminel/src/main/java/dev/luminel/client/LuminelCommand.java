@@ -152,6 +152,9 @@ public final class LuminelCommand<S> {
             .then(literal("translucents")
                 .then(literal(ON).executes(context -> translucents(context, true)))
                 .then(literal(OFF).executes(context -> translucents(context, false))))
+            .then(literal("beams")
+                .then(literal(ON).executes(context -> beams(context, true)))
+                .then(literal(OFF).executes(context -> beams(context, false))))
             .then(literal("fullbright")
                 .then(literal(ON).executes(context -> fullBright(context, true)))
                 .then(literal(OFF).executes(context -> fullBright(context, false))))
@@ -352,6 +355,16 @@ public final class LuminelCommand<S> {
         return 1;
     }
 
+    /** Shows spot lights' beams in the air where a mod asks for it, or none, until the game restarts. */
+    private int beams(CommandContext<S> context, boolean on) {
+        client.depthLights().beams(on);
+        feedback.success(context.getSource(), Component.literal(on
+            ? "Beams on" + (client.beamsDrawn() ? ": a spot light a mod gives haze shows its beam in the air"
+                : ", though not drawn where the lights are drawn now")
+            : "Beams off: spot lights light surfaces alone"));
+        return 1;
+    }
+
     /** Leaves art mods mark full-bright as drawn, or lights it as any surface, until the game restarts. */
     private int fullBright(CommandContext<S> context, boolean on) {
         client.depthLights().fullBright(on);
@@ -384,7 +397,7 @@ public final class LuminelCommand<S> {
         int maxLights = status.maxLights().orElse(0);
         String message = String.format(Locale.ROOT, "Backend %s%s, %s, at most %d lights%s (%s); %d placed"
             + " (%d by this command), chosen in %s; Iris %s, lights under shader packs %s, shadows %s, translucents %s,"
-            + " particles %s, hand %s, standing in %s, half resolution %s; full-bright marks %s;"
+            + " beams %s, particles %s, hand %s, standing in %s, half resolution %s; full-bright marks %s;"
             + " light detail %s",
             status.backend(),
             client.selector().held() == null ? "" : " (held)", status.drawing() ? "drawing" : "not drawing",
@@ -392,7 +405,7 @@ public final class LuminelCommand<S> {
             client.registry().count(), testLights.count(), client.registry().choiceCost(),
             client.iris().present() ? (status.shaderPack() ? "pack in use" : "no pack") : "absent",
             client.selector().drawsUnderShaderPacks() ? "drawn" : "skipped", shadowsName(status), translucentsName(),
-            particlesName(), handName(),
+            beamsName(), particlesName(), handName(),
             status.standIns() ? client.depthLights().standInsSummary() : "not drawn by this backend",
             halfResolutionName(), fullBrightName(status), lightDetailName());
         feedback.success(context.getSource(), Component.literal(message));
@@ -514,6 +527,14 @@ public final class LuminelCommand<S> {
         }
         int marking = client.registry().ownersMarkingFullBright();
         return "kept, " + (marking == 1 ? "1 mod marks" : marking + " mods mark");
+    }
+
+    /** Whether beams are drawn in the air, or why not: off by the player, or not where the lights are drawn now. */
+    private String beamsName() {
+        if (client.beamsDrawn()) {
+            return ON;
+        }
+        return client.depthLights().beams() ? "not drawn here" : OFF;
     }
 
     /** Whether translucents are lit, or why not: off by the player, or not where the lights are drawn now. */

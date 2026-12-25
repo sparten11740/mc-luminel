@@ -20,6 +20,8 @@
   "luminel.settings.shadows.tooltip": "Walls and blocks stop colored light. Turning this off runs faster, but light shines through walls.",
   "luminel.settings.translucents": "Water, Glass & Ice",
   "luminel.settings.translucents.tooltip": "Colors water, glass and ice too. Turning this off runs faster when you look at a lot of them.",
+  "luminel.settings.beams": "Light Beams",
+  "luminel.settings.beams.tooltip": "Some mods let you see a spotlight's beam in the air, as in fog or dust. Turning this off runs faster while a beam is in view.",
   "luminel.settings.drawUnderShaderPacks": "Force in Shader Packs",
   "luminel.settings.drawUnderShaderPacks.tooltip": "Only matters for shader packs without Luminel support. Draws the lights over the pack's picture, where they can look out of place.",
   "luminel.settings.fullBright": "Keep Glowing Textures",

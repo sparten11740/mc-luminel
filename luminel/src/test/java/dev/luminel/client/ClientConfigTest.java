@@ -38,6 +38,7 @@ class ClientConfigTest {
         assertTrue(written.contains("\"drawUnderShaderPacks\": false"));
         assertTrue(written.contains("\"shadows\": true"));
         assertTrue(written.contains("\"translucents\": true"));
+        assertTrue(written.contains("\"beams\": true"));
         assertTrue(written.contains("\"maxLights\": \"auto\""));
         assertTrue(written.contains("\"lightDetail\": \"auto\""));
         assertFalse(written.contains("halfResolution"), "replaced by the light detail");
@@ -49,8 +50,8 @@ class ClientConfigTest {
     @Test
     void aFileStillHoldingTheSurfaceTermLoadsAsIfItDidNot() throws IOException {
         Files.writeString(folder.resolve("luminel.json"), "{\"backend\": \"veil\", \"surfaceColor\": true}");
-        assertEquals(new ClientConfig("veil", false, true, true, ClientConfig.BACKENDS_CAP, LightDetail.AUTO, true,
-            true), ClientConfig.load(folder));
+        assertEquals(new ClientConfig("veil", false, true, true, true, ClientConfig.BACKENDS_CAP, LightDetail.AUTO,
+            true, true), ClientConfig.load(folder));
         Files.writeString(folder.resolve("luminel.json"), "{\"backend\": \"auto\", \"surfaceColor\": false}");
         assertEquals(ClientConfig.DEFAULTS, ClientConfig.load(folder));
     }
@@ -84,6 +85,13 @@ class ClientConfigTest {
         assertTrue(read("{\"backend\": \"auto\", \"drawUnderShaderPacks\": true}").shadows());
         assertTrue(read("{\"shadows\": \"off\"}").shadows());
         assertTrue(read("{\"shadows\": 0}").shadows());
+    }
+
+    @Test
+    void beamsAreDrawnUnlessTheFileSaysFalse() {
+        assertFalse(read("{\"beams\": false}").beams());
+        assertTrue(read("{\"translucents\": false}").beams());
+        assertTrue(read("{\"beams\": \"off\"}").beams());
     }
 
     @Test

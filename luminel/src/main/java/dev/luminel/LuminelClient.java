@@ -137,17 +137,18 @@ public final class LuminelClient {
         framePick = new FramePick(selector);
         shadows = config.shadows();
         depthLights.translucents(config.translucents());
+        depthLights.beams(config.beams());
         depthLights.lightDetail(config.lightDetail());
         depthLights.fullBright(config.fullBright());
         maxLights = config.maxLights();
         this.configDir = configDir;
         debugLine = config.debugLine();
         Luminel.LOGGER.info("Luminel started; backends {}, best first; Iris {}; lights under shader packs {}; shadows"
-            + " {}; translucents {}; at most {} lights drawn; light detail {}; full-bright marks {}; debug line {};"
-            + " {}",
+            + " {}; translucents {}; beams {}; at most {} lights drawn; light detail {}; full-bright marks {};"
+            + " debug line {}; {}",
             selector.ids(), iris.present() ? "present" : "absent",
             config.drawUnderShaderPacks() ? "drawn" : "not drawn", shadows ? "on" : "off",
-            config.translucents() ? "on" : "off",
+            config.translucents() ? "on" : "off", config.beams() ? "on" : "off",
             config.maxLights() == ClientConfig.BACKENDS_CAP ? "as many as the backend takes" : config.maxLights(),
             config.lightDetail().word(), config.fullBright() ? "kept" : "lit",
             config.debugLine() ? "shown" : "hidden", sable.describe());

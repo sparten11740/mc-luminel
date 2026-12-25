@@ -87,8 +87,8 @@ class SettingsTest {
     @Test
     void theResetPutsEveryDefaultIntoTheFileAndKeepsTheRest() throws IOException {
         Files.writeString(folder.resolve("luminel.json"), """
-            {"backend": "none", "drawUnderShaderPacks": true, "shadows": false, "translucents": false, "maxLights": 8,
-            "fullBright": false, "debugLine": false, "surfaceColor": true}
+            {"backend": "none", "drawUnderShaderPacks": true, "shadows": false, "translucents": false, "beams": false,
+            "maxLights": 8, "fullBright": false, "debugLine": false, "surfaceColor": true}
             """);
         ClientConfig.save(folder, Settings.defaults());
         assertEquals(ClientConfig.DEFAULTS, ClientConfig.load(folder));

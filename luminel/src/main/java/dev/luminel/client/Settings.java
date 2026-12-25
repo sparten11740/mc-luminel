@@ -33,6 +33,8 @@ public final class Settings {
     static final Setting<Boolean> TRANSLUCENTS = Setting.toggle(ClientConfig.TRANSLUCENTS,
         ClientConfig.DEFAULTS.translucents(), client -> client.depthLights().translucents(),
         (client, on) -> client.depthLights().translucents(on)).forOursOnly();
+    static final Setting<Boolean> BEAMS = Setting.toggle(ClientConfig.BEAMS, ClientConfig.DEFAULTS.beams(),
+        client -> client.depthLights().beams(), (client, on) -> client.depthLights().beams(on)).forOursOnly();
     static final Setting<Boolean> UNDER_SHADER_PACKS = Setting.toggle(ClientConfig.UNDER_SHADER_PACKS,
         ClientConfig.DEFAULTS.drawUnderShaderPacks(), client -> client.selector().drawsUnderShaderPacks(),
         (client, on) -> client.selector().drawUnderShaderPacks(on));
@@ -47,7 +49,7 @@ public final class Settings {
 
     /** The screen's groups, top to bottom. */
     static final List<Group> GROUPS = List.of(
-        new Group("performance", List.of(LIGHT_DETAIL, MAX_LIGHTS, SHADOWS, TRANSLUCENTS)),
+        new Group("performance", List.of(LIGHT_DETAIL, MAX_LIGHTS, SHADOWS, TRANSLUCENTS, BEAMS)),
         new Group("display", List.of(UNDER_SHADER_PACKS, FULL_BRIGHT, DEBUG_LINE, BACKEND)));
 
     private Settings() {

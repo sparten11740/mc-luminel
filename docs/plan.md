@@ -146,13 +146,6 @@ GPU calls behind `DepthGpu` and a short shader header.
 - Tests capture three partial-block issues. The diagonal gap beside a partially filled block closes.
   A corner band near a shelf, door or slab edge shows a step of about 10, a regression. Another band
   appears behind a step lower than the cell sampled.
-- Let a mod make a light's beam visible in the air, off by default, for example `haze(0.3)` on a spot
-  light, with a player setting to turn it off. Draw it in its own pass at reduced resolution: a few
-  samples along each view ray up to the scene's depth, stopped by the shadow volumes, then a composite
-  by depth. Keep it out of `depth_lights.glsl`, whose variants it would double: 2 to 4 small programs,
-  compiled only once a mod uses haze. Mind water and glass, the game's fog and a camera inside the
-  beam; shader packs can follow later. Start with a prototype of one spot light on one version, timing
-  the GPU and NVIDIA's compile. The performance work comes first.
 - Two experiments remain on branches. `probe-standin-packed` keeps a third light and puts both grids
   in one texture. `work-fourth-layer` reads the side share on top of a lectern's board.
 
