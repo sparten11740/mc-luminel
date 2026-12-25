@@ -958,7 +958,7 @@ A lamp's own block is exempt, so a point light at its center can still light the
 
 With Luminel's renderer, stained glass and panes color the light that passes through them. Tinted glass blocks it.
 Slabs, stairs, snow, closed doors and trapdoors cast shadows that follow their shapes, even where Minecraft's
-block light passes through.
+block light passes through. Thin blocks such as fences, iron bars and chains cast none, and neither do leaves.
 
 ![A room lit magenta and cyan](images/room.jpg)
 *Each pillar blocks one lamp, leaving the other lamp's color in its shadow.*
