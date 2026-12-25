@@ -1,0 +1,16 @@
+{
+    "vertex": "luminel:haze",
+    "fragment": "luminel:haze_composite",
+    "samplers": [
+        { "name": "HazeSampler" },
+        { "name": "HazeDepthSampler" },
+        { "name": "DepthSampler" },
+        { "name": "DepthBeforeSampler" }
+    ],
+    "uniforms": [
+        {
+            "name": "ProjMat", "type": "matrix4x4", "count": 16,
+            "values": [ 1.0, 0.0, 0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 0.0, 1.0 ]
+        }
+    ]
+}

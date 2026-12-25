@@ -94,6 +94,9 @@ public final class LightShaders {
     private static final Set<Block> LIGHT_SHADER_BLOCKS = EnumSet.copyOf(Block.LIGHT_SHADER);
     public static final Set<Block> LIT_POINT_BLOCKS = EnumSet.of(Block.FRAME, Block.LIGHTS, Block.SHADOWS,
         Block.SHIP_SHADOWS);
+    /** The blocks a beam in the air is drawn from, ships' shadows among them. */
+    static final Set<Block> HAZE_BLOCKS = EnumSet.of(Block.FRAME, Block.LIGHTS, Block.SHADOWS, Block.SHIP_SHADOWS,
+        Block.HAZE);
     /** The kinds of uniform Veil passes over in a block when they come as an array. */
     private static final Set<Integer> KINDS_VEIL_KNOWS = Set.of(GL11.GL_INT, GL20.GL_INT_VEC2, GL20.GL_INT_VEC3,
         GL20.GL_INT_VEC4, GL11.GL_FLOAT, GL20.GL_FLOAT_VEC2, GL20.GL_FLOAT_VEC3, GL20.GL_FLOAT_VEC4, GL20.GL_FLOAT_MAT2,

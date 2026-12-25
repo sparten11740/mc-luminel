@@ -57,6 +57,7 @@ public final class DepthLightRenderer implements DepthGpu {
     private final TimerWakeUp wakeUp = new TimerWakeUp();
     private final PassClock timer = new GlPassTimer(PassTimes.PASS, wakeUp);
     private final PassClock translucentTimer = new GlPassTimer(PassTimes.TRANSLUCENTS, wakeUp);
+    private final HazeGpu haze = new HazeDraws(this, new GlPassTimer(PassTimes.HAZE, wakeUp));
     /** The GL uniform buffer of each block, by its ordinal, made as it is first written; 0 until then. */
     private final int[] uniforms = new int[Block.values().length];
     /** The GPU's facts ({@link DeviceFacts}), read as the first frame is readied; null until then. */
@@ -81,7 +82,7 @@ public final class DepthLightRenderer implements DepthGpu {
     private int overlayColor = -1;
     private int overlayDepth = -1;
     private boolean overlayComplete;
-    /** Where the level's fog started as its translucent terrain was drawn, for the overlay quads drawn after it. */
+    /** Where the level's fog starts, for what is drawn once the level is: the game puts it out of reach before that. */
     private float levelFogStart = Float.MAX_VALUE;
     /** The lightmap the first-person hand is drawn by and the framebuffer holding it; 0 until first drawn. */
     private int handLightmap;
@@ -114,6 +115,8 @@ public final class DepthLightRenderer implements DepthGpu {
     private int copiedDepth;
     private int depthWidth;
     private int depthHeight;
+    /** Whether it holds the depth of the frame last lit. */
+    private boolean depthKept;
 
     private final MaskedPrograms<LateShaders.Late> maskedPrograms = new MaskedPrograms<>(LateShaders.PROGRAMS,
         LightShaders::masked);
@@ -141,6 +144,11 @@ public final class DepthLightRenderer implements DepthGpu {
     /** Load the binding for 4.5 and ARB texture barriers that newer clients already use for direct state access. */
     static void loadDrawClasses() {
         GL45C.class.getName();
+    }
+
+    @Override
+    public HazeGpu haze() {
+        return haze;
     }
 
     @Override
@@ -234,6 +242,8 @@ public final class DepthLightRenderer implements DepthGpu {
     /** In place behind the driver's texture barrier where it has one, the copy then freed; else copied. */
     @Override
     public void readyScene(Frame frame) {
+        depthKept = false;
+        levelFogStart = RenderSystem.getShaderFogStart();
         LateShaders.PROGRAMS.frame();
         RenderTarget target = frame.target();
         sceneInPlace = textureBarrier() != null;
@@ -297,7 +307,7 @@ public final class DepthLightRenderer implements DepthGpu {
 
     /**
      * Their own target is the game's from frame to frame, so its depth needs no keeping; the fog's start is kept in
-     * its place, which the game puts out of reach before the level's end.
+     * its place, which the game puts out of reach before the level's end, for a frame no light was drawn in too.
      */
     @Override
     public void keepTranslucentDepth(Frame frame) {
@@ -323,6 +333,11 @@ public final class DepthLightRenderer implements DepthGpu {
     }
 
     @Override
+    public boolean translucentTerrainInView() {
+        return TranslucentTerrain.inView();
+    }
+
+    @Override
     public void flush() {
         GL11.glFlush();
     }
@@ -345,12 +360,25 @@ public final class DepthLightRenderer implements DepthGpu {
             depthHeight = target.height;
             depthCopy = depthLike(depth, depthWidth, depthHeight);
         }
+        depthKept = true;
         int bound = momentBound;
         GlStateManager._glBindFramebuffer(GL30.GL_READ_FRAMEBUFFER, target.frameBufferId);
         GlStateManager._bindTexture(depthCopy);
         GL11.glCopyTexSubImage2D(GL11.GL_TEXTURE_2D, 0, 0, 0, 0, 0, depthWidth, depthHeight);
         GlStateManager._bindTexture(0);
         GlStateManager._glBindFramebuffer(GL30.GL_FRAMEBUFFER, bound);
+    }
+
+    /**
+     * The depth of the frame once the level is drawn, or as it was {@code before} its water and glass; both the main
+     * target's where neither the copy nor, with Fabulous graphics, their own target holds the other.
+     */
+    int beamDepth(Frame frame, boolean before) {
+        if (!shaderTransparency()) {
+            return before && depthKept ? depthCopy : frame.target().getDepthTextureId();
+        }
+        RenderTarget own = Minecraft.getInstance().levelRenderer.getTranslucentTarget();
+        return before || own == null || !own.useDepth ? frame.target().getDepthTextureId() : own.getDepthTextureId();
     }
 
     /** Makes a texture in a depth texture's own format, with or without stencil, read texel by texel. */
@@ -650,6 +678,17 @@ public final class DepthLightRenderer implements DepthGpu {
         shader.FOG_SHAPE.set(RenderSystem.getShaderFogShape().getIndex());
     }
 
+    /** Hands the shader that fog once the level is drawn. */
+    void setLevelFog(ShaderInstance shader) {
+        setFog(shader);
+        shader.FOG_START.set(levelFogStart);
+    }
+
+    /** The masks' texture, or a white texel until the first image is up. */
+    int masks(Pass pass) {
+        return pass.masks() == null ? whiteTexel().getId() : id(pass.masks());
+    }
+
     static int id(Texture texture) {
         return ((GlTexture) texture).id();
     }
@@ -694,6 +733,15 @@ public final class DepthLightRenderer implements DepthGpu {
         GlStateManager._glFramebufferTexture2D(GL30.GL_FRAMEBUFFER, GL30.GL_COLOR_ATTACHMENT0, GL11.GL_TEXTURE_2D,
             color, 0);
         GlStateManager._glBindFramebuffer(GL30.GL_FRAMEBUFFER, bound);
+    }
+
+    /** The framebuffer holding only the main color, and the one bound as the moment being drawn began. */
+    int lightTarget() {
+        return lightTarget;
+    }
+
+    int momentBound() {
+        return momentBound;
     }
 
     /** Whether the bound framebuffer is complete, saying so in the log when it is not. */

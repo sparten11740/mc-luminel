@@ -37,7 +37,8 @@ class CoreShaderProgramsTest {
      */
     static List<String> programs() {
         List<String> programs = new ArrayList<>(List.of("particle", "piece", "hand_light", "lit_quads",
-            "depth_lights_composite", "depth_lights_own_skip_composite"));
+            "depth_lights_composite", "depth_lights_own_skip_composite", "haze_depths", "haze", "haze_rich",
+            "haze_composite"));
         for (String reads : List.of("", "_partial", "_wrapping")) {
             for (String form : List.of("", "_half", "_composite")) {
                 programs.add("depth_lights_translucent" + reads + form);

@@ -1,6 +1,7 @@
 package dev.luminel.render;
 
 import java.util.List;
+import java.util.function.Predicate;
 import net.minecraft.client.renderer.RenderType;
 //? if >=1.21.1 {
 import net.minecraft.client.renderer.chunk.SectionRenderDispatcher;
@@ -46,6 +47,15 @@ public final class TranslucentTerrain {
      * leave the list empty or its sections never built.
      */
     static boolean near(Reaches reaches) {
+        return anyIn(box -> reaches.meet(box.minX, box.minY, box.minZ, box.maxX, box.maxY, box.maxZ));
+    }
+
+    /** Whether a section about to be drawn holds any at all; true while the sections cannot tell. */
+    static boolean inView() {
+        return anyIn(box -> true);
+    }
+
+    private static boolean anyIn(Predicate<AABB> boxes) {
         if (visible == null) {
             return true;
         }
@@ -59,9 +69,7 @@ public final class TranslucentTerrain {
             var layers = section.getCompiledChunk();
         *///?}
             compiled |= !layers.hasNoRenderableLayers();
-            AABB box = section.getBoundingBox();
-            if (!layers.isEmpty(RenderType.translucent())
-                && reaches.meet(box.minX, box.minY, box.minZ, box.maxX, box.maxY, box.maxZ)) {
+            if (!layers.isEmpty(RenderType.translucent()) && boxes.test(section.getBoundingBox())) {
                 return true;
             }
         }

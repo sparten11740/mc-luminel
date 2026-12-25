@@ -165,10 +165,8 @@ public interface DepthGpu {
         }
     }
 
-    /** What draws the beams of lights in the air, or null on a version that cannot yet. */
-    default HazeGpu haze() {
-        return null;
-    }
+    /** What draws the beams of lights in the air. */
+    HazeGpu haze();
 
     /** Whether this version's shader reads the ships' shadows' block ({@link ShaderContract.Block#SHIP_SHADOWS}). */
     boolean shipShadows();
@@ -290,9 +288,7 @@ public interface DepthGpu {
     }
 
     /** Whether the game draws water or stained glass anywhere in view this frame, in a light's reach or not. */
-    default boolean translucentTerrainInView() {
-        return true;
-    }
+    boolean translucentTerrainInView();
 
     /**
      * Copies the target's depth, by which the second pass tells what was drawn since; not where translucent geometry

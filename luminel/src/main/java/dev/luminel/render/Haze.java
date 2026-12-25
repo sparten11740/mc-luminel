@@ -20,7 +20,7 @@ final class Haze {
     /** The rows of texels beams are worked out in, about, whatever the screen's height. */
     private static final int ROWS = 270;
 
-    /** What draws the beams, or null on a version that cannot. */
+    /** What draws the beams. */
     private final HazeGpu gpu;
     /** How many times the game has loaded its resources, and at which of them the device refused to draw the beams. */
     private final IntSupplier loads;
@@ -56,9 +56,9 @@ final class Haze {
         this.loads = loads;
     }
 
-    /** Whether beams are drawn: the version can, and the device has not refused to since the game's last load. */
+    /** Whether beams are drawn: the device has not refused to since the game last loaded its resources. */
     boolean draws() {
-        return gpu != null && refusedAt != loads.getAsInt() && !gpu.refused();
+        return refusedAt != loads.getAsInt() && !gpu.refused();
     }
 
     /** Whether a light has asked for a beam since the game started, so that there may be one in any frame. */
@@ -171,9 +171,7 @@ final class Haze {
     void release() {
         forget();
         targetSize = null;
-        if (gpu != null) {
-            gpu.release();
-        }
+        gpu.release();
     }
 
     /** The passes' times on the GPU, or null while no beam is drawn. */
