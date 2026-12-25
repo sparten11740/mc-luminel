@@ -25,19 +25,23 @@ class HazeTest {
     private final List<String> calls = new ArrayList<>();
     private boolean refuses;
     private boolean ready = true;
+    private boolean richReady = true;
+    /** The beams last drawn. */
+    private HazeBlock.Beams last;
     private int loads;
     private final HazeGpu drawing = new HazeGpu() {
         @Override
-        public void draw(Frame frame, DepthGpu.Pass pass, int beams, int spacing) {
+        public void draw(Frame frame, DepthGpu.Pass pass, HazeBlock.Beams beams, int spacing) {
             calls.add("draw");
+            last = beams;
             if (refuses) {
                 throw new IllegalStateException("refused");
             }
         }
 
         @Override
-        public boolean ready() {
-            return ready;
+        public boolean ready(boolean rich) {
+            return ready && (richReady || !rich);
         }
 
         @Override
@@ -56,7 +60,7 @@ class HazeTest {
             calls.add("release");
         }
     };
-    private final Haze haze = new Haze(drawing, () -> loads, light -> false);
+    private final Haze haze = new Haze(drawing, () -> loads, light -> false, light -> false);
 
     private static TestSpot spot(float strength) {
         return new TestSpot(0, 0, -5, 1, 0, 0, 8, 0.2F, 0.4F, strength);
@@ -70,6 +74,10 @@ class HazeTest {
     }
 
     private void beam() {
+        beam(haze);
+    }
+
+    private static void beam(Haze haze) {
         LightBlocks blocks = new LightBlocks();
         TiledLights tiled = new TiledLights();
         int written = HazeBlockTest.written(blocks, tiled, List.of(SPOT));
@@ -113,6 +121,19 @@ class HazeTest {
         ready = true;
         beam();
         assertEquals(List.of("draw"), calls);
+    }
+
+    @Test
+    void thePlainShaderDrawsEveryBeamUntilTheRicherOneIsThere() {
+        richReady = false;
+        beam();
+        assertEquals(new HazeBlock.Beams(1, 0), last, "a plain beam waits for no other shader");
+        Haze glass = new Haze(drawing, () -> 0, light -> true, light -> false);
+        beam(glass);
+        assertEquals(new HazeBlock.Beams(1, 0), last, "one past glass is drawn all the same");
+        richReady = true;
+        beam(glass);
+        assertEquals(new HazeBlock.Beams(0, 1), last);
     }
 
     @Test

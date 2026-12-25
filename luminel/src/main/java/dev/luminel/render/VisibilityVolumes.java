@@ -1107,6 +1107,16 @@ public final class VisibilityVolumes implements LightBlocks.ShadowEntries {
         return h != null && !h.far && h.world.unshadowed;
     }
 
+    /** Whether a light of that frame has colored glass in its reach, in the world or aboard the ship it may lie on. */
+    boolean reachesGlass(DrawnLight light) {
+        Held h = grid == null || !light.shadows() ? null : held.get(light);
+        return h != null && (colored(h.world) || colored(h.ship));
+    }
+
+    private static boolean colored(Kept k) {
+        return k.shown != null && k.shown.colored();
+    }
+
     /**
      * Writes a light's {@code LuminelShadow} (luminel:occlusion.glsl) for the frame last brought up to date. Two vec4s,
      * the least and most corner of its clear box in blocks from the camera's block, the least's w 1 while the light

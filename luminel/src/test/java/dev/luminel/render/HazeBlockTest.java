@@ -27,6 +27,8 @@ class HazeBlockTest {
     private static final int OFF = 16;
     private static final int LIGHT = 20;
     private static final int ON_SCREEN = 28;
+    /** Where a light behind colored glass lies, 30 blocks ahead. */
+    private static final double BEHIND_GLASS = -30;
     /** The reach of a light whose shadows find no room. */
     private static final float NO_ROOM = 31;
     private static final String HAZE = "/assets/luminel/shaders/include/haze.glsl";
@@ -45,9 +47,9 @@ class HazeBlockTest {
         return new TestSpot(x, 0, -ahead, 0, 0, 0, 8, DrawnLight.OPEN_CONE, DrawnLight.OPEN_CONE, 0F);
     }
 
-    private int write(List<TestSpot> lights, int width, int height, int spacing) {
-        return new HazeBlock(light -> light.reach() == NO_ROOM).write(block, blocks, lights,
-            written(blocks, tiled, lights), tiled.roundCamera(), Vec3.ZERO, new Matrix4f(),
+    private HazeBlock.Beams write(List<TestSpot> lights, int width, int height, int spacing) {
+        return new HazeBlock(light -> light.z1() == BEHIND_GLASS, light -> light.reach() == NO_ROOM).write(block,
+            blocks, lights, written(blocks, tiled, lights), tiled.roundCamera(), Vec3.ZERO, new Matrix4f(),
             new HazeBlock.Screen(width, height, false), spacing);
     }
 
@@ -73,7 +75,7 @@ class HazeBlockTest {
     void eachSpotLightHasABeamByItsPlaceInTheLightsBlock() {
         TestSpot far = spot(6, 40, 20, 30);
         TestSpot near = spot(-6, 20, 10, 15);
-        assertEquals(2, write(List.of(far, point(0, 30), near), 1920, 1080, 4));
+        assertEquals(new HazeBlock.Beams(2, 0), write(List.of(far, point(0, 30), near), 1920, 1080, 4));
         assertEquals(FIRST + 2 * QUAD, block.remaining());
         assertEquals(0F, block.getFloat(FIRST + LIGHT), "the nearest, written first");
         assertEquals(2F, block.getFloat(FIRST + QUAD + LIGHT), "the farthest, past the point light");
@@ -93,16 +95,24 @@ class HazeBlockTest {
     @Test
     void aLightWithoutRoomForItsShadowsHasNoBeam() {
         TestSpot passing = new TestSpot(0, 0, -20, 1, 0, 0, NO_ROOM, 0.2F, 0.4F, 0.5F);
-        assertEquals(1, write(List.of(passing, spot(-6, 30, 10, 15)), 1920, 1080, 4));
+        assertEquals(1, write(List.of(passing, spot(-6, 30, 10, 15)), 1920, 1080, 4).count());
+    }
+
+    @Test
+    void theBeamsThroughColoredGlassComeLast() {
+        assertEquals(new HazeBlock.Beams(2, 1),
+            write(List.of(spot(6, 40, 20, 30), spot(-6, 20, 10, 15), spot(0, 30, 10, 15)), 1920, 1080, 4));
+        assertEquals(List.of(0F, 2F, 1F), List.of(block.getFloat(FIRST + LIGHT), block.getFloat(FIRST + QUAD + LIGHT),
+            block.getFloat(FIRST + 2 * QUAD + LIGHT)), "the light written second");
     }
 
     @Test
     void aBeamRoundTheCameraTakesTheWholeScreen() {
-        assertEquals(2, write(List.of(spot(0, 40, 20, 30), spot(-1, 0.2, 20, 30)), 1920, 1080, 1));
+        assertEquals(2, write(List.of(spot(0, 40, 20, 30), spot(-1, 0.2, 20, 30)), 1920, 1080, 1).count());
         assertEquals(0F, block.getFloat(DEPTHS + OFF), "the rectangle over them all");
         assertEquals(0F, block.getFloat(FIRST + OFF), "the light round the camera, first");
         assertTrue(block.getFloat(FIRST + QUAD + OFF) > 0, "the other keeps its own");
-        assertEquals(0, write(List.of(point(0, 2)), 1920, 1080, 1), "no light with a cone");
+        assertEquals(0, write(List.of(point(0, 2)), 1920, 1080, 1).count(), "no light with a cone");
     }
 
     @Test

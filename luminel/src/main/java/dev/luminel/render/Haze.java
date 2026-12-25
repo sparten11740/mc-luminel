@@ -34,7 +34,7 @@ final class Haze {
     /** The frame whose beams wait for the level, null for none, with its pass, its beams and its texels' spacing. */
     private Frame frame;
     private DepthGpu.Pass pass;
-    private int beams;
+    private HazeBlock.Beams beams;
     private int spacing;
     /** Whether they are seen through water or glass in view. */
     private boolean through;
@@ -46,10 +46,12 @@ final class Haze {
 
     /**
      * Draws by {@code gpu}, once refused only after the next load of the game's resources, which {@code loads} counts;
-     * {@code lacksRoom} says whether a light that asks for shadows is drawn without.
+     * {@code glass} says whether a light reaches colored glass, and
+     * {@code lacksRoom} whether a light that asks for shadows is drawn without.
      */
-    Haze(HazeGpu gpu, IntSupplier loads, Predicate<DrawnLight> lacksRoom) {
-        layout = new HazeBlock(lacksRoom);
+    Haze(HazeGpu gpu, IntSupplier loads, Predicate<DrawnLight> glass,
+        Predicate<DrawnLight> lacksRoom) {
+        layout = new HazeBlock(glass, lacksRoom);
         this.gpu = gpu;
         this.loads = loads;
     }
@@ -76,7 +78,7 @@ final class Haze {
 
     /**
      * Lays out the beams of a frame just lit by {@code lit}, {@code written} of {@code lights}, for {@link #draw}, once
-     * their shaders are there.
+     * their shaders are there: the rich ones by the plain shader while theirs compiles.
      */
     void lit(Frame lit, DepthGpu.Pass by, LightBlocks blocks, List<? extends DrawnLight> lights, int written,
         int roundCamera, HazeBlock.Screen screen) {
@@ -90,7 +92,11 @@ final class Haze {
         spacing = everyPixel ? 1 : spacingFor(screen.height());
         beams = layout.write(block, blocks, lights, written, roundCamera, lit.cameraPos(), lit.modelView(), screen,
             spacing);
-        if (gpu.ready() && beams > 0) {
+        // The richer shader is asked for with the first beam of any kind; without it the plain one draws all.
+        if (!gpu.ready(true)) {
+            beams = new HazeBlock.Beams(gpu.ready(false) ? beams.count() : 0, 0);
+        }
+        if (beams.count() > 0) {
             frame = lit;
             pass = by;
             targetSize = LightDetail.kept(screen.width(), spacing) + "x" + LightDetail.kept(screen.height(), spacing);
@@ -137,7 +143,7 @@ final class Haze {
             gpu.clock().begin();
             try {
                 gpu.draw(frame, pass, beams, spacing);
-                drawn = beams;
+                drawn = beams.count();
             } catch (RuntimeException thrown) {
                 // As a device wrapping the game's to check its calls refuses a target it did not make.
                 refusedAt = loads.getAsInt();

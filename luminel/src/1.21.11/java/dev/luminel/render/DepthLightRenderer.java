@@ -1076,6 +1076,15 @@ public final class DepthLightRenderer implements DepthGpu {
         return sampled ? view : null;
     }
 
+    /** The masks' texture, or a white texel until the first image is up; asked outside any pass. */
+    Texture masks(Pass pass) {
+        if (pass.masks() == null) {
+            whiteTexel();
+            return whiteTexture;
+        }
+        return pass.masks();
+    }
+
     /** The white texel, made as first asked, outside any pass, as writing a texture must be. */
     private GpuTextureView whiteTexel() {
         if (whiteTexture == null) {

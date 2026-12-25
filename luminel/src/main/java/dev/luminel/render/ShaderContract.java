@@ -34,7 +34,8 @@ public final class ShaderContract {
     public static final String MASK_SAMPLER = "MaskSampler";
     /**
      * The define of the programs drawing lights through their masks ({@link DepthGpu.Masked}), which read
-     * {@link #MASK_SAMPLER} besides. They are apart as their code costs every frame, masked light or not.
+     * {@link #MASK_SAMPLER} besides, and of the richer beams' ({@link HazeBlock.Beams}). They are apart as their code
+     * costs every frame, masked light or not.
      */
     public static final String MASKS_DEFINE = "MASKS";
     /** The define of the shader for a frame with a light standing in for its block's game light. */

@@ -158,7 +158,7 @@ class LightPipelinesTest {
 
     /** The pipelines of the lights' beams in the air, in the order drawn. */
     static final List<RenderPipeline> HAZES = List.of(LightPipelines.HAZE_DEPTHS, LightPipelines.HAZE,
-        LightPipelines.HAZE_PICTURE);
+        LightPipelines.HAZE_RICH, LightPipelines.HAZE_PICTURE);
 
     /**
      * The pipelines of the lights' beams in the air name what their shaders declare and bind what they name; neither
@@ -166,7 +166,7 @@ class LightPipelinesTest {
      */
     @Test
     void theHazesPipelinesNameWhatTheirShadersDeclare() throws IOException {
-        List<String> shaders = List.of("haze_depths.fsh", "haze.fsh", "haze_composite.fsh");
+        List<String> shaders = List.of("haze_depths.fsh", "haze.fsh", "haze.fsh", "haze_composite.fsh");
         for (int at = 0; at < shaders.size(); at++) {
             RenderPipeline pipeline = HAZES.get(at);
             String name = pipeline.getLocation().toString();
@@ -177,7 +177,7 @@ class LightPipelinesTest {
             assertEquals(namedSamplers(pipeline), bound, name);
             assertFalse(LightPipelines.all().contains(pipeline), name);
             assertEquals(at > 0, blended(pipeline), name + ": the depths are written as they are");
-            assertEquals(at < 2, writesAlpha(pipeline), name + ": the picture's alpha is left as it is");
+            assertEquals(at < 3, writesAlpha(pipeline), name + ": the picture's alpha is left as it is");
         }
     }
 

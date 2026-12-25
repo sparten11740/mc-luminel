@@ -15,7 +15,7 @@ import org.joml.Vector3f;
  * ({@link #tellApart}); how near and how far the beams reach before the camera, and 1 for zero-to-one depth; then two
  * rows a quad, its rectangle of view slopes, and how far off that is set up, 0 for the whole screen, the light's place
  * in the lights' block, how much of its haze shows, and 1 for one on the screen itself, not in a target. The first two
- * quads hold every beam, {@link #DEPTHS_QUAD} and {@link #PICTURE_QUAD}; then comes one a beam.
+ * quads hold every beam, {@link #DEPTHS_QUAD} and {@link #PICTURE_QUAD}; then comes one a beam ({@link Beams}).
  */
 final class HazeBlock {
     /** The quads the depths are found and the picture is drawn with, and the first beam's. */
@@ -34,10 +34,13 @@ final class HazeBlock {
     private final HazeBounds all = new HazeBounds();
     private final HazeBounds bounds = new HazeBounds();
     private final Vector3f aim = new Vector3f();
+    /** Whether a light reaches colored glass, which the richer shader alone reads often enough. */
+    private final Predicate<DrawnLight> glass;
     /** Whether a light that asks for shadows is drawn without, so that its beam would pass every wall. */
     private final Predicate<DrawnLight> lacksRoom;
 
-    HazeBlock(Predicate<DrawnLight> lacksRoom) {
+    HazeBlock(Predicate<DrawnLight> glass, Predicate<DrawnLight> lacksRoom) {
+        this.glass = glass;
         this.lacksRoom = lacksRoom;
     }
 
@@ -54,14 +57,16 @@ final class HazeBlock {
 
     /**
      * Writes the block for the beams of the lights {@code blocks} last wrote, {@code written} of {@code lights}, seen
-     * from {@code camera} through {@code modelView}, for targets of that spacing under a screen of that size: how
-     * many there are, the block ready to be read.
+     * from {@code camera} through {@code modelView}, for targets of that spacing under a screen of that size: which
+     * there are, the block ready to be read.
      */
-    int write(ByteBuffer into, LightBlocks blocks, List<? extends DrawnLight> lights, int written, int roundCamera,
+    Beams write(ByteBuffer into, LightBlocks blocks, List<? extends DrawnLight> lights, int written, int roundCamera,
         Vec3 camera, Matrix4fc modelView, Screen screen, int spacing) {
         all.clear();
         into.clear().position(HEAD_BYTES + FIRST_BEAM * QUAD_BYTES);
-        int beams = write(into, blocks, lights, written, new View(camera, modelView, roundCamera));
+        View view = new View(camera, modelView, roundCamera);
+        Beams beams = new Beams(write(into, blocks, lights, written, view, false),
+            write(into, blocks, lights, written, view, true));
         into.flip();
         ByteBuffer head = into.duplicate().order(into.order());
         head.putFloat(spacing).putFloat(covered(screen.width(), spacing)).putFloat(covered(screen.height(), spacing))
@@ -76,14 +81,15 @@ final class HazeBlock {
     private record View(Vec3 camera, Matrix4fc modelView, int roundCamera) {
     }
 
-    /** Writes a quad for each beam, and bounds them all by it: how many there are. */
-    private int write(ByteBuffer into, LightBlocks blocks, List<? extends DrawnLight> lights, int written, View view) {
+    /** Writes a quad for each beam that is {@code rich} or not, and bounds them all by it: how many there are. */
+    private int write(ByteBuffer into, LightBlocks blocks, List<? extends DrawnLight> lights, int written, View view,
+        boolean rich) {
         int beams = 0;
         for (int index = 0; index < written; index++) {
             int place = blocks.placeOf(index, view.roundCamera);
             DrawnLight light = lights.get(place);
             double strength = shown(light, view.camera);
-            if (strength > 0 && !lacksRoom.test(light)) {
+            if (strength > 0 && rich == (blocks.masked(index) || glass.test(light)) && !lacksRoom.test(light)) {
                 view.modelView.transformDirection(aim.set(light.facingX(), light.facingY(), light.facingZ()));
                 bounds.measure(blocks.viewPlace(place), aim, light.reach(), light.coneOuter(), blocks.volume(place));
                 all.hold(bounds);
@@ -97,6 +103,16 @@ final class HazeBlock {
     /** Notes in a block written that the frame's depths with and without its water and glass are told apart. */
     static void tellApart(ByteBuffer block) {
         block.putFloat(APART_AT, 1F);
+    }
+
+    /**
+     * How many beams a block holds: the {@code plain} ones first, then the {@code rich}, through a mask or past
+     * colored glass, which a pipeline of their own draws.
+     */
+    record Beams(int plain, int rich) {
+        int count() {
+            return plain + rich;
+        }
     }
 
     /** The screen the beams are drawn on: its size in pixels, and whether its depth runs from 0 to 1 in clip space. */

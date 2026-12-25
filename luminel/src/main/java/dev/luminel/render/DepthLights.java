@@ -232,7 +232,7 @@ public final class DepthLights implements Backend {
     public DepthLights(DepthGpu gpu, LightRegistry registry, Sable sable, boolean gameDrawsTerrain) {
         loadDrawClasses();
         this.gpu = gpu;
-        haze = new Haze(gpu.haze(), reloads::count, volumes::lacksRoom);
+        haze = new Haze(gpu.haze(), reloads::count, volumes::reachesGlass, volumes::lacksRoom);
         this.registry = registry;
         this.sable = sable;
         this.gameDrawsTerrain = gameDrawsTerrain;

@@ -15,9 +15,11 @@ import java.util.List;
  * {@link HalfLightTarget} makes them, the depths and the beams' sum, which runs past 1.
  */
 final class HazeDraws implements HazeGpu {
-    /** What a frame's beams are drawn by. */
-    private static final List<RenderPipeline> ALL = List.of(LightPipelines.HAZE_DEPTHS, LightPipelines.HAZE,
+    /** What a frame of plain beams alone is drawn by, and one with rich ones too, those last. */
+    private static final List<RenderPipeline> PLAIN = List.of(LightPipelines.HAZE_DEPTHS, LightPipelines.HAZE,
         LightPipelines.HAZE_PICTURE);
+    private static final List<RenderPipeline> ALL = List.of(LightPipelines.HAZE_DEPTHS, LightPipelines.HAZE,
+        LightPipelines.HAZE_PICTURE, LightPipelines.HAZE_RICH);
 
     /** What holds the blocks, and keeps the depth before a frame's water and glass or with them. */
     private final DepthLightRenderer lights;
@@ -31,42 +33,50 @@ final class HazeDraws implements HazeGpu {
     }
 
     @Override
-    public boolean ready() {
-        return LatePipelines.PROGRAMS.ready(ALL);
+    public boolean ready(boolean rich) {
+        return LatePipelines.PROGRAMS.ready(rich ? ALL : PLAIN);
     }
 
     @Override
     public boolean refused() {
-        return LatePipelines.PROGRAMS.refused(ALL);
+        return LatePipelines.PROGRAMS.refused(PLAIN);
     }
 
     @Override
-    public void draw(Frame frame, DepthGpu.Pass pass, int beams, int spacing) {
+    public void draw(Frame frame, DepthGpu.Pass pass, HazeBlock.Beams beams, int spacing) {
         GpuTextureView depths = depthTarget.view(frame.target(), spacing);
         GpuTextureView sum = sumTarget.view(frame.target(), spacing);
-        Drawing drawing = new Drawing(frame, pass, depths, sum);
+        Drawing drawing = new Drawing(frame, pass, depths, sum, lights.masks(pass));
         lights.readyUnread(LightPipelines.HAZE);
         try (RenderPass drawn = into(LightPipelines.HAZE_DEPTHS, depths, true)) {
             quads(drawn, LightPipelines.HAZE_DEPTHS, drawing, HazeBlock.DEPTHS_QUAD, 1);
         }
         try (RenderPass drawn = into(LightPipelines.HAZE, sum, true)) {
-            quads(drawn, LightPipelines.HAZE, drawing, HazeBlock.FIRST_BEAM, beams);
+            quads(drawn, LightPipelines.HAZE, drawing, HazeBlock.FIRST_BEAM, beams.plain());
+            quads(drawn, LightPipelines.HAZE_RICH, drawing, HazeBlock.FIRST_BEAM + beams.plain(), beams.rich());
         }
         try (RenderPass drawn = into(LightPipelines.HAZE_PICTURE, frame.target().getColorTextureView(), false)) {
             quads(drawn, LightPipelines.HAZE_PICTURE, drawing, HazeBlock.PICTURE_QUAD, 1);
         }
     }
 
-    /** What the pipelines read: a frame, its lights' pass, the depths of each texel's pixels and the beams' sum. */
-    private record Drawing(Frame frame, DepthGpu.Pass pass, GpuTextureView depths, GpuTextureView sum) {
+    /**
+     * What the pipelines read: a frame, its lights' pass, the depths of each texel's pixels, the beams' sum and the
+     * masks' texture.
+     */
+    private record Drawing(Frame frame, DepthGpu.Pass pass, GpuTextureView depths, GpuTextureView sum,
+        DepthGpu.Texture masks) {
     }
 
     private static RenderPass into(RenderPipeline pipeline, GpuTextureView view, boolean cleared) {
         return DepthLightRenderer.passInto("Luminel haze", pipeline, view, cleared);
     }
 
-    /** Draws so many of the block's quads by a pipeline, bound what it reads. */
+    /** Draws so many of the block's quads by a pipeline, bound what it reads; none for 0. */
     private void quads(RenderPass drawn, RenderPipeline pipeline, Drawing by, int first, int count) {
+        if (count == 0) {
+            return;
+        }
         DepthLightRenderer.setPipeline(drawn, pipeline);
         drawn.setUniform(LightPipelines.PROJECTION_UNIFORM, RenderSystem.getProjectionMatrixBuffer());
         if (LightPipelines.samplers(pipeline).contains(ShaderContract.VOLUME_SAMPLER)) {
@@ -84,6 +94,7 @@ final class HazeDraws implements HazeGpu {
         DepthLightRenderer.bind(drawn, pipeline, ShaderContract.HAZE_DEPTH_SAMPLER, by.depths, linear);
         DepthLightRenderer.bind(drawn, pipeline, ShaderContract.HAZE_SAMPLER, by.sum, linear);
         DepthLightRenderer.bind(drawn, pipeline, ShaderContract.VOLUME_SAMPLER, by.pass.volumes());
+        DepthLightRenderer.bind(drawn, pipeline, ShaderContract.MASK_SAMPLER, by.masks);
         lights.bindUnread(drawn, pipeline);
         DepthLightRenderer.drawQuads(drawn, first, count);
     }

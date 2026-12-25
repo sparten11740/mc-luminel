@@ -606,6 +606,11 @@ public final class LightBlocks {
         masks[4 * index + 3] = place | Math.round(mask.outside() * DrawnLight.PART_STEPS) << MASK_OUTSIDE_SHIFT;
     }
 
+    /** Whether the light last written {@code index}th shines through a mask whose image is held. */
+    boolean masked(int index) {
+        return (masked[index / Integer.SIZE] >> index % Integer.SIZE & 1) != 0;
+    }
+
     /** One of {@link #sourceEnds}' six numbers in {@link #SOURCE_STEPS} from the camera's block, held to 16 bits. */
     private int sourceStep(int at, Vec3 camera) {
         int axis = at % AXES;

@@ -4,10 +4,10 @@ import dev.luminel.backend.Frame;
 
 /** What a version's GPU API does for the beams of lights in the air ({@link Haze}). */
 public interface HazeGpu {
-    /** Whether the beams' shaders are there; has those compiled that are not. */
-    boolean ready();
+    /** Whether the plain beams' shaders are there, or the {@code rich} ones' too; has those compiled that are not. */
+    boolean ready(boolean rich);
 
-    /** Whether the driver has refused one of them since the game last loaded its resources. */
+    /** Whether the driver has refused a shader of the plain beams since the game last loaded its resources. */
     boolean refused();
 
     /**
@@ -17,7 +17,7 @@ public interface HazeGpu {
      * into the frame's target, each pixel by its own depth and the one behind its water or glass. Throws where the
      * device refuses a target.
      */
-    void draw(Frame frame, DepthGpu.Pass pass, int beams, int spacing);
+    void draw(Frame frame, DepthGpu.Pass pass, HazeBlock.Beams beams, int spacing);
 
     /** What times the three passes together. */
     PassClock clock();

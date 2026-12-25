@@ -1,6 +1,6 @@
 // What a light's beam in the air sends the eye along a view ray (render.Haze), the same on every version: the light
 // the haze scatters along the ray's part within the cone, the reach and the depth. Imported after light_blocks.glsl,
-// each version's level_fog.glsl and haze_quad.glsl.
+// each version's level_fog.glsl and haze_quad.glsl, with MASKS after haze_mask.glsl too.
 
 // The nearest and the farthest depth of each texel's pixels (luminelHazeDepths).
 uniform sampler2D HazeDepthSampler;
@@ -8,6 +8,11 @@ uniform sampler2D HazeDepthSampler;
 // The places a ray is read at, at equal angles as seen from the lamp: so spread they cancel the haze's own falloff,
 // one over one more than the distance squared, and lie closest where the beam is brightest.
 const int LUMINEL_HAZE_PLACES = 8;
+// How often each step of a ray reads the shadows where they hold colored glass: there the light turns from one cell to
+// the next, and a step read once that ends at a pane leaves a ring. That and the masks are compiled with
+// MASKS alone, for the beams with either (render.HazeBlock.Beams): a branch by the light would have every other beam
+// pay.
+const int LUMINEL_HAZE_GLASS_READS = 3;
 // How far one looks along with the light, as a cosine, for a place to start to show less, and to show nothing: one's
 // own headlamp shows almost none of its beam.
 const float LUMINEL_HAZE_ALONG_LESS = 0.5;
@@ -93,10 +98,23 @@ vec3 luminelHazePlace(LuminelHazeRay ray, float angle) {
     return ray.eye + ray.way * (ray.nearest + ray.wide * tan(angle));
 }
 
-// What a step of a ray sends the eye, told `at` its middle.
-vec3 luminelHazeStep(int light, LuminelHazeRay ray, vec3 at, mat4 viewToWorld) {
+// What a step of a ray sends the eye, told `at` its middle, by the angle it starts at and the one it turns by.
+vec3 luminelHazeStep(int light, LuminelHazeRay ray, vec3 at, float start, float turn, mat4 viewToWorld) {
     float share = luminelHazeShare(light, at, ray.way, viewToWorld);
-    return share <= 0.0 ? vec3(0.0) : share * luminelHazeSeen(light, at, viewToWorld);
+    if (share <= 0.0) {
+        return vec3(0.0);
+    }
+#ifdef MASKS
+    if (Frame[1].y != 0 && (Shadows[light * SHADOW_ROWS + 2].x & LUMINEL_VOLUME_COLORED) != 0) {
+        vec3 seen = vec3(0.0);
+        for (int read = 0; read < LUMINEL_HAZE_GLASS_READS; read++) {
+            float part = (float(read) + 0.5) / float(LUMINEL_HAZE_GLASS_READS);
+            seen += luminelHazeSeen(light, luminelHazePlace(ray, start + part * turn), viewToWorld);
+        }
+        return share / float(LUMINEL_HAZE_GLASS_READS) * seen;
+    }
+#endif
+    return share * luminelHazeSeen(light, at, viewToWorld);
 }
 
 // The light of a light's beam reaching the eye along `ray`, for a haze of `strength`: from all the air short of `far`,
@@ -106,6 +124,16 @@ vec3 luminelHazeStep(int light, LuminelHazeRay ray, vec3 at, mat4 viewToWorld) {
 vec4 luminelHaze(int light, float strength, vec3 eye, vec3 ray, float near, float far) {
     vec3 lamp = Lights[light * 4].xyz - eye;
     vec4 facing = Lights[light * 4 + 3];
+#ifdef MASKS
+    bool masked = luminelHazeMasked(light);
+    LuminelSpotMask mask;
+    vec2 size;
+    if (masked) {
+        mask = luminelSpotMask(light);
+        size = luminelMaskSize(mask);
+        facing.w = max(facing.w, luminelHazeMaskCosine(mask, size));
+    }
+#endif
     vec2 span = luminelHazeSpan(ray, lamp, facing.xyz, facing.w, Lights[light * 4].w, far);
     if (span.y <= span.x) {
         return vec4(0.0);
@@ -124,9 +152,20 @@ vec4 luminelHaze(int light, float strength, vec3 eye, vec3 ray, float near, floa
     LuminelHazeRay seenRay = LuminelHazeRay(eye, ray, nearest, wide);
     vec3 whole = vec3(0.0);
     vec3 before = vec3(0.0);
+#ifdef MASKS
+    vec2 passes = masked ? luminelHazeMaskPlace(mask, size, ray * span.x - lamp) : vec2(0.0);
+#endif
     for (int step = 0; step < LUMINEL_HAZE_PLACES; step++) {
         vec3 at = luminelHazePlace(seenRay, start + (float(step) + 0.5) * turn);
-        vec3 seen = luminelHazeStep(light, seenRay, at, viewToWorld);
+        vec3 seen = luminelHazeStep(light, seenRay, at, start + float(step) * turn, turn, viewToWorld);
+#ifdef MASKS
+        if (masked) {
+            vec3 end = luminelHazePlace(seenRay, start + float(step + 1) * turn);
+            vec2 next = luminelHazeMaskPlace(mask, size, end - eye - lamp);
+            seen *= luminelHazeMaskShare(mask, size, passes, next);
+            passes = next;
+        }
+#endif
         whole += seen;
         before += seen * clamp(stepsBefore - float(step), 0.0, 1.0);
     }

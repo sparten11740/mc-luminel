@@ -165,11 +165,14 @@ public final class LightPipelines {
     private static final RenderPipeline TRANSLUCENT_PIECES = particles(true, false, true);
     private static final RenderPipeline PIECES_BEFORE_LIGHTS = particles(false, true, true);
     private static final RenderPipeline HAND_LIGHT = makeHandLight();
-    /** The pipelines of the lights' beams in the air ({@link Haze}): the depths, the beams and the picture. */
+    /** The pipelines of the lights' beams in the air ({@link Haze}): depths, plain beams, rich ones and the picture. */
     static final RenderPipeline HAZE_DEPTHS = haze("haze_depths", "haze_depths", null, List.of(Block.HAZE),
         List.of(ShaderContract.DEPTH_SAMPLER, ShaderContract.DEPTH_BEFORE_SAMPLER));
     static final RenderPipeline HAZE = haze("haze", "haze", ADDED, Block.HAZE_BEAMS,
         List.of(ShaderContract.HAZE_DEPTH_SAMPLER, ShaderContract.VOLUME_SAMPLER), ShaderContract.PARTIAL_DEFINE);
+    static final RenderPipeline HAZE_RICH = haze("haze_rich", "haze", ADDED, Block.HAZE_BEAMS,
+        List.of(ShaderContract.HAZE_DEPTH_SAMPLER, ShaderContract.VOLUME_SAMPLER, ShaderContract.MASK_SAMPLER),
+        ShaderContract.MASKS_DEFINE, ShaderContract.PARTIAL_DEFINE);
     static final RenderPipeline HAZE_PICTURE = haze("haze_composite", "haze_composite", SCREENED, List.of(Block.HAZE),
         List.of(ShaderContract.HAZE_SAMPLER, ShaderContract.HAZE_DEPTH_SAMPLER, ShaderContract.DEPTH_SAMPLER,
             ShaderContract.DEPTH_BEFORE_SAMPLER));
@@ -548,7 +551,7 @@ public final class LightPipelines {
     /** Whether a pipeline keeps only some pixels, drawing into the half target, or one of the beams' like it. */
     public static boolean keepsHalf(RenderPipeline pipeline) {
         return among(HALF, pipeline) || TRANSLUCENT_HALF.has(pipeline) || splitsHalf(pipeline)
-            || pipeline == HAZE_DEPTHS || pipeline == HAZE;
+            || pipeline == HAZE_DEPTHS || pipeline == HAZE || pipeline == HAZE_RICH;
     }
 
     /** Whether a pipeline draws a frame split by distance at half the resolution, into the half target. */
