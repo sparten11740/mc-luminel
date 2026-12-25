@@ -668,6 +668,26 @@ glass colors it.
 ![A window of nine panes thrown on a wall, its shafts crossing the room](images/beam-window.jpg)
 *A lamp with a window mask. You see the image on its way to the wall.*
 
+A beam starts in a point. That looks odd on a lamp with a wide lens, most of all with a narrow cone. Give the lens's
+radius in blocks with `lens`, up to 2, and the beam starts that wide:
+
+```java
+/** A searchlight whose beam starts as wide as its lens. */
+final class Searchlight {
+    private final LightGroup light = LuminelApi.owner("mymod").newGroup().lease(20);
+
+    /** Shines east from the middle of its lens on each client tick. */
+    void tick(double x, double y, double z) {
+        light.set(SpotLight.at(x, y, z).aim(1, -0.1, 0).cone(10, 14).reach(32).haze(0.3F).lens(0.3F));
+    }
+}
+```
+
+![The same lamp twice, its beam starting in a point and as wide as the lens](images/beam-lens.jpg)
+*The same lamp without and with `lens`.*
+
+Put the light in the middle of the lens, not behind it. `lens` changes nothing about the light on your blocks.
+
 A few things to know:
 
 - **Look from the side.** You see a beam best from there. If you look straight into the lamp, you see rays around
@@ -693,9 +713,9 @@ Players can turn beams off with **Light Beams** in Luminel's settings or with `/
 `LuminelApi.status().haze()` is `false` then, and also under a shader pack or while Veil draws the lights. If your mod
 has a beam of its own, that's the time to draw it, as `drawsOwnBeam` above does.
 
-Masks and `haze` are new in Luminel 1.6. Compile against `dev.luminel:luminel-api:1.6.0` to use them. On an older
-Luminel your mod would crash as it calls them. Raise your lower bound to 1.6.0, or keep them in a class you load only
-after `LuminelApi.atLeast(1, 6)`.
+Masks, `haze` and `lens` are new in Luminel 1.6. Compile against `dev.luminel:luminel-api:1.6.0` to use them. On an
+older Luminel your mod would crash as it calls them. Raise your lower bound to 1.6.0, or keep them in a class you load
+only after `LuminelApi.atLeast(1, 6)`.
 
 ## 5. Lights that move
 

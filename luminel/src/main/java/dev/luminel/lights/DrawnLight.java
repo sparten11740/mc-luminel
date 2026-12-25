@@ -103,6 +103,11 @@ public interface DrawnLight {
         return 0F;
     }
 
+    /** How wide that beam starts, the radius of its lamp's lens in blocks, for a spot light; 0 for any other. */
+    default float lens() {
+        return 0F;
+    }
+
     /** The mask it shines through, its angle filled in, for a spot light given one; null for none. */
     default SpotMask mask() {
         return null;

@@ -6,6 +6,7 @@ import { minecraftAtLeast } from "../nodes.mjs";
 import {
   apart, cone, frame, hazeHall, LAMP, NONE, PLAYERS, readHall, said, see, SPACED, undone, WINDOW,
 } from "./haze-hall.mjs";
+import { startsAtTheLens } from "./haze-lens.mjs";
 import { heldToTruth, IMAGES } from "./haze-mask.mjs";
 import { hallScenes, heldToEveryPixel } from "./haze-through.mjs";
 import { loadingResources } from "./light-files.mjs";
@@ -77,6 +78,7 @@ function checkPort(node, start) {
     heldToTruth(node, hall, ["emblem"]);
     heldToEveryPixel(node, hall, hallScenes(hall), "", ["edge", "bars", "searchlight"]);
     hiddenByAWall(node, hall);
+    startsAtTheLens(node, hall);
     leavesTheHand(node, hall);
     must(node, unhazed);
     const after = apart(before, frame(node, PLAYERS));
@@ -92,5 +94,5 @@ function checkPort(node, start) {
 export const CHECKS = [
   { name: "haze-port", needs: ["own-pass", "spot-lights", "shadows"], run: checkPort,
     about: "a beam in the air reads as at every place, through a mask, glass, bars and water, stays behind a wall,"
-      + " and leaves the hand and a frame without haze alone" },
+      + " starts at its lamp's lens and leaves the hand and a frame without haze alone" },
 ];

@@ -92,15 +92,16 @@ public final class LightVolume {
      * Works out the volume of a spot light from that view-space apex along {@code aim} (unit length), its outer cone
      * that angle from the aim in radians: by the sphere holding its reach within the cone, centered on the aim
      * {@code reach / (2 cos angle)} from the apex with that radius, smaller than the reach for a cone narrower than 60
-     * degrees; else by its reach round the apex.
+     * degrees; else by its reach round the apex. A beam starting as wide as a {@code lens} lies further from the
+     * sphere's middle by at most the lens's radius, both in square.
      */
-    public boolean measureCone(Vector3fc apex, Vector3fc aim, float reach, float outerAngle) {
+    public boolean measureCone(Vector3fc apex, Vector3fc aim, float reach, float outerAngle, float lens) {
         float radius = reach / (2F * (float) Math.cos(outerAngle));
         if (!(radius > 0F && radius < reach)) {
-            return measure(apex, apex, reach);
+            return measure(apex, apex, (float) Math.hypot(reach, lens));
         }
         coneMiddle.set(aim).mul(radius).add(apex);
-        return measure(coneMiddle, coneMiddle, radius);
+        return measure(coneMiddle, coneMiddle, (float) Math.hypot(radius, lens));
     }
 
     /** The middle of the ball the light reaches, across, as {@link #ballRadius} says. */

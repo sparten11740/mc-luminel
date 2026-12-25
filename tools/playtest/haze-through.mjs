@@ -3,7 +3,7 @@
 import { must, send } from "../blockpilot.mjs";
 import { sleep } from "../nodes.mjs";
 import {
-  apart, cone, EVERY, frame, hazeHall, NONE, PLAYERS, readHall, said, see, shot, undone, WINDOW,
+  added, apart, cone, EVERY, frame, hazeHall, NONE, PLAYERS, readHall, said, see, shot, undone, WINDOW,
 } from "./haze-hall.mjs";
 import { withShader } from "./light-files.mjs";
 import { layPad, pos, sizeWindow } from "./pad.mjs";
@@ -28,20 +28,6 @@ const FROZEN_SECONDS = 1;
 // The depths read one by one, as where the driver has no GL_ARB_texture_gather.
 const UNGATHERED = { pack: "luminel-haze-ungathered", file: "haze_depths.glsl", from: "#ifdef LUMINEL_GATHERS",
   to: "#ifdef LUMINEL_TEST_NEVER" };
-
-/** What the haze adds to a frame's pixels, a channel after another, part by part. */
-function added(node, name) {
-  const [lit, without] = [frame(node, PLAYERS, name), frame(node, NONE, `${name}-without`)];
-  return lit.map(({ bytes, channels, width, height }, part) => {
-    const more = new Int16Array(width * height * 3);
-    for (let at = 0, to = 0; at < bytes.length; at += channels) {
-      for (let c = 0; c < 3; c++) {
-        more[to++] = bytes[at + c] - without[part].bytes[at + c];
-      }
-    }
-    return more;
-  });
-}
 
 /** The red the haze adds so many blocks to the right of and above the middle of a view from 16 blocks off. */
 function redAt(added, [right, up]) {

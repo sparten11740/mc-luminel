@@ -669,7 +669,7 @@ class LightBlocksTest {
         tiled.writeQuad(volumes);
         LightVolume cone = new LightVolume();
         cone.measureCone(VIEW.transformPosition(new Vector3f(20, 0, 0)), VIEW.transformDirection(down), 8F,
-            (float) Math.toRadians(25));
+            (float) Math.toRadians(25), 0);
         assertEquals(cone.leastX(), volumes.getFloat(0), CLOSE);
         assertEquals(cone.mostY(), volumes.getFloat(12), CLOSE);
         assertEquals(cone.depth(), volumes.getFloat(16), CLOSE);

@@ -119,21 +119,40 @@ class LightValuesTest {
     }
 
     @Test
-    void aSpotLightsHazeIsClampedKeptByEveryChangeAndPartOfWhatItIs() {
+    void aSpotLightsHazeIsClampedKeptWithItsLensByEveryChangeAndPartOfWhatItIs() {
         SpotLight clear = SpotLight.at(1, 2, 3);
         assertEquals(0F, clear.haze());
         assertEquals(1F, clear.haze(1.5F).haze());
         assertEquals(0F, clear.haze(-1).haze());
         assertThrows(IllegalArgumentException.class, () -> clear.haze(Float.NaN));
         SpotLight hazy = clear.haze(0.3F);
-        assertEquals(0.3F, hazy.movedTo(4, 5, 6).aim(1, 0, 0).cone(10, 20).color(0xFF0000).intensity(0.5F).reach(8)
-            .standsIn(true).standInShare(0.5F).countsAs(2).smooth(false).mask(null).haze());
+        SpotLight changed = hazy.lens(0.5F).movedTo(4, 5, 6).aim(1, 0, 0).cone(10, 20).color(0xFF0000).intensity(0.5F)
+            .reach(8).standsIn(true).standInShare(0.5F).countsAs(2).smooth(false).mask(null);
+        assertEquals(0.3F, changed.haze());
+        assertEquals(0.5F, changed.lens());
         assertNotEquals(clear, hazy);
         assertEquals(hazy, clear.haze(0.3F));
         assertEquals(hazy.hashCode(), clear.haze(0.3F).hashCode());
         assertTrue(hazy.toString().endsWith(", haze 0.3]"), hazy.toString());
         assertFalse(clear.toString().contains("haze"), clear.toString());
         assertEquals(LightKey.at(clear), LightKey.at(hazy));
+    }
+
+    @Test
+    void aSpotLightsLensIsClampedAndPartOfWhatItIs() {
+        SpotLight point = SpotLight.at(1, 2, 3);
+        assertEquals(0F, point.lens());
+        assertEquals(2F, point.lens(3).lens());
+        assertEquals(0F, point.lens(-1).lens());
+        assertThrows(IllegalArgumentException.class, () -> point.lens(Float.POSITIVE_INFINITY));
+        SpotLight wide = point.lens(0.3F);
+        assertEquals(0.3F, wide.haze(0.5F).lens());
+        assertNotEquals(point, wide);
+        assertEquals(wide, point.lens(0.3F));
+        assertEquals(wide.hashCode(), point.lens(0.3F).hashCode());
+        assertTrue(wide.toString().endsWith(", lens 0.3]"), wide.toString());
+        assertFalse(point.toString().contains("lens"), point.toString());
+        assertEquals(LightKey.at(point), LightKey.at(wide));
     }
 
     @Test

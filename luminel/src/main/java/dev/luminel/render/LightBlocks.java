@@ -791,7 +791,7 @@ public final class LightBlocks {
             return volume.measure(first, second, light.reach());
         }
         modelView.transformDirection(aim.set(light.facingX(), light.facingY(), light.facingZ()));
-        return volume.measureCone(first, aim, light.reach(), light.coneOuter());
+        return volume.measureCone(first, aim, light.reach(), light.coneOuter(), light.lens());
     }
 
     /**

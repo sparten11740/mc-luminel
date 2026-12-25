@@ -9,14 +9,36 @@ uniform sampler2D HazeDepthSampler;
 // one over one more than the distance squared, and lie closest where the beam is brightest.
 const int LUMINEL_HAZE_PLACES = 8;
 // How often each step of a ray reads the shadows where they hold colored glass: there the light turns from one cell to
-// the next, and a step read once that ends at a pane leaves a ring. That and the masks are compiled with
-// MASKS alone, for the beams with either (render.HazeBlock.Beams): a branch by the light would have every other beam
-// pay.
+// the next, and a step read once that ends at a pane leaves a ring. That, the masks and
+// the lenses are compiled with MASKS alone, for the beams with any of them (render.HazeBlock.Beams): a branch by the
+// light would have every other beam pay.
 const int LUMINEL_HAZE_GLASS_READS = 3;
 // How far one looks along with the light, as a cosine, for a place to start to show less, and to show nothing: one's
 // own headlamp shows almost none of its beam.
 const float LUMINEL_HAZE_ALONG_LESS = 0.5;
 const float LUMINEL_HAZE_ALONG_NONE = 0.9;
+#ifdef MASKS
+// What a lens's radius is told over, in the fraction of its light's place (render.HazeBlock.told), and how far before
+// the light its beam then starts, in blocks.
+const float LUMINEL_HAZE_LENS_PART = 8.0;
+const float LUMINEL_HAZE_LENS_LEAST = 0.01;
+// How far behind the light the beam's edges would meet if they ran as they do at the lens, squared: a lens's radius
+// over the tangent of the cone, which its edge nears further out as tangent * sqrt(ahead^2 + this). 0 without a lens.
+float luminelHazeSetBack;
+// The place of that light in the lights' block.
+int luminelHazeLight;
+
+// The way from the light to a place in a beam from a lens, its part beside the aim drawn in to where that light would
+// pass in a beam from a point. So the cone, the mask and the shadows are read as without a lens.
+vec3 luminelHazeDrawnIn(vec3 away) {
+    if (luminelHazeSetBack <= 0.0) {
+        return away;
+    }
+    vec3 aim = Lights[luminelHazeLight * 4 + 3].xyz;
+    float ahead = dot(away, aim);
+    return mix(ahead * aim, away, ahead / sqrt(ahead * ahead + luminelHazeSetBack));
+}
+#endif
 
 // The part of a ray from the eye, by its distances, within a light's reach and cone and short of `far`, `lamp` the way
 // from the eye to the light; its end before its start for none. The ray meets the cone's edge where t^2 a + 2 t b + c
@@ -28,6 +50,14 @@ vec2 luminelHazeSpan(vec3 ray, vec3 lamp, vec3 aim, float cosine, float reach, f
     float chord = sqrt(max(within, 0.0));
     float from = max(nearest - chord, 0.0);
     float to = min(nearest + chord, far);
+#ifdef MASKS
+    if (luminelHazeSetBack > 0.0) {
+        float ahead = dot(ray, aim);
+        float start = LUMINEL_HAZE_LENS_LEAST + dot(lamp, aim);
+        from = ahead > 0.0 ? max(from, start / ahead) : from;
+        to = ahead < 0.0 ? min(to, start / ahead) : ahead == 0.0 && start > 0.0 ? from : to;
+    }
+#endif
     if (within <= 0.0 || to <= from) {
         return vec2(1.0, 0.0);
     }
@@ -37,6 +67,9 @@ vec2 luminelHazeSpan(vec3 ray, vec3 lamp, vec3 aim, float cosine, float reach, f
     float a = rayAim * rayAim - cosineSquared;
     float b = rayAim * eyeAim + cosineSquared * nearest;
     float c = eyeAim * eyeAim - cosineSquared * lampSquared;
+#ifdef MASKS
+    c += (1.0 - cosineSquared) * luminelHazeSetBack;
+#endif
     float under = b * b - a * c;
     // Where rounding leaves a ray that touches the edge no root, as at the lens, it is parted at its nearest place.
     vec2 roots = vec2(clamp(nearest, from, to));
@@ -50,6 +83,9 @@ vec2 luminelHazeSpan(vec3 ray, vec3 lamp, vec3 aim, float cosine, float reach, f
     vec2 span = vec2(to, from);
     for (int part = 0; part < 3; part++) {
         vec3 away = ray * (0.5 * (edges[part] + edges[part + 1])) - lamp;
+#ifdef MASKS
+        away = luminelHazeDrawnIn(away);
+#endif
         if (edges[part + 1] > edges[part] && dot(away, aim) > cosine * length(away)) {
             span = vec2(min(span.x, edges[part]), edges[part + 1]);
         }
@@ -93,8 +129,15 @@ struct LuminelHazeRay {
     float wide;
 };
 
-// The view-space place on a ray at an angle from its nearest to the lamp.
+// The view-space place on a ray at an angle from its nearest to the lamp; in a beam from a lens the one whose light it
+// shows.
 vec3 luminelHazePlace(LuminelHazeRay ray, float angle) {
+#ifdef MASKS
+    if (luminelHazeSetBack > 0.0) {
+        vec3 lamp = Lights[luminelHazeLight * 4].xyz;
+        return lamp + luminelHazeDrawnIn(ray.eye + ray.way * (ray.nearest + ray.wide * tan(angle)) - lamp);
+    }
+#endif
     return ray.eye + ray.way * (ray.nearest + ray.wide * tan(angle));
 }
 
@@ -153,7 +196,7 @@ vec4 luminelHaze(int light, float strength, vec3 eye, vec3 ray, float near, floa
     vec3 whole = vec3(0.0);
     vec3 before = vec3(0.0);
 #ifdef MASKS
-    vec2 passes = masked ? luminelHazeMaskPlace(mask, size, ray * span.x - lamp) : vec2(0.0);
+    vec2 passes = masked ? luminelHazeMaskPlace(mask, size, luminelHazeDrawnIn(ray * span.x - lamp)) : vec2(0.0);
 #endif
     for (int step = 0; step < LUMINEL_HAZE_PLACES; step++) {
         vec3 at = luminelHazePlace(seenRay, start + (float(step) + 0.5) * turn);
@@ -188,5 +231,11 @@ vec4 luminelHazeTexel(vec2 at, mat4 inverseProjection) {
     vec3 eye = inverseProjection[2].xyz / inverseProjection[2].w;
     vec3 way = (inverseProjection * vec4(clip, 0.0, 1.0)).xyz - eye * inverseProjection[3].w;
     vec2 range = texelFetch(HazeDepthSampler, ivec2(at), 0).rg * length(way);
+#ifdef MASKS
+    float lens = fract(inverseProjection[0].w) * LUMINEL_HAZE_LENS_PART;
+    luminelHazeLight = int(inverseProjection[0].w);
+    float cosine = Lights[luminelHazeLight * 4 + 3].w;
+    luminelHazeSetBack = lens * lens * cosine * cosine / max(1.0 - cosine * cosine, 1e-6);
+#endif
     return luminelHaze(int(inverseProjection[0].w), inverseProjection[1].w, eye, normalize(way), range.x, range.y);
 }

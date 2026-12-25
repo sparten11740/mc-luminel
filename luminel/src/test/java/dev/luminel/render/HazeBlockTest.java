@@ -106,6 +106,22 @@ class HazeBlockTest {
             block.getFloat(FIRST + 2 * QUAD + LIGHT)), "the light written second");
     }
 
+    /** The richer shader draws a beam from a lens, told its radius in the fraction of the light's place. */
+    @Test
+    void aLensIsToldWithTheLightsPlace() throws IOException {
+        TestSpot lamp = new TestSpot(6, 0, -40, 1, 0, 0, 8, 0.2F, 0.4F, 0.5F, 0.3125F);
+        assertEquals(new HazeBlock.Beams(1, 1), write(List.of(lamp, spot(-6, 20, 10, 15)), 1920, 1080, 4));
+        assertEquals(HazeBlock.told(1, 0.3125F), block.getFloat(FIRST + QUAD + LIGHT));
+        assertTrue(ShaderDeclarations.resource(HAZE).contains("LENS_PART = 8.0;"));
+        for (int index = 0; index < LightBlocks.MAX_LIGHTS; index++) {
+            for (float lens = 0; lens <= 2; lens += 0.01F) {
+                float told = HazeBlock.told(index, lens);
+                assertEquals(index, (int) told, "the light's place, the fraction dropped");
+                assertEquals(lens, (told - index) * 8, 1e-4F, "the lens");
+            }
+        }
+    }
+
     @Test
     void aBeamRoundTheCameraTakesTheWholeScreen() {
         assertEquals(2, write(List.of(spot(0, 40, 20, 30), spot(-1, 0.2, 20, 30)), 1920, 1080, 1).count());

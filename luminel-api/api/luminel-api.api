@@ -1,4 +1,4 @@
-version 1.6.0-alpha.4
+version 1.6.0-alpha.5
 public abstract sealed class dev.luminel.api.AbstractLightGroup permits dev.luminel.api.LightGroup, dev.luminel.api.KeyedLightGroup, dev.luminel.api.HandleLightGroup {
   public boolean shadows();
   public boolean smooth();
@@ -322,6 +322,7 @@ public final class dev.luminel.api.SpotLight extends dev.luminel.api.Light {
   public dev.luminel.api.SpotLight countsAs(float);
   public dev.luminel.api.SpotLight haze(float);
   public dev.luminel.api.SpotLight intensity(float);
+  public dev.luminel.api.SpotLight lens(float);
   public dev.luminel.api.SpotLight mask(dev.luminel.api.SpotMask);
   public dev.luminel.api.SpotLight movedTo(double, double, double);
   public dev.luminel.api.SpotLight reach(float);
@@ -338,6 +339,7 @@ public final class dev.luminel.api.SpotLight extends dev.luminel.api.Light {
   public double z();
   public float haze();
   public float innerAngle();
+  public float lens();
   public float outerAngle();
   public int hashCode();
   public java.lang.String toString();

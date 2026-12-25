@@ -17,6 +17,8 @@ public final class SpotLight extends Light {
     public static final float DEFAULT_OUTER_ANGLE = atRunTime(30F);
     /** Largest half-angle in degrees, covering the whole forward hemisphere. */
     public static final float MAX_ANGLE = atRunTime(90F);
+    /** Stays below 8, past which render.HazeBlock would tell the lens as another light's. */
+    private static final float MAX_LENS = 2F;
     private static final Shine AIMED_DOWN = Shine.DEFAULT.aim(0, -1, 0);
 
     private final double x;
@@ -27,9 +29,10 @@ public final class SpotLight extends Light {
     /** The image it shines through, or null for none. */
     private final SpotMask mask;
     private final float haze;
+    private final float lens;
 
     private SpotLight(double x, double y, double z, Shine shine, float innerAngle, float outerAngle, SpotMask mask,
-        float haze) {
+        float haze, float lens) {
         super(shine);
         this.x = x;
         this.y = y;
@@ -38,12 +41,13 @@ public final class SpotLight extends Light {
         this.outerAngle = outerAngle;
         this.mask = mask;
         this.haze = haze;
+        this.lens = lens;
     }
 
     /** Creates a full-strength white beam aimed straight down at a finite position in blocks. */
     public static SpotLight at(double x, double y, double z) {
         return new SpotLight(coordinate(x), coordinate(y), coordinate(z), AIMED_DOWN, DEFAULT_INNER_ANGLE,
-            DEFAULT_OUTER_ANGLE, null, 0F);
+            DEFAULT_OUTER_ANGLE, null, 0F, 0F);
     }
 
     /** Returns the X coordinate in blocks. */
@@ -73,12 +77,13 @@ public final class SpotLight extends Light {
 
     /** Returns a copy at a new position in blocks. Coordinates must be finite. */
     public SpotLight movedTo(double x, double y, double z) {
-        return new SpotLight(coordinate(x), coordinate(y), coordinate(z), shine(), innerAngle, outerAngle, mask, haze);
+        return new SpotLight(coordinate(x), coordinate(y), coordinate(z), shine(), innerAngle, outerAngle, mask, haze,
+            lens);
     }
 
     /** Aims along a finite vector of any length. A zero vector keeps the current aim. */
     public SpotLight aim(double dx, double dy, double dz) {
-        return new SpotLight(x, y, z, shine().aim(dx, dy, dz), innerAngle, outerAngle, mask, haze);
+        return new SpotLight(x, y, z, shine().aim(dx, dy, dz), innerAngle, outerAngle, mask, haze, lens);
     }
 
     /** Returns the X component of the unit aim vector. */
@@ -107,7 +112,7 @@ public final class SpotLight extends Light {
                 + " and " + outerDegrees);
         }
         float outer = Math.min(Math.max(outerDegrees, 0F), MAX_ANGLE);
-        return new SpotLight(x, y, z, shine(), Math.min(Math.max(innerDegrees, 0F), outer), outer, mask, haze);
+        return new SpotLight(x, y, z, shine(), Math.min(Math.max(innerDegrees, 0F), outer), outer, mask, haze, lens);
     }
 
     /**
@@ -115,7 +120,7 @@ public final class SpotLight extends Light {
      * {@link LightKey} unchanged.
      */
     public SpotLight mask(SpotMask mask) {
-        return new SpotLight(x, y, z, shine(), innerAngle, outerAngle, mask, haze);
+        return new SpotLight(x, y, z, shine(), innerAngle, outerAngle, mask, haze, lens);
     }
 
     /** Returns the image the beam shines through, or empty if none is set. */
@@ -136,7 +141,7 @@ public final class SpotLight extends Light {
      */
     public SpotLight haze(float thickness) {
         float held = Math.min(Math.max(Shine.finite(thickness, "haze"), 0F), 1F);
-        return new SpotLight(x, y, z, shine(), innerAngle, outerAngle, mask, held);
+        return new SpotLight(x, y, z, shine(), innerAngle, outerAngle, mask, held, lens);
     }
 
     /** Returns how thick the air looks in the beam, initially 0. */
@@ -144,24 +149,39 @@ public final class SpotLight extends Light {
         return haze;
     }
 
+    /**
+     * Sets how wide the lamp's lens is, as a radius in blocks. The beam in the air starts that wide instead of in a
+     * point. It changes nothing else, and with an outer angle of 90 degrees you see no difference. Initially 0. Clamped
+     * to 0 through 2. Must be finite. The lens leaves the {@link LightKey} unchanged.
+     */
+    public SpotLight lens(float radius) {
+        float held = Math.min(Math.max(Shine.finite(radius, "lens"), 0F), MAX_LENS);
+        return new SpotLight(x, y, z, shine(), innerAngle, outerAngle, mask, haze, held);
+    }
+
+    /** Returns the radius of the lamp's lens in blocks, initially 0. */
+    public float lens() {
+        return lens;
+    }
+
     @Override
     public SpotLight color(int rgb) {
-        return new SpotLight(x, y, z, shine().color(rgb), innerAngle, outerAngle, mask, haze);
+        return new SpotLight(x, y, z, shine().color(rgb), innerAngle, outerAngle, mask, haze, lens);
     }
 
     @Override
     public SpotLight intensity(float intensity) {
-        return new SpotLight(x, y, z, shine().intensity(intensity), innerAngle, outerAngle, mask, haze);
+        return new SpotLight(x, y, z, shine().intensity(intensity), innerAngle, outerAngle, mask, haze, lens);
     }
 
     @Override
     public SpotLight reach(float blocks) {
-        return new SpotLight(x, y, z, shine().reach(blocks), innerAngle, outerAngle, mask, haze);
+        return new SpotLight(x, y, z, shine().reach(blocks), innerAngle, outerAngle, mask, haze, lens);
     }
 
     @Override
     public SpotLight standsIn(boolean standsIn) {
-        return new SpotLight(x, y, z, shine().standsIn(standsIn), innerAngle, outerAngle, mask, haze);
+        return new SpotLight(x, y, z, shine().standsIn(standsIn), innerAngle, outerAngle, mask, haze, lens);
     }
 
     @Override
@@ -171,22 +191,22 @@ public final class SpotLight extends Light {
 
     @Override
     public SpotLight standInShare(float share) {
-        return new SpotLight(x, y, z, shine().share(share), innerAngle, outerAngle, mask, haze);
+        return new SpotLight(x, y, z, shine().share(share), innerAngle, outerAngle, mask, haze, lens);
     }
 
     @Override
     public SpotLight standInBox(BlockBox box) {
-        return new SpotLight(x, y, z, shine().box(box), innerAngle, outerAngle, mask, haze);
+        return new SpotLight(x, y, z, shine().box(box), innerAngle, outerAngle, mask, haze, lens);
     }
 
     @Override
     public SpotLight countsAs(float lights) {
-        return new SpotLight(x, y, z, shine().count(lights), innerAngle, outerAngle, mask, haze);
+        return new SpotLight(x, y, z, shine().count(lights), innerAngle, outerAngle, mask, haze, lens);
     }
 
     @Override
     public SpotLight smooth(boolean on) {
-        return new SpotLight(x, y, z, shine().smooth(on), innerAngle, outerAngle, mask, haze);
+        return new SpotLight(x, y, z, shine().smooth(on), innerAngle, outerAngle, mask, haze, lens);
     }
 
     @Override
@@ -195,7 +215,7 @@ public final class SpotLight extends Light {
             && Double.compare(y, light.y) == 0 && Double.compare(z, light.z) == 0
             && Float.compare(innerAngle, light.innerAngle) == 0 && Float.compare(outerAngle, light.outerAngle) == 0
             && Objects.equals(mask, light.mask) && Float.compare(haze, light.haze) == 0
-            && shine().equals(light.shine());
+            && Float.compare(lens, light.lens) == 0 && shine().equals(light.shine());
     }
 
     @Override
@@ -207,12 +227,14 @@ public final class SpotLight extends Light {
         hash = 31 * hash + Float.hashCode(outerAngle);
         hash = 31 * hash + Objects.hashCode(mask);
         hash = 31 * hash + Float.hashCode(haze);
+        hash = 31 * hash + Float.hashCode(lens);
         return 31 * hash + shine().hashCode();
     }
 
     @Override
     public String toString() {
         return "SpotLight[" + x + " " + y + " " + z + ", cone " + innerAngle + " to " + outerAngle + " degrees, "
-            + shine() + (mask == null ? "" : ", mask " + mask) + (haze == 0F ? "" : ", haze " + haze) + "]";
+            + shine() + (mask == null ? "" : ", mask " + mask) + (haze == 0F ? "" : ", haze " + haze)
+            + (lens == 0F ? "" : ", lens " + lens) + "]";
     }
 }

@@ -81,6 +81,11 @@ public enum LightKind {
         float haze(Light light) {
             return ((SpotLight) light).haze();
         }
+
+        @Override
+        float lens(Light light) {
+            return ((SpotLight) light).lens();
+        }
     };
 
     /** Each kind by the class of its lights. */
@@ -123,6 +128,11 @@ public enum LightKind {
 
     /** How strongly the light's beam shows in the air, 0 to 1. */
     float haze(Light light) {
+        return 0F;
+    }
+
+    /** The radius of the light's lens, in blocks. */
+    float lens(Light light) {
         return 0F;
     }
 

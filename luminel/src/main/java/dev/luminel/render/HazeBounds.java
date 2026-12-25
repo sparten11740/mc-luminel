@@ -27,16 +27,19 @@ final class HazeBounds {
     float far;
     boolean whole;
 
+    /** The room round each place of the beam measured, which lies no further off its cone than its lens is wide. */
+    private float room;
     private final Vector3f across = new Vector3f();
     private final Vector3f up = new Vector3f();
     private final Vector3f place = new Vector3f();
 
     /**
      * Bounds the beam of a light at {@code tip}, aimed along {@code aim} (of unit length), both in view space, with its
-     * cone's outer half-angle in radians, whose light was measured as {@code ball}.
+     * cone's outer half-angle in radians and its lens's radius, whose light was measured as {@code ball}.
      */
-    void measure(Vector3fc tip, Vector3fc aim, float reach, float outer, LightVolume ball) {
+    void measure(Vector3fc tip, Vector3fc aim, float reach, float outer, float lens, LightVolume ball) {
         clear();
+        room = ROOM + lens;
         boolean bounded = outer < WIDEST && boundCone(tip, aim, reach, outer);
         if (!bounded) {
             clear();
@@ -93,15 +96,15 @@ final class HazeBounds {
     /** Grows the sides to hold a place with room round it; false for one too near the eye or behind it. */
     private boolean hold(Vector3fc at) {
         float depth = -at.z();
-        if (depth - ROOM < LightVolume.NEAREST_DEPTH) {
+        if (depth - room < LightVolume.NEAREST_DEPTH) {
             return false;
         }
-        leastX = Math.min(leastX, LightVolume.leastSlope(at.x(), depth, ROOM));
-        leastY = Math.min(leastY, LightVolume.leastSlope(at.y(), depth, ROOM));
-        mostX = Math.max(mostX, LightVolume.mostSlope(at.x(), depth, ROOM));
-        mostY = Math.max(mostY, LightVolume.mostSlope(at.y(), depth, ROOM));
-        near = Math.min(near, depth - ROOM);
-        far = Math.max(far, depth + ROOM);
+        leastX = Math.min(leastX, LightVolume.leastSlope(at.x(), depth, room));
+        leastY = Math.min(leastY, LightVolume.leastSlope(at.y(), depth, room));
+        mostX = Math.max(mostX, LightVolume.mostSlope(at.x(), depth, room));
+        mostY = Math.max(mostY, LightVolume.mostSlope(at.y(), depth, room));
+        near = Math.min(near, depth - room);
+        far = Math.max(far, depth + room);
         return true;
     }
 }

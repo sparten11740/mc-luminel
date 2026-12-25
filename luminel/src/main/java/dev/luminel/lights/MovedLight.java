@@ -73,6 +73,11 @@ public class MovedLight implements DrawnLight {
     }
 
     @Override
+    public float lens() {
+        return light.lens();
+    }
+
+    @Override
     public int color() {
         return light.color();
     }

@@ -65,6 +65,20 @@ export function frame(node, how, name) {
   return shot(node, name);
 }
 
+/** What the haze adds to a frame's pixels, a channel after another, part by part. */
+export function added(node, name) {
+  const [lit, without] = [frame(node, PLAYERS, name), frame(node, NONE, `${name}-without`)];
+  return lit.map(({ bytes, channels, width, height }, part) => {
+    const more = new Int16Array(width * height * 3);
+    for (let at = 0, to = 0; at < bytes.length; at += channels) {
+      for (let c = 0; c < 3; c++) {
+        more[to++] = bytes[at + c] - without[part].bytes[at + c];
+      }
+    }
+    return more;
+  });
+}
+
 /**
  * The steps a check ends with, whatever it left: beams as players have them, no light, the hall gone and what it
  * dropped, seeds or a door, which would spin through later checks' pictures.

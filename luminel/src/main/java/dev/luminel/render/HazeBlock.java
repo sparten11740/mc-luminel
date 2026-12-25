@@ -14,14 +14,17 @@ import org.joml.Vector3f;
  * width and height the screen takes, and 1 where water and glass are told apart from what lies behind them
  * ({@link #tellApart}); how near and how far the beams reach before the camera, and 1 for zero-to-one depth; then two
  * rows a quad, its rectangle of view slopes, and how far off that is set up, 0 for the whole screen, the light's place
- * in the lights' block, how much of its haze shows, and 1 for one on the screen itself, not in a target. The first two
- * quads hold every beam, {@link #DEPTHS_QUAD} and {@link #PICTURE_QUAD}; then comes one a beam ({@link Beams}).
+ * in the lights' block with its lens ({@link #told}), how much of its haze shows, and 1 for one on the screen itself,
+ * not in a target. The first two quads hold every beam, {@link #DEPTHS_QUAD} and {@link #PICTURE_QUAD}; then comes one
+ * a beam ({@link Beams}).
  */
 final class HazeBlock {
     /** The quads the depths are found and the picture is drawn with, and the first beam's. */
     static final int DEPTHS_QUAD = 0;
     static final int PICTURE_QUAD = 1;
     static final int FIRST_BEAM = 2;
+    /** What a lens's radius in blocks is told over, as luminel:haze.glsl has it. */
+    private static final float LENS_PART = 8;
     private static final int ROW_BYTES = 16;
     private static final int HEAD_BYTES = 2 * ROW_BYTES;
     private static final int QUAD_BYTES = 2 * ROW_BYTES;
@@ -89,15 +92,25 @@ final class HazeBlock {
             int place = blocks.placeOf(index, view.roundCamera);
             DrawnLight light = lights.get(place);
             double strength = shown(light, view.camera);
-            if (strength > 0 && rich == (blocks.masked(index) || glass.test(light)) && !lacksRoom.test(light)) {
+            if (strength > 0 && rich == (blocks.masked(index) || light.lens() > 0 || glass.test(light))
+                && !lacksRoom.test(light)) {
                 view.modelView.transformDirection(aim.set(light.facingX(), light.facingY(), light.facingZ()));
-                bounds.measure(blocks.viewPlace(place), aim, light.reach(), light.coneOuter(), blocks.volume(place));
+                bounds.measure(blocks.viewPlace(place), aim, light.reach(), light.coneOuter(), light.lens(),
+                    blocks.volume(place));
                 all.hold(bounds);
-                quad(into, bounds).putFloat(index).putFloat((float) strength).putFloat(0F);
+                quad(into, bounds).putFloat(told(index, light.lens())).putFloat((float) strength).putFloat(0F);
                 beams++;
             }
         }
         return beams;
+    }
+
+    /**
+     * A light's place in the lights' block and, in the fraction, its lens's radius, which the plain shader drops. The
+     * highest place leaves it steps of a ten thousandth of a block.
+     */
+    static float told(int index, float lens) {
+        return index + lens / LENS_PART;
     }
 
     /** Notes in a block written that the frame's depths with and without its water and glass are told apart. */
@@ -106,8 +119,8 @@ final class HazeBlock {
     }
 
     /**
-     * How many beams a block holds: the {@code plain} ones first, then the {@code rich}, through a mask or past
-     * colored glass, which a pipeline of their own draws.
+     * How many beams a block holds: the {@code plain} ones first, then the {@code rich}, through a mask, from a lens
+     * or past colored glass, which a pipeline of their own draws.
      */
     record Beams(int plain, int rich) {
         int count() {

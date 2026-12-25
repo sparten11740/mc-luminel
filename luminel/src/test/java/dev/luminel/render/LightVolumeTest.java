@@ -98,7 +98,7 @@ class LightVolumeTest {
         Vector3f apex = new Vector3f(2, 6, -20);
         Vector3f down = new Vector3f(0, -1, 0);
         float outer = (float) Math.toRadians(20);
-        assertTrue(volume.measureCone(apex, down, 12, outer));
+        assertTrue(volume.measureCone(apex, down, 12, outer, 0));
         assertFalse(volume.wholeScreen());
         assertHolds(volume, coneOf(apex, down, 12, outer), new Vector3f());
         LightVolume round = new LightVolume();
@@ -106,10 +106,28 @@ class LightVolumeTest {
         assertTrue(area(volume) < area(round) / 2, "a cone of 20 degrees takes under half its reach's rectangle");
     }
 
+    /** A light without a lens is measured by the sphere round its cone to the bit; a lens widens that, in square. */
+    @Test
+    void aLensWidensTheSphereRoundTheConeAndNoneLeavesItAsItIs() {
+        Vector3f apex = new Vector3f(2, 6, -40);
+        Vector3f aim = new Vector3f(0.6F, -0.8F, 0);
+        float outer = (float) Math.toRadians(42);
+        float radius = 32 / (2F * (float) Math.cos(outer));
+        Vector3f middle = new Vector3f(aim).mul(radius).add(apex);
+        LightVolume round = new LightVolume();
+        round.measure(middle, middle, radius);
+        volume.measureCone(apex, aim, 32, outer, 0);
+        assertEquals(List.of(round.leastX(), round.leastY(), round.mostX(), round.mostY(), round.nearDepth(),
+            round.depth(), round.ballRadius()), List.of(volume.leastX(), volume.leastY(), volume.mostX(),
+            volume.mostY(), volume.nearDepth(), volume.depth(), volume.ballRadius()));
+        volume.measureCone(apex, aim, 32, outer, 0.5F);
+        assertEquals(Math.hypot(radius, 0.5) + LightVolume.BOB_MARGIN, volume.ballRadius(), SLOPE_TOLERANCE);
+    }
+
     @Test
     void aSpotLightsWideConeKeepsItsReachRoundIt() {
         Vector3f apex = new Vector3f(2, 6, -20);
-        assertTrue(volume.measureCone(apex, new Vector3f(1, 0, 0), 6, (float) Math.toRadians(75)));
+        assertTrue(volume.measureCone(apex, new Vector3f(1, 0, 0), 6, (float) Math.toRadians(75), 0));
         LightVolume round = new LightVolume();
         round.measure(apex, apex, 6);
         assertEquals(round.leastX(), volume.leastX(), SLOPE_TOLERANCE);

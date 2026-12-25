@@ -95,6 +95,7 @@ final class PlacedLight implements DrawnLight {
     private float coneInner;
     private float coneOuter;
     private float haze;
+    private float lens;
     /** Its facing as last set, in the group's coordinates, of unit length or zero, and whether it is not zero. */
     private final double[] givenFacing = new double[3];
     private boolean faces;
@@ -226,6 +227,7 @@ final class PlacedLight implements DrawnLight {
         coneInner = kind.coneInner(set);
         coneOuter = kind.coneOuter(set);
         haze = kind.haze(set);
+        lens = kind.lens(set);
         kind.facing(set, givenFacing);
         faces = givenFacing[0] != 0 || givenFacing[1] != 0 || givenFacing[2] != 0;
         mask = kind.mask(set);
@@ -663,6 +665,11 @@ final class PlacedLight implements DrawnLight {
     @Override
     public float haze() {
         return haze;
+    }
+
+    @Override
+    public float lens() {
+        return lens;
     }
 
     @Override
