@@ -39,6 +39,9 @@ public final class LoadingMeter {
         meter.setAbsolute((int) (Preparing.share() * STEPS));
         if (System.nanoTime() - said > SAID_FOR_NANOS) {
             said = System.nanoTime();
+            // It shows the last two: an empty one takes the place of the note's fading copy. It goes among the
+            // loader's own messages, which are all kept, while twenty of the mods' would push it out.
+            StartupNotificationManager.modLoaderConsumer().ifPresent(loader -> loader.accept(""));
             StartupNotificationManager.addModMessage(Preparing.text("startShort"));
         }
     }

@@ -7,6 +7,7 @@
 - **No more crash with some mods on Fabric 26.4 and 26.4.1.** When a mod drew something of its own in the world, such as
   a waypoint, the game could crash as soon as there was a colored light around, even out of view. This only happened
   with Improved Transparency off, which is the default. Every Luminel version for 26.4 had this problem.
+- **The loading screen no longer shows the note on compiling shaders twice** on Forge, and on NeoForge before 26.2.
 
 ### For mod authors
 
