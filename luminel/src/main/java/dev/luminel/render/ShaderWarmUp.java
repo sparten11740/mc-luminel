@@ -2,6 +2,8 @@ package dev.luminel.render;
 
 import dev.luminel.Luminel;
 import java.util.ArrayList;
+import java.util.Comparator;
+import java.util.EnumMap;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Locale;
@@ -9,8 +11,11 @@ import java.util.Map;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.Executor;
 import java.util.concurrent.TimeUnit;
+import java.util.concurrent.atomic.AtomicBoolean;
+import java.util.concurrent.locks.LockSupport;
 import java.util.function.BooleanSupplier;
 import java.util.function.Supplier;
+import net.minecraft.client.Minecraft;
 import org.lwjgl.opengl.ARBParallelShaderCompile;
 import org.lwjgl.opengl.GL;
 import org.lwjgl.opengl.GL11;
@@ -32,28 +37,51 @@ public final class ShaderWarmUp {
     /** How often while a world is played, as each look may wait for the driver's threads. */
     private static final long POLL_IN_PLAY_MILLIS = 100;
     /** From how long on a program counts as holding the render thread. */
-    private static final long HELD_NANOS = TimeUnit.MILLISECONDS.toNanos(20);
-    /** How long the render thread looks before it waits for the driver instead, as no deadline binds the driver. */
-    private static final long PATIENCE_NANOS = TimeUnit.SECONDS.toNanos(30);
+    private static final long HELD_NANOS = TimeUnit.MILLISECONDS.toNanos(5);
+    /** How long the game is waited for to draw a frame, as one that draws none has to load too. */
+    private static final long A_FRAME_NANOS = TimeUnit.SECONDS.toNanos(1);
+    /**
+     * How long the render thread looks without another program done before it waits for the driver instead, as no
+     * deadline binds the driver. NVIDIA's own threads work on them for about 30 s with an RTX 5090 laptop.
+     */
+    private static final long PATIENCE_NANOS = TimeUnit.MINUTES.toNanos(1);
+    /** How soon the driver has the longest program of each stage from its cache; it compiles none of them as fast. */
+    private static final long CACHED_NANOS = TimeUnit.MILLISECONDS.toNanos(100);
+    private static final long LOOK_NANOS = TimeUnit.MILLISECONDS.toNanos(1);
     /** The driver's compiler threads asked for, as many as it likes, which is also what it reads until anyone asks. */
     private static final int ALL_THREADS = -1;
     /** The most errors other code left that a poll takes first, bounded as a lost context gives them without end. */
     private static final int MOST_LEFT_ERRORS = 8;
+
+    /**
+     * The render thread, by the game's own executor, which the loading bar does not count. The game drops the tasks it
+     * has as a world is left, and a loading screen waiting for one of them would then stay for good, so each is handed
+     * over again until it has run.
+     */
+    static final Executor GAME = ShaderWarmUp::untilRun;
 
     /** Whether the driver's completion status is still asked, rather than its link status waited for. */
     private boolean polling = true;
     private final List<Integer> programs = new ArrayList<>();
     private final List<Integer> shaders = new ArrayList<>();
     private final long started = System.nanoTime();
-    private long took = -1;
-    /** How many programs, in order, the driver is known to have compiled. */
-    private int linked;
+    /** The programs whose link status is still to be asked, and those of them the driver calls complete. */
+    private final List<Linking> waiting = new ArrayList<>();
+    private final List<Linking> complete = new ArrayList<>();
+    /** The game's time for a frame as a program held the thread, which another frame changes; none is negative. */
+    private long heldAfter = -1;
+    /** When the last program was found further. */
+    private long progressed = started;
+
+    /** A program the driver has been given, and whether it is the longest of its stage, finished last of that. */
+    private record Linking(int id, ShaderStage stage, boolean longest) {
+    }
 
     /**
      * A program as the game will compile it: its shaders' text and its vertex attributes by location, null where the
-     * game binds none.
+     * game binds none; and what the loading screen calls it.
      */
-    public record Program(String vertex, String fragment, List<String> attributes) {
+    public record Program(String vertex, String fragment, List<String> attributes, ShaderStage stage) {
     }
 
     /**
@@ -96,26 +124,68 @@ public final class ShaderWarmUp {
         return false;
     }
 
-    /** Starts each shader once on the render thread, attaching the fragment first where the game does so. */
+    /**
+     * Has the driver start every program on the render thread; none, giving null, where it has the longest of each
+     * stage from its cache at once. Each is finished after the rest of its stage, so the cache holds that too, but for
+     * a shorter one an update changed alone.
+     */
     private static ShaderWarmUp start(List<Program> programs, boolean fragmentFirst) {
-        GLCapabilities gl = GL.getCapabilities();
-        askForThreads(gl);
+        if (programs.isEmpty()) {
+            return null;
+        }
+        askForThreads(GL.getCapabilities());
         ShaderWarmUp warmUp = new ShaderWarmUp();
         Map<String, Integer> made = new HashMap<>();
-        for (Program program : programs) {
-            int id = GL20.glCreateProgram();
-            List<String> attributes = program.attributes();
-            for (int at = 0; at < attributes.size(); at++) {
-                bind(id, at, attributes.get(at));
-            }
-            int vertex = warmUp.shader(made, GL20.GL_VERTEX_SHADER, program.vertex());
-            int fragment = warmUp.shader(made, GL20.GL_FRAGMENT_SHADER, program.fragment());
-            GL20.glAttachShader(id, fragmentFirst ? fragment : vertex);
-            GL20.glAttachShader(id, fragmentFirst ? vertex : fragment);
-            GL20.glLinkProgram(id);
-            warmUp.programs.add(id);
+        Map<ShaderStage, Program> longest = new EnumMap<>(ShaderStage.class);
+        programs.forEach(program -> longest.merge(program.stage(), program, ShaderWarmUp::longer));
+        longest.values().forEach(program -> warmUp.start(program, true, fragmentFirst, made));
+        List<Program> others = programs.stream().filter(program -> !longest.containsValue(program)).toList();
+        if (!others.isEmpty() && warmUp.cached()) {
+            warmUp.delete();
+            Luminel.LOGGER.info("The driver has Luminel's {} shaders in its cache", programs.size());
+            return null;
         }
+        others.forEach(program -> warmUp.start(program, false, fragmentFirst, made));
+        warmUp.waiting.sort(Comparator.comparing(Linking::stage));
         return warmUp;
+    }
+
+    private static Program longer(Program one, Program other) {
+        return other.fragment().length() > one.fragment().length() ? other : one;
+    }
+
+    /** Starts a program, each shader once, attaching the fragment first where the game does so. */
+    private void start(Program program, boolean longest, boolean fragmentFirst, Map<String, Integer> made) {
+        int id = GL20.glCreateProgram();
+        List<String> attributes = program.attributes();
+        for (int at = 0; at < attributes.size(); at++) {
+            bind(id, at, attributes.get(at));
+        }
+        int vertex = shader(made, GL20.GL_VERTEX_SHADER, program.vertex());
+        int fragment = shader(made, GL20.GL_FRAGMENT_SHADER, program.fragment());
+        GL20.glAttachShader(id, fragmentFirst ? fragment : vertex);
+        GL20.glAttachShader(id, fragmentFirst ? vertex : fragment);
+        GL20.glLinkProgram(id);
+        programs.add(id);
+        waiting.add(new Linking(id, program.stage(), longest));
+    }
+
+    /** Whether the driver has all those started at once, and none of them refused. */
+    private boolean cached() {
+        long from = System.nanoTime();
+        while (!waiting.stream().allMatch(ShaderWarmUp::isComplete)) {
+            if (System.nanoTime() - from > CACHED_NANOS) {
+                return false;
+            }
+            LockSupport.parkNanos(LOOK_NANOS);
+        }
+        return waiting.stream()
+            .allMatch(program -> GL20.glGetProgrami(program.id, GL20.GL_LINK_STATUS) != GL11.GL_FALSE)
+            && System.nanoTime() - from < CACHED_NANOS;
+    }
+
+    private static boolean isComplete(Linking program) {
+        return GL20.glGetProgrami(program.id, COMPLETION_STATUS) != GL11.GL_FALSE;
     }
 
     /**
@@ -152,12 +222,29 @@ public final class ShaderWarmUp {
     }
 
     /**
-     * Completes once the driver has compiled every program of a warm-up, looked at every few ms by the game's own
-     * executor, which the loading bar does not count; with null for none or one that failed.
+     * Completes once the driver has compiled every program of a warm-up, looked at every few ms on the render thread;
+     * with null for none or one that failed.
      */
-    public static CompletableFuture<ShaderWarmUp> whenDone(ShaderWarmUp warmUp, Executor game) {
+    static CompletableFuture<ShaderWarmUp> whenDone(ShaderWarmUp warmUp) {
         return warmUp == null ? CompletableFuture.completedFuture(null)
-            : warmUp.whenDone(warmUp::done, POLL_MILLIS, game).exceptionally(ShaderWarmUp::skipped);
+            : warmUp.whenDone(warmUp::done, POLL_MILLIS, GAME).exceptionally(ShaderWarmUp::skipped);
+    }
+
+    /** Hands the game a task until it has run, which it runs once. */
+    private static void untilRun(Runnable task) {
+        AtomicBoolean ran = new AtomicBoolean();
+        handOver(() -> {
+            if (ran.compareAndSet(false, true)) {
+                task.run();
+            }
+        }, ran);
+    }
+
+    private static void handOver(Runnable task, AtomicBoolean ran) {
+        Minecraft.getInstance().execute(task);
+        if (!ran.get()) {
+            CompletableFuture.delayedExecutor(1, TimeUnit.SECONDS).execute(() -> handOver(task, ran));
+        }
     }
 
     private CompletableFuture<ShaderWarmUp> whenDone(BooleanSupplier asked, long pollMillis, Executor game) {
@@ -182,26 +269,33 @@ public final class ShaderWarmUp {
 
     /**
      * Whether the driver has compiled every program, asked on the render thread; once it has, they are deleted, the
-     * driver keeping them in its cache. False after each program that held the thread, so that the game draws a frame.
+     * driver keeping them in its cache. After each program that held the thread the game first goes once round its
+     * loop, drawing a frame and answering its window, which Windows else calls frozen after 5 s.
      */
     private boolean done() {
+        if (heldAfter == Minecraft.getInstance().getFrameTimeNs()
+            && System.nanoTime() - progressed < A_FRAME_NANOS) {
+            return false;
+        }
         if (polling) {
             clearLeftErrors();
+            lookForComplete();
         }
-        while (linked < programs.size()) {
+        while (!waiting.isEmpty()) {
+            Linking next = next();
+            if (next == null) {
+                return false;
+            }
             long asked = System.nanoTime();
-            if (!linked(programs.get(linked))) {
-                return false;
-            }
-            linked++;
-            if (System.nanoTime() - asked > HELD_NANOS) {
+            link(next);
+            if (progressed - asked > HELD_NANOS) {
+                heldAfter = Minecraft.getInstance().getFrameTimeNs();
                 return false;
             }
         }
-        if (took < 0) {
-            delete();
-            took = System.nanoTime() - started;
-        }
+        delete();
+        Luminel.LOGGER.info("Luminel compiled its {} shaders ahead in {} s on the driver's threads", programs.size(),
+            String.format(Locale.ROOT, "%.1f", (System.nanoTime() - started) / 1e9));
         return true;
     }
 
@@ -223,20 +317,34 @@ public final class ShaderWarmUp {
     }
 
     /**
-     * Whether the driver has linked a program. NVIDIA's calls one complete with half its work done, and does the rest,
-     * by which alone it comes into its cache, as its link status is asked, holding the thread. That is asked at once
-     * where asking the completion status fails or has taken too long.
+     * Looks which programs the driver calls complete, in whatever order it gets to them. No more is asked once that
+     * fails or none has come for too long.
      */
-    private boolean linked(int program) {
-        if (polling) {
-            boolean complete = GL20.glGetProgrami(program, COMPLETION_STATUS) != GL11.GL_FALSE;
-            polling = GL11.glGetError() == GL11.GL_NO_ERROR && System.nanoTime() - started < PATIENCE_NANOS;
-            if (polling && !complete) {
-                return false;
+    private void lookForComplete() {
+        for (Linking program : waiting) {
+            if (!complete.contains(program) && isComplete(program)) {
+                complete.add(program);
+                progressed = System.nanoTime();
             }
         }
-        GL20.glGetProgrami(program, GL20.GL_LINK_STATUS);
-        return true;
+        polling = GL11.glGetError() == GL11.GL_NO_ERROR && System.nanoTime() - progressed < PATIENCE_NANOS;
+    }
+
+    /** The next program to finish, null while the driver is done with none: a stage's longest after the rest of it. */
+    private Linking next() {
+        return (polling ? complete : waiting).stream().filter(program -> !program.longest || waiting.stream()
+            .noneMatch(other -> !other.longest && other.stage == program.stage)).findFirst().orElse(null);
+    }
+
+    /**
+     * Has the driver finish a program: NVIDIA's calls one complete with half its work done, and does the rest, by which
+     * alone it comes into its cache, as its link status is asked, holding the thread.
+     */
+    private void link(Linking program) {
+        GL20.glGetProgrami(program.id, GL20.GL_LINK_STATUS);
+        waiting.remove(program);
+        complete.remove(program);
+        progressed = System.nanoTime();
     }
 
     /** Takes the errors the game or other mods left since the last poll, so an error asked after is the poll's own. */
@@ -247,20 +355,9 @@ public final class ShaderWarmUp {
         }
     }
 
-    /** Logs how long the programs took ahead, and the game's own compile after, given where it is timed. */
-    public void logLoaded(long gameCompileNanos) {
-        Luminel.LOGGER.info("Luminel compiled its {} shaders ahead in {} s on the driver's threads{}", programs.size(),
-            seconds(took),
-            gameCompileNanos < 0 ? "" : ", the game's compile of them then took " + seconds(gameCompileNanos) + " s");
-    }
-
     /** Logs why the programs were not compiled ahead, the game compiling them all the same; null for no warm-up. */
     public static ShaderWarmUp skipped(Throwable why) {
         Luminel.LOGGER.warn("Luminel's shaders were not compiled ahead", why);
         return null;
-    }
-
-    private static String seconds(long nanos) {
-        return String.format(Locale.ROOT, "%.1f", nanos / 1e9);
     }
 }

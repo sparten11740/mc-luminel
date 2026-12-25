@@ -13,7 +13,6 @@ import java.util.Set;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.Executor;
 import net.minecraft.FileUtil;
-import net.minecraft.client.Minecraft;
 import net.minecraft.client.renderer.ShaderInstance;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.packs.resources.PreparableReloadListener;
@@ -56,24 +55,22 @@ public final class LightShaderLoader implements PreparableReloadListener {
         ProfilerFiller preparing, ProfilerFiller applying, Executor background, Executor renderThread) {
         CompletableFuture<List<LightShaders.Program>> selected = CompletableFuture.supplyAsync(
             () -> LightShaders.programs(StockShaders.match(resources::open)), background);
-        CompletableFuture<ShaderWarmUp> prepared = selected.thenCompose(list -> ShaderWarmUp.prepare(() -> true,
-            () -> programs(resources, list), true, background, renderThread)).thenCompose(barrier::wait);
+        CompletableFuture<ShaderWarmUp> done = selected.thenCompose(list -> ShaderWarmUp.prepare(() -> true,
+            () -> programs(resources, list), true, background, ShaderWarmUp.GAME))
+            .thenCompose(ShaderWarmUp::whenDone)
+            .thenCompose(barrier::wait);
         // Only past the barrier have all mods set up, on a worker beside this, so that each mask made there is known.
-        CompletableFuture<List<LateShaders.Late>> late = prepared.thenApply(
+        CompletableFuture<List<LateShaders.Late>> late = done.thenApply(
             warmUp -> MaskedPrograms.atStart(LightShaders::masked));
-        CompletableFuture<ShaderWarmUp> lateDone = late.thenCompose(shaders -> ShaderWarmUp.prepare(
+        return late.thenCompose(shaders -> ShaderWarmUp.prepare(
             () -> !shaders.isEmpty() && ShaderWarmUp.onDriversThreads(), () -> lateShaders(resources, shaders), true,
-            background, renderThread)).thenCompose(warmUp -> ShaderWarmUp.whenDone(warmUp, Minecraft.getInstance()));
-        CompletableFuture<ShaderWarmUp> done = prepared.thenCompose(
-            warmUp -> ShaderWarmUp.whenDone(warmUp, Minecraft.getInstance()));
-        return CompletableFuture.allOf(done, lateDone)
-            .thenRunAsync(() -> load(resources, done.join(), selected.join(), late.join()), renderThread);
+            background, ShaderWarmUp.GAME))
+            .thenCompose(ShaderWarmUp::whenDone)
+            .thenRunAsync(() -> load(resources, selected.join(), late.join()), ShaderWarmUp.GAME);
     }
 
     /** Closes the shaders last loaded and loads them anew, once the driver has their programs. */
-    private void load(ResourceManager resources, ShaderWarmUp warmUp, List<LightShaders.Program> selected,
-        List<LateShaders.Late> late) {
-        long started = System.nanoTime();
+    private void load(ResourceManager resources, List<LightShaders.Program> selected, List<LateShaders.Late> late) {
         current = this;
         loaded.forEach(ShaderInstance::close);
         loaded.clear();
@@ -84,9 +81,6 @@ public final class LightShaderLoader implements PreparableReloadListener {
             }
         }
         LateShaders.loaded(resources, late);
-        if (warmUp != null) {
-            warmUp.logLoaded(System.nanoTime() - started);
-        }
     }
 
     static LightShaderLoader current() {
@@ -117,7 +111,8 @@ public final class LightShaderLoader implements PreparableReloadListener {
     static ShaderWarmUp.Program program(ResourceProvider resources, ResourceLocation name, VertexFormat format) {
         JsonObject json = GsonHelper.parse(read(resources, name.withPath(CORE + name.getPath() + ".json")));
         return new ShaderWarmUp.Program(text(resources, GsonHelper.getAsString(json, "vertex"), ".vsh"),
-            text(resources, GsonHelper.getAsString(json, "fragment"), ".fsh"), format.getElementAttributeNames());
+            text(resources, GsonHelper.getAsString(json, "fragment"), ".fsh"), format.getElementAttributeNames(),
+            ShaderStage.of(name.getPath()));
     }
 
     /** A shader's text as the game hands it to the driver: its imports pasted in as NeoForge and Fabric find them. */
