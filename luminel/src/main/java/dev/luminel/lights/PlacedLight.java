@@ -4,6 +4,7 @@ import dev.luminel.api.BlockBox;
 import dev.luminel.api.Light;
 import dev.luminel.api.LightHandle;
 import dev.luminel.api.PoseSource;
+import dev.luminel.api.SpotMask;
 import dev.luminel.api.engine.EngineSide;
 import java.util.Arrays;
 import java.util.Map;
@@ -99,6 +100,13 @@ final class PlacedLight implements DrawnLight {
     /** The two ends and the facing in the world, as last placed; the ends in the same order. */
     private final double[] world = new double[6];
     private final Vector3d facing = new Vector3d();
+    /**
+     * The mask it shines through, or null, and where its image's top points, square to the facing: in the group's
+     * coordinates as last set, so a pose turns also what an up along the aim falls back to, and in the world.
+     */
+    private SpotMask mask;
+    private final Vector3d givenUp = new Vector3d();
+    private final Vector3d up = new Vector3d();
     /** Scratch for an end on its way through the pose, so placing allocates nothing. */
     private final Vector3d end = new Vector3d();
     /** The light as given, in the level's own blocks, for what reads the level round it ({@link #inLevel}). */
@@ -218,6 +226,11 @@ final class PlacedLight implements DrawnLight {
         coneOuter = kind.coneOuter(set);
         kind.facing(set, givenFacing);
         faces = givenFacing[0] != 0 || givenFacing[1] != 0 || givenFacing[2] != 0;
+        mask = kind.mask(set);
+        if (mask != null) {
+            MaskUp.square(givenUp.set(mask.upX(), mask.upY(), mask.upZ()),
+                new Vector3d(givenFacing[0], givenFacing[1], givenFacing[2]));
+        }
     }
 
     /** Whether two ends lie nearer two others swapped than in order, by the sum of the square distances. */
@@ -496,6 +509,7 @@ final class PlacedLight implements DrawnLight {
      */
     private void transform(Matrix4dc localToWorld) {
         facing.set(givenFacing[0], givenFacing[1], givenFacing[2]);
+        up.set(givenUp);
         if (localToWorld == null) {
             System.arraycopy(local, 0, world, 0, local.length);
             return;
@@ -513,6 +527,9 @@ final class PlacedLight implements DrawnLight {
             } else {
                 facing.set(givenFacing[0], givenFacing[1], givenFacing[2]);
             }
+        }
+        if (mask != null) {
+            MaskUp.square(localToWorld.transformDirection(up), facing);
         }
     }
 
@@ -639,6 +656,26 @@ final class PlacedLight implements DrawnLight {
     @Override
     public float coneOuter() {
         return coneOuter;
+    }
+
+    @Override
+    public SpotMask mask() {
+        return mask;
+    }
+
+    @Override
+    public double maskUpX() {
+        return up.x;
+    }
+
+    @Override
+    public double maskUpY() {
+        return up.y;
+    }
+
+    @Override
+    public double maskUpZ() {
+        return up.z;
     }
 
     @Override

@@ -4,6 +4,7 @@ import dev.luminel.api.Light;
 import dev.luminel.api.PointLight;
 import dev.luminel.api.SegmentLight;
 import dev.luminel.api.SpotLight;
+import dev.luminel.api.SpotMask;
 import java.util.Arrays;
 import java.util.Map;
 import java.util.Set;
@@ -68,6 +69,13 @@ public enum LightKind {
         float coneOuter(Light light) {
             return (float) Math.toRadians(((SpotLight) light).outerAngle());
         }
+
+        @Override
+        SpotMask mask(Light light) {
+            SpotLight spot = (SpotLight) light;
+            SpotMask mask = spot.mask().orElse(null);
+            return mask == null || mask.angle().isPresent() ? mask : mask.angle(spot.outerAngle());
+        }
     };
 
     /** Each kind by the class of its lights. */
@@ -101,6 +109,11 @@ public enum LightKind {
     /** The angle from its facing beyond which the light lights nothing, in radians, for a drawn light. */
     float coneOuter(Light light) {
         return DrawnLight.OPEN_CONE;
+    }
+
+    /** The mask the light shines through, spanning its outer cone unless given an angle; null for none. */
+    SpotMask mask(Light light) {
+        return null;
     }
 
     /** The kind of that light. */

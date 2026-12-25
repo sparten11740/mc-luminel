@@ -4,7 +4,8 @@ import org.joml.Vector3d;
 
 /**
  * A light at another place than it is drawn: its own ends and facing, all else read from the light it moves, as a
- * light aboard a ship is read at its place in the ship's plot. Kept and set afresh, so nothing new is made each frame.
+ * light aboard a ship is read at its place in the ship's plot, but its mask, which nobody asks one moved for. Kept and
+ * set afresh, so nothing new is made each frame.
  */
 public class MovedLight implements DrawnLight {
     /** The two ends, x, y, z, then x, y, z, and the facing, of unit length or zero. */

@@ -1,6 +1,7 @@
 package dev.luminel.lights;
 
 import dev.luminel.api.BlockBox;
+import dev.luminel.api.SpotMask;
 
 /**
  * One light as a backend draws it this frame: the stretch it shines from in world coordinates, any pose applied, with
@@ -95,6 +96,27 @@ public interface DrawnLight {
     /** Whether it shines only in a cone round its facing, as a spot light does. */
     default boolean hasCone() {
         return coneOuter() < OPEN_CONE;
+    }
+
+    /** The mask it shines through, its angle filled in, for a spot light given one; null for none. */
+    default SpotMask mask() {
+        return null;
+    }
+
+    /**
+     * Where the top of its mask's image points in world coordinates: of unit length and square to its facing, or zero
+     * without a mask.
+     */
+    default double maskUpX() {
+        return 0;
+    }
+
+    default double maskUpY() {
+        return 0;
+    }
+
+    default double maskUpZ() {
+        return 0;
     }
 
     /** How far it has faded in, from 0 (not yet, or gone) to 1 (fully drawn). */
