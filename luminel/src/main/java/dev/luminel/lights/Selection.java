@@ -59,6 +59,8 @@ final class Selection {
     private final Ships ships;
     /** Told of a light taking over another's place whose color or intensity is on its way, to be keyframed. */
     private final Consumer<PlacedLight> easing;
+    /** Whether the backend draws the shadows far lights need ({@link PlacedLight#reach}). */
+    boolean drawsFar;
 
     Selection(Ships ships, Consumer<PlacedLight> easing) {
         this.ships = ships;
@@ -148,6 +150,7 @@ final class Selection {
         if (!light.placed || !kinds.contains(set.getClass()) || !reaches(set)) {
             return;
         }
+        light.drawnFar = drawsFar;
         light.measure(view);
         light.chosen = false;
         double lit = light.rankedReach();

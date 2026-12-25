@@ -94,6 +94,7 @@ final class PlacedLight implements DrawnLight {
     /** The cone round its facing: inner and outer angles, in radians. */
     private float coneInner;
     private float coneOuter;
+    private float farthest;
     private float haze;
     private float lens;
     /** Its facing as last set, in the group's coordinates, of unit length or zero, and whether it is not zero. */
@@ -152,6 +153,8 @@ final class PlacedLight implements DrawnLight {
     /** How long it has outranked the worst light chosen without a place, in ticks, as of that frame. */
     float pressedTicks;
     long pressedFrame = Long.MIN_VALUE;
+    /** Whether the frame's backend draws the shadows a light reaching past {@link Light#MAX_REACH} needs. */
+    boolean drawnFar;
     /** Whether any of its reach may be in sight this frame. */
     boolean inSight;
     /** Its place among the frame's candidates as they were gathered, which breaks a tie in their ranking. */
@@ -226,6 +229,7 @@ final class PlacedLight implements DrawnLight {
         plotGridAsked &= wasX == middleX() && wasZ == middleZ();
         coneInner = kind.coneInner(set);
         coneOuter = kind.coneOuter(set);
+        farthest = DrawnLight.farthest(coneOuter);
         haze = kind.haze(set);
         lens = kind.lens(set);
         kind.facing(set, givenFacing);
@@ -554,7 +558,7 @@ final class PlacedLight implements DrawnLight {
 
     /** Notes whether the box round the light's reach, and its stand-in box's, may be in sight from the camera. */
     void look(Viewpoint view) {
-        float reach = light.reach();
+        float reach = reach();
         spanned(world, spanned);
         inSight = view.sight().sees(spanned[0] - reach, spanned[1] - reach, spanned[2] - reach, spanned[3] + reach,
             spanned[4] + reach, spanned[5] + reach);
@@ -615,21 +619,25 @@ final class PlacedLight implements DrawnLight {
         return count;
     }
 
+    /**
+     * As set, but past what others may reach only where its shadows are drawn, so that it passes no far wall, and only
+     * as far as its cone lets it ({@link DrawnLight#farthest}).
+     */
     @Override
     public float reach() {
-        return light.reach();
+        return Math.min(light.reach(), drawnFar && group.shadows ? farthest : Light.MAX_REACH);
     }
 
     /** How far it lights for ranking: its reach, plus half the diagonal of a box it stands in for, as it recolors. */
     double rankedReach() {
         BlockBox box = standingForBox;
         if (box == null) {
-            return light.reach();
+            return reach();
         }
         double width = box.maxX() - box.minX() + 1;
         double height = box.maxY() - box.minY() + 1;
         double depth = box.maxZ() - box.minZ() + 1;
-        return light.reach() + Math.sqrt(width * width + height * height + depth * depth) / 2;
+        return reach() + Math.sqrt(width * width + height * height + depth * depth) / 2;
     }
 
     @Override
@@ -710,7 +718,7 @@ final class PlacedLight implements DrawnLight {
     /** Where and how it lies as drawn, which a light placed just as it was taken away finds it by. */
     Lying lying() {
         return new Lying(light.getClass(), world[0], world[1], world[2], world[3], world[4], world[5], facing.x,
-            facing.y, facing.z, coneInner, coneOuter, light.reach(), placedStandingIn, group.shadows);
+            facing.y, facing.z, coneInner, coneOuter, reach(), placedStandingIn, group.shadows);
     }
 
     /** A light's kind, ends, facing, cone and reach as drawn, and whether it stands in and casts shadows. */

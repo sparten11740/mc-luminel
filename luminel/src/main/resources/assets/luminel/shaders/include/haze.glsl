@@ -115,7 +115,7 @@ float luminelHazeShare(int light, vec3 at, vec3 ray, mat4 viewToWorld) {
 vec3 luminelHazeSeen(int light, vec3 at, mat4 viewToWorld) {
     LuminelVolumePlace place = luminelVolumePlace(at, vec3(0.0), viewToWorld, intBitsToFloat(Frame[6].xyz));
     int mayBeShadowed = Frame[1].y != 0 ? luminelMayBeShadowed(place, Frame[11], Frame[1].w) : 0;
-    float near = place.weight;
+    float near = luminelShadowsCount(light, place.weight);
     place.weight = 1.0;
     return near * seenPastBlocks(light, place, mayBeShadowed, vec3(1.0));
 }

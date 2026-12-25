@@ -91,7 +91,7 @@ public final class ShipShadows {
 
     /** The ship that may shadow a light, or null. */
     private Ship shipFor(DrawnLight light, List<Ship> near, Vec3 camera) {
-        if (VisibilityVolumes.distanceFrom(light, camera) - light.reach() > VisibilityVolumes.SHADOWS_REACH) {
+        if (VisibilityVolumes.shadowsGone(light, VisibilityVolumes.distanceFrom(light, camera))) {
             return null;
         }
         if (light.ship() != null) {

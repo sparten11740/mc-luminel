@@ -11,7 +11,8 @@ import java.util.stream.Collectors;
 public enum LightReason {
     DRAWN(Look.DRAWN, LightState.DRAWN, "drawn"),
     FADING_IN(Look.DRAWN, LightState.DRAWN, "fading in"),
-    WAITING_FOR_SHADOWS(Look.WAITING, LightState.WAITING_FOR_SHADOW, "waiting for its first shadow volume"),
+    WAITING_FOR_SHADOWS(Look.WAITING, LightState.WAITING_FOR_SHADOW,
+        "waiting for its first shadow volume or for room for it"),
     TAKEN_AWAY(Look.NOT_DRAWN, LightState.NONE, "taken away"),
     NOTHING_DRAWS(Look.NOT_DRAWN, LightState.NOT_DRAWABLE, "nothing draws"),
     SET_ASIDE(Look.CAPPED, LightState.PAST_CAP, "set aside among its owner's farthest, past its cap"),

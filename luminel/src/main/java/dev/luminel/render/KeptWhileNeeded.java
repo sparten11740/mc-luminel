@@ -30,6 +30,11 @@ final class KeptWhileNeeded<T> {
         return held;
     }
 
+    /** Whether the frame at {@code now} needed it. */
+    boolean neededAt(long now) {
+        return lastNeeded == now;
+    }
+
     /** It as kept, or null. */
     T get() {
         return held;

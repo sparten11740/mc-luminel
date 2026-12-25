@@ -63,6 +63,16 @@ class LightValuesTest {
     }
 
     @Test
+    void aSpotLightReachesPastTheOthersOnlyWhenAskedByTheOtherName() {
+        SpotLight far = SpotLight.at(0, 0, 0).farReach(100);
+        assertEquals(96F, far.reach());
+        assertEquals(0F, far.farReach(-1).reach());
+        assertEquals(Light.MAX_REACH, far.reach(100).reach());
+        assertEquals(SpotLight.at(0, 0, 0).reach(20), SpotLight.at(0, 0, 0).farReach(20));
+        assertThrows(IllegalArgumentException.class, () -> far.farReach(Float.NaN));
+    }
+
+    @Test
     void anIntensityIsHeldFromZeroToOneAndOnlyNaNAndInfinityAreRefused() {
         PointLight light = PointLight.at(0, 0, 0);
         assertEquals(1F, light.intensity(2).intensity());

@@ -43,9 +43,11 @@
 // The play tests' bit having a pixel on a light's own block shaded with the lights standing in, as before it skipped
 // them (depth_lights.glsl's ownSkipped).
 #define LUMINEL_OWN_SHADED 8192
+// The bit saying a light reaches farther than others may (api.SpotLight.farReach), so its shadows count everywhere.
+#define LUMINEL_FAR_ENTRIES 16384
 // The bits past those hold the frame's light spacing (render.LightDetail): 1 where every pixel is shaded, else every
 // so many pixels of every so many rows, 2 to 4 (depth_lights.glsl's HALF_LIGHT).
-#define LUMINEL_SPACING_SHIFT 14
+#define LUMINEL_SPACING_SHIFT 15
 #define LUMINEL_SPACING_MASK 7
 
 // The alpha Luminel's particle shader gives an opaque particle drawn before the lights' pass, as from 26.1 or under
@@ -382,6 +384,14 @@ LuminelLightWords luminelLightsAt(vec3 position) {
     return lights;
 }
 
+// How much a light's shadows count where the others' count so much, from its entry: wholly for a far light.
+float luminelShadowsCount(int light, float others) {
+    if ((Frame[1].z & LUMINEL_FAR_ENTRIES) == 0) {
+        return others;
+    }
+    return max(others, intBitsToFloat(Shadows[light * SHADOW_ROWS + 1].w));
+}
+
 // How much of each channel of a light the blocks let reach a place, lit what the light gives it there: all without
 // shadows, or where the mask (mayBeShadowed, luminelMayBeShadowed) says the light is seen whole; a light past the
 // mask's may be shadowed. Glass on the way lets through its own color. Read for the light whole, its part
@@ -391,6 +401,7 @@ vec3 seenPastBlocks(int light, LuminelVolumePlace at, int mayBeShadowed, vec3 li
     if (Frame[1].y == 0 || light < LUMINEL_MASK_LIGHTS && ((mayBeShadowed >> light) & 1) == 0) {
         return vec3(1.0);
     }
+    at.weight = luminelShadowsCount(light, at.weight);
     vec3 whole = lit / max(luminelBlockPart(light), 1.0 / LUMINEL_PART_STEPS);
     vec3 seen = luminelVolumeVisibility(at, whole, shadowOf(light));
 #ifdef LUMINEL_SHIP_SHADOWS

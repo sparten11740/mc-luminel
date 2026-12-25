@@ -394,6 +394,9 @@ public final class LuminelClient {
         double viewDistance = Minecraft.getInstance().options.getEffectiveRenderDistance() * CHUNK_BLOCKS;
         Viewpoint view = new Viewpoint(camera.x, camera.y, camera.z, partialTick, viewDistance,
             sightThrough(frame.cullFrustum()));
+        boolean shadowsDrawn = shadows && active.capabilities().shadows();
+        // Only our renderer keeps their shadows, which Veil and shader packs draw their own way.
+        registry.drawsFar(shadowsDrawn && active.capabilities().ontoPicture());
         List<? extends DrawnLight> lights = registry.frame(view, mostDrawn(), active.kinds());
         boolean drawn = false;
         try {
@@ -401,8 +404,7 @@ public final class LuminelClient {
             if (watcher != null) {
                 watcher.frame(partialTick, lights);
             }
-            boolean shadowed = shadows && active.capabilities().shadows() && anyShadowed(lights);
-            active.draw(frame.drawnWith(shadowed, shaderPackInUse), lights);
+            active.draw(frame.drawnWith(shadowsDrawn && anyShadowed(lights), shaderPackInUse), lights);
             drawn = true;
         } finally {
             registry.noteShown(drawn ? active::showed : light -> false);

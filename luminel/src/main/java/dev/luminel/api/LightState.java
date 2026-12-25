@@ -10,7 +10,10 @@ public enum LightState {
     DRAWN,
     /** Placed since the last frame and still waiting for its first selection. */
     NEW,
-    /** Selected, but waiting for its first shadow so it cannot shine through a wall. */
+    /**
+     * Selected, but waiting for its first shadow so it cannot shine through a wall. A spot light reaching past 32
+     * blocks ({@link SpotLight#farReach}) keeps this state as long as there is no room for its shadows.
+     */
     WAITING_FOR_SHADOW,
     /** Selected, but waiting for a slot while outgoing lights fade. The light fades in once a slot opens. */
     WAITING_FOR_PLACE,

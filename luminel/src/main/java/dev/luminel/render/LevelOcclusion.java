@@ -1,5 +1,6 @@
 package dev.luminel.render;
 
+import dev.luminel.lights.DrawnLight;
 import dev.luminel.lights.Ship;
 import java.util.Arrays;
 import java.util.Collection;
@@ -30,6 +31,8 @@ public final class LevelOcclusion implements OcclusionGrid.Sections {
     private final KeptWhileNeeded<OcclusionGrid> grid = new KeptWhileNeeded<>();
     /** The grids of the ships whose blocks may shadow the frame's lights. */
     private final ShipGrids ships;
+    /** The grids of the far lights' cones. */
+    private final FarGrids far;
     /** The tints of the blocks that tint light, by state. */
     private final GlassTints glass;
     /** The shapes the grids name blocks' shapes by, and each state's. */
@@ -44,14 +47,16 @@ public final class LevelOcclusion implements OcclusionGrid.Sections {
     LevelOcclusion(SpriteMeans sprites) {
         glass = new GlassTints(sprites);
         ships = new ShipGrids(shapes);
+        far = new FarGrids(shapes);
     }
 
     /**
      * The grid round {@code camera} for this frame, made if {@code needed}, moved and read; null when the frame needs
-     * no shadows, though a grid kept is still read so it is ready when it does. The {@code shadowing} ships' grids are
-     * kept and read too while shadows are needed.
+     * no shadows, though a grid kept is still read so it is ready when it does. The grids of the {@code shadowing}
+     * ships and of the far ones among {@code lights} are kept and read too while shadows are needed.
      */
-    public OcclusionGrid frame(boolean needed, Collection<Ship> shadowing, ClientLevel level, Vec3 camera) {
+    public OcclusionGrid frame(boolean needed, Collection<Ship> shadowing, List<? extends DrawnLight> lights,
+        ClientLevel level, Vec3 camera) {
         long now = System.nanoTime();
         if (level != this.level) {
             leaveLevel();
@@ -64,12 +69,14 @@ public final class LevelOcclusion implements OcclusionGrid.Sections {
         if (kept != null) {
             if (glass.frame()) {
                 kept.readAllAgain();
+                far.readAllAgain();
             }
             kept.follow(camera.x, camera.y, camera.z);
             kept.update(this, READ_BUDGET_NANOS, System::nanoTime);
         }
         if (level != null) {
             ships.frame(needed ? shadowing : List.of(), this, now + READ_BUDGET_NANOS, System::nanoTime);
+            far.frame(needed ? lights : List.of(), this::readOrShut, now + READ_BUDGET_NANOS, System::nanoTime);
         }
         return needed ? kept : null;
     }
@@ -78,7 +85,13 @@ public final class LevelOcclusion implements OcclusionGrid.Sections {
     public void leaveLevel() {
         grid.drop();
         ships.clear();
+        far.clear();
         level = null;
+    }
+
+    /** The grids of the far lights' cones, as kept. */
+    FarGrids far() {
+        return far;
     }
 
     /** The grids of the ships whose blocks may shadow the frame's lights, as kept. */
@@ -87,21 +100,21 @@ public final class LevelOcclusion implements OcclusionGrid.Sections {
     }
 
     /**
-     * Notes a block's new state, as the client level changes it, in the grid round the camera and the ships' grids,
-     * which a block aboard reaches at its place in its ship's plot.
+     * Notes a block's new state, as the client level changes it, in the grid round the camera, the far lights' grids
+     * and the ships', which a block aboard reaches at its place in its ship's plot.
      */
     public void blockChanged(BlockPos pos, BlockState state) {
         OcclusionGrid kept = grid.get();
-        if (kept == null && ships.count() == 0) {
+        if (kept == null && ships.count() == 0 && far.isEmpty()) {
             return;
         }
         boolean stopsLight = Occluders.stopsLight(state);
         int shape = shaped.of(state);
+        int tint = glass.of(state, level, pos);
         if (kept != null) {
-            kept.set(pos.getX(), pos.getY(), pos.getZ(), stopsLight);
-            kept.setTint(pos.getX(), pos.getY(), pos.getZ(), glass.of(state, level, pos));
-            kept.setShape(pos.getX(), pos.getY(), pos.getZ(), shape);
+            kept.blockChanged(pos.getX(), pos.getY(), pos.getZ(), stopsLight, tint, shape);
         }
+        far.blockChanged(pos.getX(), pos.getY(), pos.getZ(), stopsLight, tint, shape);
         ships.blockChanged(pos.getX(), pos.getY(), pos.getZ(), stopsLight, shape);
     }
 
@@ -110,14 +123,16 @@ public final class LevelOcclusion implements OcclusionGrid.Sections {
         if (grid.get() != null) {
             grid.get().chunkArrived(chunkX(chunk), chunkZ(chunk));
         }
+        far.chunkChanged(chunkX(chunk), chunkZ(chunk));
         ships.chunkChanged(chunkX(chunk), chunkZ(chunk));
     }
 
-    /** Clears a chunk's sections, as it leaves the client level; a ship's grid reads them again instead. */
+    /** Clears a chunk's sections, as it leaves the client level; ships' and far lights' grids read them again. */
     public void chunkLeft(ChunkAccess chunk) {
         if (grid.get() != null) {
             grid.get().chunkLeft(chunkX(chunk), chunkZ(chunk));
         }
+        far.chunkChanged(chunkX(chunk), chunkZ(chunk));
         ships.chunkChanged(chunkX(chunk), chunkZ(chunk));
     }
 
@@ -165,6 +180,15 @@ public final class LevelOcclusion implements OcclusionGrid.Sections {
             }
         }
         return tinted;
+    }
+
+    /** Reads a section for a far light, all of which stops it where no chunk is loaded, as it may hold a wall. */
+    private boolean readOrShut(int sectionX, int sectionY, int sectionZ, long[] bits, int[] tints, byte[] names) {
+        if (level.getChunkSource().getChunkNow(sectionX, sectionZ) != null) {
+            return read(sectionX, sectionY, sectionZ, bits, tints, names);
+        }
+        Arrays.fill(bits, ALL_STOP);
+        return false;
     }
 
     /** The tint of a block that tints light, by its section's coordinates and its number in the section. */

@@ -164,7 +164,7 @@ class ShipVolumesTest {
     private void frame(Ship ship, DrawnLight... lights) {
         shadows.frame(List.of(ship), List.of(lights), CAMERA);
         grids.frame(shadows.ships(), this::readPlot, Long.MAX_VALUE / 4, () -> 0L);
-        volumes.frame(world, shadows, List.of(lights), CAMERA);
+        volumes.frame(world, null, shadows, List.of(lights), CAMERA);
     }
 
     /** The ship of the tests: its five by five deck at the plot's least corner, drawn by that transform. */

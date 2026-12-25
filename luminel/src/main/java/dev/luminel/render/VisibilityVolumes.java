@@ -30,8 +30,8 @@ import org.joml.Matrix4dc;
  *
  * <p>Each volume shows the one last worked out while the next is worked out into a spare, so the render thread never
  * reads what a worker writes; work that no longer serves its light ({@link VisibilityVolume#servesLate}) is given up
- * and dropped. The jobs are handed over in the order the volumes are due, those missing first, then the ship volumes
- * of lights in the world, then the nearest, at most as many as the workers may have in hand.
+ * and dropped. The jobs are handed over in the order the volumes are due ({@link Kept#tier}), then the nearest first,
+ * at most as many as the workers may have in hand.
  *
  * <p>The first {@link ShadowMask#LIGHTS} lights reaching round the camera each hold a plane of the mask
  * ({@link ShadowMask}), marked from the light's volume once that has stood half a second, by a worker in a copy of the
@@ -146,6 +146,8 @@ public final class VisibilityVolumes implements LightBlocks.ShadowEntries {
     /** A ship entry's matrix on its way to the block. */
     private final Matrix4d toCells = new Matrix4d();
     private OcclusionGrid grid;
+    /** The grids of the frame's far lights, or null for a frame that has none to draw. */
+    private FarGrids far;
     /** The ships that may shadow the frame's lights, or null for a frame drawing no ship's shadows. */
     private ShipShadows ships;
     /** The block the frame's camera is in, which the entries' places are counted from. */
@@ -170,9 +172,10 @@ public final class VisibilityVolumes implements LightBlocks.ShadowEntries {
     private boolean partialWritten;
     /** Whether an entry written this frame names a volume whose cells keep side shares. */
     private boolean wrappingWritten;
-    /** Whether an entry written this frame names a colored volume, or a ship entry. */
+    /** Whether an entry written this frame names a colored volume, or a ship entry, or is a far light's. */
     private boolean coloredWritten;
     private boolean shipEntryWritten;
+    private boolean farWritten;
     /**
      * Whether a clear box reaches into the whole layers of solid blocks beside it, as players have it, or stops at its
      * clear cells' middles, as the play tests hold it to see the two draw alike.
@@ -314,6 +317,14 @@ public final class VisibilityVolumes implements LightBlocks.ShadowEntries {
             return kept() != null && done.mayBeStale(grid);
         }
 
+        /**
+         * Where its work ranks: a volume missing before one shown, so that no light on the move keeps another from its
+         * first, of each a far light's last, and of those alike a ship's volume of a light in the world first.
+         */
+        int tier() {
+            return (shown != null ? 4 : 0) + (VisibilityVolume.far(light) ? 2 : 0) + (!inShip || owner.aboard ? 1 : 0);
+        }
+
         /** The volume to work into, the spare taken or one made anew. */
         VisibilityVolume takeSpare() {
             VisibilityVolume taken = spare != null ? spare : new VisibilityVolume();
@@ -368,7 +379,7 @@ public final class VisibilityVolumes implements LightBlocks.ShadowEntries {
         final long fromMark;
         /** How every volume stood as it was handed over, so it is dropped once that is given up. */
         final long cleared;
-        /** Its rank: missing first, then ship volumes of lights in the world, then by distance, then as handed over. */
+        /** Its rank: by its volume's ({@link Kept#tier}), then by distance, then as handed over. */
         final int tier;
         final double distance;
         final long order;
@@ -396,7 +407,7 @@ public final class VisibilityVolumes implements LightBlocks.ShadowEntries {
             grid = kept.grid;
             lifted = kept.light.hasFacing();
             fromMark = from == null ? 0 : from.gridMark;
-            tier = (kept.shown != null ? 2 : 0) + (!kept.inShip || kept.owner.aboard ? 1 : 0);
+            tier = kept.tier();
             distance = kept.owner.distance;
         }
 
@@ -526,7 +537,7 @@ public final class VisibilityVolumes implements LightBlocks.ShadowEntries {
         boolean aboard;
         /** Its ship entry's number this frame, or -1 for none. */
         int shipEntry = -1;
-        /** Whether the light reaches no nearer the camera than shadows reach. */
+        /** Whether the light reaches no nearer the camera than shadows reach ({@link #shadowsGone}). */
         boolean far;
         /** The frame the light was last drawn in, and when that was by the clock. */
         long lastSeen;
@@ -536,20 +547,23 @@ public final class VisibilityVolumes implements LightBlocks.ShadowEntries {
 
     /** Brings the volumes of a frame's lights up to date, without ships' shadows. */
     public void frame(OcclusionGrid grid, List<? extends DrawnLight> lights, Vec3 camera) {
-        frame(grid, null, lights, camera);
+        frame(grid, null, null, lights, camera);
     }
 
     /**
-     * Brings the volumes of a frame's lights up to date from {@code grid} and, for lights a ship may shadow, its ship's
-     * grid ({@code ships}, null for none): takes back what the workers finished, hands them the work on those due,
-     * forgets those not drawn lately, or every one as the grid is replaced or goes, and numbers the ship entries.
+     * Brings the volumes of a frame's lights up to date from {@code grid}, or a far light's own of {@code far}, and,
+     * for lights a ship may shadow, its ship's grid ({@code ships}, null for none): takes back what the workers
+     * finished, hands them the work on those due, forgets those not drawn lately, or every one as the grid is replaced
+     * or goes, and numbers the ship entries.
      */
-    public void frame(OcclusionGrid grid, ShipShadows ships, List<? extends DrawnLight> lights, Vec3 camera) {
+    public void frame(OcclusionGrid grid, FarGrids far, ShipShadows ships, List<? extends DrawnLight> lights,
+        Vec3 camera) {
         frame++;
         partialWritten = false;
         wrappingWritten = false;
         coloredWritten = false;
         shipEntryWritten = false;
+        farWritten = false;
         long start = clock.getAsLong();
         frameStart = start;
         if (grid != this.grid) {
@@ -557,6 +571,7 @@ public final class VisibilityVolumes implements LightBlocks.ShadowEntries {
             this.grid = grid;
         }
         this.ships = grid == null ? null : ships;
+        this.far = far;
         cameraX = (int) Math.floor(camera.x);
         cameraY = (int) Math.floor(camera.y);
         cameraZ = (int) Math.floor(camera.z);
@@ -572,8 +587,8 @@ public final class VisibilityVolumes implements LightBlocks.ShadowEntries {
     }
 
     /**
-     * Hands over the work on the volumes due, those missing first, then the ship volumes of lights in the world, then
-     * the nearest, while the workers have room; and forgets those of lights not drawn lately.
+     * Hands over the work on the volumes due, by their rank ({@link Kept#tier}), then the nearest, while the workers
+     * have room; and forgets those of lights not drawn lately.
      */
     private void workOn(List<? extends DrawnLight> lights, Vec3 camera) {
         due.clear();
@@ -584,8 +599,7 @@ public final class VisibilityVolumes implements LightBlocks.ShadowEntries {
                 note(light, camera);
             }
         }
-        due.sort(Comparator.comparing((Kept k) -> k.shown != null).thenComparing(k -> !k.inShip || k.owner.aboard)
-            .thenComparingDouble(k -> k.owner.distance));
+        due.sort(Comparator.comparingInt(Kept::tier).thenComparingDouble(k -> k.owner.distance));
         for (Kept k : due) {
             work(k);
         }
@@ -612,10 +626,13 @@ public final class VisibilityVolumes implements LightBlocks.ShadowEntries {
         h.lastSeen = frame;
         h.lastSeenNanos = frameStart;
         h.distance = distanceFrom(light, camera);
-        h.far = h.distance - light.reach() > SHADOWS_REACH;
-        h.world.grid = grid;
+        h.far = shadowsGone(light, h.distance);
         h.world.light = light;
-        if (!h.far) {
+        Occupancy read = VisibilityVolume.far(light) ? far.of(light) : grid;
+        if (read != null) {
+            h.world.grid = read;
+        }
+        if (!h.far && read != null) {
             noteDue(h.world);
         }
         noteShip(h);
@@ -904,7 +921,7 @@ public final class VisibilityVolumes implements LightBlocks.ShadowEntries {
         return false;
     }
 
-    /** Places every volume shown or waiting for a place again, tallest first, each to be uploaded again. */
+    /** Places every volume shown or waiting for a place again, a far light's last, each to be uploaded again. */
     private void repack() {
         atlas.clear();
         if (maskPlace >= 0) {
@@ -916,7 +933,9 @@ public final class VisibilityVolumes implements LightBlocks.ShadowEntries {
             addKept(placed, h.world);
             addKept(placed, h.ship);
         }
-        placed.sort(Comparator.comparingInt((Kept k) -> k.kept().height()).reversed());
+        // Far lights last, so that where room runs out no other light loses its shadows to one.
+        placed.sort(Comparator.comparing((Kept k) -> VisibilityVolume.far(k.light))
+            .thenComparingInt(k -> -k.kept().height()));
         for (Kept k : placed) {
             Shown v = k.kept();
             int place = atlas.place(v.width(), v.height());
@@ -1079,6 +1098,11 @@ public final class VisibilityVolumes implements LightBlocks.ShadowEntries {
         shipEntries.clear();
     }
 
+    /** Whether a light so far from the camera reaches only where shadows have faded out, as a far light's never do. */
+    static boolean shadowsGone(DrawnLight light, double distance) {
+        return !VisibilityVolume.far(light) && distance - light.reach() > SHADOWS_REACH;
+    }
+
     /** The distance from the camera to the nearest point of a light's stretch, in blocks. */
     static double distanceFrom(DrawnLight light, Vec3 camera) {
         return Math.sqrt(light.distanceSquaredTo(camera.x, camera.y, camera.z));
@@ -1086,25 +1110,26 @@ public final class VisibilityVolumes implements LightBlocks.ShadowEntries {
 
     /**
      * Whether a light of the frame last brought up to date shows nothing yet, as its entries tell the shader: it waits
-     * for its first volume, or, aboard a ship, for its first ship volume. A renderer reports it as held back.
+     * for its first volume, or a far one for room, or, aboard a ship, for its first ship volume. A renderer reports it
+     * as held back.
      */
     public boolean waiting(DrawnLight light) {
         Held h = grid == null || !light.shadows() ? null : held.get(light);
         if (h == null) {
             return false;
         }
-        boolean worldWaits = !h.far && !h.world.unshadowed && h.world.shown == null;
+        boolean worldWaits = !h.far && h.world.shown == null && !lacksRoom(light);
         boolean shipWaits = h.shipEntry >= 0 && h.aboard && h.ship.shown == null;
         return worldWaits || shipWaits;
     }
 
     /**
      * Whether a light of the frame last brought up to date asks for shadows and is drawn without, as its volume finds
-     * no room in the texture or is too large: its beam in the air would pass every wall.
+     * no room in the texture or is too large: its beam in the air would pass every wall. Not so a far one, left dark.
      */
     boolean lacksRoom(DrawnLight light) {
         Held h = grid == null || !light.shadows() ? null : held.get(light);
-        return h != null && !h.far && h.world.unshadowed;
+        return h != null && !h.far && h.world.unshadowed && !VisibilityVolume.far(light);
     }
 
     /** Whether a light of that frame has colored glass in its reach, in the world or aboard the ship it may lie on. */
@@ -1120,25 +1145,26 @@ public final class VisibilityVolumes implements LightBlocks.ShadowEntries {
     /**
      * Writes a light's {@code LuminelShadow} (luminel:occlusion.glsl) for the frame last brought up to date. Two vec4s,
      * the least and most corner of its clear box in blocks from the camera's block, the least's w 1 while the light
-     * waits for its first volume; a light drawn without shadows has a box holding every place, one waiting a box
-     * holding none. Then an ivec4: the volume's place from the camera's block, ten bits an axis less
-     * {@link #ORIGIN_BIAS}, {@link #COLORED} for a volume holding a color a cell and {@link #PARTIAL} for one holding
-     * blocks filled in part; its size in cells, a byte an
-     * axis, slices a row in the top byte; its rectangle's place, {@code x | y << 16}; and its ship entry's number from
-     * 1, 0 for none.
+     * waits for its first volume and the most's w 1 for a far light; a light drawn without shadows has a box holding
+     * every place, one waiting a box holding none. Then an ivec4: the volume's place from the camera's block, ten bits
+     * an axis less {@link #ORIGIN_BIAS}, {@link #COLORED} for a volume holding a color a cell and {@link #PARTIAL} for
+     * one holding blocks filled in part; its size in cells, a byte an axis, slices a row in the top byte; its
+     * rectangle's place, {@code x | y << 16}; and its ship entry's number from 1, 0 for none.
      */
     @Override
     public void write(ByteBuffer into, DrawnLight light) {
         Held h = grid == null || !light.shadows() ? null : held.get(light);
         int shipEntry = h == null ? 0 : h.shipEntry + 1;
         shipEntryWritten |= shipEntry > 0;
-        if (h == null || h.far || h.world.unshadowed) {
-            empty(into, -EVERYWHERE, EVERYWHERE, false, shipEntry);
+        boolean farLight = VisibilityVolume.far(light);
+        farWritten |= farLight;
+        if (h == null || h.far || h.world.unshadowed && !farLight) {
+            empty(into, -EVERYWHERE, EVERYWHERE, false, farLight, shipEntry);
             return;
         }
         Shown v = h.world.shown;
-        if (v == null) {
-            empty(into, EVERYWHERE, -EVERYWHERE, true, shipEntry);
+        if (v == null || farLight && !h.world.done.holdsConeAlone()) {
+            empty(into, EVERYWHERE, -EVERYWHERE, true, farLight, shipEntry);
             return;
         }
         int offX = v.leastX() - cameraX;
@@ -1146,14 +1172,15 @@ public final class VisibilityVolumes implements LightBlocks.ShadowEntries {
         int offZ = v.leastZ() - cameraZ;
         int most = (1 << ORIGIN_BITS) - 1 - ORIGIN_BIAS;
         if (Math.min(Math.min(offX, offY), offZ) < -ORIGIN_BIAS || Math.max(Math.max(offX, offY), offZ) > most) {
-            empty(into, -EVERYWHERE, EVERYWHERE, false, shipEntry);
+            float least = farLight ? EVERYWHERE : -EVERYWHERE;
+            empty(into, least, -least, farLight, farLight, shipEntry);
             return;
         }
         int solid = intoSolid ? v.solidSides() : 0;
         putCorner(into, offX, offY, offZ, v.clearLeast(), solid, false);
         into.putFloat(0F);
         putCorner(into, offX, offY, offZ, v.clearMost(), solid, true);
-        into.putFloat(0F);
+        into.putFloat(farLight ? 1F : 0F);
         into.putInt(offX + ORIGIN_BIAS | offY + ORIGIN_BIAS << ORIGIN_BITS | offZ + ORIGIN_BIAS << 2 * ORIGIN_BITS
             | (v.colored() ? COLORED : 0) | (v.partial() ? PARTIAL : 0));
         partialWritten |= v.partial();
@@ -1187,11 +1214,11 @@ public final class VisibilityVolumes implements LightBlocks.ShadowEntries {
 
     /**
      * Writes an entry with no volume: its clear box from {@code least} to {@code most} on every axis, whether the
-     * light waits for its first volume, and its ship entry's number.
+     * light is dark or waits for its first volume, whether it is far, and its ship entry's number.
      */
-    private static void empty(ByteBuffer into, float least, float most, boolean waiting, int shipEntry) {
+    private static void empty(ByteBuffer into, float least, float most, boolean waiting, boolean far, int shipEntry) {
         into.putFloat(least).putFloat(least).putFloat(least).putFloat(waiting ? 1F : 0F);
-        into.putFloat(most).putFloat(most).putFloat(most).putFloat(0F);
+        into.putFloat(most).putFloat(most).putFloat(most).putFloat(far ? 1F : 0F);
         into.putInt(0).putInt(0).putInt(0).putInt(shipEntry);
     }
 
@@ -1219,7 +1246,7 @@ public final class VisibilityVolumes implements LightBlocks.ShadowEntries {
             for (int row = 0; row < MATRIX_ROWS; row++) {
                 into.putFloat(0F).putFloat(0F).putFloat(0F).putFloat(0F);
             }
-            empty(into, EVERYWHERE, -EVERYWHERE, true, 0);
+            empty(into, EVERYWHERE, -EVERYWHERE, true, false, 0);
             return;
         }
         placeToCells(ships.worldToPlot(h.onShip), cameraX, cameraY, cameraZ, v.leastX(), v.leastY(), v.leastZ(),
@@ -1251,10 +1278,12 @@ public final class VisibilityVolumes implements LightBlocks.ShadowEntries {
     /**
      * The frame block's bits for the entries written since the frame was brought up to date: whether any names a
      * colored volume ({@link LightBlocks#VOLUMES_COLORED}) and whether any a ship entry
-     * ({@link LightBlocks#SHIP_ENTRIES}), so the shader looks either up only then.
+     * ({@link LightBlocks#SHIP_ENTRIES}) or is a far light's ({@link LightBlocks#FAR_ENTRIES}), so the shader looks
+     * each up only then.
      */
     public int entryBits() {
-        return (coloredWritten ? LightBlocks.VOLUMES_COLORED : 0) | (shipEntryWritten ? LightBlocks.SHIP_ENTRIES : 0);
+        return (coloredWritten ? LightBlocks.VOLUMES_COLORED : 0) | (shipEntryWritten ? LightBlocks.SHIP_ENTRIES : 0)
+            | (farWritten ? LightBlocks.FAR_ENTRIES : 0);
     }
 
     /**
@@ -1324,8 +1353,15 @@ public final class VisibilityVolumes implements LightBlocks.ShadowEntries {
         maskCost.add(clock.getAsLong() - start);
     }
 
-    /** The plane a light holds, or that of the light whose place it took over this frame, now its own; or -1. */
+    /**
+     * The plane a light holds, or that of the light whose place it took over this frame, now its own; or -1. A far
+     * light holds none, as its volume says nothing of the blocks outside its cone, which it may light the moment it
+     * turns.
+     */
     private int planeOf(DrawnLight light) {
+        if (VisibilityVolume.far(light)) {
+            return -1;
+        }
         int plane = heldPlane(light);
         if (plane < 0 && light.tookOver() != null) {
             plane = heldPlane(light.tookOver());
@@ -1361,7 +1397,7 @@ public final class VisibilityVolumes implements LightBlocks.ShadowEntries {
      */
     private int takePlace(DrawnLight light, int index, int others) {
         int plane = planeOf(light);
-        if (plane < 0 && planeCount < ShadowMask.LIGHTS) {
+        if (plane < 0 && planeCount < ShadowMask.LIGHTS && !VisibilityVolume.far(light)) {
             plane = planeCount++;
             planes[plane] = light;
             markedFrom[plane] = UNMARKED;

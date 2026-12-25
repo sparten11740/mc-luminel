@@ -61,7 +61,11 @@ final class Shine {
     }
 
     Shine reach(float blocks) {
-        return new Shine(color, intensity, held(finite(blocks, "reach"), 0F, Light.MAX_REACH), facingX, facingY,
+        return reach(blocks, Light.MAX_REACH);
+    }
+
+    Shine reach(float blocks, float most) {
+        return new Shine(color, intensity, held(finite(blocks, "reach"), 0F, most), facingX, facingY,
             facingZ, standsIn, share, smooth, box, count);
     }
 

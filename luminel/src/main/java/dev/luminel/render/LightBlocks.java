@@ -196,8 +196,10 @@ public final class LightBlocks {
      * skipped them; the shader's {@code LUMINEL_OWN_SHADED}.
      */
     static final int OWN_SHADED = 8192;
+    /** A bit saying a light written is far ({@link VisibilityVolume#far}); the shader's {@code LUMINEL_FAR_ENTRIES}. */
+    static final int FAR_ENTRIES = 16384;
     /** Where the bits past those hold how far apart the pixels shaded lie ({@link LightDetail#spacing}). */
-    static final int SPACING_SHIFT = 14;
+    static final int SPACING_SHIFT = 15;
 
     /** A far light's box ({@link #farBoxes}): its least corner, then its most, each along the world's three axes. */
     private static final int AXES = 3;

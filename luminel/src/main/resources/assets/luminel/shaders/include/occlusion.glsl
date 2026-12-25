@@ -43,7 +43,7 @@ const int LUMINEL_MASK_LIGHTS = 32;
 // it is open, its share times that. A partial volume's rectangle holds a second layer, a texel a cell, the neighbors
 // it reaches, a bit each from red's lowest (luminelReaches), and where a block wraps its shape a third, each such
 // cell's shares on its sides (luminelSideShare), every byte whole for any other; there a colored cell holds its tint
-// alone.
+// alone. The most corner's w is 1 for a far light (light_blocks.glsl's luminelShadowsCount).
 struct LuminelShadow {
     vec4 clearLeast;
     vec4 clearMost;

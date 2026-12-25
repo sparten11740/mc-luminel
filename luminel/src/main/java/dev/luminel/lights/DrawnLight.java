@@ -15,6 +15,21 @@ public interface DrawnLight {
     /** The steps to 1 a light's share of its blocks' light and its count are drawn in, as the shader reads them. */
     int PART_STEPS = 255;
 
+    /** How much wider than its cone a far light's shadows are worked out, in radians, so that it may turn a little. */
+    double FAR_TURN = Math.toRadians(2);
+    /** How many blocks a far light's cone may span along an axis, so that they fit the grid it reads them from. */
+    float FAR_ACROSS = 108;
+
+    /**
+     * How far a light reaching past {@link dev.luminel.api.Light#MAX_REACH} may reach, by its cone's half-angle in
+     * radians: along an axis a cone spans no more than its reach, or twice the reach times the half-angle's sine where
+     * that is more, whatever its aim.
+     */
+    static float farthest(float coneOuter) {
+        double widest = Math.sin(Math.min(coneOuter + FAR_TURN, Math.PI / 2));
+        return (float) (FAR_ACROSS / Math.max(2 * widest, 1));
+    }
+
     /** The first end, in world blocks. */
     double x1();
 

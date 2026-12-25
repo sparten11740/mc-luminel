@@ -47,6 +47,25 @@ public final class OcclusionGrid extends Occupancy {
         window.follow(x, y, z, slot -> clear(slot, false));
     }
 
+    /** Moves the window over a volume's box, of up to 113 blocks a side, unless it lies within it. */
+    void cover(VisibilityVolume box) {
+        int shift = SectionSlots.SECTION_SHIFT;
+        boolean covered = holds(box.leastX >> shift, box.leastY >> shift, box.leastZ >> shift)
+            && holds(box.leastX + box.sizeX - 1 >> shift, box.leastY + box.sizeY - 1 >> shift,
+                box.leastZ + box.sizeZ - 1 >> shift);
+        if (!covered) {
+            int before = SECTIONS_BEFORE << shift;
+            follow(box.leastX + before, box.leastY + before, box.leastZ + before);
+        }
+    }
+
+    /** Notes a block's new state: whether it stops light, its tint and its shape's name. */
+    void blockChanged(int x, int y, int z, boolean stopsLight, int tint, int shape) {
+        set(x, y, z, stopsLight);
+        setTint(x, y, z, tint);
+        setShape(x, y, z, shape);
+    }
+
     /** Whether the window holds that section, by its section coordinates. */
     public boolean holds(int sectionX, int sectionY, int sectionZ) {
         return window.holds(sectionX, sectionY, sectionZ);

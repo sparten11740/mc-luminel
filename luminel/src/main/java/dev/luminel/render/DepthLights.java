@@ -355,7 +355,7 @@ public final class DepthLights implements Backend {
             return;
         }
         List<? extends DrawnLight> taken = lights.subList(0, Math.min(lights.size(), LightBlocks.MAX_LIGHTS));
-        volumes.frame(grid, gpu.shipShadows() ? shipShadows : null, taken, camera);
+        volumes.frame(grid, occlusion.far(), gpu.shipShadows() ? shipShadows : null, taken, camera);
         uploadGameLight(lightGrid);
         heldEnds.frame(taken, standIns == null ? block -> true : standIns::showsLightOf);
         moonYields = standInsDrawn && lightGrid != null && lightGrid.showsSky();
@@ -666,7 +666,7 @@ public final class DepthLights implements Backend {
         } else {
             shipShadows.clear();
         }
-        return occlusion.frame(frame.shadows(), shipShadows.ships(), level, frame.cameraPos());
+        return occlusion.frame(frame.shadows(), shipShadows.ships(), lights, level, frame.cameraPos());
     }
 
     /**

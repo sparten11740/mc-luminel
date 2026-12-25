@@ -1,5 +1,7 @@
 package dev.luminel.render;
 
+import dev.luminel.api.Light;
+import dev.luminel.api.SpotLight;
 import dev.luminel.lights.DrawnLight;
 import java.nio.ByteBuffer;
 import java.nio.ByteOrder;
@@ -110,6 +112,11 @@ final class VisibilityVolume {
         {0.75, 0.75, 0.25}, {0.25, 0.25, 0.75}, {0.75, 0.25, 0.75}, {0.25, 0.75, 0.75}, {0.75, 0.75, 0.75}};
     /** How far outside its cone, in blocks, a cell still takes eight rays: its half diagonal and a read's reach. */
     private static final double CONE_MARGIN = 1.75;
+    /**
+     * How far a far light's box reaches past its cone, in blocks: its outermost cells, kept dark, then lie past any a
+     * place in the cone reads, and a place outside the box reads only those.
+     */
+    private static final double FAR_ROOM = 1.9;
     /** What that cone's half-angle is rounded up to a multiple of, in radians. */
     private static final double CONE_STEP = Math.toRadians(5);
     /** A ray's part within a shape's box shorter than this, a share of the ray, grazes it and passes. */
@@ -147,6 +154,10 @@ final class VisibilityVolume {
     /** The half-angle of the cone whose cells take eight rays, in radians, or 0 for none. */
     private double cone;
     private boolean lifted;
+    /** A far light's cone with room to turn: its half-angle in radians, 0 for any other light, its cosine and sine. */
+    private double farCone;
+    private double farCos;
+    private double farSin;
     /** The grid's count of changes when the work began, to tell whether a block in its box has changed since. */
     long gridMark;
     /**
@@ -304,8 +315,16 @@ final class VisibilityVolume {
     }
 
     /**
-     * Notes the light it is for and sets the box over the blocks within its reach of its stretch; false when it is too
-     * large to work out, which leaves the light without shadows.
+     * Whether a light reaches farther than others may ({@link SpotLight#farReach}): its volume holds its cone alone,
+     * read from a grid of its own, and it is dark wherever its shadows are not known.
+     */
+    static boolean far(DrawnLight light) {
+        return light.reach() > Light.MAX_REACH;
+    }
+
+    /**
+     * Notes the light it is for and sets the box over the blocks within its reach of its stretch, a far light's within
+     * its cone; false when it is too large to work out, which leaves the light without shadows.
      */
     boolean fit(DrawnLight light) {
         ends[0] = light.x1();
@@ -320,6 +339,22 @@ final class VisibilityVolume {
         reach = light.reach();
         lifted = light.hasFacing();
         cone = fineCone(light);
+        farCone = far(light) ? light.coneOuter() + DrawnLight.FAR_TURN : 0;
+        farCos = Math.cos(farCone);
+        farSin = Math.sin(farCone);
+        if (farCone > 0) {
+            boxCone();
+        } else {
+            boxReach(light);
+        }
+        columns = (int) Math.ceil(Math.sqrt(sizeZ));
+        rows = (sizeZ + columns - 1) / columns;
+        next = -1;
+        return sizeX <= MOST_ACROSS && sizeY <= MOST_ACROSS && sizeZ <= MOST_ACROSS
+            && (farCone > 0 || (long) sizeX * sizeY * sizeZ <= MOST_CELLS);
+    }
+
+    private void boxReach(DrawnLight light) {
         int grown = (int) Math.ceil(light.reach());
         leastX = (int) Math.floor(Math.min(light.x1(), light.x2())) - grown;
         leastY = (int) Math.floor(Math.min(light.y1(), light.y2())) - grown;
@@ -327,20 +362,48 @@ final class VisibilityVolume {
         sizeX = (int) Math.floor(Math.max(light.x1(), light.x2())) + grown - leastX + 1;
         sizeY = (int) Math.floor(Math.max(light.y1(), light.y2())) + grown - leastY + 1;
         sizeZ = (int) Math.floor(Math.max(light.z1(), light.z2())) + grown - leastZ + 1;
-        columns = (int) Math.ceil(Math.sqrt(sizeZ));
-        rows = (sizeZ + columns - 1) / columns;
-        next = -1;
-        return sizeX <= MOST_ACROSS && sizeY <= MOST_ACROSS && sizeZ <= MOST_ACROSS
-            && (long) sizeX * sizeY * sizeZ <= MOST_CELLS;
+    }
+
+    /** Whether it was last fitted to a far light, all outside its cone dark. */
+    boolean holdsConeAlone() {
+        return farCone > 0;
+    }
+
+    /** Sets the box over a far light's cone, at most 113 blocks a side ({@link DrawnLight#farthest}). */
+    private void boxCone() {
+        leastX = (int) Math.floor(ends[0] - coneAlong(-facing[0]) - FAR_ROOM);
+        leastY = (int) Math.floor(ends[1] - coneAlong(-facing[1]) - FAR_ROOM);
+        leastZ = (int) Math.floor(ends[2] - coneAlong(-facing[2]) - FAR_ROOM);
+        sizeX = (int) Math.floor(ends[0] + coneAlong(facing[0]) + FAR_ROOM) - leastX + 1;
+        sizeY = (int) Math.floor(ends[1] + coneAlong(facing[1]) + FAR_ROOM) - leastY + 1;
+        sizeZ = (int) Math.floor(ends[2] + coneAlong(facing[2]) + FAR_ROOM) - leastZ + 1;
+    }
+
+    /** How far the far cone reaches along an axis, in blocks, by the cosine between its aim and that axis. */
+    private double coneAlong(double cosine) {
+        double off = Math.acos(Math.min(Math.max(cosine, -1), 1)) - farCone;
+        return reach * Math.max(Math.cos(Math.max(off, 0)), 0);
+    }
+
+    /** Whether the light's cone lies within the one the volume was fitted to, any light's that is not far. */
+    private boolean holdsCone(DrawnLight light) {
+        double cosine = light.facingX() * facing[0] + light.facingY() * facing[1] + light.facingZ() * facing[2];
+        return farCone == 0 || light.coneOuter() + Math.acos(Math.min(cosine, 1)) <= farCone;
+    }
+
+    /** Whether a far light's cell is kept dark: outside its cone, or outermost in the box. */
+    private boolean keptDark(int x, int y, int z) {
+        return x == 0 || y == 0 || z == 0 || x == sizeX - 1 || y == sizeY - 1 || z == sizeZ - 1
+            || outsideCone(x, y, z, farCos, farSin);
     }
 
     /**
      * Whether the light still has the reach it was last fitted to, and its ends and each part of its facing lie within
      * {@code tolerance} of what they were; a facing so near moves where a facing light shines from by half as much;
-     * and no cell its cone reaches lacks its eight rays ({@link #fineCone}).
+     * and no cell its cone reaches lacks its eight rays ({@link #fineCone}) or, for a far light, its share.
      */
     boolean fits(DrawnLight light, double tolerance) {
-        return light.reach() == reach && fineCone(light) <= cone
+        return light.reach() == reach && fineCone(light) <= cone && holdsCone(light)
             && Math.abs(light.facingX() - facing[0]) <= tolerance
             && Math.abs(light.facingY() - facing[1]) <= tolerance && Math.abs(light.facingZ() - facing[2]) <= tolerance
             && Math.abs(light.x1() - ends[0]) <= tolerance
@@ -408,21 +471,21 @@ final class VisibilityVolume {
 
     /**
      * The half-angle of the cone a light's volume takes eight rays a cell within, in radians, as the beam it shows in
-     * the air would show a cell's one ray as stairs; 0 for a light without a beam. A step at a time, so that a cone
-     * opening from frame to frame is not worked out anew in each.
+     * the air would show a cell's one ray as stairs; 0 for a light without a beam and for a far one, whose cells are
+     * too many. A step at a time, so that a cone opening from frame to frame is not worked out anew in each.
      */
     private static double fineCone(DrawnLight light) {
-        return beams && light.haze() > 0 ? Math.ceil(light.coneOuter() / CONE_STEP) * CONE_STEP : 0;
+        return beams && light.haze() > 0 && !far(light) ? Math.ceil(light.coneOuter() / CONE_STEP) * CONE_STEP : 0;
     }
 
-    /** Whether a cell lies outside the cone of the light it is for by more than {@link #CONE_MARGIN}. */
-    private boolean outsideCone(int x, int y, int z) {
+    /** Whether a cell lies more than {@link #CONE_MARGIN} outside a cone round the light's aim, by its half-angle's. */
+    private boolean outsideCone(int x, int y, int z, double cosine, double sine) {
         double awayX = leastX + x + 0.5 - ends[0];
         double awayY = leastY + y + 0.5 - ends[1];
         double awayZ = leastZ + z + 0.5 - ends[2];
         double ahead = awayX * facing[0] + awayY * facing[1] + awayZ * facing[2];
         double aside = Math.sqrt(Math.max(awayX * awayX + awayY * awayY + awayZ * awayZ - ahead * ahead, 0));
-        return aside * Math.cos(cone) - ahead * Math.sin(cone) > CONE_MARGIN;
+        return aside * cosine - ahead * sine > CONE_MARGIN;
     }
 
     /** Whether the grid has changed anywhere since the volume was last found as it is, so that it may be stale. */
@@ -630,7 +693,14 @@ final class VisibilityVolume {
         int x = cell % sizeX;
         int y = cell / sizeX % sizeY;
         int z = cell / (sizeX * sizeY);
-        double[][] whole = cone > 0 && !outsideCone(x, y, z) ? EIGHTHS : MIDDLE;
+        if (farCone > 0 && keptDark(x, y, z)) {
+            shares[cell] = 0;
+            if (wraps(cell)) {
+                Arrays.fill(sideShares, cell * BlockShapes.SIDES, (cell + 1) * BlockShapes.SIDES, (byte) 0);
+            }
+            return;
+        }
+        double[][] whole = cone > 0 && !outsideCone(x, y, z, Math.cos(cone), Math.sin(cone)) ? EIGHTHS : MIDDLE;
         double[][] points = (flag & SHAPED) != 0 ? named.openPoints(cellShapes[cell] & 0xFF) : whole;
         float total = 0;
         int within = 0;

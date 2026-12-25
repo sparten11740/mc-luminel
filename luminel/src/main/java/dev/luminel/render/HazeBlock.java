@@ -47,10 +47,16 @@ final class HazeBlock {
         this.lacksRoom = lacksRoom;
     }
 
-    /** How much of a light's haze its beam shows, 0 to 1, seen from the camera: less far off, as shadows do. */
+    /**
+     * How much of a light's haze its beam shows, 0 to 1, seen from the camera: less far off, as shadows do, but all of
+     * a far light's, whose shadows count everywhere.
+     */
     static double shown(DrawnLight light, Vec3 camera) {
         if (light.haze() <= 0) {
             return 0;
+        }
+        if (VisibilityVolume.far(light)) {
+            return light.haze();
         }
         double away = Math.sqrt(light.distanceSquaredTo(camera.x, camera.y, camera.z));
         double near = Math.clamp((VisibilityVolumes.SHADOWS_REACH - away)
