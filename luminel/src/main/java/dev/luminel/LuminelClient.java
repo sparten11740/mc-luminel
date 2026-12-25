@@ -12,6 +12,8 @@ import dev.luminel.backend.Frame;
 import dev.luminel.backend.FramePick;
 import dev.luminel.client.ClientConfig;
 import dev.luminel.client.LevelSeen;
+//? if >=1.21.11 && <26.1
+import dev.luminel.client.PreparingScreen;
 import dev.luminel.client.SettingsScreen;
 import dev.luminel.client.TestLights;
 import dev.luminel.compat.ApiCopies;
@@ -174,6 +176,11 @@ public final class LuminelClient {
             registry.tick(levelRuns());
             packLights.tick();
         }
+        //? if >=1.21.11 && <26.1 {
+        if (active == depthLights && !shaderPackInUse) {
+            PreparingScreen.tick(Minecraft.getInstance());
+        }
+        //?}
         if (settingsAsked) {
             settingsAsked = false;
             SettingsScreen.show(new SettingsScreen(this, null));

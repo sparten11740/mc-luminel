@@ -19,10 +19,10 @@ import java.util.concurrent.TimeUnit;
  */
 public final class Preparing {
     /** The keys of these texts in the language file. */
-    private static final String TEXTS = "luminel.preparing.";
+    public static final String TEXTS = "luminel.preparing.";
     /** Stands before the stage on a screen that is not ours. */
     public static final String NAME = "Luminel: ";
-    /** Gives a text of these by its key: {@link #text}. */
+    /** Gives a text of these by its key: {@link #text}, or where the game has its language, that. */
     @FunctionalInterface
     public interface Words {
         String say(String key, Object... with);
@@ -53,7 +53,7 @@ public final class Preparing {
     }
 
     /** Begins anew, with the stage of each program to compile in their order. */
-    static void begin(List<ShaderStage> programs) {
+    public static void begin(List<ShaderStage> programs) {
         since = System.nanoTime();
         halfway = 0;
         last = null;
@@ -67,7 +67,7 @@ public final class Preparing {
     }
 
     /** One more has compiled, whether or not its first half was seen done. */
-    static void compiled(ShaderStage stage) {
+    public static void compiled(ShaderStage stage) {
         left.remove(stage);
         last = stage;
         halfway = Math.max(halfway, all.size() - left.size());
@@ -77,7 +77,7 @@ public final class Preparing {
     }
 
     /** Nothing compiles any more, or nobody waits for it. */
-    static void end() {
+    public static void end() {
         left = new ArrayList<>();
         asked();
     }

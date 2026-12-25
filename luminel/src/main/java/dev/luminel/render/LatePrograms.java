@@ -4,6 +4,7 @@ import dev.luminel.Luminel;
 import java.util.Collection;
 import java.util.HashMap;
 import java.util.LinkedHashSet;
+import java.util.List;
 import java.util.Map;
 import java.util.Queue;
 import java.util.Set;
@@ -78,6 +79,17 @@ final class LatePrograms<P> {
         return programs.stream().anyMatch(program -> Boolean.FALSE.equals(compiled.get(program)));
     }
 
+    /** Those of the programs neither compiled nor refused since the game last loaded its shaders. */
+    List<P> missing(Collection<P> programs) {
+        return programs.stream().filter(program -> !compiled.containsKey(program)).toList();
+    }
+
+    /** Builds a program now, holding the render thread as long as that takes; one that fails is refused as in play. */
+    void build(P program, Predicate<P> builds) {
+        needed.remove(program);
+        compiled.put(program, built(program, CompletableFuture.completedFuture(() -> builds.test(program))));
+    }
+
     private boolean isNew(P program) {
         return !compiled.containsKey(program) && !program.equals(compiling);
     }
@@ -137,12 +149,7 @@ final class LatePrograms<P> {
      */
     void forget(Collection<P> loaded, Predicate<P> builds) {
         compiled.clear();
-        for (P program : loaded) {
-            compiled.put(program, built(program, CompletableFuture.completedFuture(() -> builds.test(program))));
-        }
-        if (!loaded.isEmpty()) {
-            Luminel.LOGGER.info("Luminel built {} shaders a mod's lights need with its others", loaded.size());
-        }
+        loaded.forEach(program -> build(program, builds));
         needed.clear();
         compiling = null;
     }

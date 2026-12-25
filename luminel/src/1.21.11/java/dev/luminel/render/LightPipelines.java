@@ -262,9 +262,7 @@ public final class LightPipelines {
         for (Map<DepthGpu.Shading, Variants> family : List.of(FIRST, HALF, FILL, NEAR, FAR, HALF_NEAR, HALF_FAR)) {
             variants.addAll(family.values());
         }
-        //? if <26.1
-        variants.addAll(ITEMS.values());
-        variants.forEach(each -> all.addAll(List.of(each.plain(), each.partial(), each.wrapping())));
+        variants.forEach(each -> all.addAll(each.unmasked()));
         return all;
     }
 
@@ -604,6 +602,11 @@ public final class LightPipelines {
     }
     //? if <26.1 {
 
+    /** Those lighting the items in their own target, which only Fabulous graphics have: none is among {@link #all}. */
+    static List<RenderPipeline> items() {
+        return ITEMS.values().stream().flatMap(each -> each.unmasked().stream()).toList();
+    }
+
     /** The pipeline lighting the items in their own target by the frame's shader, reading the volumes as it asks. */
     public static RenderPipeline items(DepthGpu.Shading shading, DepthGpu.VolumeRead reads) {
         return ITEMS.get(shading).pick(reads);
@@ -644,6 +647,10 @@ public final class LightPipelines {
                 case PARTIAL -> partial;
                 case WRAPPING -> wrapping;
             };
+        }
+
+        List<RenderPipeline> unmasked() {
+            return List.of(plain, partial, wrapping);
         }
 
         /** Whether a pipeline is one of these. */

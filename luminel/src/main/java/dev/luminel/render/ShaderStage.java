@@ -16,6 +16,8 @@ public enum ShaderStage {
     WATER,
     /** Those of particles and of the hand; and of mods' quads, too few to name. */
     PARTICLES,
+    /** Those lighting the items in their own target, which only Fabulous graphics have before 26.1. */
+    ITEMS,
     /** Those drawing lights through their masks. */
     MASKS;
 
@@ -28,6 +30,9 @@ public enum ShaderStage {
     static ShaderStage of(String name) {
         if (name.contains("masked")) {
             return MASKS;
+        }
+        if (name.contains("_items")) {
+            return ITEMS;
         }
         if (!name.contains("depth_lights")) {
             return PARTICLES;

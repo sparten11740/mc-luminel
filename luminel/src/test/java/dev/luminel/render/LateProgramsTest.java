@@ -79,6 +79,18 @@ class LateProgramsTest {
     }
 
     @Test
+    void aProgramBuiltAheadOfItsFrameIsMissingNoMoreEvenRefused() {
+        assertFalse(programs.ready(List.of("a", "b")));
+        programs.build("a", "a"::equals);
+        programs.build("b", "a"::equals);
+        assertEquals(List.of("c"), programs.missing(List.of("a", "b", "c")));
+        assertTrue(programs.ready(List.of("a")));
+        assertTrue(programs.refused(List.of("b")));
+        programs.frame();
+        assertEquals(List.of(), driver.started, "a frame has nothing left to compile");
+    }
+
+    @Test
     void programsCompileOneAtATimeInTheOrderNeeded() {
         assertFalse(programs.ready(List.of("a", "b", "c")), "every one is compiled, not only the first missing");
         programs.frame();

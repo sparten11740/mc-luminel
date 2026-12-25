@@ -1,5 +1,6 @@
 package dev.luminel.render;
 
+import dev.luminel.Luminel;
 import dev.luminel.api.engine.MaskImage;
 import dev.luminel.render.DepthGpu.Masked;
 import java.util.List;
@@ -16,7 +17,11 @@ record MaskedPrograms<P>(LatePrograms<P> programs, Function<Masked, List<P>> of)
      * one keeping it in a constant has, else none.
      */
     static <P> List<P> atStart(Function<Masked, List<P>> of) {
-        return atStart(MaskImage.anyMade(), of);
+        List<P> masked = atStart(MaskImage.anyMade(), of);
+        if (!masked.isEmpty()) {
+            Luminel.LOGGER.info("Luminel compiles {} shaders for masks with its others", masked.size());
+        }
+        return masked;
     }
 
     /** For the unit test, which can't take a mask made back. */

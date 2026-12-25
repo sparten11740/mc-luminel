@@ -65,6 +65,16 @@ class LightPipelinesTest {
         assertEquals(1.0, DepthLightRenderer.NOTHING_MARKED);
     }
 
+    /** Every pipeline drawing without masks: those the game loads, and the items' where Fabulous graphics have them. */
+    static List<RenderPipeline> plain() {
+        List<RenderPipeline> plain = new ArrayList<>(LightPipelines.all());
+        //? if <26.1 {
+        assertTrue(LightPipelines.items().stream().noneMatch(plain::contains), "the game loads none of the items'");
+        plain.addAll(LightPipelines.items());
+        //?}
+        return plain;
+    }
+
     /** The pipelines drawing lights through their masks, asked for in play. */
     static List<RenderPipeline> masked() {
         return DepthGpu.Masked.FORMS.stream().flatMap(form -> LightPipelines.masked(form).stream()).distinct().toList();
@@ -123,7 +133,7 @@ class LightPipelinesTest {
 
     @Test
     void eachVariantNamesWhatItsShaderDeclares() throws IOException {
-        List<RenderPipeline> variants = Stream.concat(LightPipelines.all().stream(), masked().stream())
+        List<RenderPipeline> variants = Stream.concat(plain().stream(), masked().stream())
             .filter(pipeline -> pipeline.getLocation().getPath().startsWith(VARIANTS)).toList();
         for (DepthGpu.VolumeRead reads : DepthGpu.VolumeRead.values()) {
             assertTrue(variants.contains(LightPipelines.translucents(reads))
@@ -240,7 +250,7 @@ class LightPipelinesTest {
         luminels.add(ShaderContract.DEPTH_BEFORE_SAMPLER);
         luminels.add(ShaderContract.HALF_LIGHT_SAMPLER);
         List<RenderPipeline> quads = List.of(LightPipelines.quads(true), LightPipelines.quads(false));
-        for (RenderPipeline pipeline : LightPipelines.all()) {
+        for (RenderPipeline pipeline : plain()) {
             String name = pipeline.getLocation().toString();
             if (quads.contains(pipeline)) {
                 assertEquals(null, LightPipelines.samplers(pipeline), name);

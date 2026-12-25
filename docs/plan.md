@@ -165,10 +165,9 @@ GPU calls behind `DepthGpu` and a short shader header.
   shadows has the whole texture packed again each time. Leave it out until some room goes free.
 - With improved transparency from 26.3, rain, particles and slimes hide the beam behind them, and with water or
   stained glass in view a beam shows through players. Both need how clear each pixel is.
-- A first start on NVIDIA compiles for over a minute, in step with the programs' size. Compile the 18 for Fabulous
-  graphics' items only for players who use those, then time whether the programs for wrapping shadow volumes can draw
-  partial ones too, and one program both details. GL contexts of our own were 20 to 30% faster than the driver's
-  threads but stopped the game's thread for 7 to 17 seconds at once.
+- A first start on NVIDIA compiles for over a minute, in step with the programs' size. Time whether the programs for
+  wrapping shadow volumes can draw partial ones too, and one program both details. GL contexts of our own were 20 to
+  30% faster than the driver's threads but stopped the game's thread for 7 to 17 seconds at once.
 - Two experiments remain on branches. `probe-standin-packed` keeps a third light and puts both grids
   in one texture. `work-fourth-layer` reads the side share on top of a lectern's board.
 

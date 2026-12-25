@@ -7,6 +7,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.concurrent.atomic.AtomicInteger;
+import java.util.stream.Stream;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
 
@@ -35,6 +36,7 @@ class PreparingTest {
         }
         texts.stream().skip(2 + Preparing.LINES)
             .forEach(said -> assertTrue((Preparing.NAME + said).length() <= OVER_A_BAR, said));
+        texts.addAll(Stream.of("title", "setting", "escape").map(Preparing::text).toList());
         texts.forEach(text -> assertTrue(text.chars().allMatch(letter -> letter >= ' ' && letter <= '~'), text));
     }
 

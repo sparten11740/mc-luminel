@@ -596,7 +596,7 @@ function checkLamps(node, start) {
 }
 
 // What the log says of the masks' programs: built as the game loads its shaders, or compiled for a light in play.
-const BUILT = /Luminel built (\d+) shaders a mod's lights need/;
+const BUILT = /Luminel compiles (\d+) shaders for masks/;
 const IN_PLAY = "which a light needs only now";
 const JOINED = "joined the game";
 

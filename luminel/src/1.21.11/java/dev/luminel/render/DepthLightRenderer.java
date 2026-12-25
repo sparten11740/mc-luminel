@@ -683,9 +683,10 @@ public final class DepthLightRenderer implements DepthGpu {
      */
     private void drawItems(Frame frame, Pass pass) {
         RenderTarget items = shaderTransparency() ? Minecraft.getInstance().levelRenderer.getItemEntityTarget() : null;
-        if (items != null && drawnInto(items) && sameSize(items, frame.target())) {
-            draw(items, pass, LightPipelines.items(pass.shading(), pass.reads()), null,
-                itemCopy.take(items.getColorTexture()));
+        RenderPipeline pipeline = LightPipelines.items(pass.shading(), pass.reads());
+        if (items != null && drawnInto(items) && sameSize(items, frame.target())
+            && LatePipelines.PROGRAMS.ready(List.of(pipeline))) {
+            draw(items, pass, pipeline, null, itemCopy.take(items.getColorTexture()));
         }
     }
     //?}

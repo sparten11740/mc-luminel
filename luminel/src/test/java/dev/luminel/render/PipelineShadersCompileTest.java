@@ -22,7 +22,7 @@ class PipelineShadersCompileTest {
     @Test
     void everyPipelinesStagesCompile() throws Exception {
         List<GlslCheck.Stage> stages = new ArrayList<>();
-        List<RenderPipeline> pipelines = new ArrayList<>(LightPipelines.all());
+        List<RenderPipeline> pipelines = new ArrayList<>(LightPipelinesTest.plain());
         pipelines.addAll(LightPipelinesTest.masked());
         pipelines.addAll(LightPipelinesTest.HAZES);
         for (RenderPipeline pipeline : pipelines) {

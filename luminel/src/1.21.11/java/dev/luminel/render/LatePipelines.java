@@ -2,6 +2,7 @@ package dev.luminel.render;
 
 import com.mojang.blaze3d.pipeline.RenderPipeline;
 import com.mojang.blaze3d.systems.RenderSystem;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.Executor;
@@ -10,7 +11,6 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.util.Util;
 //? if >=26.3 {
 /*import dev.luminel.Luminel;
-import java.util.ArrayList;
 import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.TimeUnit;
@@ -59,6 +59,39 @@ public final class LatePipelines {
     }
 
     *///?}
+    //? if <26.3 {
+    /** Those to compile with the game's shaders beside the others, for the mods' masks and the game's settings. */
+    static List<RenderPipeline> atStart() {
+        List<RenderPipeline> late = new ArrayList<>(MaskedPrograms.atStart(LightPipelines::masked));
+        //? if <26.1
+        late.addAll(forSettings());
+        return late;
+    }
+
+    //?}
+    //? if <26.1 {
+    private static List<RenderPipeline> forSettings() {
+        return Minecraft.useShaderTransparency() ? LightPipelines.items() : List.of();
+    }
+
+    /** How many the game's settings ask for that are still to compile, as after a change of them. */
+    public static int missing() {
+        return PROGRAMS.missing(forSettings()).size();
+    }
+
+    /** Builds one of those now, holding the render thread as long as the driver takes. */
+    public static void build() {
+        PROGRAMS.build(PROGRAMS.missing(forSettings()).get(0), LatePipelines::builds);
+        Preparing.compiled(ShaderStage.ITEMS);
+    }
+
+    //?}
+    //? if <26.3 {
+    static boolean builds(RenderPipeline pipeline) {
+        return RenderSystem.getDevice().precompilePipeline(pipeline).isValid();
+    }
+
+    //?}
     /** Whether the game draws by OpenGL, which from 26.2 may be Vulkan instead. */
     static boolean openGl() {
         //? if <26.2 {
@@ -82,7 +115,7 @@ public final class LatePipelines {
 
         @Override
         public CompletableFuture<BooleanSupplier> compile(RenderPipeline pipeline, Executor frames) {
-            BooleanSupplier build = () -> RenderSystem.getDevice().precompilePipeline(pipeline).isValid();
+            BooleanSupplier build = () -> builds(pipeline);
             if (!onDriversThreads()) {
                 return CompletableFuture.completedFuture(build);
             }

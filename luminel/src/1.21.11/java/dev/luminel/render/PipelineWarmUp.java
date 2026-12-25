@@ -49,13 +49,12 @@ public final class PipelineWarmUp implements PreparableReloadListener {
             .thenCompose(barrier::wait);
         // Only past the barrier have all mods set up, on a worker beside this, so that each mask made there is known.
         CompletableFuture<List<RenderPipeline>> late = done.thenApply(
-            warmUp -> MaskedPrograms.atStart(LightPipelines::masked));
+            warmUp -> LatePipelines.atStart());
         return late.thenCompose(pipelines -> ShaderWarmUp.prepare(
             () -> !pipelines.isEmpty() && LatePipelines.onDriversThreads(), () -> programs(resources, pipelines), false,
             background, ShaderWarmUp.GAME))
             .thenCompose(ShaderWarmUp::whenDone)
-            .thenRunAsync(() -> LatePipelines.PROGRAMS.forget(late.join(),
-                pipeline -> RenderSystem.getDevice().precompilePipeline(pipeline).isValid()), ShaderWarmUp.GAME);
+            .thenRunAsync(() -> LatePipelines.PROGRAMS.forget(late.join(), LatePipelines::builds), ShaderWarmUp.GAME);
     }
 
     /** Each pipeline's program as the game will compile it, read on a background thread. */
