@@ -13,9 +13,10 @@ val treeDir = parent!!.projectDir
 
 // Only these game hooks are loader-independent. Bring them in from the processed trees without
 // opening the Forge classpath to Fabric entry points, events or newly added mixins.
-val hooks = listOf("ClientChunkCacheMixin", "ClientLevelMixin", "TextureManagerMixin",
+val hooks = listOf("ClientChunkCacheMixin", "ClientLevelMixin", "LoadingOverlayMixin", "TextureManagerMixin",
     "HandDrawMixin", "HandLightmapMixin", "RenderSectionMixin", "RenderChunkInfoMixin", "SteadyLightmapMixin")
-extra["sharedHooks"] = hooks.map { "dev/luminel/platform/fabric/mixin/$it.java" }.toSet()
+extra["sharedHooks"] = hooks.map { "dev/luminel/platform/fabric/mixin/$it.java" }.toSet() +
+    "dev/luminel/platform/neoforge/LoadingMeter.java"
 apply(from = treeDir.resolve("common.gradle.kts"))
 @Suppress("UNCHECKED_CAST")
 val modMetadata = extra["modMetadata"] as Map<String, String>

@@ -6,6 +6,7 @@ import dev.luminel.client.LuminelCommand;
 import dev.luminel.client.SettingsScreen;
 import dev.luminel.lightfiles.BuiltInPack;
 import dev.luminel.render.LightShaderLoader;
+import dev.luminel.render.Preparing;
 import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.client.renderer.ShaderInstance;
 import net.minecraft.commands.CommandSourceStack;
@@ -35,6 +36,7 @@ final class ForgeClient implements LuminelCommand.Feedback<CommandSourceStack> {
         modBus.addListener(this::reload);
         modBus.addListener(ForgeClient::offerPack);
         ForgeRendering.wire(modBus, client);
+        Preparing.tell(LoadingMeter::show);
         ModLoadingContext.get().registerExtensionPoint(ConfigScreenFactory.class,
             () -> new ConfigScreenFactory((minecraft, from) -> new SettingsScreen(client, from)));
         MinecraftForge.EVENT_BUS.addListener(this::tick);

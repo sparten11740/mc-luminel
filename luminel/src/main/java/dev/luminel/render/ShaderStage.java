@@ -1,5 +1,7 @@
 package dev.luminel.render;
 
+import java.util.Locale;
+
 /** What a player sees by one of Luminel's shaders, as the loading screen names it, in the order they compile. */
 public enum ShaderStage {
     /** The first pass where the game light round the camera holds sky light. */
@@ -16,6 +18,11 @@ public enum ShaderStage {
     PARTICLES,
     /** Those drawing lights through their masks. */
     MASKS;
+
+    /** Its name in the language file. */
+    String key() {
+        return name().toLowerCase(Locale.ROOT);
+    }
 
     /** The stage of a shader or a pipeline by its name, which every version builds alike. */
     static ShaderStage of(String name) {

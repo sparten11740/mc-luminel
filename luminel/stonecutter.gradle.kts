@@ -37,6 +37,13 @@ stonecutter parameters {
         string(loader == "forge") {
             replace("package dev.luminel.platform.fabric.mixin;", "package dev.luminel.platform.forge.mixin;")
         }
+        // Its loading screen came from Forge, and is told the same way.
+        string(loader == "forge") {
+            replace("net.neoforged.fml.loading.progress.", "net.minecraftforge.fml.loading.progress.")
+        }
+        string(loader == "forge") {
+            replace("package dev.luminel.platform.neoforge;", "package dev.luminel.platform.forge;")
+        }
         // Before the resource location factories, the same arguments went to constructors.
         listOf("fromNamespaceAndPath", "parse", "withDefaultNamespace").forEach { factory ->
             string(current.parsed < "1.21.1") {

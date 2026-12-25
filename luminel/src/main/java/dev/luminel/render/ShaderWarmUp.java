@@ -70,6 +70,8 @@ public final class ShaderWarmUp {
     private final List<Linking> complete = new ArrayList<>();
     /** The game's time for a frame as a program held the thread, which another frame changes; none is negative. */
     private long heldAfter = -1;
+    /** The stage of the program finished last. */
+    private ShaderStage finishing;
     /** When the last program was found further. */
     private long progressed = started;
 
@@ -226,8 +228,15 @@ public final class ShaderWarmUp {
      * with null for none or one that failed.
      */
     static CompletableFuture<ShaderWarmUp> whenDone(ShaderWarmUp warmUp) {
-        return warmUp == null ? CompletableFuture.completedFuture(null)
-            : warmUp.whenDone(warmUp::done, POLL_MILLIS, GAME).exceptionally(ShaderWarmUp::skipped);
+        return CompletableFuture.runAsync(() -> Preparing.begin(warmUp == null ? List.of()
+            : warmUp.waiting.stream().map(Linking::stage).toList()), GAME)
+            .thenCompose(begun -> warmUp == null ? CompletableFuture.completedFuture(null)
+                : warmUp.whenDone(warmUp::done, POLL_MILLIS, GAME)).exceptionally(ShaderWarmUp::broken);
+    }
+
+    private static ShaderWarmUp broken(Throwable why) {
+        GAME.execute(Preparing::end);
+        return skipped(why);
     }
 
     /** Hands the game a task until it has run, which it runs once. */
@@ -273,6 +282,7 @@ public final class ShaderWarmUp {
      * loop, drawing a frame and answering its window, which Windows else calls frozen after 5 s.
      */
     private boolean done() {
+        Preparing.asked();
         if (heldAfter == Minecraft.getInstance().getFrameTimeNs()
             && System.nanoTime() - progressed < A_FRAME_NANOS) {
             return false;
@@ -324,16 +334,21 @@ public final class ShaderWarmUp {
         for (Linking program : waiting) {
             if (!complete.contains(program) && isComplete(program)) {
                 complete.add(program);
+                Preparing.halfway();
                 progressed = System.nanoTime();
             }
         }
         polling = GL11.glGetError() == GL11.GL_NO_ERROR && System.nanoTime() - progressed < PATIENCE_NANOS;
     }
 
-    /** The next program to finish, null while the driver is done with none: a stage's longest after the rest of it. */
+    /**
+     * The next program to finish, null while the driver is done with none: one of the same stage as the last if there
+     * is any, as the loading screen names that, and a stage's longest after the rest of it.
+     */
     private Linking next() {
         return (polling ? complete : waiting).stream().filter(program -> !program.longest || waiting.stream()
-            .noneMatch(other -> !other.longest && other.stage == program.stage)).findFirst().orElse(null);
+            .noneMatch(other -> !other.longest && other.stage == program.stage))
+            .min(Comparator.comparing(program -> program.stage != finishing)).orElse(null);
     }
 
     /**
@@ -342,8 +357,10 @@ public final class ShaderWarmUp {
      */
     private void link(Linking program) {
         GL20.glGetProgrami(program.id, GL20.GL_LINK_STATUS);
+        finishing = program.stage;
         waiting.remove(program);
         complete.remove(program);
+        Preparing.compiled(program.stage);
         progressed = System.nanoTime();
     }
 

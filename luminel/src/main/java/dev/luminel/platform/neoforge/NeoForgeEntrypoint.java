@@ -4,6 +4,8 @@ import dev.luminel.Luminel;
 import dev.luminel.LuminelClient;
 import dev.luminel.client.LuminelCommand;
 import dev.luminel.client.SettingsScreen;
+//? if <26.2
+import dev.luminel.render.Preparing;
 import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.commands.CommandSourceStack;
 import net.minecraft.network.chat.Component;
@@ -44,6 +46,8 @@ public final class NeoForgeEntrypoint {
     public NeoForgeEntrypoint(IEventBus modBus, ModContainer container) {
         client = LuminelClient.start(NeoForgeEntrypoint::modVersion, FMLPaths.CONFIGDIR.get());
         NeoForgeRendering.wire(modBus, client);
+        //? if <26.2
+        Preparing.tell(LoadingMeter::show);
         NeoForgeResources.wire(modBus, client.lightFiles(), client.depthLights().particleShaders());
         IConfigScreenFactory settings = (mod, from) -> new SettingsScreen(client, from);
         container.registerExtensionPoint(IConfigScreenFactory.class, settings);
