@@ -11,7 +11,8 @@ Pushing a version tag starts the [mod release](#the-mod-on-curseforge-modrinth-a
    release a heading of the form `## <version> (YYYY-MM-DD)`. Replace `unreleased` with the release date.
    The workflow uses the text up to the next level-two heading as the release notes. Use `###` for
    sections within the notes.
-3. Commit the changes and push to `main`. Check the build and get the owner's approval before publishing.
+3. If the shaders' arithmetic changed, run `node tools/slips.mjs`, as the [plan](plan.md) says.
+4. Commit the changes and push to `main`. Check the build and get the owner's approval before publishing.
 
 ## The mod on CurseForge, Modrinth and GitHub
 
@@ -93,6 +94,9 @@ Once published, a version is permanent. A correction requires a new version.
 Skip this part when a mod release leaves the API and test kit as they are. The workflow compares both API
 dumps with the latest version on Central and stops if they match. If you fixed something the dumps don't
 show, such as a bug in the test kit, tick **anyway** when you run it.
+
+If the API changed, publish on the day of the mod release. The guide on `main` already tells mods to compile against
+the new version.
 
 | Maven coordinates | What consumers use it for |
 | --- | --- |
