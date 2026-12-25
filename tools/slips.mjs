@@ -9,8 +9,8 @@ import { spawnSync } from "node:child_process";
 import { mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { parseArgs } from "node:util";
-import { must } from "./blockpilot.mjs";
-import { checkedIn, ROOT } from "./nodes.mjs";
+import { answers, closeGame } from "./blockpilot.mjs";
+import { checkedIn, ROOT, sleep } from "./nodes.mjs";
 import { loadingResources, testPackFolder, writePackMeta } from "./playtest/light-files.mjs";
 
 const INCLUDES = join("assets", "luminel", "shaders", "include");
@@ -20,6 +20,10 @@ const DESCRIPTION = "Luminel's divisions, rounded otherwise";
 const SLIPS = { greater: "0.9999998", smaller: "1.0000002" };
 // The first finds the black patch of 1.5.1; quiet, that the packs' shaders compile.
 const CHECKS = ["stand-in", "cove", "walls", "quiet"];
+
+// How many times at most the client is asked to quit, and how long it is given each time, in seconds.
+const QUITS = 10;
+const QUIT_SECONDS = 5;
 
 /** The function a divisor goes through, for every type the shaders divide by; whole numbers divide exactly. */
 const slipBy = (factor) => `#ifndef LUMINEL_SLIP
@@ -77,6 +81,10 @@ try {
   }
 } finally {
   rmSync(folder, { recursive: true, force: true });
-  must(node, "quit");
+  // Asked while the game still loads its resources, the client may miss it.
+  for (let tries = 0; tries < QUITS && answers(node); tries++) {
+    closeGame(node);
+    sleep(QUIT_SECONDS);
+  }
 }
 process.exit(failed ? 1 : 0);

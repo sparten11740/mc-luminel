@@ -1,7 +1,7 @@
 // Blockpilot (github.com/sparten11740/mc-blockpilot) as the play tests reach it: scripts of commands sent through the
 // launcher a node's dev client writes, and their replies.
 import { spawnSync } from "node:child_process";
-import { existsSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { runDir, shellScript } from "./nodes.mjs";
 
@@ -13,6 +13,11 @@ export class GameGone extends Error {}
 
 function launcher(node) {
   return join(runDir(node), "blockpilot", "blockpilot");
+}
+
+/** The process of a node's game that answers, as Blockpilot noted it when the game started. */
+export function gamePid(node) {
+  return JSON.parse(readFileSync(join(runDir(node), "blockpilot", "endpoint.json"), "utf8")).pid;
 }
 
 /** Runs a script of Blockpilot commands on a node's client; its replies, one per command, and the game's events. */
@@ -54,6 +59,17 @@ function okThroughout(script, replies) {
     throw new Error(`${script}: ${failed.err} ${failed.arg ?? ""}`);
   }
   return replies;
+}
+
+/** Quits a node's client, which saves the world and waits for the game to exit, its reply maybe cut off. */
+export function closeGame(node) {
+  try {
+    send(node, "quit");
+  } catch (error) {
+    if (!(error instanceof GameGone || error instanceof SyntaxError)) {
+      throw error;
+    }
+  }
 }
 
 /** Whether a client answers, even if its render thread is busy. */
