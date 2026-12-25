@@ -568,6 +568,77 @@ final class Flashlight implements PoseSource {
 ![Red, green and blue spot lights on a white wall](images/spot-lights.jpg)
 *The three beams blend toward white where they overlap.*
 
+### Shining through an image
+
+With `spot.mask(SpotMask.of("mymod:textures/mask/bat.png"))` your spot light shines through a PNG, like a slide in a
+projector. The file comes from your mod's assets or a resource pack, so players can swap it.
+
+White lets the light through, black stops it and colors tint it. Transparent pixels stop the light too, so a black
+shape on a transparent background gives you no light at all. Draw what you want to see lit in white.
+
+![An orange star and blue bars thrown over each other on a wall](images/masks.jpg)
+*Two lamps, one image each. Where both let light through, their colors add up to white.*
+
+- **Size.** `angle(20)` makes the image's longer side span 20° to each side of the aim. If you leave it out, the image
+  spans the cone's outer angle. The cone still fades the light toward its edge. To keep the corners bright, use a
+  cone that's wider than the image, like `cone(30, 45)` around `angle(20)`.
+- **Around the image.** By default the area around the image stays dark (`outside(0)`), so a white emblem stands alone.
+  With `outside(1)` it's fully lit, so a black shape stands in a bright circle.
+- **Lamps that give off block light.** `outside` also sets how far the lamp's color takes over its block's own light. An
+  emblem in the dark leaves that light warm. Close to a wall it can wash the emblem out, so give such a lamp a dim block
+  light or none.
+- **Which way is up?** On a wall the image stands upright. On the floor its top points north, and on the ceiling it
+  points south. Pick another direction with `up(dx, dy, dz)`. In a group that follows a pose the image turns and tilts
+  with it, smoothly and without flipping. Changing `up` on client ticks moves it 20 times a second.
+
+You can also make the image in code. `draw` asks you for the color of every pixel as `0xAARRGGBB`, starting at the top
+left. If you already have the pixels in an array, pass `(x, y) -> pixels[y * width + x]`.
+
+Make the mask once and keep it, best in a constant of a class you load while the game starts, at the latest in your
+client setup (`FMLClientSetupEvent` or your `ClientModInitializer`). Luminel then gets its shaders for masks ready
+behind the loading screen. If the first mask comes later, its light shows a plain beam for a few seconds, and the game
+stutters while the shaders compile: for up to 0.4 seconds on an RTX 5090, and for several seconds on a Mac with OpenGL.
+
+Masks have their price in two places:
+
+- **At the start.** On an RTX 5090 laptop the first start after an update takes 13 seconds longer with a mask, and later
+  starts take as long as before. On a Mac with OpenGL every start takes one to two seconds longer.
+- **In a frame.** Eight lamps with masks add 0.02 ms in a typical scene, on the same laptop at 1080p. Among hundreds
+  of lights a single one in view adds 0.6 ms, or half of that at quarter light detail.
+
+```java
+/** A lamp shining a ring on the floor below it. */
+final class RingLamp {
+    /** Drawn once and shared by every lamp. */
+    private static final SpotMask RING = SpotMask.draw(64, 64, RingLamp::pixel).angle(20);
+
+    /** Call it from your client setup. It loads the class and with it the mask. */
+    static void load() {
+    }
+
+    private final LightGroup light = LuminelApi.owner("mymod").newGroup().lease(20);
+
+    /** Keeps the ring on the floor on each client tick. */
+    void tick(double x, double y, double z) {
+        light.set(SpotLight.at(x, y, z).cone(30, 45).reach(16).mask(RING));
+    }
+
+    /** White on the ring, transparent everywhere else. */
+    private static int pixel(int x, int y) {
+        double fromMiddle = Math.hypot(x - 31.5, y - 31.5);
+        return fromMiddle > 20 && fromMiddle < 28 ? 0xFFFFFFFF : 0;
+    }
+}
+```
+
+If Luminel can't draw the image, you get the plain beam. That happens when the file is missing, and also for a moment
+while a new image loads. `LuminelApi.status().spotMasks()` tells you if the current renderer draws masks at all.
+To find out what happened to one light's image, run `/luminel lights`.
+
+Masks are new in Luminel 1.6. Compile against `dev.luminel:luminel-api:1.6.0` to use them. On an older Luminel your
+mod would crash as it calls them. Raise your lower bound to 1.6.0, or keep them in a class you load only after
+`LuminelApi.atLeast(1, 6)`.
+
 ## 5. Lights that move
 
 Use the flashlight's pose pattern for anything that moves between ticks. Define the lights in the object's own
@@ -916,7 +987,7 @@ of the sign, try a few lights. Keep each one within about a block of the farthes
 ## 10. Shader packs
 
 A compatible pack draws Luminel's lights with its own fog and bloom. The backend shows up as `shaderpack`.
-It supports all three light types, without shadows or stand-ins. `LuminelApi.drawing()` is true,
+It supports all three light types, without shadows, stand-ins or masks. `LuminelApi.drawing()` is true,
 but `calledThisFrame()` is false. Use your own pass for halos. The full-bright mark has no effect.
 
 With other packs, Luminel stays off unless the player enables `"drawUnderShaderPacks": true`. If you're writing
@@ -960,12 +1031,19 @@ contributes. Lights fade as they enter or leave the selection.
 For each mod, Luminel currently considers the 4,096 lights closest to the camera. It keeps up to 65,536
 and refuses additional placements. Later releases may raise both limits.
 
+Luminel currently draws 16 different [mask images](#shining-through-an-image) at once. Lights with the same image share
+it, so they count once. Any further images are left out and their lights shine as plain beams. Luminel
+scales an image down to 256 pixels on its longer side. One made in code can have up to 4,096 on each side.
+
 ### Renderer differences
 
 Luminel estimates surface angles from depth. At 4K with 24-bit depth, the estimate can be off by a degree or two
 at 20 blocks. To keep flat walls looking flat, Luminel snaps nearly axis-aligned block faces to the nearest axis.
 A shallow slope of 3° to 10° on a modded block can therefore look flat under a light. Entities in midair keep
 their own orientation.
+
+Particles and the player's hand take the plain beam, so dust or the pieces of a broken block can light up in the dark
+parts of an [image](#shining-through-an-image).
 
 Use `LuminelApi.status()` to see which backend is active and what it supports. `maxLights()` returns
 an `OptionalInt`. If it's empty, check `drawing()`. When lighting is off there's no cap to report.
@@ -988,6 +1066,8 @@ The same line counts lights standing in, set aside or refused.
   current level.
 - **Placed but missing?** Run `/luminel lights [modid]`. It lists the ten nearest lights, their place keys and why
   any were skipped. Add `cap` to see scores on both sides of the cutoff.
+- **A plain beam where you expected an image?** `/luminel lights` also says how each light's mask is doing, for example
+  `mask missing` or `mask loading`.
 - **Drawn in the wrong place?** Run `/luminel debug on` to see position, reach, facing and cone. Green means drawn,
   yellow means past the cap, aqua means waiting for a shadow, and red means undrawn.
 
