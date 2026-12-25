@@ -58,10 +58,12 @@ abstract class SolidPassMixin {
         return SolidPass.afterTranslucentTerrain(open);
     }
 
+    //? if <26.4 {
     @Inject(method = CLASSIC, require = 0, at = @At("RETURN"))
     private void luminel$afterClassic(CallbackInfo callback) {
         SolidPass.afterTransparency();
     }
+    //?}
 
     @Inject(method = IMPROVED, require = 0, at = @At("HEAD"))
     private void luminel$atSolid(CallbackInfo callback) {

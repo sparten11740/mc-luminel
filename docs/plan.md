@@ -132,9 +132,8 @@ GPU calls behind `DepthGpu` and a short shader header.
 - With improved transparency from 26.3, entities drawn blended, such as slimes and players' skins, are
   drawn with the water: they take the second pass's light, which reads no surface color and pales them,
   and cover the quads mods add before the translucents.
-- On Fabric from 26.4, without improved transparency, `LevelRenderPassRenderContext.renderPass()` gives
-  other mods the game's own pass, which is closed once Luminel has drawn. Hand them the pass opened in
-  its place.
+- On Fabric from 26.4 a mod drawing at the end of the main pass in an event phase after Luminel's still gets the game's
+  closed render pass.
 - From 26.1 slime, honey, ice and stained-glass blocks take the first pass's light while a piston moves
   them and the second's at rest, so their look changes as they stop.
 - A strip can flatten the texture of a surface beyond 48 blocks, where the grid lacks color data. Right by a

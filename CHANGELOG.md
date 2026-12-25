@@ -1,5 +1,19 @@
 # Changelog
 
+## 1.6.1
+
+### For players
+
+- **No more crash with some mods on Fabric 26.4 and 26.4.1.** When a mod drew something of its own in the world, such as
+  a waypoint, the game could crash as soon as there was a colored light around, even out of view. This only happened
+  with Improved Transparency off, which is the default. Every Luminel version for 26.4 had this problem.
+
+### For mod authors
+
+- **Fabric 26.4:** `renderPass()` in Fabric API's level render events now gives you an open pass, with or without
+  Luminel's lights. You don't need to change anything, unless you listen to `END_MAIN` in an event phase of your own
+  that runs after the default one. There, Luminel may have closed the pass already.
+
 ## 1.6.0 (2026-12-25)
 
 Spotlights can now project images and shine much farther, and you can see their beams in the air.

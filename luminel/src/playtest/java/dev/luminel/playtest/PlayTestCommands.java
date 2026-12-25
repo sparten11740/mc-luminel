@@ -26,6 +26,8 @@ import dev.luminel.client.LightGrid;
 import dev.luminel.compat.Sable;
 import dev.luminel.lights.DrawnLight;
 import dev.luminel.lights.Inspection;
+//? if fabric && >=26.4
+/*import dev.luminel.playtest.platform.PassDraws;*/
 import dev.luminel.playtest.platform.SetupMask;
 import dev.luminel.render.DepthLights;
 import dev.luminel.render.LightDetail;
@@ -160,6 +162,8 @@ public final class PlayTestCommands {
         PlayTestCommands commands = new PlayTestCommands(client);
         MarkedPanel.register();
         SetupMask.register();
+        //? if fabric && >=26.4
+        /*PassDraws.register(HELP_GROUP);*/
         DepthCapture.register(HELP_GROUP, client);
         BlockpilotApi.register(Luminel.MOD_ID, CommandSpec.query("status", (context, args) -> commands.status())
             .group(HELP_GROUP)

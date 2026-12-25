@@ -85,6 +85,13 @@ public final class SolidPass {
         return reopen();
     }
 
+    //? if >=26.4 && fabric {
+    /^* The pass other mods are to draw in: the one opened in place of the game's, or the game's while none is. ^/
+    public static RenderPass inPlaceOf(RenderPass game) {
+        return reopened == null ? game : reopened;
+    }
+
+    //?}
     /^* The transparent part drawn: closes the pass opened in the game's place, and lights what still waits. ^/
     public static void afterTransparency() {
         if (reopened != null) {

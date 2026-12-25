@@ -64,6 +64,7 @@ import * as masks from "./playtest/masks.mjs";
 import * as motion from "./playtest/motion.mjs";
 import * as packs from "./playtest/packs.mjs";
 import * as particles from "./playtest/particles.mjs";
+import * as passes from "./playtest/passes.mjs";
 import * as ranking from "./playtest/ranking.mjs";
 import {
   detailStep, expect, failures, INSIDE_PACK, logLines, noBackend, OWN_RENDERER, packBlooms, PLAIN, RUN, skip,
@@ -85,7 +86,7 @@ import * as walls from "./playtest/walls.mjs";
  */
 const CHECKS = [start, packs, lights, shading, colors, ranking, walls, translucents, entities, particles, hand, strips,
   standIns, counts, masks, maskEdge, fullBright, detail, motion, bearers, lightFiles, ships, settingsScreen,
-  diagnostics, far, haze, hazeThin, hazeAir, hazeThrough, hazeMask, hazePort].flatMap((topic) => topic.CHECKS);
+  diagnostics, far, passes, haze, hazeThin, hazeAir, hazeThrough, hazeMask, hazePort].flatMap((topic) => topic.CHECKS);
 
 /** A need judged from luminel:status, skipping the check with why and what was seen where it is not met. */
 function need(met, why, seen = () => "") {
@@ -120,6 +121,8 @@ const NEEDS = {
   "spot-lights": need((status) => !status.drawing || status.kinds.includes("SpotLight"),
     "the backend drawing draws no spot lights", (status) => `backend ${status.backend}, kinds ${status.kinds}`),
   haze: need((status, node) => node.startsWith("1.21.11-"), "1.21.11 plays them in full, the others haze-port"),
+  "open-pass": need((status, node) => node.endsWith("-fabric") && minecraftAtLeast(node, "26.4"),
+    "only Fabric API from 26.4 hands other mods the open render pass"),
   "after-lights": need((status) => Boolean(status.after_lights), "the moment after the lights is not announced here",
     (status) => `backend ${status.backend}`),
   sable: need((status) => status.sable === true, "no Sable here, whose ships it builds (--mods sable brings it)",

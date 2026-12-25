@@ -24,6 +24,12 @@ import net.minecraft.client.renderer.state.level.CameraRenderState;
 //? if >=26.2 {
 /*import net.fabricmc.fabric.api.client.rendering.v1.level.LevelExtractionEvents;
 *///?}
+//? if >=26.4 {
+/*import dev.luminel.Luminel;
+import dev.luminel.SolidPass;
+import net.fabricmc.fabric.api.event.Event;
+import net.minecraft.resources.Identifier;
+*///?}
 
 /**
  * The wiring into Fabric's render events, handing {@link LevelFrame} its moments: as the level's render state is
@@ -34,6 +40,10 @@ import net.minecraft.client.renderer.state.level.CameraRenderState;
  * through the mixin {@code GameRendererMixin}.
  */
 public final class FabricRendering {
+    //? if >=26.4 {
+    /*/^* The phase of the main pass's end after every mod's own draws. ^/
+    private static final Identifier AFTER_MODS = Identifier.fromNamespaceAndPath(Luminel.MOD_ID, "after_mods");
+    *///?}
     /** The wiring the mixin reaches, once the client has started. */
     private static FabricRendering wired;
 
@@ -117,7 +127,10 @@ public final class FabricRendering {
     //? if >=26.4 {
 
     /*private void wireAfterPass() {
-        // END_MAIN now runs with the pass open. With improved transparency, executeOit draws the lights next.
+        // END_MAIN now runs with the pass open, the one opened in the game's place until all mods have drawn in it.
+        LevelRenderEvents.END_MAIN.addPhaseOrdering(Event.DEFAULT_PHASE, AFTER_MODS);
+        LevelRenderEvents.END_MAIN.register(AFTER_MODS, context -> SolidPass.afterTransparency());
+        // With improved transparency, executeOit draws the lights next.
         LevelRenderEvents.AFTER_RENDER_PASS.register(context -> {
             if (!client.depthLights().shaderTransparency()) {
                 atOpaque();
