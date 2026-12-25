@@ -32,6 +32,9 @@ public final class LightShaderLoader implements PreparableReloadListener {
     /** The core shaders' folder. */
     private static final String CORE = "shaders/core/";
 
+    /** The loader the game last loaded its shaders by. */
+    private static LightShaderLoader current;
+
     private final Factory factory;
     /** The shaders last loaded, closed as the next load. */
     private final List<ShaderInstance> loaded = new ArrayList<>();
@@ -63,14 +66,14 @@ public final class LightShaderLoader implements PreparableReloadListener {
     /** Closes the shaders last loaded and loads them anew, once the driver has their programs. */
     private void load(ResourceManager resources, ShaderWarmUp warmUp, List<LightShaders.Program> selected) {
         long started = System.nanoTime();
+        current = this;
         loaded.forEach(ShaderInstance::close);
         loaded.clear();
         LightShaders.forget();
+        LateShaders.forget();
         for (LightShaders.Program program : selected) {
             if (!program.core()) {
-                ShaderInstance shader = make(resources, program);
-                loaded.add(shader);
-                program.loaded().accept(shader);
+                program.loaded().accept(make(resources, program.name(), program.format()));
             }
         }
         if (warmUp != null) {
@@ -78,11 +81,18 @@ public final class LightShaderLoader implements PreparableReloadListener {
         }
     }
 
-    private ShaderInstance make(ResourceManager resources, LightShaders.Program program) {
+    static LightShaderLoader current() {
+        return current;
+    }
+
+    /** Loads a shader, to be closed as the next load. */
+    ShaderInstance make(ResourceManager resources, ResourceLocation name, VertexFormat format) {
         try {
-            return factory.make(resources, program.name(), program.format());
+            ShaderInstance shader = factory.make(resources, name, format);
+            loaded.add(shader);
+            return shader;
         } catch (IOException e) {
-            throw new UncheckedIOException("Luminel's shader " + program.name() + " could not be loaded", e);
+            throw new UncheckedIOException("Luminel's shader " + name + " could not be loaded", e);
         }
     }
 
@@ -90,14 +100,14 @@ public final class LightShaderLoader implements PreparableReloadListener {
     private static List<ShaderWarmUp.Program> programs(ResourceManager resources,
         List<LightShaders.Program> selected) {
         List<ShaderWarmUp.Program> programs = new ArrayList<>();
-        for (LightShaders.Program program : selected) {
-            ResourceLocation name = program.name();
-            JsonObject json = GsonHelper.parse(read(resources, name.withPath(CORE + name.getPath() + ".json")));
-            programs.add(new ShaderWarmUp.Program(text(resources, GsonHelper.getAsString(json, "vertex"), ".vsh"),
-                text(resources, GsonHelper.getAsString(json, "fragment"), ".fsh"),
-                program.format().getElementAttributeNames()));
-        }
+        selected.forEach(program -> programs.add(program(resources, program.name(), program.format())));
         return programs;
+    }
+
+    static ShaderWarmUp.Program program(ResourceManager resources, ResourceLocation name, VertexFormat format) {
+        JsonObject json = GsonHelper.parse(read(resources, name.withPath(CORE + name.getPath() + ".json")));
+        return new ShaderWarmUp.Program(text(resources, GsonHelper.getAsString(json, "vertex"), ".vsh"),
+            text(resources, GsonHelper.getAsString(json, "fragment"), ".fsh"), format.getElementAttributeNames());
     }
 
     /** A shader's text as the game hands it to the driver: its imports pasted in as NeoForge and Fabric find them. */

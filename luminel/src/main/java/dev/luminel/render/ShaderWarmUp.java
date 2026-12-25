@@ -29,6 +29,8 @@ public final class ShaderWarmUp {
     private static final int COMPLETION_STATUS = 0x91B1;
     /** How often the render thread looks whether the driver is done. */
     private static final long POLL_MILLIS = 20;
+    /** How often while a world is played, as each look may wait for the driver's threads. */
+    private static final long POLL_IN_PLAY_MILLIS = 100;
     /** How long the render thread looks before it waits for the driver instead, as no deadline binds the driver. */
     private static final long PATIENCE_NANOS = TimeUnit.SECONDS.toNanos(30);
     /** The driver's compiler threads asked for, as many as it likes, which is also what it reads until anyone asks. */
@@ -65,9 +67,27 @@ public final class ShaderWarmUp {
             .exceptionally(ShaderWarmUp::skipped);
     }
 
-    private static boolean supported() {
+    /**
+     * Has the driver compile one program ahead while a world is played, its steps on the render thread run by {@code
+     * frames}; completes there once it has, or could not. Worth its code for the largest: the game's own compile of a
+     * stand-in program freezes one frame for up to 5 s on an RTX 5090, this holds one for 0.5 to 1.2 s.
+     */
+    static CompletableFuture<ShaderWarmUp> ahead(Supplier<Program> program, boolean fragmentFirst, Executor background,
+        Executor frames) {
+        return prepare(() -> true, () -> List.of(program.get()), fragmentFirst, background, frames)
+            .thenCompose(warmUp -> warmUp == null ? CompletableFuture.completedFuture(null)
+                : warmUp.whenDone(warmUp::doneInPlay, POLL_IN_PLAY_MILLIS, frames))
+            .exceptionally(ShaderWarmUp::skipped);
+    }
+
+    /** Whether the driver has threads of its own to compile on, asked on the render thread. */
+    static boolean onDriversThreads() {
         GLCapabilities gl = GL.getCapabilities();
-        if (gl.GL_KHR_parallel_shader_compile || gl.GL_ARB_parallel_shader_compile) {
+        return gl.GL_KHR_parallel_shader_compile || gl.GL_ARB_parallel_shader_compile;
+    }
+
+    private static boolean supported() {
+        if (onDriversThreads()) {
             return true;
         }
         Luminel.LOGGER.info("Luminel's shaders are not compiled ahead: the driver has no parallel shader compile");
@@ -135,17 +155,17 @@ public final class ShaderWarmUp {
      */
     public static CompletableFuture<ShaderWarmUp> whenDone(ShaderWarmUp warmUp, Executor game) {
         return warmUp == null ? CompletableFuture.completedFuture(null)
-            : warmUp.whenDone(game).exceptionally(ShaderWarmUp::skipped);
+            : warmUp.whenDone(warmUp::done, POLL_MILLIS, game).exceptionally(ShaderWarmUp::skipped);
     }
 
-    private CompletableFuture<ShaderWarmUp> whenDone(Executor game) {
+    private CompletableFuture<ShaderWarmUp> whenDone(BooleanSupplier asked, long pollMillis, Executor game) {
         CompletableFuture<ShaderWarmUp> done = new CompletableFuture<>();
-        Executor later = CompletableFuture.delayedExecutor(POLL_MILLIS, TimeUnit.MILLISECONDS, game);
+        Executor later = CompletableFuture.delayedExecutor(pollMillis, TimeUnit.MILLISECONDS, game);
         new Runnable() {
             @Override
             public void run() {
                 try {
-                    if (done()) {
+                    if (asked.getAsBoolean()) {
                         done.complete(ShaderWarmUp.this);
                     } else {
                         later.execute(this);
@@ -172,11 +192,27 @@ public final class ShaderWarmUp {
             }
         }
         if (took < 0) {
-            programs.forEach(GL20::glDeleteProgram);
-            shaders.forEach(GL20::glDeleteShader);
+            delete();
             took = System.nanoTime() - started;
         }
         return true;
+    }
+
+    /** {@link #done}, asking no more than that: a look for errors may wait for the driver too. */
+    private boolean doneInPlay() {
+        for (int program : programs) {
+            if (GL20.glGetProgrami(program, COMPLETION_STATUS) == GL11.GL_FALSE
+                && System.nanoTime() - started < PATIENCE_NANOS) {
+                return false;
+            }
+        }
+        delete();
+        return true;
+    }
+
+    private void delete() {
+        programs.forEach(GL20::glDeleteProgram);
+        shaders.forEach(GL20::glDeleteShader);
     }
 
     /**

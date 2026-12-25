@@ -13,6 +13,7 @@ import java.util.IdentityHashMap;
 import java.util.Map;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.Executor;
+import java.util.function.BooleanSupplier;
 import net.minecraft.client.renderer.BindGroupLayouts;
 import net.minecraft.client.renderer.RenderPassLayouts;
 import net.minecraft.client.renderer.pipeline.RenderPipelines;
@@ -23,6 +24,10 @@ public final class PipelineLayouts {
     private static final RenderPassLayout HALF = RenderPassLayout.simple("Luminel half", LightPipelines.HALF_FORMAT);
     private static final RenderPassLayout MARKED = RenderPassLayout.simple("Luminel half with marks",
         LightPipelines.HALF_FORMAT, GpuFormat.D32_FLOAT);
+
+    /** The game's pipeline cache as last loaded, and Luminel's builds in it. */
+    private static PipelineCache current;
+    private static Map<RenderPipeline, CompiledRenderPipeline> builds = Map.of();
 
     private PipelineLayouts() {
     }
@@ -72,30 +77,36 @@ public final class PipelineLayouts {
     /** Compile on the reload workers and install each successful build on the render thread. */
     public static CompletableFuture<Void> compile(PipelineCache cache, Executor workers, Executor render) {
         LoadedPipelines.install(null);
-        if (!(cache instanceof Sources sources)) {
+        LatePipelines.PROGRAMS.forget();
+        if (!(cache instanceof Sources)) {
             return CompletableFuture.completedFuture(null);
         }
-        var builder = RenderSystem.getPipelineBuilder();
-        ShaderSource source = sources.luminel$source();
+        current = cache;
         Map<RenderPipeline, CompiledRenderPipeline> loaded = new IdentityHashMap<>();
+        builds = loaded;
         var jobs = new ArrayList<CompletableFuture<Void>>();
         for (RenderPipeline pipeline : LightPipelines.all()) {
-            var key = new PipelineCache.Key(pipeline, layout(pipeline).subpass(0));
-            jobs.add(builder.compilePipeline(pipeline, key.subpass(), source, workers)
-                .thenAcceptAsync(pending -> finish(cache, loaded, key, pending), render)
+            jobs.add(compile(pipeline, workers).thenAcceptAsync(BooleanSupplier::getAsBoolean, render)
                 .exceptionally(failure -> skipped(pipeline, failure)));
         }
         return CompletableFuture.allOf(jobs.toArray(CompletableFuture<?>[]::new)).thenRunAsync(
             () -> LoadedPipelines.install((LoadedPipelines.Cache) () -> loaded), render);
     }
 
-    private static void finish(PipelineCache cache, Map<RenderPipeline, CompiledRenderPipeline> loaded,
-        PipelineCache.Key key, CompiledRenderPipeline.Pending pending) {
-        CompiledRenderPipeline compiled = pending.finishCompile();
-        if (compiled != null) {
-            cache.insert(key, compiled);
-            loaded.put(key.pipeline(), compiled);
-        }
+    /** Compiles a pipeline on a worker; what that gives installs it on the render thread and says whether it could. */
+    static CompletableFuture<BooleanSupplier> compile(RenderPipeline pipeline, Executor workers) {
+        PipelineCache cache = current;
+        Map<RenderPipeline, CompiledRenderPipeline> loaded = builds;
+        var key = new PipelineCache.Key(pipeline, layout(pipeline).subpass(0));
+        return RenderSystem.getPipelineBuilder().compilePipeline(pipeline, key.subpass(),
+            ((Sources) cache).luminel$source(), workers).thenApply(pending -> () -> {
+                CompiledRenderPipeline compiled = pending.finishCompile();
+                if (compiled != null) {
+                    cache.insert(key, compiled);
+                    loaded.put(pipeline, compiled);
+                }
+                return compiled != null;
+            });
     }
 
     private static Void skipped(RenderPipeline pipeline, Throwable failure) {

@@ -221,6 +221,7 @@ public final class DepthLightRenderer implements DepthGpu {
     /** In place behind the driver's texture barrier where it has one, the copy then freed; else copied. */
     @Override
     public void readyScene(Frame frame) {
+        LateShaders.PROGRAMS.frame();
         RenderTarget target = frame.target();
         sceneInPlace = textureBarrier() != null;
         if (sceneInPlace) {

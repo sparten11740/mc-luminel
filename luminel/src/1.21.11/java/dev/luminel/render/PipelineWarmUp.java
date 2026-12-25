@@ -25,8 +25,7 @@ import net.minecraft.server.packs.resources.ResourceManager;
 import net.minecraft.util.FileUtil;
 import org.apache.commons.io.IOUtils;
 //? if >=26.2 {
-/*import com.mojang.blaze3d.systems.RenderSystem;
-import com.mojang.blaze3d.vertex.VertexFormat;
+/*import com.mojang.blaze3d.vertex.VertexFormat;
 import com.mojang.blaze3d.vertex.VertexFormatElement;
 *///?}
 
@@ -43,30 +42,26 @@ public final class PipelineWarmUp implements PreparableReloadListener {
     public CompletableFuture<Void> reload(SharedState state, Executor background, PreparationBarrier barrier,
         Executor renderThread) {
         ResourceManager resources = state.resourceManager();
-        return ShaderWarmUp.prepare(PipelineWarmUp::openGl, () -> programs(resources), false, background, renderThread)
+        return ShaderWarmUp.prepare(LatePipelines::openGl, () -> programs(resources, LightPipelines.all()), false,
+            background, renderThread)
             .thenComposeAsync(warmUp -> ShaderWarmUp.whenDone(warmUp, Minecraft.getInstance()), renderThread)
             .thenCompose(barrier::wait)
-            .thenAccept(PipelineWarmUp::log);
+            .thenAcceptAsync(PipelineWarmUp::loaded, renderThread);
     }
 
-    private static boolean openGl() {
-        //? if <26.2 {
-        return true;
-        //?} else
-        /*return DepthLightRenderer.OPEN_GL.equals(RenderSystem.getDevice().getDeviceInfo().backendName());*/
-    }
-
-    private static void log(ShaderWarmUp warmUp) {
+    /** The game has loaded its shaders, after those listening before. */
+    private static void loaded(ShaderWarmUp warmUp) {
+        LatePipelines.PROGRAMS.forget();
         if (warmUp != null) {
             warmUp.logLoaded(-1);
         }
     }
 
     /** Each pipeline's program as the game will compile it, read on a background thread. */
-    private static List<ShaderWarmUp.Program> programs(ResourceManager resources) {
+    static List<ShaderWarmUp.Program> programs(ResourceManager resources, List<RenderPipeline> pipelines) {
         List<ShaderWarmUp.Program> programs = new ArrayList<>();
         Sources sources = new Sources(file -> read(resources, file));
-        for (RenderPipeline pipeline : LightPipelines.all()) {
+        for (RenderPipeline pipeline : pipelines) {
             ShaderDefines defines = pipeline.getShaderDefines();
             programs.add(new ShaderWarmUp.Program(
                 sources.text(pipeline.getVertexShader(), ShaderType.VERTEX, defines),

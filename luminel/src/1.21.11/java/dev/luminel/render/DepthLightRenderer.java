@@ -393,6 +393,7 @@ public final class DepthLightRenderer implements DepthGpu {
     /** Read in place only where the game and driver both allow it. Otherwise take a copy before opening the pass. */
     @Override
     public void readyScene(Frame frame) {
+        LatePipelines.PROGRAMS.frame();
         dropStaleOverlayColor(frame.target());
         if (textureBarrier() != null) {
             sceneCopy.close();

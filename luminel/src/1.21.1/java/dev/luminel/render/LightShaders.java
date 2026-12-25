@@ -351,7 +351,7 @@ public final class LightShaders {
     }
 
     /** Whether a shader as loaded can be drawn with: those blocks fit what is written and it has the projection. */
-    private static boolean checked(ShaderInstance shader, Set<Block> blocks) {
+    static boolean checked(ShaderInstance shader, Set<Block> blocks) {
         if (shader.PROJECTION_MATRIX == null) {
             Luminel.LOGGER.error("The light shader has no projection uniform ProjMat; the lights are not drawn");
             return false;
