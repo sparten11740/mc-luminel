@@ -203,7 +203,8 @@ A few choices make a big difference to how the lamp looks.
 - **Color.** Pass the full `0xRRGGBB` color. Darkening the orange to match the block's light level would dim it twice.
 - **Reach.** For a lamp that emits block light, `standsInFor(14)` matches the reach of level 14 and replaces the warm
   light that would otherwise wash out the orange. You can override the distance by calling `reach(...)` afterward.
-  For a block that emits no light, use `reach(...)` alone. Reach is measured in blocks, up to 32.
+  For a block that emits no light, use `reach(...)` alone. Reach is measured in blocks, up to 32. Spot lights
+  can [reach farther](#lighting-a-large-place).
 - **Falloff.** Luminel starts at 60% of the supplied color so overlapping lights have room to brighten. Halfway to
   the edge, only about a tenth of the strength remains. On a wall between two lamps, the nearer lamp sets the tone.
 - **Off.** Call `set(List.of())` to switch off the lamp. If you read the level straight from the block state,
@@ -694,7 +695,8 @@ A few things to know:
 - **Look from the side.** You see a beam best from there. If you look straight into the lamp, you see rays around
   it, not a cone. Your own flashlight shows you almost nothing of its beam.
 - **Distance.** A beam fades out as its lamp gets 40 to 48 blocks away from the camera, even if it shines right past
-  you. Minecraft's fog hides it like everything else.
+  you. The beam of a lamp that [reaches past 32 blocks](#lighting-a-large-place) stays. Minecraft's fog hides beams like
+  everything else.
 - **Water and glass.** Seen through water or glass, a beam is dimmer. Stained glass colors a beam that shines through
   it, but not one you only see through it.
 - **Rain, smoke and slimes.** On 26.3 and later with Improved Transparency, they hide the part of a beam behind them.
@@ -714,9 +716,55 @@ Players can turn beams off with **Light Beams** in Luminel's settings or with `/
 `LuminelApi.status().haze()` is `false` then, and also under a shader pack or while Veil draws the lights. If your mod
 has a beam of its own, that's the time to draw it, as `drawsOwnBeam` above does.
 
-Masks, `haze` and `lens` are new in Luminel 1.6. Compile against `dev.luminel:luminel-api:1.6.0` to use them. On an
-older Luminel your mod would crash as it calls them. Raise your lower bound to 1.6.0, or keep them in a class you load
-only after `LuminelApi.atLeast(1, 6)`.
+### Lighting a large place
+
+A stadium or a quarry needs lamps that shine farther than 32 blocks. `farReach` lets a spot light reach up to 96:
+
+```java
+/** A mast lamp: a narrow beam for the middle of the field and an ordinary one for the ground below. */
+final class MastLamp {
+    private final LightGroup light = LuminelApi.owner("mymod").newGroup().lease(20);
+
+    /** Shines east from the top of the mast on each client tick. */
+    void tick(double x, double y, double z) {
+        light.set(List.of(
+            SpotLight.at(x, y, z).aim(1, -0.5, 0).cone(10, 22).farReach(96).countsAs(14),
+            SpotLight.at(x, y, z).aim(1, -1.2, 0).cone(20, 45).reach(32).countsAs(150)));
+    }
+
+    /** Whether the narrow beam is dark, because its shadows aren't ready or there's no room for them. */
+    boolean isDark() {
+        return light.state(0) == LightState.WAITING_FOR_SHADOW;
+    }
+}
+```
+
+![A field with stands at night, lit from six masts](images/far-lamps.jpg)
+*A field about 100 blocks wide with six of these masts.*
+
+Light gets weak over such distances, so raise `countsAs` until the ground looks right. Aim for the middle of the place
+and light the ground near the mast with an ordinary lamp. When many lamps switch on at once, the last ones follow after
+two or three seconds.
+
+These lamps never shine through a wall, however far away you stand. Each needs a lot of the space that all lights with
+shadows share, the more the wider its cone. **So keep the cone narrow.** A wide one doesn't reach as far either:
+
+| Outer angle | Reach | Lamps that fit | With stairs or slabs in every cone |
+| --- | --- | --- | --- |
+| 22 | 96 blocks | about 20 | about 12 |
+| 28 | 96 blocks | about 16 | about 8 |
+| 42 | 77 blocks | about 12 | about 4 |
+
+That's without any other lights. Your ordinary lights get their space first. A lamp without space stays dark. Its state
+is then `LightState.WAITING_FOR_SHADOW` for longer than a few seconds, and `/luminel lights` shows it too. If that
+happens, use fewer lamps or narrower cones.
+
+With `group.shadows(false)`, with shadows turned off by the player, under a shader pack or while Veil draws the lights,
+the lamp reaches 32 blocks like any other. If a lamp turns quickly, its light is cut off at the side for a moment.
+
+Masks, `haze`, `lens` and `farReach` are new in Luminel 1.6. Compile against `dev.luminel:luminel-api:1.6.0` to use
+them. On an older Luminel your mod would crash as it calls them. Raise your lower bound to 1.6.0, or keep them in a
+class you load only after `LuminelApi.atLeast(1, 6)`.
 
 ## 5. Lights that move
 

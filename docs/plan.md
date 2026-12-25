@@ -160,6 +160,9 @@ GPU calls behind `DepthGpu` and a short shader header.
   programs then draw every pixel. Mark the pixels its cone reaches and draw only those by them.
 - A spot light counts as in view where its reach is, even if it shines away from the camera. Test the sphere round its
   cone instead, except for lights standing in for a box.
+- A spot light reaching past 32 blocks that turns fast is cut off at its old cone's edge until its shadows are worked
+  out anew, about a tenth of a second. Work out a wider cone while it turns. One that turns without room for its
+  shadows has the whole texture packed again each time. Leave it out until some room goes free.
 - With improved transparency from 26.3, rain, particles and slimes hide the beam behind them, and with water or
   stained glass in view a beam shows through players. Both need how clear each pixel is.
 - A first start on NVIDIA compiles for over a minute, in step with the programs' size. Compile the 18 for Fabulous
