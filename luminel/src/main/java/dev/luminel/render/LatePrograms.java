@@ -11,6 +11,7 @@ import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.ConcurrentLinkedQueue;
 import java.util.concurrent.Executor;
 import java.util.function.BooleanSupplier;
+import java.util.function.Predicate;
 
 /**
  * Programs few worlds need, compiled once a frame needs them while the game goes on: one at a time, the next only once
@@ -131,10 +132,17 @@ final class LatePrograms<P> {
 
     /**
      * The game has loaded its shaders again, every program gone with the old: each is compiled anew once needed, after
-     * one still compiling, which is then dropped.
+     * one still compiling, which is then dropped. Those {@code loaded} with the game's are built now, and one that
+     * fails is refused as in play, so that it can't fail the game's load.
      */
-    void forget() {
+    void forget(Collection<P> loaded, Predicate<P> builds) {
         compiled.clear();
+        for (P program : loaded) {
+            compiled.put(program, built(program, CompletableFuture.completedFuture(() -> builds.test(program))));
+        }
+        if (!loaded.isEmpty()) {
+            Luminel.LOGGER.info("Luminel built {} shaders a mod's lights need with its others", loaded.size());
+        }
         needed.clear();
         compiling = null;
     }

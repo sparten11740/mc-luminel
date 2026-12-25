@@ -1,4 +1,4 @@
-version 1.6.0-alpha.2
+version 1.6.0-alpha.3
 public abstract sealed class dev.luminel.api.AbstractLightGroup permits dev.luminel.api.LightGroup, dev.luminel.api.KeyedLightGroup, dev.luminel.api.HandleLightGroup {
   public boolean shadows();
   public boolean smooth();
@@ -412,6 +412,7 @@ public final class dev.luminel.api.engine.MaskImage {
   public int[] argb();
   public java.lang.String texture();
   public java.lang.String toString();
+  public static boolean anyMade();
   public static dev.luminel.api.engine.MaskImage pixels(int, int, int[]);
   public static dev.luminel.api.engine.MaskImage texture(java.lang.String);
 }

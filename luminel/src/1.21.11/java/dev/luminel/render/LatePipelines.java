@@ -19,6 +19,7 @@ import net.minecraft.server.packs.resources.ResourceManager;
 /*import com.mojang.blaze3d.pipeline.PipelineCache;
 import com.mojang.renderpearl.api.pipeline.CompiledRenderPipeline;
 import com.mojang.renderpearl.api.pipeline.ShaderSource;
+import java.util.ArrayList;
 *///?}
 
 /**
@@ -38,6 +39,19 @@ public final class LatePipelines {
     private LatePipelines() {
     }
 
+    //? if >=26.3 && <26.4 {
+    /*/^* The pipelines the game last took to compile with its own. ^/
+    static List<RenderPipeline> taken = List.of();
+
+    /^* Those pipelines and the ones to compile with the game's by now. ^/
+    public static List<RenderPipeline> withThoseAtStart(List<RenderPipeline> pipelines) {
+        taken = MaskedPrograms.atStart(LightPipelines::masked);
+        List<RenderPipeline> with = new ArrayList<>(pipelines);
+        with.addAll(taken);
+        return with;
+    }
+
+    *///?}
     /** Whether the game draws by OpenGL, which from 26.2 may be Vulkan instead. */
     static boolean openGl() {
         //? if <26.2 {
@@ -46,7 +60,8 @@ public final class LatePipelines {
         /*return DepthLightRenderer.OPEN_GL.equals(RenderSystem.getDevice().getDeviceInfo().backendName());*/
     }
 
-    private static boolean onDriversThreads() {
+    /** Whether the driver compiles on threads of its own ({@link ShaderWarmUp#onDriversThreads}). */
+    static boolean onDriversThreads() {
         return openGl() && ShaderWarmUp.onDriversThreads();
     }
     //? if <26.3 {

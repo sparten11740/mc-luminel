@@ -10,6 +10,7 @@ import com.mojang.renderpearl.api.pipeline.RenderPassLayout;
 import dev.luminel.Luminel;
 import java.util.ArrayList;
 import java.util.IdentityHashMap;
+import java.util.List;
 import java.util.Map;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.Executor;
@@ -77,7 +78,6 @@ public final class PipelineLayouts {
     /** Compile on the reload workers and install each successful build on the render thread. */
     public static CompletableFuture<Void> compile(PipelineCache cache, Executor workers, Executor render) {
         LoadedPipelines.install(null);
-        LatePipelines.PROGRAMS.forget();
         if (!(cache instanceof Sources)) {
             return CompletableFuture.completedFuture(null);
         }
@@ -85,12 +85,20 @@ public final class PipelineLayouts {
         Map<RenderPipeline, CompiledRenderPipeline> loaded = new IdentityHashMap<>();
         builds = loaded;
         var jobs = new ArrayList<CompletableFuture<Void>>();
-        for (RenderPipeline pipeline : LightPipelines.all()) {
+        List<RenderPipeline> late = MaskedPrograms.atStart(LightPipelines::masked);
+        var pipelines = new ArrayList<>(LightPipelines.all());
+        pipelines.addAll(late);
+        for (RenderPipeline pipeline : pipelines) {
             jobs.add(compile(pipeline, workers).thenAcceptAsync(BooleanSupplier::getAsBoolean, render)
                 .exceptionally(failure -> skipped(pipeline, failure)));
         }
         return CompletableFuture.allOf(jobs.toArray(CompletableFuture<?>[]::new)).thenRunAsync(
-            () -> LoadedPipelines.install((LoadedPipelines.Cache) () -> loaded), render);
+            () -> install(loaded, late), render);
+    }
+
+    private static void install(Map<RenderPipeline, CompiledRenderPipeline> loaded, List<RenderPipeline> late) {
+        LoadedPipelines.install((LoadedPipelines.Cache) () -> loaded);
+        LatePipelines.PROGRAMS.forget(late, loaded::containsKey);
     }
 
     /** Compiles a pipeline on a worker; what that gives installs it on the render thread and says whether it could. */

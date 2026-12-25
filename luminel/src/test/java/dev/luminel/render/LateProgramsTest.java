@@ -4,6 +4,8 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import java.io.IOException;
+import java.io.UncheckedIOException;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.concurrent.CompletableFuture;
@@ -113,11 +115,28 @@ class LateProgramsTest {
         assertEquals(List.of("refused", "broken"), driver.started);
         assertTrue(programs.refused(List.of("other", "broken")));
         assertFalse(programs.refused(List.of("other")), "one never asked for is not");
-        programs.forget();
+        programs.forget(List.of(), program -> true);
         assertFalse(programs.refused(List.of("refused", "broken")));
         programs.ready(List.of("refused"));
         programs.frame();
         assertEquals(List.of("refused", "broken", "refused"), driver.started);
+    }
+
+    @Test
+    void programsLoadedWithTheGamesAreThereAndOneThatFailsOnlyLeavesItselfOut() {
+        programs.forget(List.of("good", "refused", "broken"), LateProgramsTest::builds);
+        assertTrue(programs.ready(List.of("good")));
+        assertTrue(programs.refused(List.of("refused")) && programs.refused(List.of("broken")));
+        assertFalse(programs.ready(List.of("refused", "broken")));
+        programs.frame();
+        assertEquals(List.of(), driver.started, "neither is tried again in play");
+    }
+
+    private static boolean builds(String program) {
+        if (program.equals("broken")) {
+            throw new UncheckedIOException(new IOException("as the test asks"));
+        }
+        return program.equals("good");
     }
 
     @Test
@@ -127,7 +146,7 @@ class LateProgramsTest {
         driver.done(true);
         programs.ready(List.of("b"));
         programs.frame();
-        programs.forget();
+        programs.forget(List.of(), program -> true);
         assertFalse(programs.ready(List.of("a")), "its build went with the old shaders");
         programs.frame();
         assertEquals(List.of("a", "b"), driver.started, "the driver still has one of the old ones");

@@ -4,6 +4,8 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import dev.luminel.api.SpotMask;
+import dev.luminel.api.engine.MaskImage;
 import dev.luminel.render.DepthGpu.Masked;
 import dev.luminel.render.DepthGpu.Shading;
 import java.util.ArrayList;
@@ -75,15 +77,24 @@ class MaskedProgramsTest {
     }
 
     @Test
+    void theProgramsCompileWithTheGamesOnlyOnceAModHasMadeAMask() {
+        assertEquals(List.of(), MaskedPrograms.atStart(false, MaskedProgramsTest::of),
+            "nobody's start grows longer for masks no mod uses");
+        assertEquals(List.of("shared", "own"), MaskedPrograms.atStart(true, MaskedProgramsTest::of), "each once");
+        SpotMask.of("luminel_test:textures/mask/any.png");
+        assertTrue(MaskImage.anyMade());
+    }
+
+    @Test
     void oneProgramRefusedIsMasksNotDrawnUntilTheShadersLoadAgain() {
-        LatePrograms<String> late = new LatePrograms<>(compiler(false, new ArrayList<>(), "shared"));
+        LatePrograms<String> late = new LatePrograms<>(compiler(false, new ArrayList<>(), ""));
         MaskedPrograms<String> programs = new MaskedPrograms<>(late, MaskedProgramsTest::of);
         assertFalse(programs.refused(), "none was needed yet");
-        assertEquals(null, programs.drawn(new Masked(Shading.PLAIN, true)));
+        late.forget(List.of("shared", "own"), "shared"::equals);
         assertTrue(programs.refused());
         Masked plain = new Masked(Shading.PLAIN, false);
         assertEquals(plain, programs.drawn(plain), "a frame needing none of it is drawn still");
-        late.forget();
+        late.forget(List.of("shared", "own"), program -> true);
         assertFalse(programs.refused());
     }
 

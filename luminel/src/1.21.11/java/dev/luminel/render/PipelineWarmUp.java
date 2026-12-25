@@ -4,6 +4,7 @@ package dev.luminel.render;
 import com.mojang.blaze3d.pipeline.RenderPipeline;
 import com.mojang.blaze3d.preprocessor.GlslPreprocessor;
 import com.mojang.blaze3d.shaders.ShaderType;
+import com.mojang.blaze3d.systems.RenderSystem;
 import dev.luminel.Luminel;
 import java.io.IOException;
 import java.io.Reader;
@@ -30,7 +31,8 @@ import com.mojang.blaze3d.vertex.VertexFormatElement;
 *///?}
 
 /**
- * Luminel's pipelines compiled ahead as the game loads its resources ({@link ShaderWarmUp}), on OpenGL before 26.3.
+ * Luminel's pipelines compiled ahead as the game loads its resources ({@link ShaderWarmUp}), those for masks once all
+ * mods have set up, on OpenGL before 26.3.
  * Preparing waits for the driver, so the game's compile, as the shaders load, finds them in its cache.
  * From 26.3 the game compiles through SPIR-V, out of reach.
  */
@@ -42,16 +44,24 @@ public final class PipelineWarmUp implements PreparableReloadListener {
     public CompletableFuture<Void> reload(SharedState state, Executor background, PreparationBarrier barrier,
         Executor renderThread) {
         ResourceManager resources = state.resourceManager();
-        return ShaderWarmUp.prepare(LatePipelines::openGl, () -> programs(resources, LightPipelines.all()), false,
-            background, renderThread)
+        CompletableFuture<ShaderWarmUp> done = ShaderWarmUp.prepare(LatePipelines::openGl,
+            () -> programs(resources, LightPipelines.all()), false, background, renderThread)
             .thenComposeAsync(warmUp -> ShaderWarmUp.whenDone(warmUp, Minecraft.getInstance()), renderThread)
-            .thenCompose(barrier::wait)
-            .thenAcceptAsync(PipelineWarmUp::loaded, renderThread);
+            .thenCompose(barrier::wait);
+        // Only past the barrier have all mods set up, on a worker beside this, so that each mask made there is known.
+        CompletableFuture<List<RenderPipeline>> late = done.thenApply(
+            warmUp -> MaskedPrograms.atStart(LightPipelines::masked));
+        return late.thenCompose(pipelines -> ShaderWarmUp.prepare(
+            () -> !pipelines.isEmpty() && LatePipelines.onDriversThreads(), () -> programs(resources, pipelines), false,
+            background, renderThread))
+            .thenComposeAsync(warmUp -> ShaderWarmUp.whenDone(warmUp, Minecraft.getInstance()), renderThread)
+            .thenRunAsync(() -> loaded(done.join(), late.join()), renderThread);
     }
 
-    /** The game has loaded its shaders, after those listening before. */
-    private static void loaded(ShaderWarmUp warmUp) {
-        LatePipelines.PROGRAMS.forget();
+    /** The game has loaded its shaders, after those listening before: builds those pipelines too. */
+    private static void loaded(ShaderWarmUp warmUp, List<RenderPipeline> late) {
+        LatePipelines.PROGRAMS.forget(late,
+            pipeline -> RenderSystem.getDevice().precompilePipeline(pipeline).isValid());
         if (warmUp != null) {
             warmUp.logLoaded(-1);
         }

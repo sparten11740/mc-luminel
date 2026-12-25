@@ -25,8 +25,9 @@ public final class LoadedPipelines {
     /^* Forget the previous builds even if the new cache cannot be inspected. ^/
     public static void install(Object cache) {
         active = cache instanceof Cache loaded ? loaded : null;
-        //? if <26.4
-        LatePipelines.PROGRAMS.forget();
+        //? if <26.4 {
+        LatePipelines.PROGRAMS.forget(LatePipelines.taken, LoadedPipelines::has);
+        //?}
     }
 
     static Cache active() {

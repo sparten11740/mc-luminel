@@ -26,7 +26,7 @@ import org.apache.commons.io.IOUtils;
 /**
  * Loads Luminel's shaders on 1.21.1 as the game loads its resources, outside the game's core shaders, which Veil
  * compiles again for each set of its buffers. Their programs compile ahead ({@link ShaderWarmUp}) while the other
- * resources load, so loading them finds them in the driver's cache.
+ * resources load, those for masks once all mods have set up, so loading them finds them in the driver's cache.
  */
 public final class LightShaderLoader implements PreparableReloadListener {
     /** The core shaders' folder. */
@@ -56,26 +56,34 @@ public final class LightShaderLoader implements PreparableReloadListener {
         ProfilerFiller preparing, ProfilerFiller applying, Executor background, Executor renderThread) {
         CompletableFuture<List<LightShaders.Program>> selected = CompletableFuture.supplyAsync(
             () -> LightShaders.programs(StockShaders.match(resources::open)), background);
-        return selected.thenCompose(list -> ShaderWarmUp.prepare(() -> true, () -> programs(resources, list), true,
-            background, renderThread))
-            .thenCompose(barrier::wait)
-            .thenCompose(warmUp -> ShaderWarmUp.whenDone(warmUp, Minecraft.getInstance()))
-            .thenAcceptBothAsync(selected, (warmUp, list) -> load(resources, warmUp, list), renderThread);
+        CompletableFuture<ShaderWarmUp> prepared = selected.thenCompose(list -> ShaderWarmUp.prepare(() -> true,
+            () -> programs(resources, list), true, background, renderThread)).thenCompose(barrier::wait);
+        // Only past the barrier have all mods set up, on a worker beside this, so that each mask made there is known.
+        CompletableFuture<List<LateShaders.Late>> late = prepared.thenApply(
+            warmUp -> MaskedPrograms.atStart(LightShaders::masked));
+        CompletableFuture<ShaderWarmUp> lateDone = late.thenCompose(shaders -> ShaderWarmUp.prepare(
+            () -> !shaders.isEmpty() && ShaderWarmUp.onDriversThreads(), () -> lateShaders(resources, shaders), true,
+            background, renderThread)).thenCompose(warmUp -> ShaderWarmUp.whenDone(warmUp, Minecraft.getInstance()));
+        CompletableFuture<ShaderWarmUp> done = prepared.thenCompose(
+            warmUp -> ShaderWarmUp.whenDone(warmUp, Minecraft.getInstance()));
+        return CompletableFuture.allOf(done, lateDone)
+            .thenRunAsync(() -> load(resources, done.join(), selected.join(), late.join()), renderThread);
     }
 
     /** Closes the shaders last loaded and loads them anew, once the driver has their programs. */
-    private void load(ResourceManager resources, ShaderWarmUp warmUp, List<LightShaders.Program> selected) {
+    private void load(ResourceManager resources, ShaderWarmUp warmUp, List<LightShaders.Program> selected,
+        List<LateShaders.Late> late) {
         long started = System.nanoTime();
         current = this;
         loaded.forEach(ShaderInstance::close);
         loaded.clear();
         LightShaders.forget();
-        LateShaders.forget();
         for (LightShaders.Program program : selected) {
             if (!program.core()) {
                 program.loaded().accept(make(resources, program.name(), program.format()));
             }
         }
+        LateShaders.loaded(resources, late);
         if (warmUp != null) {
             warmUp.logLoaded(System.nanoTime() - started);
         }
@@ -99,9 +107,11 @@ public final class LightShaderLoader implements PreparableReloadListener {
     /** Each shader's program as the game will compile it, read on a background thread. */
     private static List<ShaderWarmUp.Program> programs(ResourceManager resources,
         List<LightShaders.Program> selected) {
-        List<ShaderWarmUp.Program> programs = new ArrayList<>();
-        selected.forEach(program -> programs.add(program(resources, program.name(), program.format())));
-        return programs;
+        return selected.stream().map(program -> program(resources, program.name(), program.format())).toList();
+    }
+
+    private static List<ShaderWarmUp.Program> lateShaders(ResourceManager resources, List<LateShaders.Late> late) {
+        return late.stream().map(shader -> LateShaders.program(resources, shader)).toList();
     }
 
     static ShaderWarmUp.Program program(ResourceProvider resources, ResourceLocation name, VertexFormat format) {

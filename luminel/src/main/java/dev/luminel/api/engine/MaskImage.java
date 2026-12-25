@@ -7,6 +7,8 @@ import java.util.Arrays;
  * ID or pixels made at run time. Equal by ID or by content.
  */
 public final class MaskImage {
+    private static volatile boolean made;
+
     /** The texture's ID, or null for pixels made at run time. */
     private final String texture;
     private final int width;
@@ -21,6 +23,12 @@ public final class MaskImage {
         this.height = height;
         this.argb = argb;
         hash = texture != null ? texture.hashCode() : 31 * width + Arrays.hashCode(argb);
+        made = true;
+    }
+
+    /** Whether any mod has made a mask yet. */
+    public static boolean anyMade() {
+        return made;
     }
 
     /** Names a texture in the resource packs. */
