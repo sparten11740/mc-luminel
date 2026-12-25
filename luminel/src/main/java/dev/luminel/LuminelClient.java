@@ -279,9 +279,20 @@ public final class LuminelClient {
         }
     }
 
-    /** Once the whole level is drawn: draws the overlay quads still waiting, as with Fabulous graphics. */
+    /** Whether a backend is to be told of the moment before what the game draws on top of everything. */
+    public boolean drawsInAir() {
+        return active.drawsInAir();
+    }
+
+    /** Just before the game empties the level's depth to draw on top of everything. */
+    public void beforeOnTop() {
+        active.beforeOnTop();
+    }
+
+    /** Once the whole level is drawn: the overlay quads still waiting, as with Fabulous graphics, then the air. */
     public void afterLevel() {
         drawOverlayQuads();
+        active.afterLevel();
     }
 
     /**
@@ -495,6 +506,11 @@ public final class LuminelClient {
         return active == depthLights && !shaderPackInUse && depthLights.lightsTranslucents();
     }
 
+    /** Whether spot lights' beams show in the air now: our own renderer draws them, outside a shader pack. */
+    public boolean beamsDrawn() {
+        return active == depthLights && !shaderPackInUse && depthLights.beamsDrawn();
+    }
+
     /** Whether the lights are drawn now without what only our renderer has: by another, or over a shader pack. */
     public boolean drawnByOthers() {
         return active != Backend.NONE && (active != depthLights || shaderPackInUse);
@@ -629,7 +645,8 @@ public final class LuminelClient {
         StatusBuilder built = new StatusBuilder().backend(active.id()).drawing(active != Backend.NONE)
             .kinds(active.kinds()).shaderPack(shaderPackInUse).shadows(shadows && active.capabilities().shadows())
             .standIns(standInsDrawn()).afterLights(active.capabilities().ontoPicture())
-            .keepsFullBright(fullBrightKept()).spotMasks(active.capabilities().spotMasks());
+            .keepsFullBright(fullBrightKept()).spotMasks(active.capabilities().spotMasks())
+            .haze(beamsDrawn());
         if (framed) {
             built.maxLights(mostDrawn());
         }

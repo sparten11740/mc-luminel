@@ -64,8 +64,8 @@ class DepthLightsWritesTest {
                 made.add(texture);
                 return texture;
             }
-            case "clock", "translucentClock" -> {
-                return Proxy.newProxyInstance(getClass().getClassLoader(), new Class<?>[] {PassClock.class},
+            case "clock", "translucentClock", "haze" -> {
+                return Proxy.newProxyInstance(getClass().getClassLoader(), new Class<?>[] {method.getReturnType()},
                     DepthLightsWritesTest::nothing);
             }
             default -> {

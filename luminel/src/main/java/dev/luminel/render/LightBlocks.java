@@ -13,6 +13,7 @@ import net.minecraft.world.phys.Vec3;
 import org.joml.Matrix4f;
 import org.joml.Matrix4fc;
 import org.joml.Vector3f;
+import org.joml.Vector3fc;
 
 /**
  * The uniform blocks our renderer hands its light shader each frame, laid out by std140 alike on every version for
@@ -626,6 +627,24 @@ public final class LightBlocks {
             return -1;
         }
         return shiftedX | shiftedY << BOX_AXIS_BITS | shiftedZ << 2 * BOX_AXIS_BITS;
+    }
+
+    /**
+     * The place among the frame's lights of the one last written {@code index}th, of which {@code round} came first as
+     * reaching round the camera.
+     */
+    int placeOf(int index, int round) {
+        return index < round ? roundCamera[index] : (int) byDepth[index - round];
+    }
+
+    /** The part of the screen the light at that place among the frame's lights reaches, as last measured. */
+    LightVolume volume(int place) {
+        return volumes[place];
+    }
+
+    /** Where the first end of the light at that place among the frame's lights lies in view space, as measured. */
+    Vector3fc viewPlace(int place) {
+        return viewFirst[place];
     }
 
     /** Hands {@code into} each of the frame's lights last written, among {@code lights}, with its ends as drawn. */

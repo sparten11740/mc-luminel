@@ -6,6 +6,7 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import com.mojang.blaze3d.pipeline.RenderPipeline;
+import java.lang.reflect.Proxy;
 import java.util.IdentityHashMap;
 import java.util.List;
 import java.util.Map;
@@ -21,7 +22,9 @@ class LoadedPipelinesTest {
 
     @Test
     void aFailedDrawClearsVisibilityAndDoesNotAdvanceTheLitFrameCount() {
-        DepthLights lights = new DepthLights(null, null, null, false);
+        DepthGpu gpu = (DepthGpu) Proxy.newProxyInstance(getClass().getClassLoader(), new Class<?>[] {DepthGpu.class},
+            (proxy, method, args) -> null);
+        DepthLights lights = new DepthLights(gpu, null, null, false);
         HeldEndsTest.Strip strip = new HeldEndsTest.Strip(new double[6], new long[0], false);
         DepthGpu.Shading shader = DepthGpu.Shading.STAND_IN;
         DepthGpu.Drawn whole = new DepthGpu.Drawn(false, false);

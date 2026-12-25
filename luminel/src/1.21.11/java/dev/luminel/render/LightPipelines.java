@@ -63,6 +63,11 @@ public final class LightPipelines {
     /*private static final BlendFunction SCREENED =
         new BlendFunction(BlendFactor.ONE, BlendFactor.ONE_MINUS_SRC_COLOR);
     *///?}
+    /** The lights' beams in the air, added up in a target of their own. */
+    //? if <26.2 {
+    private static final BlendFunction ADDED = new BlendFunction(SourceFactor.ONE, DestFactor.ONE);
+    //?} else
+    /*private static final BlendFunction ADDED = new BlendFunction(BlendFactor.ONE, BlendFactor.ONE);*/
     /** Colors times their alpha laid over the picture: alpha hides what lies behind, and none of it only adds. */
     //? if <26.2 {
     private static final BlendFunction PREMULTIPLIED =
@@ -87,6 +92,8 @@ public final class LightPipelines {
     private static final Identifier QUADS_SHADER = Identifier.fromNamespaceAndPath(Luminel.MOD_ID, "core/lit_quads");
     /** The texture mods' quads sample, named as the game's shaders name theirs. */
     public static final String QUADS_SAMPLER = "Sampler0";
+    /** The vertex shader of the passes drawing the lights' beams in the air. */
+    private static final Identifier HAZE_QUAD_SHADER = Identifier.fromNamespaceAndPath(Luminel.MOD_ID, "core/haze");
     /** The define of mods' quads drawn unfogged. */
     private static final String UNFOGGED_DEFINE = "UNFOGGED";
 
@@ -158,6 +165,14 @@ public final class LightPipelines {
     private static final RenderPipeline TRANSLUCENT_PIECES = particles(true, false, true);
     private static final RenderPipeline PIECES_BEFORE_LIGHTS = particles(false, true, true);
     private static final RenderPipeline HAND_LIGHT = makeHandLight();
+    /** The pipelines of the lights' beams in the air ({@link Haze}): the depths, the beams and the picture. */
+    static final RenderPipeline HAZE_DEPTHS = haze("haze_depths", "haze_depths", null, List.of(Block.HAZE),
+        List.of(ShaderContract.DEPTH_SAMPLER, ShaderContract.DEPTH_BEFORE_SAMPLER));
+    static final RenderPipeline HAZE = haze("haze", "haze", ADDED, Block.HAZE_BEAMS,
+        List.of(ShaderContract.HAZE_DEPTH_SAMPLER, ShaderContract.VOLUME_SAMPLER), ShaderContract.PARTIAL_DEFINE);
+    static final RenderPipeline HAZE_PICTURE = haze("haze_composite", "haze_composite", SCREENED, List.of(Block.HAZE),
+        List.of(ShaderContract.HAZE_SAMPLER, ShaderContract.HAZE_DEPTH_SAMPLER, ShaderContract.DEPTH_SAMPLER,
+            ShaderContract.DEPTH_BEFORE_SAMPLER));
 
     private LightPipelines() {
     }
@@ -399,6 +414,50 @@ public final class LightPipelines {
         /*return named(builder.withPrimitiveTopology(PrimitiveTopology.TRIANGLES).build(), samplers);*/
     }
 
+    /**
+     * A pipeline of the beams' by its fragment shader, blended so or not at all, drawing its quads through the game's
+     * projection against no depth, and leaving the picture's alpha as it is. None is among {@link #all}, so the game
+     * compiles them only as a beam is first drawn.
+     */
+    private static RenderPipeline haze(String name, String shader, BlendFunction blend, List<Block> blocks,
+        List<String> read, String... defines) {
+        RenderPipeline.Builder builder = RenderPipeline.builder()
+            .withLocation(Identifier.fromNamespaceAndPath(Luminel.MOD_ID, "pipeline/" + name))
+            .withVertexShader(HAZE_QUAD_SHADER)
+            .withFragmentShader(Identifier.fromNamespaceAndPath(Luminel.MOD_ID, "core/" + shader))
+            .withShaderDefine(ShaderContract.MAX_LIGHTS_DEFINE, LightBlocks.MAX_LIGHTS);
+        List.of(defines).forEach(builder::withShaderDefine);
+        List<String> uniforms = new ArrayList<>(List.of(PROJECTION_UNIFORM));
+        if (blocks.contains(Block.LIGHTS)) {
+            uniforms.add(FOG_UNIFORM);
+        }
+        blocks.forEach(block -> uniforms.add(block.shaderName()));
+        Samplers samplers = blocks.contains(Block.LIGHTS)
+            ? samplers(read, ShaderContract.TILE_SAMPLER, ShaderContract.GAME_LIGHT_SAMPLER) : samplers(read);
+        read(builder, uniforms, samplers.declared());
+        //? if <26.1 {
+        if (blend == null) {
+            builder.withoutBlend();
+        } else {
+            builder.withBlend(blend);
+        }
+        builder.withDepthWrite(false).withDepthTestFunction(DepthTestFunction.NO_DEPTH_TEST)
+            .withColorWrite(true, blend != SCREENED);
+        //?} else if >=26.2 && <26.4 {
+        /*builder.withColorTargetState(new ColorTargetState(Optional.ofNullable(blend),
+            blend == SCREENED ? TARGET_FORMAT : HALF_FORMAT,
+            blend == SCREENED ? ColorTargetState.WRITE_COLOR : ColorTargetState.WRITE_ALL));
+        *///?} else {
+        /*builder.withColorTargetState(new ColorTargetState(Optional.ofNullable(blend),
+            blend == SCREENED ? ColorTargetState.WRITE_COLOR : ColorTargetState.WRITE_ALL));
+        *///?}
+        //? if <26.2 {
+        builder.withVertexFormat(DefaultVertexFormat.EMPTY, VertexFormat.Mode.TRIANGLES);
+        //?} else
+        /*builder.withPrimitiveTopology(PrimitiveTopology.TRIANGLES);*/
+        return named(builder.build(), samplers);
+    }
+
     /** The pipeline drawing mods' quads, faded by the game's fog or not. */
     public static RenderPipeline quads(boolean fogged) {
         return fogged ? FOGGED_QUADS : PLAIN_QUADS;
@@ -486,9 +545,10 @@ public final class LightPipelines {
             (half ? HALF_FAR : FAR).get(shading).pick(reads));
     }
 
-    /** Whether a pipeline keeps only some pixels, drawing into the half target. */
+    /** Whether a pipeline keeps only some pixels, drawing into the half target, or one of the beams' like it. */
     public static boolean keepsHalf(RenderPipeline pipeline) {
-        return among(HALF, pipeline) || TRANSLUCENT_HALF.has(pipeline) || splitsHalf(pipeline);
+        return among(HALF, pipeline) || TRANSLUCENT_HALF.has(pipeline) || splitsHalf(pipeline)
+            || pipeline == HAZE_DEPTHS || pipeline == HAZE;
     }
 
     /** Whether a pipeline draws a frame split by distance at half the resolution, into the half target. */

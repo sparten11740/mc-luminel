@@ -90,6 +90,22 @@ public interface Backend {
         return OverlayMoment.WITH_QUADS;
     }
 
+    /** Whether it may draw in the air this frame, so that it is to be told of {@link #beforeOnTop}. */
+    default boolean drawsInAir() {
+        return false;
+    }
+
+    /**
+     * Once the level is drawn but what the game draws on top of everything, as chunk borders, for which it first
+     * empties the level's depth, where the version hands that moment over: draws what shows in the air.
+     */
+    default void beforeOnTop() {
+    }
+
+    /** Once the whole level and the overlay quads are drawn, before the hand: draws it then, if not told before. */
+    default void afterLevel() {
+    }
+
     /**
      * Whether it showed a light in the frame it last drew, for the API's {@code drawn}: false for one held back, as a
      * light with shadows before its first visibility volume, lest it shine through walls.

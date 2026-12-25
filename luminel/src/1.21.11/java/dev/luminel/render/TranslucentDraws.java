@@ -3,6 +3,7 @@ package dev.luminel.render;
 import it.unimi.dsi.fastutil.longs.LongIterator;
 import it.unimi.dsi.fastutil.longs.LongSet;
 import java.util.List;
+import java.util.function.BiPredicate;
 import net.minecraft.client.Camera;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.renderer.blockentity.BlockEntityRenderDispatcher;
@@ -67,16 +68,28 @@ public final class TranslucentDraws {
             || entitiesNear(minecraft, reaches);
     }
 
-    /**
-     * Whether a section the game draws holds translucent terrain in reach, or block entities near enough; true while
-     * none is compiled, as the sections then tell nothing.
-     */
+    /** Whether a section the game draws holds translucent terrain in reach, or block entities near enough. */
     private static boolean sectionsNear(List<SectionRenderDispatcher.RenderSection> sections, Reaches reaches) {
+        return anyOf(sections, (mesh, box) -> drawsNear(mesh, box, reaches));
+    }
+
+    /** Whether a section the game draws holds water or stained glass, in any light's reach or none. */
+    static boolean terrainInView() {
+        return !(Minecraft.getInstance().levelRenderer instanceof LevelDraws draws)
+            || anyOf(draws.luminel$visibleSections(), (mesh, box) -> mesh.hasTranslucentGeometry());
+    }
+
+    /**
+     * Whether a section passes, by its mesh and its box; true while none is compiled, as where another mod draws the
+     * terrain: the sections then tell nothing.
+     */
+    private static boolean anyOf(List<SectionRenderDispatcher.RenderSection> sections,
+        BiPredicate<SectionMesh, AABB> passes) {
         boolean compiled = false;
         for (SectionRenderDispatcher.RenderSection section : sections) {
             SectionMesh mesh = section.getSectionMesh();
             compiled |= mesh.hasRenderableLayers();
-            if (drawsNear(mesh, section.getBoundingBox(), reaches)) {
+            if (passes.test(mesh, section.getBoundingBox())) {
                 return true;
             }
         }

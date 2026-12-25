@@ -475,6 +475,7 @@ class VisibilityVolumesTest {
         volumes.frame(grid, lights, CAMERA);
         List<DrawnLight> unshown = lights.stream().filter(light -> says(entry(volumes, light)).equals(NONE)).toList();
         assertEquals(1, unshown.size(), "the largest texture holds all but one, which shines without shadows");
+        assertEquals(unshown, lights.stream().filter(volumes::lacksRoom).toList(), "and is told apart");
         List<DrawnLight> drawn = new ArrayList<>(lights);
         drawn.remove(unshown.get(0) == lights.get(0) ? 1 : 0);
         volumes.frame(grid, drawn, CAMERA);

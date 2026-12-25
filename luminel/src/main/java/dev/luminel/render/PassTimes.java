@@ -14,6 +14,8 @@ public final class PassTimes {
     public static final String PASS = "pass";
     /** The second pass, over translucent geometry, as the report names it. */
     public static final String TRANSLUCENTS = "translucents";
+    /** The three passes drawing the lights' beams in the air together, as the report names them. */
+    public static final String HAZE = "haze";
     /** The report once the timer has given up, so the status says why no time is shown. */
     private static final String UNTIMED = " untimed: no GPU timer is to be had on this device";
 

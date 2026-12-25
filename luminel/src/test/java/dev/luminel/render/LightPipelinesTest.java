@@ -156,6 +156,46 @@ class LightPipelinesTest {
         assertNamesWhatItsStagesAsk(hand, ShaderDeclarations.of(HAND_SHADER, defines(hand)));
     }
 
+    /** The pipelines of the lights' beams in the air, in the order drawn. */
+    static final List<RenderPipeline> HAZES = List.of(LightPipelines.HAZE_DEPTHS, LightPipelines.HAZE,
+        LightPipelines.HAZE_PICTURE);
+
+    /**
+     * The pipelines of the lights' beams in the air name what their shaders declare and bind what they name; neither
+     * is registered, so the game compiles them only as a beam is first drawn.
+     */
+    @Test
+    void theHazesPipelinesNameWhatTheirShadersDeclare() throws IOException {
+        List<String> shaders = List.of("haze_depths.fsh", "haze.fsh", "haze_composite.fsh");
+        for (int at = 0; at < shaders.size(); at++) {
+            RenderPipeline pipeline = HAZES.get(at);
+            String name = pipeline.getLocation().toString();
+            assertNamesWhatItsStagesAsk(pipeline, ShaderDeclarations.of("haze.vsh", defines(pipeline)),
+                ShaderDeclarations.of(shaders.get(at), defines(pipeline)));
+            Set<String> bound = new HashSet<>(LightPipelines.samplers(pipeline));
+            bound.addAll(LightPipelines.unread(pipeline));
+            assertEquals(namedSamplers(pipeline), bound, name);
+            assertFalse(LightPipelines.all().contains(pipeline), name);
+            assertEquals(at > 0, blended(pipeline), name + ": the depths are written as they are");
+            assertEquals(at < 2, writesAlpha(pipeline), name + ": the picture's alpha is left as it is");
+        }
+    }
+
+    /**
+     * A vertex shader handing on a matrix hands on nothing else: on Vulkan 26.2 numbers a shader's outputs one by one,
+     * whatever location they name, though a matrix takes four, so the next would lie inside it.
+     */
+    @Test
+    void aMatrixIsHandedOnAlone() throws IOException {
+        for (String shader : List.of("depth_lights.vsh", "haze.vsh", "lit_quads.vsh", "particle.vsh")) {
+            List<String> outputs = ShaderDeclarations.coreFile(shader).lines().map(String::strip)
+                .filter(line -> line.matches("(layout\\(.*\\) )?(flat )?out \\w+ \\w+;")).toList();
+            assertFalse(outputs.isEmpty(), shader);
+            assertTrue(outputs.size() == 1 || outputs.stream().noneMatch(output -> output.contains(" mat")),
+                shader + " hands on " + outputs);
+        }
+    }
+
     /** Pieces of blocks and items are drawn by pipelines of their own, marked as particles are, by their own shader. */
     @Test
     void piecesTakeTheirOwnPipelines() {

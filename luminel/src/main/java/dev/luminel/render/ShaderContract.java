@@ -97,6 +97,10 @@ public final class ShaderContract {
     public static final String BEFORE_LIGHTS_DEFINE = "BEFORE_LIGHTS";
     /** The define of the particle shader for pieces of blocks and items, which piece.fsh draws. */
     public static final String PIECES_DEFINE = "PIECES";
+    /** The nearest and the farthest depth of the pixels each texel of the beams' target stands for. */
+    public static final String HAZE_DEPTH_SAMPLER = "HazeDepthSampler";
+    /** What the pass putting the beams into the picture reads them, added up, from. */
+    public static final String HAZE_SAMPLER = "HazeSampler";
     /** The block such particles read the camera by, against the one those blocks were written for. */
     public static final String PARTICLE_CAMERA_BLOCK = "LuminelParticleCamera";
     /** The bytes of that block: a vec4. */
@@ -179,7 +183,9 @@ public final class ShaderContract {
         /** Each light's entry for its visibility volume ({@link VisibilityVolumes}). */
         SHADOWS("LuminelShadows", VisibilityVolumes.BLOCK_BYTES),
         /** An entry for each light a ship of Sable's may shadow, read only where a version's shader does. */
-        SHIP_SHADOWS("LuminelShipShadows", VisibilityVolumes.SHIP_BLOCK_BYTES);
+        SHIP_SHADOWS("LuminelShipShadows", VisibilityVolumes.SHIP_BLOCK_BYTES),
+        /** The quads the lights' beams in the air are drawn with, read by their shaders alone ({@link HazeBlock}). */
+        HAZE("LuminelHaze", HazeBlock.BYTES);
 
         /** The blocks of the light shader, and of one that reads no ships' shadows. */
         public static final List<Block> LIGHT_SHADER = List.of(FRAME, LIGHTS, QUAD, SHADOWS, SHIP_SHADOWS);
@@ -189,6 +195,8 @@ public final class ShaderContract {
          * no ships' shadows: all but the quad's.
          */
         public static final List<Block> LIT_POINTS = List.of(FRAME, LIGHTS, SHADOWS);
+        /** The blocks a beam in the air is drawn from. */
+        public static final List<Block> HAZE_BEAMS = List.of(FRAME, LIGHTS, SHADOWS, HAZE);
 
         private final String shaderName;
         private final int bytes;

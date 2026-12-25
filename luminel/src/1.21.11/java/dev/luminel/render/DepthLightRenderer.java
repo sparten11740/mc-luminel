@@ -84,9 +84,11 @@ public final class DepthLightRenderer implements DepthGpu {
     private final TimerWakeUp wakeUp = new TimerWakeUp();
     private final PassClock timer = new GlPassTimer(PassTimes.PASS, wakeUp);
     private final PassClock translucentTimer = new GlPassTimer(PassTimes.TRANSLUCENTS, wakeUp);
+    private final PassClock hazeTimer = new GlPassTimer(PassTimes.HAZE, wakeUp);
     //?} else {
     /*private final PassClock timer = new TimestampPassTimer(PassTimes.PASS);
     private final PassClock translucentTimer = new TimestampPassTimer(PassTimes.TRANSLUCENTS);
+    private final PassClock hazeTimer = new TimestampPassTimer(PassTimes.HAZE);
     /^* Whether a main target of another color format has been logged, which is done once. ^/
     private boolean warnedFormat;
     *///?}
@@ -170,6 +172,10 @@ public final class DepthLightRenderer implements DepthGpu {
     /** The lightmap the first-person hand is drawn by in a frame a light reaches round the camera; null till then. */
     private GpuTexture handLightmap;
     private GpuTextureView handLightmapView;
+    /** What draws the lights' beams in the air. */
+    private final HazeGpu haze = new HazeDraws(this, hazeTimer);
+    /** Whether the copy holds a depth of the frame last lit, for its beams. */
+    private boolean depthKept;
     /** Whether the copy holds the depth of the translucents' own target this frame, for the overlay quads. */
     private boolean translucentDepthKept;
     //? if <26.3 {
@@ -298,6 +304,11 @@ public final class DepthLightRenderer implements DepthGpu {
         return false;
     }
 
+    @Override
+    public HazeGpu haze() {
+        return haze;
+    }
+
     /** From 26.2 the game draws depth reversed, near at 1. */
     @Override
     public float farDepth() {
@@ -413,6 +424,7 @@ public final class DepthLightRenderer implements DepthGpu {
     /** Read in place only where the game and driver both allow it. Otherwise take a copy before opening the pass. */
     @Override
     public void readyScene(Frame frame) {
+        depthKept = false;
         LatePipelines.PROGRAMS.frame();
         dropStaleOverlayColor(frame.target());
         if (textureBarrier() != null) {
@@ -515,6 +527,11 @@ public final class DepthLightRenderer implements DepthGpu {
         return TranslucentDraws.near(reaches);
     }
 
+    @Override
+    public boolean translucentTerrainInView() {
+        return TranslucentDraws.terrainInView();
+    }
+
     /**
      * The copy is remade at the target's size and in its depth's format. None is taken where translucents have a
      * target of their own, as the main target's depth then stays as the first pass found it.
@@ -545,6 +562,7 @@ public final class DepthLightRenderer implements DepthGpu {
     }
 
     private void copyDepth(GpuTexture depth) {
+        depthKept = true;
         GpuDevice device = RenderSystem.getDevice();
         int width = depth.getWidth(0);
         int height = depth.getHeight(0);
@@ -886,6 +904,14 @@ public final class DepthLightRenderer implements DepthGpu {
         }
         bind(drawn, pipeline, ShaderContract.STEADY_LIGHTMAP_SAMPLER, SteadyLightmap.lightmap(lightmap()),
             RenderSystem.getSamplerCache().getClampToEdge(FilterMode.LINEAR));
+    }
+
+    /**
+     * The depth of the frame once the level is drawn, or as it was {@code before} its water and glass; both the main
+     * target's where the copy holds none. With Fabulous graphics the copy is the one with them.
+     */
+    GpuTextureView beamDepth(Frame frame, boolean before) {
+        return depthKept && translucentsComposited() != before ? depthCopyView : frame.target().getDepthTextureView();
     }
 
     /** The hand's lightmap is drawn now, from the game's and the blocks as last written, a triangle over it all. */

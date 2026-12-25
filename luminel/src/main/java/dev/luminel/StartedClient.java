@@ -66,6 +66,18 @@ public final class StartedClient {
         }
     }
 
+    /** Whether the client is to be handed the moment before what the game draws on top of everything. */
+    public static boolean drawsInAir() {
+        return client != null && client.drawsInAir();
+    }
+
+    /** Hands the client that moment, the level's depth still whole. */
+    public static void beforeOnTop() {
+        if (client != null) {
+            client.beforeOnTop();
+        }
+    }
+
     /** The settings screen, going back to {@code from}, or null before the client has started. */
     public static Screen settingsScreen(Screen from) {
         return client == null ? null : new SettingsScreen(client, from);

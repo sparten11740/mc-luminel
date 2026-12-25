@@ -1099,6 +1099,15 @@ public final class VisibilityVolumes implements LightBlocks.ShadowEntries {
     }
 
     /**
+     * Whether a light of the frame last brought up to date asks for shadows and is drawn without, as its volume finds
+     * no room in the texture or is too large: its beam in the air would pass every wall.
+     */
+    boolean lacksRoom(DrawnLight light) {
+        Held h = grid == null || !light.shadows() ? null : held.get(light);
+        return h != null && !h.far && h.world.unshadowed;
+    }
+
+    /**
      * Writes a light's {@code LuminelShadow} (luminel:occlusion.glsl) for the frame last brought up to date. Two vec4s,
      * the least and most corner of its clear box in blocks from the camera's block, the least's w 1 while the light
      * waits for its first volume; a light drawn without shadows has a box holding every place, one waiting a box

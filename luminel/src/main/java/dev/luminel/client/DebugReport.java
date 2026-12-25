@@ -156,13 +156,19 @@ public final class DebugReport {
 
     /**
      * A light's line, colored by how it stood: {@code before} it, whose and what it is, then {@code details}, then
-     * whether it was drawn or why not, and how its mask fares.
+     * whether it was drawn or why not, how its mask fares, and whether its beam is left out.
      */
     private static MutableComponent line(LuminelClient client, Inspection.LightRow row, String before,
         String details) {
-        String text = String.format(Locale.ROOT, "%s%s #%d %s%s: %s%s", before, row.owner(), row.group(), row.kind(),
-            details, outcome(client, row), mask(client, row));
+        String text = String.format(Locale.ROOT, "%s%s #%d %s%s: %s%s%s", before, row.owner(), row.group(), row.kind(),
+            details, outcome(client, row), mask(client, row), beam(client, row));
         return Component.literal(text).withStyle(style -> style.withColor(row.state().look().rgb()));
+    }
+
+    /** That a light's beam in the air is left out, or nothing. */
+    private static String beam(LuminelClient client, Inspection.LightRow row) {
+        return client.beamsDrawn() && client.depthLights().leavesBeamOut(row.light())
+            ? ", no beam, as no room is left for its shadows" : "";
     }
 
     /** How a light's mask fares, or nothing for a light without one or not drawn though its image is up. */

@@ -255,12 +255,12 @@ public final class LightVolume {
      * The least slope of the planes through the eye that touch a sphere of that radius, its center {@code across}
      * blocks to the side (along x or y) and {@code depth} blocks in front, more than its radius.
      */
-    private static float leastSlope(float across, float depth, float radius) {
+    static float leastSlope(float across, float depth, float radius) {
         return (across * depth - radius * tangentReach(across, depth, radius)) / (depth * depth - radius * radius);
     }
 
     /** The most slope of those planes. */
-    private static float mostSlope(float across, float depth, float radius) {
+    static float mostSlope(float across, float depth, float radius) {
         return (across * depth + radius * tangentReach(across, depth, radius)) / (depth * depth - radius * radius);
     }
 

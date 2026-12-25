@@ -61,6 +61,8 @@ public final class DepthLights implements Backend {
     private final ShadingCounts shadings = new ShadingCounts();
     /** When the copies of the main target, a frame's size each, are freed: a few seconds after the last lit frame. */
     private final FreedWhenIdle copies = new FreedWhenIdle(COPIES_KEPT_NANOS);
+    /** The spot lights' beams in the air. */
+    private final Haze haze;
     /** The registry whose lights are drawn, for the blocks they stand in for. */
     private final LightRegistry registry;
     /** Sable's ships: those near the camera this frame, nearest first, and whether any lies within a box. */
@@ -160,6 +162,8 @@ public final class DepthLights implements Backend {
     private boolean gameFogOn = true;
     /** Whether translucent geometry is lit by a second pass where the version has one: the setting, or a command's. */
     private boolean translucentsOn = true;
+    /** Whether this frame's beams were drawn before what the game draws on top of everything. */
+    private boolean beamsDone;
     /** Whether the pass leaves pixels a mod marked full-bright as drawn: the setting, or a command's. */
     private boolean fullBrightOn = true;
     /** The frame whose second pass is to come, from the first until it is drawn, and what it reads; null for none. */
@@ -228,6 +232,7 @@ public final class DepthLights implements Backend {
     public DepthLights(DepthGpu gpu, LightRegistry registry, Sable sable, boolean gameDrawsTerrain) {
         loadDrawClasses();
         this.gpu = gpu;
+        haze = new Haze(gpu.haze(), reloads::count, volumes::lacksRoom);
         this.registry = registry;
         this.sable = sable;
         this.gameDrawsTerrain = gameDrawsTerrain;
@@ -292,6 +297,11 @@ public final class DepthLights implements Backend {
         return image == MaskState.SHOWN ? maskPrograms : image;
     }
 
+    /** Whether it leaves a light's beam in the air out, as the light's shadows find no room. */
+    public boolean leavesBeamOut(DrawnLight light) {
+        return light.haze() > 0 && volumes.lacksRoom(light);
+    }
+
     /**
      * Keeps the grids for the frame, then writes the blocks and textures the pass reads and draws it: nothing for a
      * frame without lights, or with none reaching anything in front of the camera.
@@ -307,6 +317,7 @@ public final class DepthLights implements Backend {
         ClientLevel level = Minecraft.getInstance().level;
         Vec3 camera = frame.cameraPos();
         translucentFrame = null;
+        haze.forget();
         drawnSpacing = 0;
         drewTranslucentHalf = false;
         boolean markedParticles = gpu.markedParticlesDrawn();
@@ -402,6 +413,11 @@ public final class DepthLights implements Backend {
         if (lightsHand() && !frame.shaderPack() && tiled.roundCamera() > 0) {
             handLightmapDrawn = gpu.lightHand(pass);
         }
+        haze.lit(frame, pass, blocks, taken, count, tiled.roundCamera(),
+            new HazeBlock.Screen(frame.target().width, frame.target().height, gpu.depthZeroToOne()));
+        if (!gpu.copiesDepthBeforeTranslucents()) {
+            beamsSeenThrough();
+        }
         drawCost.add(System.nanoTime() - drawFrom);
     }
 
@@ -493,9 +509,30 @@ public final class DepthLights implements Backend {
         return translucentsOn && !frame.shaderPack() && gpu.translucentsFollow();
     }
 
-    /** Copies the depth for the second pass, or lets the pass go where nothing it would light lies within reach. */
     @Override
     public void beforeTranslucents() {
+        copyBeforeTranslucents();
+        if (gpu.copiesDepthBeforeTranslucents()) {
+            beamsSeenThrough();
+        }
+    }
+
+    /**
+     * Has the frame's beams seen through water and glass where the game is about to draw any in view: by the depth
+     * before them, the second pass's copy or, where it takes none, one of their own.
+     */
+    private void beamsSeenThrough() {
+        Frame frame = haze.waiting();
+        if (frame != null && gpu.translucentTerrainInView()) {
+            haze.seeThrough();
+            if (!gpu.translucentsComposited() && !awaitsTranslucents() && gpu.ready(frame)) {
+                gpu.copyDepth(frame);
+            }
+        }
+    }
+
+    /** Copies the depth for the second pass, or lets the pass go where nothing it would light lies within reach. */
+    private void copyBeforeTranslucents() {
         if (translucentFrame != null && !depthCopied && gpu.ready(translucentFrame)) {
             if (!translucentsWithinReach()) {
                 leaveOutTranslucents();
@@ -531,6 +568,9 @@ public final class DepthLights implements Backend {
     /** The second pass, over what was drawn nearer since the depth's copy; none where the first drew nothing. */
     @Override
     public void drawTranslucents() {
+        if (haze.seesThrough() && gpu.translucentsComposited()) {
+            gpu.keepTranslucentDepth(haze.waiting());
+        }
         Frame frame = translucentFrame;
         translucentFrame = null;
         if (frame != null && depthCopied && gpu.ready(frame)) {
@@ -542,6 +582,32 @@ public final class DepthLights implements Backend {
             secondPass = drawn == DepthGpu.Resolution.NONE ? SecondPass.NONE : SecondPass.DRAWN;
             drawCost.addToLast(System.nanoTime() - drawFrom);
         }
+    }
+
+    @Override
+    public boolean drawsInAir() {
+        return haze.asked();
+    }
+
+    @Override
+    public void beforeOnTop() {
+        drawBeams();
+        beamsDone = true;
+    }
+
+    @Override
+    public void afterLevel() {
+        if (!beamsDone) {
+            drawBeams();
+        }
+        beamsDone = false;
+    }
+
+    private void drawBeams() {
+        if (haze.waiting() != null) {
+            gpu.write(ShaderContract.Block.HAZE, haze.block());
+        }
+        haze.draw();
     }
 
     /**
@@ -817,8 +883,10 @@ public final class DepthLights implements Backend {
     public String report() {
         String pass = gpu.clock().report();
         String translucents = gpu.translucentClock().report();
+        String beams = haze.report();
         return (pass == null ? PassTiming.GAME.notTimedYet(PassTimes.PASS) : pass)
-            + (translucents == null ? "" : "; " + translucents) + "; draw " + drawCost + "; " + volumes.report()
+            + (translucents == null ? "" : "; " + translucents) + (beams == null ? "" : "; " + beams)
+            + "; draw " + drawCost + "; " + volumes.report()
             + (uploadedGameLight == null ? "" : "; " + uploadedGameLight.report())
             + (uploadedSurfaces == null ? "" : "; " + surfaces.report())
             + (standIns == null ? "" : "; " + standIns.report());
@@ -879,6 +947,7 @@ public final class DepthLights implements Backend {
         particleCamera = null;
         leaveLevel();
         forgetTimes();
+        haze.release();
         gpu.release();
         blocksWritten.clear();
     }
@@ -901,6 +970,7 @@ public final class DepthLights implements Backend {
 
     /** Releases references to the last frame once there are no lights. */
     private void forgetDrawn() {
+        haze.forget();
         translucentFrame = null;
         translucentPass = null;
         translucentReaches = null;
@@ -989,6 +1059,11 @@ public final class DepthLights implements Backend {
         translucentsOn = on;
     }
 
+    /** Whether spot lights' beams are drawn in the air: on a version that can, the device not having refused to. */
+    public boolean beamsDrawn() {
+        return haze.draws();
+    }
+
     /** Leaves pixels marked full-bright as drawn from the next frame, once a mod marks, or lights them as any. */
     public void fullBright(boolean on) {
         fullBrightOn = on;
@@ -1029,6 +1104,21 @@ public final class DepthLights implements Backend {
     /** Takes surfaces' colors from the surface grid too from the next frame, or off the picture alone. */
     public void surfaceGrid(boolean on) {
         surfaceGridOn = on;
+    }
+
+    /** Has beams in the air worked out at every pixel, for the play tests to hold others to, or as players have it. */
+    public void hazeAtEveryPixel(boolean every) {
+        haze.atEveryPixel(every);
+    }
+
+    /** How many beams the last frame drew. */
+    public int hazeBeams() {
+        return haze.beamsDrawn();
+    }
+
+    /** The size of the target beams add up in, or null while none is kept. */
+    public String hazeTarget() {
+        return haze.targetKept();
     }
 
     /** Has a surface within the depth's noise of a world axis face along it from the next frame, or as rebuilt. */

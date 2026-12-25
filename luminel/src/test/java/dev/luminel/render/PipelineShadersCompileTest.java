@@ -24,6 +24,7 @@ class PipelineShadersCompileTest {
         List<GlslCheck.Stage> stages = new ArrayList<>();
         List<RenderPipeline> pipelines = new ArrayList<>(LightPipelines.all());
         pipelines.addAll(LightPipelinesTest.masked());
+        pipelines.addAll(LightPipelinesTest.HAZES);
         for (RenderPipeline pipeline : pipelines) {
             Map<String, String> defines = new TreeMap<>(pipeline.getShaderDefines().values());
             pipeline.getShaderDefines().flags().forEach(flag -> defines.put(flag, ""));
