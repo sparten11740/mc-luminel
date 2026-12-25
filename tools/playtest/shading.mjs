@@ -159,6 +159,8 @@ const OWN_BLOCK = [-1, 1];
 const FADING_COLOR = "ff8040";
 const PAUSED_SETTLE_SECONDS = 1;
 const FADE_CATCH_TRIES = 3;
+// How long the programs drawing masks may take to compile, a second a try.
+const COMPILE_TRIES = 60;
 // Its far patch, lit past where the grid's light fades by two lights hanging in other light whose reach meets: how far
 // north of the pad's center it lies and its half width; the camera's height over the pad's south edge, looking at it;
 // the light block of level 15 one light hangs in, and how far east of it the other hangs, in 11, and their reach.
@@ -639,6 +641,55 @@ function checkSurfaces(node, start) {
 }
 
 /**
+ * Draws the texels check's scene, no light in it shining through a mask, by the programs drawing masks and by the
+ * others in turn, so the light of a scene doesn't change as a masked lamp comes into view, but for a step of a
+ * pixel's color, as a driver may round other code: under the moon, in the dark, there with a light standing in too,
+ * fading and not, and a frame the others draw split by distance.
+ */
+function checkMaskPrograms(node, start) {
+  try {
+    underTheMoonAndInTheDark(node, start, maskProgramsJudged);
+    withFarSurfaces(node, start, (unlit) => maskProgramsRead(node, "a far patch in other light", unlit,
+      ["stand-in per light split", "stand-in per light"], true));
+  } finally {
+    send(node, "?luminel:masks asked; ?luminel:detail auto");
+  }
+}
+
+function maskProgramsJudged(node, center, where, shaders) {
+  texelsScene(node, center, (unlit) => {
+    maskProgramsRead(node, `${where}, ${shaders[0]}`, unlit, [shaders[0], shaders[0]]);
+    if (shaders[0] === "sky") {
+      return;
+    }
+    standInTexelsScene(node, center);
+    maskProgramsRead(node, `${where}, a light standing in`, unlit, [shaders[1], shaders[1]]);
+    pausedFading(node, center, () => maskProgramsRead(node, `${where}, a light standing in fading in`, unlit,
+      ["stand-in fading", "stand-in fading"], true));
+  });
+}
+
+/** Has the programs drawing masks draw every frame, and waits until those of this one are compiled. */
+export function awaitMaskPrograms(node, scene) {
+  let drawn = false;
+  for (let tries = 0; !drawn && tries < COMPILE_TRIES; tries++) {
+    sleep(PAUSED_SETTLE_SECONDS);
+    ({ drawn } = must(node, "luminel:masks always"));
+  }
+  expect(drawn, `${scene}, the programs drawing masks are compiled`, `drawn ${drawn}`);
+}
+
+/** Has the programs drawing masks compiled at both details, then reads the frame drawn by the others and by them. */
+function maskProgramsRead(node, scene, unlit, [asked, always], paused = false) {
+  for (const detail of ["full", "half"]) {
+    send(node, detailStep(detail));
+    awaitMaskPrograms(node, `${scene}, at ${detail} resolution`);
+  }
+  readBothWays(node, scene, unlit, { command: "masks", paused, within: 1, ways: [["asked", asked], ["always", always]],
+    claim: "the programs drawing masks draw the frame as those without" });
+}
+
+/**
  * Lights a glowstone on the pad under the moon by a light standing in inside it, the game paused, at full and half the
  * resolution, with luminel:ownskip off and on: skipping the lights standing in on a light's own block moves no pixel
  * holding still both ways, with that light alone, where the half-resolution pass lets the block's pixels go as shown,
@@ -964,8 +1015,8 @@ function texelsRead(node, scene, shader, unlit) {
 /**
  * Reads the frame each of two ways in turn, set by a play-test command, at full and half the resolution, and holds
  * the two alike, pixel by pixel, each drawn by the shader named: way.command the command, way.ways its two settings
- * each with its shader, way.claim what is held, way.paused whether the game is paused; unlit, the frame without the
- * lights.
+ * each with its shader, way.claim what is held, way.paused whether the game is paused, way.within how far a pixel may
+ * differ, 0 of 255 by default; unlit, the frame without the lights.
  */
 function readBothWays(node, scene, unlit, way) {
   const [first, second] = way.ways;
@@ -977,7 +1028,7 @@ function readBothWays(node, scene, unlit, way) {
         way.paused)));
     }
     const pictures = (index) => frames[index].map((frame) => frame.picture);
-    const compared = stillApart(pictures(0), pictures(1));
+    const compared = stillApart(pictures(0), pictures(1), way.within);
     const lit = litShare(unlit, pictures(1)[0]);
     const drawn = frames.map((each) => [...new Set(each.map((frame) => frame.shader))].join("/"));
     const held = drawn[0] === first[1] && drawn[1] === second[1] && compared.apart === 0
@@ -1050,6 +1101,9 @@ export const CHECKS = [
   { name: "texels", needs: ["drawing", "own-pass"], run: checkTexels,
     about: "a texel of the game light's grids read once for the blocks sharing it draws the frame as read once a"
       + " block, pixel by pixel, under the moon and in the dark, with and without a light standing in" },
+  { name: "mask-programs", needs: ["drawing", "own-pass", "stand-ins"], run: checkMaskPrograms,
+    about: "a frame without a masked light, drawn by the programs drawing masks, reads as drawn by the others, pixel by"
+      + " pixel, under the moon and in the dark, with a light standing in too, and split by distance" },
   { name: "ownskip", needs: ["drawing", "own-pass", "stand-ins"], run: checkOwnSkip,
     about: "a light's own block skipping the lights standing in, and at half resolution left as shown where only they"
       + " reach it, draws the frame as shaded with them, pixel by pixel, with a light not standing in reaching the"

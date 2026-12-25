@@ -354,7 +354,8 @@ function backToStart(node, [x, y, z], backend, moonWhole) {
     + `luminel:smooth on; `
     + `luminel:facenormals ${RUN.faceNormals}; luminel:coarsedepth off; ${detailStep(RUN.detail)}; `
     + `luminel:moonyield ${moonWhole ? "off" : RUN.moonYield}; luminel:skypath auto; luminel:shipstandins on; `
-    + `luminel:zbins on; luminel:zcells on; luminel:texels once; luminel:ownskip on; luminel:marks off; `
+    + `luminel:zbins on; luminel:zcells on; luminel:texels once; luminel:ownskip on; luminel:masks asked; `
+    + `luminel:marks off; `
     + `server tp @p ${x} ${y} ${z} 0 0; wait 5t`);
 }
 

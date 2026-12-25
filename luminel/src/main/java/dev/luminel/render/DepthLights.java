@@ -134,6 +134,10 @@ public final class DepthLights implements Backend {
     private DepthGpu.Texture maskTexture;
     /** How the programs drawing masks fared in the last frame that wanted them. */
     private MaskState maskPrograms = MaskState.LOADING;
+    /** Whether that frame was drawn by the form it wanted, and not by the one that can meanwhile. */
+    private boolean maskFormDrawn;
+    /** Whether the play tests have them draw every frame. */
+    private boolean masksAlways;
     private GameLightGrid uploadedSurfaces;
     /** Whether the surface grid's texture may hold a grid no longer kept, to be blanked before it is read. */
     private boolean surfacesStale;
@@ -669,7 +673,7 @@ public final class DepthLights implements Backend {
      * null the second; null where no light has one, or while no program draws them.
      */
     private DepthGpu.Masked maskedForm(DepthGpu.Shading shading, int spacing) {
-        if (!blocks.anyMasked()) {
+        if (!blocks.anyMasked() && !masksAlways) {
             return null;
         }
         MaskedPrograms<?> programs = gpu.maskedPrograms();
@@ -678,6 +682,7 @@ public final class DepthLights implements Backend {
         if (shading != null) {
             maskPrograms = drawn != null ? MaskState.SHOWN
                 : programs.refused(wanted) ? MaskState.BROKEN : MaskState.LOADING;
+            maskFormDrawn = wanted.equals(drawn);
         }
         return drawn;
     }
@@ -1108,6 +1113,18 @@ public final class DepthLights implements Backend {
      */
     public void ownSkip(boolean on) {
         ownSkipOn = on;
+    }
+
+    /**
+     * Has the programs drawing lights through their masks draw every frame from the next, or only one with such a
+     * light, as players have it; whether the last that asked for them was drawn by those made for it.
+     */
+    public boolean masksAlways(boolean always) {
+        masksAlways = always;
+        if (always) {
+            maskTexture();
+        }
+        return maskFormDrawn;
     }
 
     /** Has a stand-in frame work a pixel's surface out that way from the next frame. */

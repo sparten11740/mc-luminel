@@ -69,6 +69,8 @@ public final class PlayTestCommands {
     /** The settings reading a texel of the game light's grids once for the blocks sharing it, or once for each. */
     private static final String ONCE = "once";
     private static final String EACH = "each";
+    private static final String ASKED = "asked";
+    private static final String ALWAYS = "always";
     private static final String WHOLE = "whole";
     /** The prefix of the names a grid's lights are placed by: grid0, grid1, ... */
     private static final String GRID_NAME = "grid";
@@ -511,6 +513,14 @@ public final class PlayTestCommands {
                 + " have it, or shade it with them, as before, so that the two can be seen to draw alike")
             .field("setting", "on or off, as asked")
             .example("luminel:ownskip off"));
+        BlockpilotApi.register(Luminel.MOD_ID, CommandSpec.query("masks", commands::masks)
+            .group(HELP_GROUP)
+            .keyword("setting", ASKED, ALWAYS)
+            .help("from the next frame has the programs drawing lights through their masks draw only a frame with such"
+                + " a light, as players have it, or every frame, so that they can be seen to draw the others alike")
+            .field("setting", "asked or always, as asked")
+            .field("drawn", "whether those made for the last frame that asked for them are compiled and drew it")
+            .example("luminel:masks always"));
         BlockpilotApi.register(Luminel.MOD_ID, CommandSpec.query("texels", commands::texels)
             .group(HELP_GROUP)
             .keyword("setting", ONCE, EACH)
@@ -1232,6 +1242,13 @@ public final class PlayTestCommands {
         boolean on = args.word("setting").equals(ON);
         client.depthLights().ownSkip(on);
         return Result.ok(new Fields().put("setting", on ? ON : OFF));
+    }
+
+    /** What luminel:masks answers: the masks' programs draw the frames asking for them, or every one. */
+    private Result masks(CommandContext context, Args args) {
+        String setting = args.word("setting");
+        return Result.ok(new Fields().put("setting", setting)
+            .put("drawn", client.depthLights().masksAlways(setting.equals(ALWAYS))));
     }
 
     /** What luminel:texels answers: a texel of the game light's grids is read once for its blocks, or once each. */
