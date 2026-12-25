@@ -890,7 +890,7 @@ class LightBlocksTest {
             "    if (pastReach(light, lit, distanceSquared)) {",
             "        vec4 color = colorAt(light, lit.position);",
             "        if (luminelHasStandInBox(light) && luminelStandsIn(color)) {",
-            "            reachStandIn(light, count, lit, color, distanceSquared, vec3(-1.0), sum);")),
+            "            reachStandIn(light, count, masked, lit, color, distanceSquared, vec3(-1.0), sum);")),
             "and recolored by that light there, though it delivers nothing");
         assertTrue(depthLights.contains("luminelNearerBox(light, lit.volumePlace.place, distanceSquared)")
             && shaderInclude("particle_light.glsl").contains("luminelNearerBox(light, at.place, distanceSquared)"),

@@ -18,12 +18,17 @@ struct LuminelSpotMask {
     int image;
 };
 
+// The share of a light's beam that passes beside its mask's image.
+float luminelMaskOutside(int light) {
+    return float((Frame[LUMINEL_MASKS_ROW + light].w >> 6) & 255) / 255.0;
+}
+
 LuminelSpotMask luminelSpotMask(int light) {
     ivec4 row = Frame[LUMINEL_MASKS_ROW + light];
     vec3 aim = Lights[light * 4 + 3].xyz;
     vec3 up = intBitsToFloat(row.xyz);
     vec3 right = cross(aim, up);
-    return LuminelSpotMask(aim, up, right, vec3(float((row.w >> 6) & 255) / 255.0), row.w);
+    return LuminelSpotMask(aim, up, right, vec3(luminelMaskOutside(light)), row.w);
 }
 
 // The image's width and height in texels.

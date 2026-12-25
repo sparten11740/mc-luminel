@@ -796,7 +796,8 @@ struct StandIn {
 // game's light is there whatever stands between or faces, as far as it stands in, or where one fades as far as it has
 // taken its blocks over, its fade summed by that reach: distanceSquared its distance squared, seen its volume's read
 // if delivery read it.
-void reachStandIn(int light, float count, Lit lit, vec4 color, float distanceSquared, vec3 seen, inout StandIn sum) {
+void reachStandIn(int light, float count, bool masked, Lit lit, vec4 color, float distanceSquared, vec3 seen,
+    inout StandIn sum) {
 #ifdef STAND_IN_FADING
     float share = 1.0;
 #else
@@ -817,6 +818,11 @@ void reachStandIn(int light, float count, Lit lit, vec4 color, float distanceSqu
     sum.weighed += reached * provenance;
     reached *= luminelStandInTakenOver(color);
 #endif
+    // Its blocks' light takes a masked light's color only as far as its beam shows beside the image and hides the
+    // cone's rim. Past the fade's sums, so a light switched on still fades in.
+    if (masked) {
+        reached *= luminelMaskOutside(light);
+    }
     luminelReachStandIn(sum.reach, color, luminelCountedPart(light, count), hueAt(light, luminelHue(color.rgb), seen),
         reached, provenance);
 }
@@ -839,7 +845,7 @@ void sumStandIn(int light, float count, bool masked, inout Lit lit, inout StandI
     if (pastReach(light, lit, distanceSquared)) {
         vec4 color = colorAt(light, lit.position);
         if (luminelHasStandInBox(light) && luminelStandsIn(color)) {
-            reachStandIn(light, count, lit, color, distanceSquared, vec3(-1.0), sum);
+            reachStandIn(light, count, masked, lit, color, distanceSquared, vec3(-1.0), sum);
         }
     } else {
         vec4 color = colorAt(light, lit.position);
@@ -855,7 +861,7 @@ void sumStandIn(int light, float count, bool masked, inout Lit lit, inout StandI
                 * luminelStandInShare(color);
 #endif
             one = colorStandingIn(color, sum.gameHue) * delivers;
-            reachStandIn(light, count, lit, color, distanceSquared, seen, sum);
+            reachStandIn(light, count, masked, lit, color, distanceSquared, seen, sum);
         }
         if (max(max(one.r, one.g), one.b) > 0.0) {
             sumShownOn(onStandInSurface(color, one, distanceSquared, lit), count, sum.shown);
