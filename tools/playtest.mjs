@@ -53,6 +53,7 @@ import * as fullBright from "./playtest/full-bright.mjs";
 import * as hand from "./playtest/hand.mjs";
 import * as haze from "./playtest/haze.mjs";
 import * as hazeAir from "./playtest/haze-air.mjs";
+import * as hazeClear from "./playtest/haze-clear.mjs";
 import * as hazeMask from "./playtest/haze-mask.mjs";
 import * as hazePort from "./playtest/haze-port.mjs";
 import * as hazeThin from "./playtest/haze-thin.mjs";
@@ -86,7 +87,8 @@ import * as walls from "./playtest/walls.mjs";
  */
 const CHECKS = [start, packs, lights, shading, colors, ranking, walls, translucents, entities, particles, hand, strips,
   standIns, counts, masks, maskEdge, fullBright, detail, motion, bearers, lightFiles, ships, settingsScreen,
-  diagnostics, far, passes, haze, hazeThin, hazeAir, hazeThrough, hazeMask, hazePort].flatMap((topic) => topic.CHECKS);
+  diagnostics, far, passes, haze, hazeThin, hazeAir, hazeThrough, hazeClear, hazeMask, hazePort,
+].flatMap((topic) => topic.CHECKS);
 
 /** A need judged from luminel:status, skipping the check with why and what was seen where it is not met. */
 function need(met, why, seen = () => "") {
@@ -123,6 +125,8 @@ const NEEDS = {
   haze: need((status, node) => node.startsWith("1.21.11-"), "1.21.11 plays them in full, the others haze-port"),
   "open-pass": need((status, node) => node.endsWith("-fabric") && minecraftAtLeast(node, "26.4"),
     "only Fabric API from 26.4 hands other mods the open render pass"),
+  "clear-told": need((status, node) => minecraftAtLeast(node, "26.3"),
+    "only from 26.3 on the game tells how opaque what is clear is"),
   "after-lights": need((status) => Boolean(status.after_lights), "the moment after the lights is not announced here",
     (status) => `backend ${status.backend}`),
   sable: need((status) => status.sable === true, "no Sable here, whose ships it builds (--mods sable brings it)",
