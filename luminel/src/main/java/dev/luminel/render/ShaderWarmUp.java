@@ -31,6 +31,8 @@ public final class ShaderWarmUp {
     private static final long POLL_MILLIS = 20;
     /** How often while a world is played, as each look may wait for the driver's threads. */
     private static final long POLL_IN_PLAY_MILLIS = 100;
+    /** From how long on a program counts as holding the render thread. */
+    private static final long HELD_NANOS = TimeUnit.MILLISECONDS.toNanos(20);
     /** How long the render thread looks before it waits for the driver instead, as no deadline binds the driver. */
     private static final long PATIENCE_NANOS = TimeUnit.SECONDS.toNanos(30);
     /** The driver's compiler threads asked for, as many as it likes, which is also what it reads until anyone asks. */
@@ -180,14 +182,19 @@ public final class ShaderWarmUp {
 
     /**
      * Whether the driver has compiled every program, asked on the render thread; once it has, they are deleted, the
-     * driver keeping them in its cache.
+     * driver keeping them in its cache. False after each program that held the thread, so that the game draws a frame.
      */
     private boolean done() {
         if (polling) {
             clearLeftErrors();
         }
-        for (; linked < programs.size(); linked++) {
+        while (linked < programs.size()) {
+            long asked = System.nanoTime();
             if (!linked(programs.get(linked))) {
+                return false;
+            }
+            linked++;
+            if (System.nanoTime() - asked > HELD_NANOS) {
                 return false;
             }
         }
@@ -216,15 +223,16 @@ public final class ShaderWarmUp {
     }
 
     /**
-     * Whether the driver has linked a program. Once asking the completion status fails or has taken too long, its link
-     * status is asked instead, which waits for the link.
+     * Whether the driver has linked a program. NVIDIA's calls one complete with half its work done, and does the rest,
+     * by which alone it comes into its cache, as its link status is asked, holding the thread. That is asked at once
+     * where asking the completion status fails or has taken too long.
      */
     private boolean linked(int program) {
         if (polling) {
             boolean complete = GL20.glGetProgrami(program, COMPLETION_STATUS) != GL11.GL_FALSE;
             polling = GL11.glGetError() == GL11.GL_NO_ERROR && System.nanoTime() - started < PATIENCE_NANOS;
-            if (polling) {
-                return complete;
+            if (polling && !complete) {
+                return false;
             }
         }
         GL20.glGetProgrami(program, GL20.GL_LINK_STATUS);

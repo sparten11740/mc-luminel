@@ -88,8 +88,10 @@ public final class PipelineLayouts {
         List<RenderPipeline> late = MaskedPrograms.atStart(LightPipelines::masked);
         var pipelines = new ArrayList<>(LightPipelines.all());
         pipelines.addAll(late);
+        LatePipelines.awaitTexts(pipelines);
         for (RenderPipeline pipeline : pipelines) {
-            jobs.add(compile(pipeline, workers).thenAcceptAsync(BooleanSupplier::getAsBoolean, render)
+            jobs.add(LatePipelines.atLoad(pipeline, compile(pipeline, workers))
+                .thenAcceptAsync(BooleanSupplier::getAsBoolean, render)
                 .exceptionally(failure -> skipped(pipeline, failure)));
         }
         return CompletableFuture.allOf(jobs.toArray(CompletableFuture<?>[]::new)).thenRunAsync(

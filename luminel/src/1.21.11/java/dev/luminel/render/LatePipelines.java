@@ -6,20 +6,20 @@ import java.util.List;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.Executor;
 import java.util.function.BooleanSupplier;
+import net.minecraft.client.Minecraft;
 import net.minecraft.util.Util;
 //? if >=26.3 {
 /*import dev.luminel.Luminel;
+import java.util.ArrayList;
 import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
-*///?} else {
-import net.minecraft.client.Minecraft;
+import java.util.concurrent.TimeUnit;
+*///?} else
 import net.minecraft.server.packs.resources.ResourceManager;
-//?}
 //? if >=26.3 && <26.4 {
 /*import com.mojang.blaze3d.pipeline.PipelineCache;
 import com.mojang.renderpearl.api.pipeline.CompiledRenderPipeline;
 import com.mojang.renderpearl.api.pipeline.ShaderSource;
-import java.util.ArrayList;
 *///?}
 
 /**
@@ -32,6 +32,13 @@ public final class LatePipelines {
     /*/^* The text the game worked out for OpenGL of each pipeline compiling, by its name; empty until it has. ^/
     private static final Map<String, ShaderWarmUp.Program> TEXTS = new ConcurrentHashMap<>();
     private static final ShaderWarmUp.Program NO_TEXT = new ShaderWarmUp.Program("", "", List.of());
+    /^* Luminel's pipelines the game is loading with its shaders, each done once its worker has translated it. ^/
+    private static final List<CompletableFuture<?>> TRANSLATED = new ArrayList<>();
+    /^* The driver's own compile of all their texts; null while none are awaited. ^/
+    private static CompletableFuture<ShaderWarmUp> ahead;
+    private static long aheadDone;
+    /^* Whether a pipeline is compiling in play, whose text goes to the driver's threads by the frames' steps. ^/
+    private static boolean inPlay;
     /^* Done once no worker reads the game's shader sources for a pipeline compiling in play. ^/
     private static CompletableFuture<?> reading = CompletableFuture.completedFuture(null);
     *///?}
@@ -48,6 +55,7 @@ public final class LatePipelines {
         taken = MaskedPrograms.atStart(LightPipelines::masked);
         List<RenderPipeline> with = new ArrayList<>(pipelines);
         with.addAll(taken);
+        awaitTexts(with);
         return with;
     }
 
@@ -90,6 +98,57 @@ public final class LatePipelines {
     public static void translated(String pipeline, List<String> stages) {
         TEXTS.computeIfPresent(pipeline, (name, none) -> new ShaderWarmUp.Program(stages.get(0), stages.get(1),
             List.of()));
+    }
+
+    /^* The game loads its shaders: takes the text of each of Luminel's pipelines, where the driver has threads. ^/
+    static void awaitTexts(List<RenderPipeline> pipelines) {
+        TRANSLATED.clear();
+        ahead = null;
+        if (!onDriversThreads()) {
+            return;
+        }
+        List<String> names = pipelines.stream().map(pipeline -> pipeline.getLocation().toString())
+            .filter(name -> name.startsWith(Luminel.MOD_ID + ":")).toList();
+        names.forEach(name -> TEXTS.put(name, NO_TEXT));
+        Minecraft game = Minecraft.getInstance();
+        // Not before the game has handed out every pipeline, which it does in the one task running now.
+        ahead = CompletableFuture.supplyAsync(
+            () -> CompletableFuture.allOf(TRANSLATED.toArray(CompletableFuture[]::new)).handle((done, failed) -> null),
+            CompletableFuture.delayedExecutor(1, TimeUnit.MILLISECONDS, game))
+            .thenCompose(translated -> translated)
+            .thenCompose(done -> ShaderWarmUp.prepare(() -> true, () -> texts(names), false, Util.backgroundExecutor(),
+                game))
+            .thenComposeAsync(warmUp -> ShaderWarmUp.whenDone(warmUp, game), game).exceptionally(ShaderWarmUp::skipped)
+            .thenApplyAsync(warmUp -> {
+                aheadDone = System.nanoTime();
+                return warmUp;
+            }, game);
+    }
+
+    /^* The programs of those pipelines, but for one that did not translate, each once, as pipelines share them. ^/
+    private static List<ShaderWarmUp.Program> texts(List<String> names) {
+        return names.stream().map(TEXTS::remove).filter(text -> text != null && text != NO_TEXT).distinct().toList();
+    }
+
+    /^* The game has loaded its shaders: logs how long Luminel's took. ^/
+    static void loaded() {
+        if (ahead != null && ahead.isDone() && ahead.join() != null) {
+            ahead.join().logLoaded(System.nanoTime() - aheadDone);
+        }
+        ahead = null;
+    }
+
+    /^*
+     * A pipeline the game loads with its shaders, held until the driver's own threads have compiled the texts of all of
+     * Luminel's, so that linking it on the render thread finds it in the driver's cache; as it was where the driver has
+     * none, or for one of the game's.
+     ^/
+    public static <T> CompletableFuture<T> atLoad(RenderPipeline pipeline, CompletableFuture<T> translated) {
+        if (inPlay || ahead == null || !TEXTS.containsKey(pipeline.getLocation().toString())) {
+            return translated;
+        }
+        TRANSLATED.add(translated);
+        return translated.thenCombine(ahead, (pending, done) -> pending);
     }
 
     /^* Notes the worker reading the game's shader sources, which needs the background threads alone. ^/
@@ -142,8 +201,11 @@ public final class LatePipelines {
             //?} else {
             PipelineCache cache = (PipelineCache) LoadedPipelines.active();
             ShaderSource source = ((Sources) cache).luminel$source();
-            return RenderSystem.getDevice().compilePipeline(pipeline, source, Util.backgroundExecutor())
-                .thenApply(pending -> () -> {
+            inPlay = true;
+            CompletableFuture<CompiledRenderPipeline.Pending> translated =
+                RenderSystem.getDevice().compilePipeline(pipeline, source, Util.backgroundExecutor());
+            inPlay = false;
+            return translated.thenApply(pending -> () -> {
                     CompiledRenderPipeline compiled = pending.finishCompile();
                     if (compiled != null) {
                         cache.insert(pipeline, compiled);
