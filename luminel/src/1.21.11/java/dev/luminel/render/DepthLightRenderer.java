@@ -140,6 +140,8 @@ public final class DepthLightRenderer implements DepthGpu {
     private GpuTextureView sceneView;
     /** The target a pass shading only some pixels keeps them in. */
     private final HalfLightTarget halfLight = new HalfLightTarget();
+    private final MaskedPrograms<RenderPipeline> maskedPrograms = new MaskedPrograms<>(LatePipelines.PROGRAMS,
+        LightPipelines::masked);
     /** That target in this frame's first pass at half the resolution; null in a frame at full. */
     private GpuTextureView halfView;
     /** The depth the pass putting the kept pixels together marks those it leaves to be shaded whole in. */
@@ -359,6 +361,11 @@ public final class DepthLightRenderer implements DepthGpu {
     @Override
     public Texture texture(String label, int width, int height, boolean linear) {
         return new Rgba8(label, width, height, linear);
+    }
+
+    @Override
+    public MaskedPrograms<?> maskedPrograms() {
+        return maskedPrograms;
     }
 
     @Override
@@ -624,7 +631,10 @@ public final class DepthLightRenderer implements DepthGpu {
     private List<RenderPipeline> firstPass(Pass pass) {
         boolean half = halfView != null;
         List<RenderPipeline> pipelines = new ArrayList<>();
-        if (pass.split()) {
+        List<RenderPipeline> masked = masked(pass);
+        if (masked != null) {
+            pipelines.add(masked.get(0));
+        } else if (pass.split()) {
             pipelines.addAll(LightPipelines.split(pass.shading(), pass.reads(), half));
         } else {
             pipelines.add(half ? LightPipelines.half(pass.shading(), pass.reads(), DepthGpu.HalfStep.KEEP)
@@ -632,9 +642,19 @@ public final class DepthLightRenderer implements DepthGpu {
         }
         if (half) {
             pipelines.add(LightPipelines.half(pass.shading(), pass.reads(), pass.composite()));
-            pipelines.add(LightPipelines.half(pass.shading(), pass.reads(), DepthGpu.HalfStep.FILL));
+            pipelines.add(masked != null ? masked.get(1)
+                : LightPipelines.half(pass.shading(), pass.reads(), DepthGpu.HalfStep.FILL));
         }
         return pipelines;
+    }
+
+    /**
+     * The pipelines drawing a pass's lights through their masks, or null for a pass drawn by the others, as in the one
+     * frame the device refuses the half target: those for every pixel may not be compiled then.
+     */
+    private List<RenderPipeline> masked(Pass pass) {
+        return pass.masked() == null || pass.masked().half() != (halfView != null) ? null
+            : LightPipelines.masked(pass.masked());
     }
     //? if <26.1 {
 
@@ -672,8 +692,10 @@ public final class DepthLightRenderer implements DepthGpu {
      */
     private Resolution drawTranslucents(RenderTarget target, Pass pass, GpuTextureView depthBefore) {
         halfView = pass.half() && !halfRefused ? halfLight.view(target, pass.spacing()) : null;
+        List<RenderPipeline> masked = masked(pass);
         //? if >=26.3 {
-        /*List<RenderPipeline> pipelines = LoadedPipelines.translucents(pass.reads(), halfView != null);
+        /*List<RenderPipeline> pipelines = masked != null ? masked
+            : LoadedPipelines.translucents(pass.reads(), halfView != null);
         if (pipelines.isEmpty()) {
             halfView = null;
             return Resolution.NONE;
@@ -682,8 +704,8 @@ public final class DepthLightRenderer implements DepthGpu {
             halfView = null;
         }
         *///?} else {
-        List<RenderPipeline> pipelines = halfView == null ? List.of(LightPipelines.translucents(pass.reads()))
-            : LightPipelines.translucentHalf(pass.reads());
+        List<RenderPipeline> pipelines = masked != null ? masked : halfView == null
+            ? List.of(LightPipelines.translucents(pass.reads())) : LightPipelines.translucentHalf(pass.reads());
         //?}
         for (RenderPipeline pipeline : pipelines) {
             draw(target, pass, pipeline, depthBefore, null);
@@ -723,6 +745,7 @@ public final class DepthLightRenderer implements DepthGpu {
             bind(drawn, pipeline, ShaderContract.DEPTH_SAMPLER, target.getDepthTextureView(), nearest);
             bind(drawn, pipeline, ShaderContract.VOLUME_SAMPLER, pass.volumes());
             bind(drawn, pipeline, ShaderContract.TILE_SAMPLER, pass.tiles());
+            bind(drawn, pipeline, ShaderContract.MASK_SAMPLER, pass.masks());
             bind(drawn, pipeline, ShaderContract.DEPTH_BEFORE_SAMPLER, depthBefore, nearest);
             bind(drawn, pipeline, ShaderContract.HALF_LIGHT_SAMPLER, halfView, nearest);
             bindSurface(drawn, pipeline, pass, nearest, scene);

@@ -86,7 +86,7 @@ public final class LightShaderLoader implements PreparableReloadListener {
     }
 
     /** Loads a shader, to be closed as the next load. */
-    ShaderInstance make(ResourceManager resources, ResourceLocation name, VertexFormat format) {
+    ShaderInstance make(ResourceProvider resources, ResourceLocation name, VertexFormat format) {
         try {
             ShaderInstance shader = factory.make(resources, name, format);
             loaded.add(shader);
@@ -104,14 +104,14 @@ public final class LightShaderLoader implements PreparableReloadListener {
         return programs;
     }
 
-    static ShaderWarmUp.Program program(ResourceManager resources, ResourceLocation name, VertexFormat format) {
+    static ShaderWarmUp.Program program(ResourceProvider resources, ResourceLocation name, VertexFormat format) {
         JsonObject json = GsonHelper.parse(read(resources, name.withPath(CORE + name.getPath() + ".json")));
         return new ShaderWarmUp.Program(text(resources, GsonHelper.getAsString(json, "vertex"), ".vsh"),
             text(resources, GsonHelper.getAsString(json, "fragment"), ".fsh"), format.getElementAttributeNames());
     }
 
     /** A shader's text as the game hands it to the driver: its imports pasted in as NeoForge and Fabric find them. */
-    private static String text(ResourceManager resources, String name, String extension) {
+    private static String text(ResourceProvider resources, String name, String extension) {
         ResourceLocation shader = ResourceLocation.parse(name);
         String path = CORE + shader.getPath() + extension;
         String folder = FileUtil.getFullResourcePath(path);
@@ -129,7 +129,7 @@ public final class LightShaderLoader implements PreparableReloadListener {
         return String.join("", preprocessor.process(read(resources, shader.withPath(path))));
     }
 
-    private static String read(ResourceManager resources, ResourceLocation file) {
+    private static String read(ResourceProvider resources, ResourceLocation file) {
         try (Reader reader = resources.openAsReader(file)) {
             return IOUtils.toString(reader);
         } catch (IOException e) {

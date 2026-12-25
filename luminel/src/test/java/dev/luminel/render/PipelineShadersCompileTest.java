@@ -22,7 +22,9 @@ class PipelineShadersCompileTest {
     @Test
     void everyPipelinesStagesCompile() throws Exception {
         List<GlslCheck.Stage> stages = new ArrayList<>();
-        for (RenderPipeline pipeline : LightPipelines.all()) {
+        List<RenderPipeline> pipelines = new ArrayList<>(LightPipelines.all());
+        pipelines.addAll(LightPipelinesTest.masked());
+        for (RenderPipeline pipeline : pipelines) {
             Map<String, String> defines = new TreeMap<>(pipeline.getShaderDefines().values());
             pipeline.getShaderDefines().flags().forEach(flag -> defines.put(flag, ""));
             //? if >=26.3 {

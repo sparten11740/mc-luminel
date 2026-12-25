@@ -14,6 +14,7 @@ import dev.luminel.Luminel;
 import dev.luminel.backend.Frame;
 import dev.luminel.render.ShaderContract.Block;
 import java.nio.ByteBuffer;
+import java.util.Arrays;
 import java.util.List;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.renderer.ShaderInstance;
@@ -123,6 +124,9 @@ public final class DepthLightRenderer implements DepthGpu {
     private int depthWidth;
     private int depthHeight;
 
+    private final MaskedPrograms<LateShaders.Late> maskedPrograms = new MaskedPrograms<>(LateShaders.PROGRAMS,
+        LightShaders::masked);
+
     /** A GL texture, RGBA8. */
     private record GlTexture(int id) implements Texture {
         /** The game leaves the pixel store as its last upload set it, so the rows are told to be packed in turn. */
@@ -191,6 +195,11 @@ public final class DepthLightRenderer implements DepthGpu {
     @Override
     public Texture texture(String label, int width, int height, boolean linear) {
         return new GlTexture(rgba8(width, height, linear ? GL11.GL_LINEAR : GL11.GL_NEAREST));
+    }
+
+    @Override
+    public MaskedPrograms<?> maskedPrograms() {
+        return maskedPrograms;
     }
 
     /** Every level is made and the last named, as a texture lacking one its filter may ask for reads black. */
@@ -389,6 +398,7 @@ public final class DepthLightRenderer implements DepthGpu {
     @Override
     public Drawn draw(Frame frame, Pass pass) {
         DepthGpu.Shading shading = drawnBy(pass.shading());
+        List<ShaderInstance> masked = pass.masked() == null ? null : masked(pass.masked());
         boolean split = pass.split() && shading.once() != shading
             && LightShaders.firstPass(shading.once(), DepthGpu.VolumeRead.PLAIN) != null;
         boolean standIn = shading.standsIn();
@@ -396,16 +406,17 @@ public final class DepthLightRenderer implements DepthGpu {
             textureBarrier.run();
         }
         HalfShaders half = pass.half() ? new HalfShaders(
-            LightShaders.half(shading, pass.reads(), DepthGpu.HalfStep.KEEP),
+            masked != null ? masked.get(0) : LightShaders.half(shading, pass.reads(), DepthGpu.HalfStep.KEEP),
             split ? LightShaders.half(shading.once(), pass.reads(), DepthGpu.HalfStep.KEEP) : null,
             LightShaders.half(shading, pass.reads(), pass.composite()),
-            LightShaders.half(shading, pass.reads(), DepthGpu.HalfStep.FILL)) : null;
+            masked != null ? masked.get(1) : LightShaders.half(shading, pass.reads(), DepthGpu.HalfStep.FILL)) : null;
         if (half != null && half.loaded() && halfTargetComplete(frame.target(), pass.spacing())
             && marksComplete(frame.target())) {
             drawHalf(frame.target(), pass, half, standIn);
             return new Drawn(true, half.keptNear() != null);
         }
-        ShaderInstance shader = LightShaders.firstPass(shading, pass.reads());
+        ShaderInstance shader = masked != null && !pass.half() ? masked.get(0)
+            : LightShaders.firstPass(shading, pass.reads());
         ShaderInstance near = split ? LightShaders.firstPass(shading.once(), pass.reads()) : null;
         boolean marked = near != null && marksComplete(frame.target());
         if (marked) {
@@ -433,6 +444,11 @@ public final class DepthLightRenderer implements DepthGpu {
         if (standIn) {
             shader.setSampler(ShaderContract.GAME_LIGHT_WITHOUT_SAMPLER, id(pass.gameLightWithout()));
         }
+    }
+
+    /** The shaders drawing lights through their masks in a form, null where not compiled. */
+    private static List<ShaderInstance> masked(Masked form) {
+        return LightShaders.masked(form).stream().map(LateShaders::shader).toList();
     }
 
     /**
@@ -522,6 +538,12 @@ public final class DepthLightRenderer implements DepthGpu {
         return halfComplete;
     }
 
+    /** Whether the target as last made is incomplete, so that every pixel is shaded. */
+    @Override
+    public boolean halfRefused() {
+        return halfFramebuffer != 0 && !halfComplete;
+    }
+
     /** Frees the half target and its framebuffer. */
     private void releaseHalf() {
         if (halfFramebuffer != 0) {
@@ -591,7 +613,8 @@ public final class DepthLightRenderer implements DepthGpu {
      */
     @Override
     public Resolution drawTranslucents(Frame frame, Pass pass) {
-        ShaderInstance shader = LightShaders.translucent(pass.reads());
+        ShaderInstance shader = pass.masked() != null && !pass.half() ? masked(pass.masked()).get(0)
+            : LightShaders.translucent(pass.reads());
         if (shader == null) {
             return Resolution.NONE;
         }
@@ -614,9 +637,12 @@ public final class DepthLightRenderer implements DepthGpu {
      * then put together and screened in by a shader filling in its own; else whole. Answers which it was.
      */
     private Resolution drawTranslucents(RenderTarget into, int depthBefore, Pass pass, ShaderInstance whole) {
-        ShaderInstance kept = pass.half() ? LightShaders.translucentKept(pass.reads()) : null;
-        ShaderInstance together = pass.half() ? LightShaders.translucentComposite(pass.reads()) : null;
-        if (kept != null && together != null && halfTargetComplete(into, pass.spacing())) {
+        List<ShaderInstance> half = pass.masked() != null ? masked(pass.masked())
+            : Arrays.asList(LightShaders.translucentKept(pass.reads()),
+                LightShaders.translucentComposite(pass.reads()));
+        if (pass.half() && !half.contains(null) && halfTargetComplete(into, pass.spacing())) {
+            ShaderInstance kept = half.get(0);
+            ShaderInstance together = half.get(1);
             kept.setSampler(ShaderContract.DEPTH_BEFORE_SAMPLER, depthBefore);
             together.setSampler(ShaderContract.DEPTH_BEFORE_SAMPLER, depthBefore);
             together.setSampler(ShaderContract.HALF_LIGHT_SAMPLER, halfTexture);
@@ -646,6 +672,9 @@ public final class DepthLightRenderer implements DepthGpu {
         shader.setSampler(ShaderContract.DEPTH_SAMPLER, target.getDepthTextureId());
         shader.setSampler(ShaderContract.VOLUME_SAMPLER, id(pass.volumes()));
         shader.setSampler(ShaderContract.TILE_SAMPLER, id(pass.tiles()));
+        if (pass.masked() != null) {
+            shader.setSampler(ShaderContract.MASK_SAMPLER, id(pass.masks()));
+        }
         shader.PROJECTION_MATRIX.set(RenderSystem.getProjectionMatrix());
         setFog(shader);
         int bound = momentBound;

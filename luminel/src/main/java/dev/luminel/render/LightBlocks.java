@@ -1,6 +1,7 @@
 package dev.luminel.render;
 
 import dev.luminel.api.BlockBox;
+import dev.luminel.api.SpotMask;
 import dev.luminel.lights.DrawnLight;
 import java.nio.ByteBuffer;
 import java.util.Arrays;
@@ -40,6 +41,9 @@ public final class LightBlocks {
      * camera's block: they reach 64 blocks, past which a block lights nothing the game light's grid holds.
      */
     static final int SOURCE_STEPS = 512;
+    /** The bytes of the lights shining through a mask, a bit a light, and of their masks, an ivec4 a light. */
+    static final int MASKED_BYTES = MAX_LIGHTS / Byte.SIZE;
+    static final int MASKS_BYTES = 4 * Integer.BYTES * MAX_LIGHTS;
     /**
      * Where a mask's fourth int holds the share let through past its image's edge, in 255ths, and the image's width and
      * height less one, above its slot in the masks' texture.
@@ -64,11 +68,12 @@ public final class LightBlocks {
      * ({@link TiledLights#writeFrame}), the mask's row of four ints, the bins' rows with the lights standing in
      * ({@link TiledLights#writeBins}), the plane bound's row with the table of {@link OwnBlocks} (16), the lights'
      * shares of their blocks' game light, a byte each ({@link #PARTS_BYTES}), their stand-in boxes
-     * ({@link #BOXES_BYTES}), their counts ({@link #COUNTS_BYTES}) and their blocks aboard a ship
-     * ({@link #SOURCES_BYTES}).
+     * ({@link #BOXES_BYTES}), their counts ({@link #COUNTS_BYTES}), their blocks aboard a ship
+     * ({@link #SOURCES_BYTES}), the set of those shining through a mask ({@link #MASKED_BYTES}) and their masks
+     * ({@link #MASKS_BYTES}).
      */
     public static final int FRAME_BYTES = 192 + TiledLights.BINS_BYTES + 16 + PARTS_BYTES + BOXES_BYTES
-        + COUNTS_BYTES + SOURCES_BYTES;
+        + COUNTS_BYTES + SOURCES_BYTES + MASKED_BYTES + MASKS_BYTES;
     /** One light in the lights' block in bytes: four vec4s (each end, the color, the facing). */
     public static final int LIGHT_BYTES = 64;
     /** Where a light's reach lies in its four vec4s, in bytes: its first end's w, which the shader reaches by. */
@@ -298,6 +303,16 @@ public final class LightBlocks {
     private final int[] sources = new int[4 * MAX_LIGHTS];
     private final double[] sourceEnds = new double[2 * AXES];
     private boolean aboardSources;
+    /**
+     * The lights written shining through a mask, a bit a light by its place in the block, whether any does, and each
+     * one's mask as the shader reads it: its image's up in view space over the tangent of its half-angle, as floats'
+     * bits, then what {@link Masks#place} answers with the share past its edge.
+     */
+    private final int[] masked = new int[MASKED_BYTES / Integer.BYTES];
+    private final int[] masks = new int[MASKS_BYTES / Integer.BYTES];
+    private boolean anyMasked;
+    private final Vector3f maskUp = new Vector3f();
+    private final Masks images;
     /** Room for a light's span ({@link DrawnLight#spanned}) and the middle of it in view space. */
     private final double[] spanned = new double[2 * AXES];
     private final Vector3f spanMiddle = new Vector3f();
@@ -321,6 +336,21 @@ public final class LightBlocks {
     private int farLights;
     private final int[] farTexels = new int[MAX_LIGHTS];
     private final float[] farBoxes = new float[MAX_LIGHTS * BOX_FLOATS];
+
+    /** Whether a light written last shines through a mask. */
+    boolean anyMasked() {
+        return anyMasked;
+    }
+
+    /** Lights shining through no mask. */
+    public LightBlocks() {
+        this(Masks.NONE);
+    }
+
+    /** Lights shining through the masks whose images {@code images} holds. */
+    public LightBlocks(Masks images) {
+        this.images = images;
+    }
 
     private static LightVolume[] volumes() {
         LightVolume[] made = new LightVolume[MAX_LIGHTS];
@@ -350,7 +380,8 @@ public final class LightBlocks {
      * {@link OwnBlocks#writeFrame}), then each light's share of its blocks' game light, as last written, a byte each,
      * the first light's the lowest of the first int, then each light's stand-in box ({@link #boxCorner}), then each
      * light's count, 16 bits each, the first light's the lower half of the first int, then each light's blocks aboard
-     * a ship ({@link #writeSource}).
+     * a ship ({@link #writeSource}), then the lights shining through a mask, a bit each, and each light's mask
+     * ({@link #writeMask}), which a frame without any leaves out.
      */
     public void writeFrame(ByteBuffer into, int width, int height, int count, boolean depthZeroToOne,
         float farDepth, boolean shadows, int scene, Matrix4fc modelView, Vec3 camera, float faceShadeDown,
@@ -385,6 +416,12 @@ public final class LightBlocks {
         for (int source : sources) {
             into.putInt(source);
         }
+        for (int word : masked) {
+            into.putInt(word);
+        }
+        for (int at = 0; anyMasked && at < masks.length; at++) {
+            into.putInt(masks[at]);
+        }
     }
 
     /** A camera coordinate's block modulo the edge of the game light grid's window, from 0 up. */
@@ -414,6 +451,8 @@ public final class LightBlocks {
         tiled.clear();
         counted = false;
         aboardSources = false;
+        anyMasked = false;
+        Arrays.fill(masked, 0);
         aboardShip = false;
         farTexelsDiffer = false;
         farLights = 0;
@@ -485,6 +524,7 @@ public final class LightBlocks {
         int sourceLevel = takenOver >= 0 && onShip ? aboard.into(light, sourceEnds) : 0;
         aboardSources |= sourceLevel > 0;
         writeSource(index, camera, sourceLevel);
+        writeMask(index, light, modelView);
         noteSurfaces(light, at, camera, texel, lightsInto.getFloat(start + REACH_AT));
         entries.write(shadowsInto, light);
         tiled.bin(index, nearDepth[at], farDepth[at], takenOver >= 0);
@@ -543,6 +583,26 @@ public final class LightBlocks {
                 : sourceStep(2 * part, camera) & 0xFFFF | sourceStep(2 * part + 1, camera) << Short.SIZE;
         }
         sources[4 * index + AXES] = level;
+    }
+
+    /**
+     * Notes the mask of the light written {@code index}th, a spot light whose image is held; else none. Its image's up
+     * goes into view space by the matrix its aim does, so the two stay square.
+     */
+    private void writeMask(int index, DrawnLight light, Matrix4fc modelView) {
+        SpotMask mask = light.mask();
+        int place = mask == null ? Masks.NOT_HELD : images.place(light);
+        if (place == Masks.NOT_HELD) {
+            return;
+        }
+        anyMasked = true;
+        masked[index / Integer.SIZE] |= 1 << index % Integer.SIZE;
+        float tangent = (float) Math.tan(Math.toRadians(mask.angle().orElseThrow()));
+        modelView.transformDirection(maskUp.set(light.maskUpX(), light.maskUpY(), light.maskUpZ())).div(tangent);
+        masks[4 * index] = Float.floatToRawIntBits(maskUp.x);
+        masks[4 * index + 1] = Float.floatToRawIntBits(maskUp.y);
+        masks[4 * index + 2] = Float.floatToRawIntBits(maskUp.z);
+        masks[4 * index + 3] = place | Math.round(mask.outside() * DrawnLight.PART_STEPS) << MASK_OUTSIDE_SHIFT;
     }
 
     /** One of {@link #sourceEnds}' six numbers in {@link #SOURCE_STEPS} from the camera's block, held to 16 bits. */

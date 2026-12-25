@@ -40,6 +40,17 @@
 // ShaderChecks holds them (the veil- rules of `RepoChecks --rules`): every uniform block is rows of ints or floats,
 // floats read from the ints' bits.
 
+// The programs that shade or read the kept pixels, whose spacing the frame holds (luminelSpacing).
+#ifdef HALF_LIGHT
+#define LUMINEL_HALF
+#endif
+#ifdef HALF_COMPOSITE
+#define LUMINEL_HALF
+#endif
+#ifdef HALF_FILL
+#define LUMINEL_HALF
+#endif
+
 #ifdef TRANSLUCENT
 // How much of a light a translucent surface takes, as the pass cannot tell how much of the picture there is the
 // surface and how much the lit floor behind it.
@@ -411,10 +422,88 @@ vec3 deliverySeen(int light, Lit lit, inout float distanceSquared, out vec3 seen
 }
 #endif
 
-// The light a light delivers to a pixel before the surface's color (delivery).
-vec3 delivered(int light, Lit lit, out float distanceSquared) {
+// How many pixels apart the kept pixels lie, across and up, 2 to 4: pixel p of theirs is the screen's p * spacing. Only
+// where the program shades or reads them: the frame holds the spacing also where every pixel is shaded.
+int luminelSpacing() {
+    return Frame[1].z >> LUMINEL_SPACING_SHIFT & LUMINEL_SPACING_MASK;
+}
+
+#ifdef MASKS
+// How much sharper than its footprint asks an image is read, in mip levels: less wanders less, more keeps gaps open.
+const float LUMINEL_MASK_SHARPER = 0.5;
+// The least cosine between a surface and the eye an image's footprint is worked out by, and the most reads along it.
+const float LUMINEL_MASK_GRAZING = 0.05;
+const float LUMINEL_MASK_READS = 4.0;
+
+// What a light's mask lets through to a pixel, channel by channel (spot_mask.glsl): its image as projected from the
+// light along its aim, right side up and unmirrored as seen from the light, past its edge the share the light holds.
+// The image is read over the pixels' footprint on the surface: at the level its narrower side asks, at up to four
+// places along its longer.
+vec3 maskShare(int light, Lit lit) {
+    LuminelSpotMask mask = luminelSpotMask(light);
+    vec3 away = lit.position - Lights[light * 4].xyz;
+    float along = dot(away, mask.aim);
+    if (along <= 1e-3) {
+        return mask.outside;
+    }
+    vec2 size = luminelMaskSize(mask);
+    vec2 scale = luminelMaskScale(size);
+    vec2 slope = luminelMaskSlope(mask, away, along);
+    vec2 at = slope * scale + size * 0.5;
+    float spacing = 1.0;
+#ifdef LUMINEL_HALF
+    spacing = float(luminelSpacing());
+#endif
+    float pixel = 2.0 * inverseProjection[1][1] / screenSize().y * spacing * -lit.position.z;
+    float squarely = dot(lit.position, lit.normal);
+    float least = LUMINEL_MASK_GRAZING * length(lit.position);
+    squarely = squarely < 0.0 ? min(squarely, -least) : max(squarely, least);
+    vec3 across = pixel * (vec3(1.0, 0.0, 0.0) - lit.position * (lit.normal.x / squarely));
+    vec3 upward = pixel * (vec3(0.0, 1.0, 0.0) - lit.position * (lit.normal.y / squarely));
+    vec2 first = (vec2(dot(across, mask.right), dot(across, mask.up)) - slope * dot(across, mask.aim)) / along * scale;
+    vec2 second = (vec2(dot(upward, mask.right), dot(upward, mask.up)) - slope * dot(upward, mask.aim)) / along
+        * scale;
+    vec2 longer = dot(first, first) > dot(second, second) ? first : second;
+    float most = max(length(longer), 1e-4);
+    float narrow = max(abs(first.x * second.y - first.y * second.x) / most, 1.0);
+    float reads = clamp(ceil(most / narrow), 1.0, LUMINEL_MASK_READS);
+    float width = max(most / reads, narrow);
+    float level = clamp(log2(width) - LUMINEL_MASK_SHARPER, 0.0, luminelMaskCoarsest(size));
+    float covered = luminelMaskCovers(at, size, first, second);
+    if (covered <= 0.0) {
+        return mask.outside;
+    }
+    LuminelMaskLevel image = luminelMaskLevel(mask, size, level);
+    vec3 color = vec3(0.0);
+    for (float read = 0.5; read < reads; read += 1.0) {
+        color += luminelMaskColor(image, at + longer * (read / reads - 0.5));
+    }
+    return mix(mask.outside, color / reads, covered);
+}
+#else
+// Without masks no light shines through one, and the compiler drops what these are asked for.
+vec3 maskShare(int light, Lit lit) {
+    return vec3(1.0);
+}
+
+float luminelMaskOutside(int light) {
+    return 1.0;
+}
+#endif
+
+// What a light delivers to a pixel as its mask lets it through where `masked`, its image read only where the light
+// delivers any: not outside its cone nor in full shadow.
+vec3 throughMask(int light, bool masked, Lit lit, vec3 delivers) {
+    if (masked && max(max(delivers.r, delivers.g), delivers.b) > 0.0) {
+        delivers *= maskShare(light, lit);
+    }
+    return delivers;
+}
+
+// The light a light delivers to a pixel before the surface's color (delivery), through its mask where `masked`.
+vec3 delivered(int light, bool masked, Lit lit, out float distanceSquared) {
     vec3 color = colorAt(light, lit.position).rgb;
-    return color * delivery(light, lit, color, distanceSquared);
+    return throughMask(light, masked, lit, color * delivery(light, lit, color, distanceSquared));
 }
 
 #ifdef HALF_LIGHT
@@ -526,19 +615,20 @@ void addLight(int light, float count, vec3 one, float distanceSquared, inout Lit
 }
 
 // Adds what a light delivers to a pixel (delivered), letting go one that delivers nothing there.
-void addDelivered(int light, float count, inout Lit lit) {
+void addDelivered(int light, float count, bool masked, inout Lit lit) {
     float distanceSquared;
-    vec3 one = delivered(light, lit, distanceSquared);
+    vec3 one = delivered(light, masked, lit, distanceSquared);
     addLight(light, count, one, distanceSquared, lit);
 }
 
-// Adds what each of a pixel's lights from the first in reach on (lights, first) delivers (addDelivered), counted as
-// luminelCounted tells it.
+// Adds what each of a pixel's lights from the first in reach on (lights, first) delivers (addDelivered), counted where
+// `counted`, each through its mask.
 void addEachDelivered(inout Lit lit, LuminelLightWords lights, int first, bool counted) {
     for (int word = first / LUMINEL_WORD_BITS; word < luminelWords(); word++) {
+        int masked = luminelMaskedWord(word);
         for (int bits = luminelWordFrom(lights, word, first); bits != 0; bits &= bits - 1) {
             int light = word * LUMINEL_WORD_BITS + luminelLowestBit(bits);
-            addDelivered(light, luminelCountsAs(light, counted), lit);
+            addDelivered(light, luminelCountsAs(light, counted), (masked & bits & -bits) != 0, lit);
         }
     }
 }
@@ -744,7 +834,7 @@ vec3 colorStandingIn(vec4 color, vec4 gameHue) {
 // Shades a light once for a stand-in pixel's sums, one past its reach giving nothing but what its stand-in box
 // reaches: one standing in in its color there (colorStandingIn), adding its undimmed delivery to the direct sum and
 // how far it reaches to the reach sums.
-void sumStandIn(int light, float count, inout Lit lit, inout StandIn sum) {
+void sumStandIn(int light, float count, bool masked, inout Lit lit, inout StandIn sum) {
     float distanceSquared;
     if (pastReach(light, lit, distanceSquared)) {
         vec4 color = colorAt(light, lit.position);
@@ -754,7 +844,7 @@ void sumStandIn(int light, float count, inout Lit lit, inout StandIn sum) {
     } else {
         vec4 color = colorAt(light, lit.position);
         vec3 seen;
-        vec3 delivers = deliverySeen(light, lit, distanceSquared, seen);
+        vec3 delivers = throughMask(light, masked, lit, deliverySeen(light, lit, distanceSquared, seen));
         vec3 one = color.rgb * delivers;
         if (luminelStandsIn(color)) {
 #ifdef STAND_IN_FADING
@@ -776,14 +866,14 @@ void sumStandIn(int light, float count, inout Lit lit, inout StandIn sum) {
 // Adds a light to a stand-in pixel grown by its base, as the plain path does: one standing in in its color there
 // (colorStandingIn), or nothing on a face of a block a light standing in lies in, or anywhere where only those not
 // standing in are added (plainOnly).
-void growStandIn(int light, float count, inout Lit lit, StandIn sum, bool plainOnly, bool perLight) {
+void growStandIn(int light, float count, bool masked, inout Lit lit, StandIn sum, bool plainOnly, bool perLight) {
     vec4 color = colorAt(light, lit.position);
     float distanceSquared = 0.0;
     vec3 one = vec3(0.0);
     bool standsIn = luminelStandsIn(color);
     // One delivery for both, so the compiler copies it once.
     if (!standsIn || !sum.onLightsBlock && !plainOnly) {
-        vec3 delivers = delivery(light, lit, color.rgb, distanceSquared);
+        vec3 delivers = throughMask(light, masked, lit, delivery(light, lit, color.rgb, distanceSquared));
         vec3 tint = standsIn ? colorStandingIn(color, sum.gameHue) : color.rgb;
         one = tint * delivers;
     }
@@ -808,18 +898,22 @@ void growEach(inout Lit lit, StandIn sum, LuminelLightWords lights, int first, b
 #ifdef SURFACE_PER_LIGHT
     if (lit.surfaceRedone) {
         for (int word = first / LUMINEL_WORD_BITS; word < luminelWords(); word++) {
+            int masked = luminelMaskedWord(word);
             for (int bits = wordSkipping(lights, word, first, skip); bits != 0; bits &= bits - 1) {
                 int light = word * LUMINEL_WORD_BITS + luminelLowestBit(bits);
-                growStandIn(light, luminelCountsAs(light, counted), lit, sum, plainOnly, true);
+                growStandIn(light, luminelCountsAs(light, counted), (masked & bits & -bits) != 0, lit, sum,
+                    plainOnly, true);
             }
         }
         return;
     }
 #endif
     for (int word = first / LUMINEL_WORD_BITS; word < luminelWords(); word++) {
+        int masked = luminelMaskedWord(word);
         for (int bits = wordSkipping(lights, word, first, skip); bits != 0; bits &= bits - 1) {
             int light = word * LUMINEL_WORD_BITS + luminelLowestBit(bits);
-            growStandIn(light, luminelCountsAs(light, counted), lit, sum, plainOnly, false);
+            growStandIn(light, luminelCountsAs(light, counted), (masked & bits & -bits) != 0, lit, sum, plainOnly,
+                false);
         }
     }
 }
@@ -836,7 +930,8 @@ bool ownBlockSurfaceRedone(Lit lit, LuminelLightWords lights, int first) {
                 continue;
             }
             float distanceSquared;
-            vec3 one = delivered(light, lit, distanceSquared);
+            // Unmasked: at worst the slower loop is taken where a mask's dark leaves nothing.
+            vec3 one = delivered(light, false, lit, distanceSquared);
             if (max(max(one.r, one.g), one.b) > 0.0) {
                 return true;
             }
@@ -847,12 +942,13 @@ bool ownBlockSurfaceRedone(Lit lit, LuminelLightWords lights, int first) {
 #endif
 
 // Shades each of a stand-in pixel's lights from the first in reach on (lights, first) once for its sums (sumStandIn),
-// counted as luminelCounted tells it; each caller passes it as a literal, so an uncounted frame's counts fold to 1.
+// counted where `counted`, each through its mask; each caller passes a literal, so any other frame's counts fold to 1.
 void sumEachStandIn(inout Lit lit, inout StandIn sum, LuminelLightWords lights, int first, bool counted) {
     for (int word = first / LUMINEL_WORD_BITS; word < luminelWords(); word++) {
+        int masked = luminelMaskedWord(word);
         for (int bits = luminelWordFrom(lights, word, first); bits != 0; bits &= bits - 1) {
             int light = word * LUMINEL_WORD_BITS + luminelLowestBit(bits);
-            sumStandIn(light, luminelCountsAs(light, counted), lit, sum);
+            sumStandIn(light, luminelCountsAs(light, counted), (masked & bits & -bits) != 0, lit, sum);
         }
     }
 }
@@ -1038,24 +1134,25 @@ vec3 standInWritten(Lit lit, StandIn sum, vec3 written, vec3 shown, float clear,
 
 #ifdef SKY_YIELD
 // Shades a light once for a pixel of the sky path's sums, as the stand-in variant sums one not standing in.
-void sumSkyLight(int light, float count, inout Lit lit, inout Shown shown) {
+void sumSkyLight(int light, float count, bool masked, inout Lit lit, inout Shown shown) {
     float distanceSquared;
     if (!pastReach(light, lit, distanceSquared)) {
         vec4 color = colorAt(light, lit.position);
         vec3 seen;
-        vec3 delivers = deliverySeen(light, lit, distanceSquared, seen);
+        vec3 delivers = throughMask(light, masked, lit, deliverySeen(light, lit, distanceSquared, seen));
         sumShown(color, count, color.rgb * delivers, distanceSquared, lit, shown);
     }
 }
 
 // Shades each of a sky path pixel's lights from the first in reach on (lights, first) once for its sums
-// (sumSkyLight), counted as luminelCounted tells it; each caller passes it as a literal, so an uncounted frame's counts
-// fold to 1.
+// (sumSkyLight), counted where `counted`, each through its mask; each caller passes a literal, so any other frame's
+// counts fold to 1.
 void sumEachSky(inout Lit lit, inout Shown shown, LuminelLightWords lights, int first, bool counted) {
     for (int word = first / LUMINEL_WORD_BITS; word < luminelWords(); word++) {
+        int masked = luminelMaskedWord(word);
         for (int bits = luminelWordFrom(lights, word, first); bits != 0; bits &= bits - 1) {
             int light = word * LUMINEL_WORD_BITS + luminelLowestBit(bits);
-            sumSkyLight(light, luminelCountsAs(light, counted), lit, shown);
+            sumSkyLight(light, luminelCountsAs(light, counted), (masked & bits & -bits) != 0, lit, shown);
         }
     }
 }
@@ -1231,22 +1328,7 @@ Shaded shade(ivec2 pixel) {
     return shaded;
 }
 
-#ifdef HALF_LIGHT
-#define LUMINEL_HALF
-#endif
-#ifdef HALF_COMPOSITE
-#define LUMINEL_HALF
-#endif
-#ifdef HALF_FILL
-#define LUMINEL_HALF
-#endif
-
 #ifdef LUMINEL_HALF
-// How many pixels apart the kept pixels lie, across and up, 2 to 4: pixel p of theirs is the screen's p * spacing.
-int luminelSpacing() {
-    return Frame[1].z >> LUMINEL_SPACING_SHIFT & LUMINEL_SPACING_MASK;
-}
-
 // The least a channel of a surface's picture counts for where the light a kept pixel adds is shared out by it.
 const float LUMINEL_HALF_LEAST_SHOWN = 1.0 / 255.0;
 // The steps in which a kept pixel's picture share is coded, the most its code's bits for them hold.

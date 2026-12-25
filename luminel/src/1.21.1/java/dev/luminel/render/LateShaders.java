@@ -11,7 +11,7 @@ import net.minecraft.Util;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.renderer.ShaderInstance;
 import net.minecraft.resources.ResourceLocation;
-import net.minecraft.server.packs.resources.ResourceManager;
+import net.minecraft.server.packs.resources.ResourceProvider;
 
 /**
  * Shaders few worlds need, asked for once a light needs them ({@link LatePrograms}): none is among
@@ -34,7 +34,7 @@ final class LateShaders {
         }
     }
 
-    /** A shader {@link #PROGRAMS} calls ready. */
+    /** A shader {@link #PROGRAMS} has compiled, or null. */
     static ShaderInstance shader(Late late) {
         return LOADED.get(late);
     }
@@ -53,14 +53,14 @@ final class LateShaders {
 
         @Override
         public CompletableFuture<BooleanSupplier> compile(Late late, Executor frames) {
-            ResourceManager resources = Minecraft.getInstance().getResourceManager();
+            ResourceProvider resources = new MaskedSources(Minecraft.getInstance().getResourceManager());
             BooleanSupplier build = () -> load(resources, late);
             return !aside() ? CompletableFuture.completedFuture(build)
                 : ShaderWarmUp.ahead(() -> LightShaderLoader.program(resources, late.name(), LightShaders.FORMAT), true,
                     Util.backgroundExecutor(), frames).thenApply(done -> build);
         }
 
-        private static boolean load(ResourceManager resources, Late late) {
+        private static boolean load(ResourceProvider resources, Late late) {
             ShaderInstance shader = LightShaderLoader.current().make(resources, late.name(), LightShaders.FORMAT);
             boolean fits = LightShaders.checked(shader, late.blocks());
             if (fits) {

@@ -53,8 +53,13 @@ class LightBlocksTest {
     private static final int OPEN_SKY = GameLight.LEVELS - 1;
     /** The most a light counts as, in the 255ths its count is written in. */
     private static final int MOST_COUNT_STEPS = Math.round(dev.luminel.api.Light.MAX_COUNT * DrawnLight.PART_STEPS);
-    /** Where the frame's block holds each light's blocks aboard a ship, count, stand-in box and part, in bytes. */
-    private static final int SOURCES_AT = LightBlocks.FRAME_BYTES - LightBlocks.SOURCES_BYTES;
+    /**
+     * Where the frame's block holds the lights' masks, the set of the lights with one, each light's blocks aboard a
+     * ship, count, stand-in box and part, in bytes.
+     */
+    private static final int MASKS_AT = LightBlocks.FRAME_BYTES - LightBlocks.MASKS_BYTES;
+    private static final int MASKED_AT = MASKS_AT - LightBlocks.MASKED_BYTES;
+    private static final int SOURCES_AT = MASKED_AT - LightBlocks.SOURCES_BYTES;
     private static final int COUNTS_AT = SOURCES_AT - LightBlocks.COUNTS_BYTES;
     private static final int BOXES_AT = COUNTS_AT - LightBlocks.BOXES_BYTES;
     private static final int PARTS_AT = BOXES_AT - LightBlocks.PARTS_BYTES;
@@ -80,10 +85,11 @@ class LightBlocksTest {
 
     @Test
     void theBlocksAreTheSizesTheShaderDeclares() {
-        assertEquals(192 + 16 + 32 * 32 + 32 + 16 + 256 + 2048 + 512 + 4096, LightBlocks.FRAME_BYTES,
+        assertEquals(192 + 16 + 32 * 32 + 32 + 16 + 256 + 2048 + 512 + 4096 + 32 + 4096, LightBlocks.FRAME_BYTES,
             "with the bins, the lights standing in, the plane bound's row, a byte for each light's part, two ints"
-                + " for each light's stand-in box, 16 bits for each light's count and four ints for its blocks aboard");
-        assertEquals(8192, LightBlocks.FRAME_BYTES, "half the 16 KB every target allows a block");
+                + " for each light's stand-in box, 16 bits for each light's count, four ints for its blocks aboard, a"
+                + " bit for each light with a mask and four ints for its mask");
+        assertEquals(12_320, LightBlocks.FRAME_BYTES, "within the 16 KB every target allows a block");
         assertEquals(64, LightBlocks.LIGHT_BYTES);
         assertEquals(16 * 1024, LightBlocks.LIGHTS_BYTES);
         assertEquals(32, LightBlocks.QUAD_BYTES);
@@ -99,7 +105,7 @@ class LightBlocksTest {
         int scene = LightBlocks.SCENE_FOGGED | LightBlocks.SCENE_MARKED;
         blocks.writeFrame(block, 1920, 1080, 7, true, 0F, true, scene, VIEW, CAMERA, 0.5F, 1F, new TiledLights(),
             NO_MASK, SNAP, new OwnBlocks());
-        assertEquals(LightBlocks.FRAME_BYTES, block.position());
+        assertEquals(MASKS_AT, block.position());
         assertEquals(1920F, block.getFloat(0));
         assertEquals(1080F, block.getFloat(4));
         assertEquals(7, block.getInt(8));
@@ -720,7 +726,7 @@ class LightBlocksTest {
         ByteBuffer frame = buffer(LightBlocks.FRAME_BYTES);
         blocks.writeFrame(frame, 1920, 1080, 3, false, 1F, false, 0, VIEW, CAMERA, 0.5F, 1F, tiled, NO_MASK,
             SNAP, new OwnBlocks());
-        assertEquals(LightBlocks.FRAME_BYTES, frame.position());
+        assertEquals(MASKS_AT, frame.position());
         assertEquals(2, frame.getInt(168), "how many lights reach round the camera");
     }
 
@@ -735,7 +741,7 @@ class LightBlocksTest {
         ByteBuffer frame = buffer(LightBlocks.FRAME_BYTES);
         blocks.writeFrame(frame, 1920, 1080, 3, false, 1F, false, 0, VIEW, CAMERA, 0.5F, 1F, tiled, NO_MASK,
             SNAP, new OwnBlocks());
-        assertEquals(LightBlocks.FRAME_BYTES, frame.position());
+        assertEquals(MASKS_AT, frame.position());
         assertEquals(255, partRead(frame, 0), "the light round the camera, written first, all of its blocks' light");
         assertEquals(128, partRead(frame, 1), "the light a block off, half, to a byte's step");
         assertEquals(64, partRead(frame, 2), "the light farthest off, written last");
@@ -758,7 +764,7 @@ class LightBlocksTest {
             ByteBuffer frame = buffer(LightBlocks.FRAME_BYTES);
             blocks.writeFrame(frame, 1920, 1080, LightBlocks.MAX_LIGHTS, false, 1F, false, 0, VIEW, CAMERA, 0.5F, 1F,
                 tiled, NO_MASK, SNAP, new OwnBlocks());
-            assertEquals(LightBlocks.FRAME_BYTES, frame.position());
+            assertEquals(MASKS_AT, frame.position());
             for (int light = 0; light < LightBlocks.MAX_LIGHTS; light++) {
                 assertEquals(Math.min(from + light, MOST_COUNT_STEPS), countRead(frame, light),
                     "light " + light + " from " + from);
@@ -811,8 +817,9 @@ class LightBlocksTest {
         String depthLights = shaderInclude("depth_lights.glsl");
         for (String loop : new String[] {"addEachDelivered(lit, lights, first", "sumEachSky(lit, shown, lights, first",
             "sumEachStandIn(lit, sum, lights, first"}) {
-            assertTrue(depthLights.contains("if (luminelCounted()) {\n        " + loop + ", true);\n    } else {\n"
-                + "        " + loop + ", false);\n    }"), "each path's first loop compiled for each answer: " + loop);
+            assertTrue(depthLights.contains("if (luminelCounted()) {\n        " + loop
+                + ", true);\n    } else {\n        " + loop + ", false);\n    }"),
+                "each path's first loop compiled for each answer: " + loop);
         }
     }
 
@@ -843,7 +850,7 @@ class LightBlocksTest {
         ByteBuffer frame = buffer(LightBlocks.FRAME_BYTES);
         blocks.writeFrame(frame, 1920, 1080, 4, false, 1F, false, 0, VIEW, CAMERA, 0.5F, 1F, tiled, NO_MASK,
             SNAP, new OwnBlocks());
-        assertEquals(LightBlocks.FRAME_BYTES, frame.position());
+        assertEquals(MASKS_AT, frame.position());
         assertArrayEquals(new int[] {-2, 0, 0, 3, 1, 0}, boxRead(frame, 0), "from the camera's block, both corners");
         assertArrayEquals(null, boxRead(frame, 1), "a light not placed standing in");
         assertArrayEquals(null, boxRead(frame, 2), "a box past what ten bits an axis hold");

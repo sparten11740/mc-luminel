@@ -30,6 +30,13 @@ public final class ShaderContract {
     public static final String VOLUME_SAMPLER = "VolumeSampler";
     /** The texture holding each tile's set of the lights it may find, a texel a word ({@link TiledLights}). */
     public static final String TILE_SAMPLER = "TileSampler";
+    /** The images lights shine through, a slot each with its mips ({@link MaskImages}). */
+    public static final String MASK_SAMPLER = "MaskSampler";
+    /**
+     * The define of the programs drawing lights through their masks ({@link DepthGpu.Masked}), which read
+     * {@link #MASK_SAMPLER} besides. They are apart as their code costs every frame, masked light or not.
+     */
+    public static final String MASKS_DEFINE = "MASKS";
     /** The define of the shader for a frame with a light standing in for its block's game light. */
     public static final String STAND_IN_DEFINE = "STAND_IN";
     /**

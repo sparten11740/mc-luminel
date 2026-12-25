@@ -49,4 +49,7 @@ flat in mat4 inverseProjection;
 out vec4 fragColor;
 
 #moj_import <luminel:light_blocks.glsl>
+#ifdef MASKS
+#moj_import <luminel:spot_mask.glsl>
+#endif
 #moj_import <luminel:depth_lights.glsl>

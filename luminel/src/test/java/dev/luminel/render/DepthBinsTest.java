@@ -107,7 +107,8 @@ class DepthBinsTest {
         assertTrue(blocks.contains("#define LUMINEL_BINS_ROW " + binsRow + "\n"), "after the mask's row");
         assertTrue(blocks.contains("#define LUMINEL_STANDING_IN_ROW " + standingInRow + "\n"), "after the bins");
         assertTrue(blocks.contains("#define FRAME_ROWS " + LightBlocks.FRAME_BYTES / ROW_BYTES + "\n"));
-        int partsRow = (LightBlocks.FRAME_BYTES - LightBlocks.SOURCES_BYTES - LightBlocks.COUNTS_BYTES
+        int partsRow = (LightBlocks.FRAME_BYTES - LightBlocks.MASKS_BYTES - LightBlocks.MASKED_BYTES
+            - LightBlocks.SOURCES_BYTES - LightBlocks.COUNTS_BYTES
             - LightBlocks.BOXES_BYTES - LightBlocks.PARTS_BYTES) / ROW_BYTES;
         int boxesRow = partsRow + LightBlocks.PARTS_BYTES / ROW_BYTES;
         int countsRow = boxesRow + LightBlocks.BOXES_BYTES / ROW_BYTES;

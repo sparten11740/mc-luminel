@@ -341,6 +341,31 @@ public final class LightShaders {
             "depth_lights_translucent" + reads + form)).toList();
     }
 
+    /**
+     * The shaders drawing lights through their masks in that form, made from those reading side shares without masks
+     * ({@link MaskedSources}), in the order drawn: the first pass's whole, or keeping pixels and filling in, where one
+     * writing the finished color fills in by the whole one; or the second pass's whole, or keeping pixels and putting
+     * them together.
+     */
+    static List<LateShaders.Late> masked(DepthGpu.Masked form) {
+        if (form.shading() == null) {
+            int reads = DepthGpu.VolumeRead.WRAPPING.ordinal();
+            return form.half() ? List.of(masked(TRANSLUCENT_KEPT.get(reads)),
+                masked(TRANSLUCENT_COMPOSITES.get(reads))) : List.of(masked(WRAPPING_TRANSLUCENT));
+        }
+        LateShaders.Late whole = masked(form.shading(), 0);
+        return !form.half() ? List.of(whole) : List.of(masked(form.shading(), KEEP_FORM),
+            form.shading().writesColor() ? whole : masked(form.shading(), FILL_FORM));
+    }
+
+    private static LateShaders.Late masked(DepthGpu.Shading shading, int form) {
+        return masked(FIRST_PASS.get(firstPassIndex(shading, DepthGpu.VolumeRead.WRAPPING, form)));
+    }
+
+    private static LateShaders.Late masked(ResourceLocation shader) {
+        return new LateShaders.Late(MaskedSources.twin(shader), EnumSet.allOf(Block.class));
+    }
+
     /** Of one shader's three, the one reading the volumes as asked if it has loaded, else the next plainer. */
     private static ShaderInstance picked(DepthGpu.VolumeRead reads, ShaderInstance plain, ShaderInstance partial,
         ShaderInstance wrapping) {

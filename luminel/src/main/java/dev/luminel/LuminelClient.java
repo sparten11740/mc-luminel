@@ -629,7 +629,7 @@ public final class LuminelClient {
         StatusBuilder built = new StatusBuilder().backend(active.id()).drawing(active != Backend.NONE)
             .kinds(active.kinds()).shaderPack(shaderPackInUse).shadows(shadows && active.capabilities().shadows())
             .standIns(standInsDrawn()).afterLights(active.capabilities().ontoPicture())
-            .keepsFullBright(fullBrightKept());
+            .keepsFullBright(fullBrightKept()).spotMasks(active.capabilities().spotMasks());
         if (framed) {
             built.maxLights(mostDrawn());
         }

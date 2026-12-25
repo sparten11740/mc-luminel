@@ -50,6 +50,11 @@ final class LatePrograms<P> {
         this.compiler = compiler;
     }
 
+    /** Whether programs compile off the render thread now ({@link Compiler#aside}), one after another. */
+    boolean aside() {
+        return compiler.aside();
+    }
+
     /**
      * Whether every one of the programs a frame needs can be drawn with. The others are compiled in turn, or built at
      * once where that holds the render thread whenever it is done. Asked outside any pass.

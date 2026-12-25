@@ -3,6 +3,7 @@ package dev.luminel.render;
 import dev.luminel.backend.Frame;
 import java.nio.ByteBuffer;
 import java.util.List;
+import java.util.stream.Stream;
 import org.joml.Matrix4fc;
 
 /**
@@ -103,16 +104,42 @@ public interface DepthGpu {
     }
 
     /**
+     * A form of the light shader drawing lights through their masks: its first pass, or for no shading its second, at
+     * only some pixels or every one. Of the ways to read the volumes there is only the one that reads every frame's,
+     * and of the stand-in shaders the two working surfaces out for each light, fading and not, so that few programs are
+     * compiled: a frame with a mask is not split by distance, which costs it more than it saves.
+     */
+    record Masked(Shading shading, boolean half) {
+        /** Every form there is. */
+        static final List<Masked> FORMS = Stream.of(Shading.STAND_IN_PER_LIGHT, Shading.STAND_IN_FADING_PER_LIGHT,
+            Shading.SKY_YIELD, Shading.PLAIN, null)
+            .flatMap(shading -> Stream.of(new Masked(shading, false), new Masked(shading, true))).toList();
+
+        public Masked {
+            shading = shading == Shading.STAND_IN ? Shading.STAND_IN_PER_LIGHT
+                : shading == Shading.STAND_IN_FADING ? Shading.STAND_IN_FADING_PER_LIGHT : shading;
+        }
+
+        /** The form drawing its frames until its own programs are there: a fade's the one without; else itself. */
+        Masked meanwhile() {
+            return shading == Shading.STAND_IN_FADING_PER_LIGHT ? new Masked(Shading.STAND_IN_PER_LIGHT, half) : this;
+        }
+    }
+
+    /**
      * The textures a pass reads besides the scene, the depth and the game's lightmap, the game's light without the
      * blocks lights stand in for read by the stand-in shader alone; surfaces and palette are the blocks' own colors
-     * ({@link LevelSurfaces}); how it reads the lights' volumes; which shader draws its first pass; whether its first
-     * pass is split by distance ({@code split}): the pixels its shader's once variant draws ({@link Shading#once}),
-     * those nearer than {@link LightBlocks#ONCE_WITHIN}, marked in a depth of their own, and the rest by the shader
-     * itself where none is marked; how far apart the pixels it shades lie ({@link LightDetail#spacing}); and the
-     * step putting its kept pixels together there ({@link OwnBlocks#composite}).
+     * ({@link LevelSurfaces}); masks the images lights shine through ({@link MaskImages}), null until the first is
+     * up, and masked the form of the programs drawing them ({@link Masked}), null for a pass drawn by the others; how
+     * it reads the lights' volumes; which shader draws its first pass; whether its first pass is split by distance
+     * ({@code split}): the pixels its shader's once variant draws ({@link Shading#once}), those nearer than
+     * {@link LightBlocks#ONCE_WITHIN}, marked in a depth of their own, and the rest by the shader itself where none is
+     * marked; how far apart the pixels it shades lie ({@link LightDetail#spacing}); and the step putting its kept
+     * pixels together there ({@link OwnBlocks#composite}).
      */
     record Pass(Texture volumes, Texture tiles, Texture gameLight, Texture gameLightWithout, Texture surfaces,
-        Texture palette, VolumeRead reads, Shading shading, boolean split, int spacing, HalfStep composite) {
+        Texture palette, Texture masks, Masked masked, VolumeRead reads, Shading shading, boolean split, int spacing,
+        HalfStep composite) {
         /** Whether it shades only some pixels, keeping them in the half target. */
         public boolean half() {
             return spacing > 1;
@@ -164,6 +191,9 @@ public interface DepthGpu {
 
     /** Makes a texture, read with linear filtering between its texels or texel by texel. */
     Texture texture(String label, int width, int height, boolean linear);
+
+    /** The programs drawing lights through their masks. */
+    MaskedPrograms<?> maskedPrograms();
 
     /** Makes a texture of so many mip levels, read with linear filtering within a level and between two. */
     Texture mippedTexture(String label, int width, int height, int levels);

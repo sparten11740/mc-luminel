@@ -19,6 +19,10 @@ uniform sampler2D SteadyLightmapSampler;
 // face a row (render.LevelSurfaces, render.SurfacePalette).
 uniform sampler2D SurfaceSampler;
 uniform sampler2D SurfacePaletteSampler;
+// The images lights shine through, a slot each (render.MaskImages), their colors times their alpha, with mips.
+#ifdef MASKS
+uniform sampler2D MaskSampler;
+#endif
 
 vec4 luminelSurfaceGridTexel(ivec2 texel) {
     return texelFetch(SurfaceSampler, texel, 0);

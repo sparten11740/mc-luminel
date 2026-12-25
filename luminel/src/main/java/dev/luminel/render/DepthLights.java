@@ -78,7 +78,9 @@ public final class DepthLights implements Backend {
     private final VisibilityVolumes volumes = new VisibilityVolumes();
     /** The frame's lights laid out for the one quad, and what writes the blocks. */
     private final TiledLights tiled = new TiledLights();
-    private final LightBlocks blocks = new LightBlocks();
+    /** The images lights shine through, each in its slot of the masks' texture. */
+    private final MaskImages maskImages = new MaskImages(reloads);
+    private final LightBlocks blocks = new LightBlocks(maskImages);
     /** Where each light standing in is drawn: where set, or where it was while the terrain lacks its blocks' change. */
     private final HeldEnds heldEnds = new HeldEnds();
     /** The blocks the frame's lights standing in lie in, for the shader to tell a light's own block by. */
@@ -127,6 +129,8 @@ public final class DepthLights implements Backend {
     /** The surface grid's texture and its palette's, and the grid last uploaded. */
     private DepthGpu.Texture surfaceTexture;
     private DepthGpu.Texture paletteTexture;
+    /** The masks' texture, made as the first image is up. */
+    private DepthGpu.Texture maskTexture;
     private GameLightGrid uploadedSurfaces;
     /** Whether the surface grid's texture may hold a grid no longer kept, to be blanked before it is read. */
     private boolean surfacesStale;
@@ -264,8 +268,9 @@ public final class DepthLights implements Backend {
 
     @Override
     public Capabilities capabilities() {
-        return Capabilities.PLAIN.andShadows().andShipShadows(gpu.shipShadows()).andStandIns().andOntoPicture()
-            .andKeepsFullBright(fullBrightOn);
+        Capabilities others = Capabilities.PLAIN.andShadows().andShipShadows(gpu.shipShadows()).andStandIns()
+            .andOntoPicture().andKeepsFullBright(fullBrightOn);
+        return gpu.maskedPrograms().refused() ? others : others.andSpotMasks();
     }
 
     /** A light with shadows waiting for its first visibility volume shows nothing yet. */
@@ -329,6 +334,7 @@ public final class DepthLights implements Backend {
         heldEnds.frame(taken, standIns == null ? block -> true : standIns::showsLightOf);
         moonYields = standInsDrawn && lightGrid != null && lightGrid.showsSky();
         screen.take(gpu.levelProjection());
+        maskImages.frame(this::maskTexture);
         LightBlocks.Sources aboard = shipStandInsOn ? GameLight::aboardSource : LightBlocks.Sources.NONE;
         int count = blocks.writeLights(lightsBlock.clear(), shadowsBlock.clear(), volumes, frame.modelView(), camera,
             taken, heldEnds, GameLight::texelOf, this::standInTakenOver, aboard, tiled, screen);
@@ -340,6 +346,7 @@ public final class DepthLights implements Backend {
         }
         long drawFrom = System.nanoTime();
         copies.lit(drawFrom);
+        maskImages.written();
         boolean alike = surfaceWork == SurfaceWork.WHOLE || surfaceWork == SurfaceWork.ONCE && blocks.surfacesAlike();
         boolean split = surfaceWork == SurfaceWork.ONCE && !alike && blocks.surfacesAlikeNear();
         DepthGpu.Texture without = withoutFor(taken);
@@ -352,12 +359,18 @@ public final class DepthLights implements Backend {
             ownBlocks.none();
         }
         int spacing = lightDetail.spacing(frame.target().width, frame.target().height);
+        DepthGpu.Masked masked = maskedForm(shading, spacing);
+        if (masked != null) {
+            // None of these programs draws a frame split by distance.
+            split = false;
+            spacing = masked.half() ? spacing : 1;
+        }
         writeBlocks(frame, count, markedParticles, split, spacing);
         uploadVolumes();
         uploadTiles(tiled, ownBlocks);
         uploadSurfaces(surfaceGrid);
         DepthGpu.Pass pass = new DepthGpu.Pass(volumeTexture, tileTexture, gameLightTexture, without, surfaceTexture,
-            paletteTexture, volumes.read(), shading, without != null && split, spacing,
+            paletteTexture, maskTexture, masked, volumes.read(), shading, without != null && split, spacing,
             ownBlocks.composite(ownSkipOn));
         gpu.clock().begin();
         gpu.readyScene(frame);
@@ -444,10 +457,12 @@ public final class DepthLights implements Backend {
             return;
         }
         translucentFrame = frame;
+        int spacing = translucentHalfOn ? drawnSpacing : 1;
+        DepthGpu.Masked masked = maskedForm(null, spacing);
         // The composite step is the first pass's alone; nothing reads it here.
         translucentPass = new DepthGpu.Pass(volumeTexture, tileTexture, gameLightTexture, null, surfaceTexture,
-            paletteTexture, volumes.read(), DepthGpu.Shading.PLAIN, false,
-            translucentHalfOn ? drawnSpacing : 1, DepthGpu.HalfStep.COMPOSITE);
+            paletteTexture, maskTexture, masked, volumes.read(), DepthGpu.Shading.PLAIN, false,
+            masked == null || masked.half() ? spacing : 1, DepthGpu.HalfStep.COMPOSITE);
         if (depthCopied) {
             gpu.copyDepth(frame);
         }
@@ -640,6 +655,25 @@ public final class DepthLights implements Backend {
         volumes.upload(volumeTexture::write);
     }
 
+    /**
+     * The form of the light shader drawing a pass's lights through their masks, the first by that shading, for
+     * null the second; null where no light has one, or while no program draws them.
+     */
+    private DepthGpu.Masked maskedForm(DepthGpu.Shading shading, int spacing) {
+        if (!blocks.anyMasked()) {
+            return null;
+        }
+        return gpu.maskedPrograms().drawn(new DepthGpu.Masked(shading, spacing > 1 && !gpu.halfRefused()));
+    }
+
+    private DepthGpu.Texture maskTexture() {
+        if (maskTexture == null) {
+            maskTexture = gpu.mippedTexture("Luminel masks", MaskImages.TEXTURE_SIDE, MaskImages.TEXTURE_SIDE,
+                MaskLevels.COUNT);
+        }
+        return maskTexture;
+    }
+
     /** Hands the GPU a block, unless it holds the same already. */
     void write(Block block, ByteBuffer bytes) {
         if (blocksWritten.computeIfAbsent(block, unwritten -> new WrittenBytes()).changes(bytes)) {
@@ -808,6 +842,9 @@ public final class DepthLights implements Backend {
         close(withoutTexture);
         close(surfaceTexture);
         close(paletteTexture);
+        close(maskTexture);
+        maskTexture = null;
+        maskImages.forget();
         surfaceTexture = null;
         paletteTexture = null;
         volumeTexture = null;
@@ -848,6 +885,7 @@ public final class DepthLights implements Backend {
         translucentReaches = null;
         heldEnds.clear();
         ownBlocks.none();
+        maskImages.forgetLights();
     }
 
     private static void close(DepthGpu.Texture texture) {

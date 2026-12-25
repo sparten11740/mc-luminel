@@ -10,11 +10,13 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import com.mojang.blaze3d.pipeline.RenderPipeline;
 import com.mojang.blaze3d.shaders.UniformType;
 import java.io.IOException;
+import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.stream.Collectors;
+import java.util.stream.Stream;
 import org.junit.jupiter.api.Test;
 //? if <26.4
 import net.minecraft.client.renderer.RenderPipelines;
@@ -63,9 +65,65 @@ class LightPipelinesTest {
         assertEquals(1.0, DepthLightRenderer.NOTHING_MARKED);
     }
 
+    /** The pipelines drawing lights through their masks, asked for in play. */
+    static List<RenderPipeline> masked() {
+        return DepthGpu.Masked.FORMS.stream().flatMap(form -> LightPipelines.masked(form).stream()).distinct().toList();
+    }
+
+    @Test
+    void onlyThePipelinesDrawingMasksReadThemAndTheGameLoadsNone() {
+        List<RenderPipeline> masked = masked();
+        assertEquals(12, masked.stream().map(LightPipelinesTest::defines).distinct().count(), "so few programs");
+        for (RenderPipeline pipeline : masked) {
+            assertTrue(defines(pipeline).containsAll(List.of(ShaderContract.MASKS_DEFINE,
+                ShaderContract.WRAPPING_DEFINE)));
+            assertTrue(LightPipelines.samplers(pipeline).contains(ShaderContract.MASK_SAMPLER));
+        }
+        for (RenderPipeline pipeline : LightPipelines.all()) {
+            assertFalse(masked.contains(pipeline) || defines(pipeline).contains(ShaderContract.MASKS_DEFINE));
+        }
+    }
+
+    @Test
+    void eachMaskedFormMeetsTheMarksAsThePassItReplaces() {
+        for (DepthGpu.Masked form : DepthGpu.Masked.FORMS) {
+            List<RenderPipeline> masked = LightPipelines.masked(form);
+            List<RenderPipeline> replaced = form.shading() == null ? second(form.half()) : first(form);
+            assertEquals(replaced.stream().map(LightPipelinesTest::meeting).toList(),
+                masked.stream().map(LightPipelinesTest::meeting).toList(), form.toString());
+            assertEquals(replaced.stream().map(pipeline -> with(defines(pipeline))).toList(),
+                masked.stream().map(LightPipelinesTest::defines).toList(), form.toString());
+        }
+    }
+
+    /** The pipelines drawing the first pass of a frame of that form without masks, but for the composite. */
+    private static List<RenderPipeline> first(DepthGpu.Masked form) {
+        DepthGpu.VolumeRead reads = DepthGpu.VolumeRead.WRAPPING;
+        return form.half() ? List.of(LightPipelines.half(form.shading(), reads, DepthGpu.HalfStep.KEEP),
+            LightPipelines.half(form.shading(), reads, DepthGpu.HalfStep.FILL))
+            : List.of(LightPipelines.firstPass(form.shading(), reads));
+    }
+
+    private static List<RenderPipeline> second(boolean half) {
+        DepthGpu.VolumeRead reads = DepthGpu.VolumeRead.WRAPPING;
+        return half ? LightPipelines.translucentHalf(reads) : List.of(LightPipelines.translucents(reads));
+    }
+
+    /** Whether a pipeline keeps some pixels, draws against marks, writes them, and fills past them. */
+    private static List<Boolean> meeting(RenderPipeline pipeline) {
+        return List.of(LightPipelines.keepsHalf(pipeline), LightPipelines.drawsAgainstMarks(pipeline),
+            LightPipelines.writesMarks(pipeline), LightPipelines.fillsHalf(pipeline));
+    }
+
+    private static Set<String> with(Set<String> defines) {
+        Set<String> masked = new HashSet<>(defines);
+        masked.add(ShaderContract.MASKS_DEFINE);
+        return masked;
+    }
+
     @Test
     void eachVariantNamesWhatItsShaderDeclares() throws IOException {
-        List<RenderPipeline> variants = LightPipelines.all().stream()
+        List<RenderPipeline> variants = Stream.concat(LightPipelines.all().stream(), masked().stream())
             .filter(pipeline -> pipeline.getLocation().getPath().startsWith(VARIANTS)).toList();
         for (DepthGpu.VolumeRead reads : DepthGpu.VolumeRead.values()) {
             assertTrue(variants.contains(LightPipelines.translucents(reads))

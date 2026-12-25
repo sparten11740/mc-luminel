@@ -4,7 +4,11 @@
 // LUMINEL_SHIP_SHADOWS with MAX_SHIP_SHADOWS where a version reads Sable's ships' shadows.
 
 // Rows of four ints in the frame's block, in a light's shadow entry and in a ship entry.
+#ifdef MASKS
+#define FRAME_ROWS 770
+#else
 #define FRAME_ROWS 512
+#endif
 #define SHADOW_ROWS 3
 #define SHIP_SHADOW_ROWS 6
 
@@ -64,7 +68,8 @@ layout(std140) uniform LuminelFrame {
     // standing in (render.TiledLights.writeBins); 79 how far a plane's depths may miss a straight line for each step
     // of their slope (float, render.GpuFacts.planeSnap), then the table of the blocks lights standing in lie in: the
     // tiles' texture's row it starts at, its slots and the most probes a key takes (ints, luminelOwnBlock); then each
-    // light's part, stand-in box, count and blocks aboard a ship, from LUMINEL_PARTS_ROW on.
+    // light's part, stand-in box, count and blocks aboard a ship, from LUMINEL_PARTS_ROW on, the set of the lights
+    // shining through a mask and each light's mask.
     ivec4 Frame[FRAME_ROWS];
 };
 
@@ -417,4 +422,21 @@ vec3 shadeAroundPastBlocks(int light, vec3 view, LuminelVolumePlace at, int mayB
         lit *= seenPastBlocks(light, at, mayBeShadowed, lit);
     }
     return lit;
+}
+
+// The frame's rows for the lights' masks (render.LightBlocks): the set of the lights shining through one, then a row a
+// light by its place in the lights' block: its image's up in view space, square to its aim, over the tangent of the
+// half-angle its longer side covers (floats), then its slot in the masks' texture, six bits, the share let through past
+// its edge, eight bits, and its width and height less one, eight bits each.
+#define LUMINEL_MASKED_ROW 512
+#define LUMINEL_MASKS_ROW 514
+
+// The lights of a word shining through a mask, a bit a light; none without MASKS. Read once a word and not for each
+// light, which cost 64 lights 6% more on an RTX 5090, masked or not.
+int luminelMaskedWord(int word) {
+#ifdef MASKS
+    return Frame[LUMINEL_MASKED_ROW + word / 4][word - word / 4 * 4];
+#else
+    return 0;
+#endif
 }

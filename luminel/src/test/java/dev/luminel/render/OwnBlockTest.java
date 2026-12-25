@@ -171,7 +171,7 @@ class OwnBlockTest {
         String older = Files.readString(sources.resolve("1.21.1/java/dev/luminel/render/DepthLightRenderer.java"));
         String shaders = Files.readString(sources.resolve("1.21.1/java/dev/luminel/render/LightShaders.java"));
         String newer = Files.readString(sources.resolve("1.21.11/java/dev/luminel/render/DepthLightRenderer.java"));
-        assertTrue(older.contains("LightShaders.half(shading, pass.reads(), pass.composite()),")
+        assertTrue(older.contains("LightShaders.half(shading, pass.reads(), pass.composite())")
             && shaders.contains("case OWN_SKIP_COMPOSITE -> ownSkipComposite;"), "1.21.1");
         assertTrue(newer.contains("LightPipelines.half(pass.shading(), pass.reads(), pass.composite())"), "1.21.11");
     }

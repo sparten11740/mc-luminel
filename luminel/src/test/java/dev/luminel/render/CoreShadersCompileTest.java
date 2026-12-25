@@ -19,6 +19,10 @@ class CoreShadersCompileTest {
             JsonObject json = JsonParser.parseString(ShaderDeclarations.coreFile(program + ".json")).getAsJsonObject();
             stages.add(new GlslCheck.Stage(core(json.get("vertex").getAsString()), true, Map.of()));
             stages.add(new GlslCheck.Stage(core(json.get("fragment").getAsString()), false, Map.of()));
+            if (program.startsWith("depth_lights")) {
+                stages.add(new GlslCheck.Stage(core(json.get("fragment").getAsString()), false,
+                    Map.of(ShaderContract.MASKS_DEFINE, "")));
+            }
         }
         GlslCheck.assertCompile(stages, false);
     }

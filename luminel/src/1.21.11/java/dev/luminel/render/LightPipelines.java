@@ -162,6 +162,20 @@ public final class LightPipelines {
     private LightPipelines() {
     }
 
+    /**
+     * The pipelines drawing lights through their masks in that form, in the order drawn, none among {@link #all}: at
+     * only some pixels the first pass's own composite comes before the last, as it reads no light.
+     */
+    static List<RenderPipeline> masked(DepthGpu.Masked form) {
+        DepthGpu.Shading shading = form.shading();
+        if (shading == null) {
+            return form.half() ? List.of(TRANSLUCENT_HALF.masked(), TRANSLUCENT_COMPOSITE.masked())
+                : List.of(TRANSLUCENTS.masked());
+        }
+        return form.half() ? List.of(HALF.get(shading).masked(), FILL.get(shading).masked())
+            : List.of(FIRST.get(shading).masked());
+    }
+
     /** The pipeline drawing a frame's first pass at full resolution by its shader, reading the volumes as it asks. */
     public static RenderPipeline firstPass(DepthGpu.Shading shading, DepthGpu.VolumeRead reads) {
         return FIRST.get(shading).pick(reads);
@@ -196,6 +210,11 @@ public final class LightPipelines {
 
     /** A shader's pipelines in a form, meeting the marks so. */
     private static Variants inForm(DepthGpu.Shading shading, String form, List<String> formDefines, Marks marks) {
+        return variants(shading.program + form, defines(shading, formDefines),
+            samplers(ShaderContract.samplers(shading.standsIn())), marks);
+    }
+
+    private static List<String> defines(DepthGpu.Shading shading, List<String> formDefines) {
         List<String> defines = new ArrayList<>(shading.defines);
         defines.addAll(formDefines);
         // The sky and stand-ins already write the finished color, so their fill can share the whole shader.
@@ -203,7 +222,7 @@ public final class LightPipelines {
         if (shading.writesColor()) {
             defines.remove(ShaderContract.HALF_FILL_DEFINE);
         }
-        return variants(shading.program + form, defines, samplers(ShaderContract.samplers(shading.standsIn())), marks);
+        return defines;
     }
 
     /** Whether a pipeline is one of a family's. */
@@ -549,9 +568,13 @@ public final class LightPipelines {
         /*return new Samplers(read, List.of(unread));*/
     }
 
-    /** A pipeline of the light shader, its variant reading partial volumes, and that reading side shares too. */
-    private record Variants(RenderPipeline plain, RenderPipeline partial, RenderPipeline wrapping) {
-        /** The one for a frame reading the volumes so. */
+    /**
+     * A pipeline of the light shader, its variant reading partial volumes, that reading side shares too, and that one
+     * drawing lights through their masks.
+     */
+    private record Variants(RenderPipeline plain, RenderPipeline partial, RenderPipeline wrapping,
+        RenderPipeline masked) {
+        /** The one for a frame without masks reading the volumes so. */
         RenderPipeline pick(DepthGpu.VolumeRead reads) {
             return switch (reads) {
                 case PLAIN -> plain;
@@ -562,22 +585,27 @@ public final class LightPipelines {
 
         /** Whether a pipeline is one of these. */
         boolean has(RenderPipeline pipeline) {
-            return pipeline == plain || pipeline == partial || pipeline == wrapping;
+            return pipeline == plain || pipeline == partial || pipeline == wrapping || pipeline == masked;
         }
     }
 
     /**
      * The pipelines of the light shader's variant the defines name, meeting the marks so: plain, with the partial
-     * volumes' define, and with the side shares' beside it.
+     * volumes' define, with the side shares' beside it, and with the masks' beside those, reading their texture too.
      */
     private static Variants variants(String suffix, List<String> defines, Samplers samplers, Marks marks) {
         List<String> partial = new ArrayList<>(defines);
         partial.add(ShaderContract.PARTIAL_DEFINE);
         List<String> wrapping = new ArrayList<>(partial);
         wrapping.add(ShaderContract.WRAPPING_DEFINE);
+        List<String> masked = new ArrayList<>(wrapping);
+        masked.add(ShaderContract.MASKS_DEFINE);
+        List<String> read = new ArrayList<>(samplers.read());
+        read.add(ShaderContract.MASK_SAMPLER);
         return new Variants(pipeline(suffix, defines, samplers, marks),
             pipeline(suffix + "_partial", partial, samplers, marks),
-            pipeline(suffix + "_wrapping", wrapping, samplers, marks));
+            pipeline(suffix + "_wrapping", wrapping, samplers, marks),
+            pipeline(suffix + "_wrapping_masked", masked, new Samplers(read, samplers.unread()), marks));
     }
 
     /** How the first pass's pipelines in a form meet the marks: the fill passes past them, any other has none. */
