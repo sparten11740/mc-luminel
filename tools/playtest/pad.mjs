@@ -60,6 +60,8 @@ export const ROOM_CAMERA_HEIGHT = 5.5;
 
 // From 26.3 a block state in an entity's data names its block by id, before by Name.
 const STATE_BY_ID = "26.3";
+// How many times at most, half a second apart, the status is looked at until the game's light is read.
+const GRID_LOOKS = 60;
 
 /** A block state as a display entity's data names it on a node. */
 export function displayState(node, block) {
@@ -182,6 +184,21 @@ export function change(before, after, name, channel) {
 /** The tints a sample's rows read of a spot, oldest first. */
 export function sampledTints(reply, name, channel) {
   return reply.rows.map((row) => Math.round(tint(row[name], channel)));
+}
+
+/**
+ * Lights a check's scene by the steps given and waits till the game's light is read all round the camera: the first
+ * light starts it, a little a frame, and until then a surface shows a light in the picture's colors.
+ */
+export function readGameLight(node, lit) {
+  must(node, `${lit}; wait 10t`);
+  for (let looks = 0; looks < GRID_LOOKS; looks++) {
+    const [, read, all] = /game light .*? (\d+) of (\d+) sections read/.exec(must(node, "luminel:status").pass) ?? [];
+    if (read === all) {
+      return;
+    }
+    must(node, "wait 10t");
+  }
 }
 
 /**

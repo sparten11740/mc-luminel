@@ -3,7 +3,7 @@
 import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { must, REPLY_SECONDS, send } from "../blockpilot.mjs";
-import { minecraftAtLeast, runDir } from "../nodes.mjs";
+import { minecraftAtLeast, runDir, TREE } from "../nodes.mjs";
 import {
   CAMERA_HEIGHT, change, layPad, onPad, over, PAD_HALF, photograph, pos, read, SETTLE, STILL,
 } from "./pad.mjs";
@@ -22,6 +22,8 @@ const BLUER = 30;
 const REDDER = 20;
 // How long the game may take to load its resources again, in tries a second apart.
 const RELOAD_TRIES = 60;
+// How long shaders loaded again may take to be drawn by.
+const SHADERS_SETTLE = "40t";
 // How long what a pack lists may take to be found round the camera and drawn.
 const FOUND_SETTLE = "80t";
 // What the entity-lights pack lists, an item lit blue and an entity red, of a reach leaving the far spot dark; how
@@ -82,6 +84,32 @@ export function writePackMeta(folder, description) {
   mkdirSync(folder, { recursive: true });
   writeFileSync(join(folder, "pack.mcmeta"), JSON.stringify({ pack: { description,
     pack_format: 15, supported_formats: [15, 999], min_format: 15, max_format: 999 } }));
+}
+
+/**
+ * Has `read` do its readings with a shader's include changed by a pack of that name, each `from` in it to `to`; the
+ * pack gone after.
+ */
+export function withShader(node, { pack, file, from, to }, read) {
+  const about = "Luminel's play tests: a shader changed";
+  const folder = testPackFolder(node, pack, about);
+  const include = join("assets", "luminel", "shaders", "include");
+  const shader = readFileSync(join(TREE, "src", "main", "resources", include, file), "utf8");
+  if (!shader.includes(from)) {
+    throw new Error(`${file} no longer holds ${from}, which the pack ${pack} changes`);
+  }
+  mkdirSync(join(folder, include), { recursive: true });
+  writePackMeta(folder, about);
+  writeFileSync(join(folder, include, file), shader.replaceAll(from, () => to));
+  try {
+    loadingResources(node, `luminel:packs on ${pack}`);
+    must(node, `wait ${SHADERS_SETTLE}`);
+    read();
+  } finally {
+    loadingResources(node, `luminel:packs off ${pack}`);
+    send(node, `wait ${SHADERS_SETTLE}`);
+    rmSync(folder, { recursive: true, force: true });
+  }
 }
 
 /** Writes the checks' pack into its folder with a light file of that name and text. */

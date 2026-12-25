@@ -19,12 +19,14 @@ import dev.luminel.api.LuminelApi;
 import dev.luminel.api.PointLight;
 import dev.luminel.api.SegmentLight;
 import dev.luminel.api.SpotLight;
+import dev.luminel.api.SpotMask;
 import dev.luminel.backend.BackendSelector;
 import dev.luminel.client.Colors;
 import dev.luminel.client.LightGrid;
 import dev.luminel.compat.Sable;
 import dev.luminel.lights.DrawnLight;
 import dev.luminel.lights.Inspection;
+import dev.luminel.playtest.platform.SetupMask;
 import dev.luminel.render.DepthLights;
 import dev.luminel.render.LightDetail;
 import dev.luminel.render.MovingLights;
@@ -116,6 +118,11 @@ public final class PlayTestCommands {
     /** The words that light the lamps on Create's contraptions, or ask where a place of one is in the world. */
     private static final String LAMPS = "lamps";
     private static final String WORLD = "world";
+    /** The word for a mask made at run time, a ring; its side in pixels and its edges, in shares of the side. */
+    private static final String RING = "ring";
+    private static final int RING_SIDE = 64;
+    private static final double RING_INNER = 0.3;
+    private static final double RING_OUTER = 0.45;
     /** How the client level takes a block's change from the server: updating all and keeping the shape it knows. */
     private static final int SERVER_BLOCK_CHANGE = Block.UPDATE_ALL | Block.UPDATE_KNOWN_SHAPE;
     /** The light level of a block luminel:light places beside a light it passes, unless given. */
@@ -147,6 +154,7 @@ public final class PlayTestCommands {
     public static void register(LuminelClient client) {
         PlayTestCommands commands = new PlayTestCommands(client);
         MarkedPanel.register();
+        SetupMask.register();
         DepthCapture.register(HELP_GROUP, client);
         BlockpilotApi.register(Luminel.MOD_ID, CommandSpec.query("status", (context, args) -> commands.status())
             .group(HELP_GROUP)
@@ -181,6 +189,7 @@ public final class PlayTestCommands {
                 + " mods: only under Luminel's own renderer")
             .field("after_lights", "whether mods are told once each frame's light is on the picture, as the API tells"
                 + " mods: only while Luminel's own renderer draws")
+            .field("spot_masks", "whether spot lights shine through their masks, as the API tells mods")
             .field("keeps_full_bright", "whether pixels marked full-bright are left as drawn once a mod marks, as the"
                 + " API tells mods")
             .field("marks_full_bright", "whether any mod marks pixels full-bright, the test owner by luminel:marks")
@@ -279,6 +288,13 @@ public final class PlayTestCommands {
             .option("cone", "a spot light's inner and outer cones, degrees from its aim, inner,outer; makes the light"
                 + " at <at> a spot, " + SpotLight.DEFAULT_INNER_ANGLE + LIST_SEPARATOR + SpotLight.DEFAULT_OUTER_ANGLE
                 + " unless given")
+            .option("mask", "the image a spot light shines through: a texture's id, " + RING + " for one made at run"
+                + " time or none; none unless given")
+            .option("maskangle", "the half-angle the image's longer side covers, in degrees; the outer cone's unless"
+                + " given", ArgType.NUMBER)
+            .option("maskoutside", "the share of light let past the image's edge, from 0 to 1; 0 unless given",
+                ArgType.NUMBER)
+            .option("maskup", "the way the image's top points, x,y,z; up unless given", ArgType.POSITION)
             .option("group", "a or b: places it in that one of the script's two groups given their lights at once, as"
                 + " luminel:groups says, passing it from the other in the same tick, which sets its lights first; one"
                 + " by one with a handle unless given, but moved in the group it is in; with clear, clears that group"
@@ -311,6 +327,7 @@ public final class PlayTestCommands {
             .field("to", "the segment's other end")
             .field("end_color", "the segment's color at its other end, where its color runs from the first's")
             .field("cone", "the spot's inner and outer cones, in degrees from its aim")
+            .field("mask", "the image the spot shines through with its settings, where it has one")
             .field("stands_in_for", "for a light told to stand in, how many blocks' game light it stands in for now")
             .field("in_range", "for a light told to stand in, whether it lies near enough the camera to stand in: in"
                 + " the grid of the game's light round it, in a loaded chunk, among the nearest blocks stood in for")
@@ -747,6 +764,7 @@ public final class PlayTestCommands {
             .put("shadows", status.shadows())
             .put("stand_ins", status.standIns())
             .put("after_lights", status.afterLights())
+            .put("spot_masks", status.spotMasks())
             .put("keeps_full_bright", status.keepsFullBright())
             .put("marks_full_bright", client.registry().marksFullBright())
             .put("standing_in", client.depthLights().standInsSummary())
@@ -903,10 +921,47 @@ public final class PlayTestCommands {
                 .standInShare((float) args.numberOption("share", before == null ? 1 : before.standInShare()))
                 .countsAs((float) args.numberOption("count", before == null ? 1 : before.countsAs()))
                 .standInBox(boxOf(args.option("box"), before));
-            return facing(light, args, before);
+            return masked(facing(light, args, before), args, before);
         } catch (IllegalArgumentException e) {
             throw new CommandException("bad_light", e.getMessage());
         }
+    }
+
+    /** A spot light through the mask a call gives, or {@code before}'s, with the settings given; any other as it is. */
+    private static Light masked(Light light, Args args, Light before) throws CommandException {
+        if (!(light instanceof SpotLight spot)) {
+            return light;
+        }
+        SpotMask mask = maskOf(args.option("mask"), before);
+        if (mask == null) {
+            return spot;
+        }
+        if (args.option("maskangle") != null) {
+            mask = mask.angle((float) args.numberOption("maskangle", 0));
+        }
+        Position up = args.option("maskup") == null ? null : Position.parse(args.option("maskup"));
+        if (up != null) {
+            mask = mask.up(up.x(), up.y(), up.z());
+        }
+        return spot.mask(mask.outside((float) args.numberOption("maskoutside", mask.outside())));
+    }
+
+    /** The mask named: none, the ring made at run time or a texture; {@code before}'s where none is named. */
+    private static SpotMask maskOf(String given, Light before) {
+        if (given == null) {
+            return before instanceof SpotLight earlier ? earlier.mask().orElse(null) : null;
+        }
+        if (given.equals(NONE)) {
+            return null;
+        }
+        return given.equals(RING) ? SpotMask.draw(RING_SIDE, RING_SIDE, PlayTestCommands::ring) : SpotMask.of(given);
+    }
+
+    /** A white ring on black, three quarters of the image across. */
+    private static int ring(int x, int y) {
+        double middle = (RING_SIDE - 1) / 2.0;
+        double off = Math.hypot(x - middle, y - middle) / RING_SIDE;
+        return off > RING_INNER && off < RING_OUTER ? 0xFFFFFFFF : 0xFF000000;
     }
 
     /** The light's shape: a segment given two ends, a spot given an aim, a cone or a spot before, else a point. */
@@ -1604,6 +1659,7 @@ public final class PlayTestCommands {
         } else if (light instanceof SpotLight spot) {
             fields.put("kind", "spot").put("at", List.of(spot.x(), spot.y(), spot.z()))
                 .put("cone", List.of((double) spot.innerAngle(), (double) spot.outerAngle()));
+            spot.mask().ifPresent(mask -> fields.put("mask", mask.toString()));
         }
         fields.put("color", String.format("%06x", light.color()));
         if (light instanceof SegmentLight segment && segment.endColor() != segment.color()) {
