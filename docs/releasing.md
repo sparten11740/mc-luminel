@@ -45,6 +45,7 @@ has a unique number such as `1.2.4+26.4-fabric`. Fabric builds require Fabric AP
 Every GitHub release includes those jars and both builds of [Luminel for Shader Packs](../luminel-packs/README.md).
 
 The two `26.1.2` builds cover Minecraft 26.1, 26.1.1 and 26.1.2. Each loader publishes one jar.
+The `26.4-neoforge` build covers Minecraft 26.4 and 26.4.1. Fabric has a build for each.
 The extra `fabric_api_version.<minecraft>` and `neo_version.<minecraft>` entries in the build's
 `gradle.properties` supply the additional game versions for both platforms and the corresponding
 dependencies for each server boot. Keep them in sync with the jar's Minecraft and dependency ranges.

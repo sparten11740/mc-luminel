@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { bootsOf } from "./boot.mjs";
-import { jarOf, nodeProperties, nodes, parseProperties } from "./nodes.mjs";
+import { jarOf, loaderOf, nodeProperties, nodes, parseProperties } from "./nodes.mjs";
 import { plan, releaseType } from "./upload.mjs";
 
 const tag = "v1.2.4";
@@ -50,24 +50,30 @@ test("automatic uploads keep CurseForge and add a separate Modrinth job per jar 
   assert.equal(new Set(existing.map((job) => job.number)).size, nodes().length);
 });
 
-test("one 26.1.2 jar per loader covers three releases on both platforms", () => {
-  const jobs = plan({ tag: "v1.2.5", projectId }).include.filter((job) => /^26\.1[.-]/.test(job.node));
-  assert.equal(jobs.length, 4);
-  for (const loader of ["fabric", "neoforge"]) {
-    const node = `26.1.2-${loader}`;
+// The builds whose one jar serves several Minecraft versions, with those versions.
+const SHARED_JARS = {
+  "26.1.2-fabric": ["26.1", "26.1.1", "26.1.2"],
+  "26.1.2-neoforge": ["26.1", "26.1.1", "26.1.2"],
+  "26.4-neoforge": ["26.4", "26.4.1"],
+};
+
+test("a shared jar covers all its releases on both platforms", () => {
+  const jobs = plan({ tag: "v1.2.5", projectId }).include;
+  const shared = jobs.filter((job) => job.minecraft.includes(","));
+  assert.deepEqual([...new Set(shared.map((job) => job.node))], Object.keys(SHARED_JARS));
+  for (const [node, versions] of Object.entries(SHARED_JARS)) {
     const uploads = jobs.filter((job) => job.node === node);
     assert.deepEqual(uploads.map((job) => job.platform), ["curseforge", "modrinth"]);
     for (const job of uploads) {
-      assert.equal(job.minecraft, "26.1, 26.1.1, 26.1.2");
+      assert.equal(job.minecraft, versions.join(", "));
       assert.equal(job.file, `luminel-1.2.5+${node}.jar`);
     }
   }
 });
 
-test("each 26.1 server uses the same jar for its loader and matching dependencies", () => {
-  const versions = ["26.1", "26.1.1", "26.1.2"];
-  for (const loader of ["fabric", "neoforge"]) {
-    const node = `26.1.2-${loader}`;
+test("each server of a shared jar uses that jar and matching dependencies", () => {
+  for (const [node, versions] of Object.entries(SHARED_JARS)) {
+    const loader = loaderOf(node);
     const boots = bootsOf(node);
     assert.deepEqual(boots.map((boot) => boot.name), versions.map((mc) => `${mc}-${loader}`));
     for (const [index, { jars, server }] of boots.entries()) {
@@ -77,7 +83,7 @@ test("each 26.1 server uses the same jar for its loader and matching dependencie
         assert.ok(server.launcher.includes(`/loader/${mc}/`));
         assert.ok(server.extraMods[0].endsWith(`+${mc}.jar`));
       } else {
-        assert.ok(server.installer.includes(`/neoforge/${mc === "26.1" ? "26.1.0" : mc}.`));
+        assert.ok(server.installer.includes(`/neoforge/${mc.split(".").length === 2 ? `${mc}.0` : mc}.`));
       }
     }
   }

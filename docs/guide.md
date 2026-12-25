@@ -55,6 +55,7 @@ side = "CLIENT"
 
 For NeoForge on Minecraft 1.21.1 or later, add this entry to `neoforge.mods.toml`.
 On Minecraft 26.1 and 26.1.1, use `[1.2.5,2-alpha)`. On 26.4, use `[1.2.6,2-alpha)` for the OpenGL crash fix.
+On 26.4.1, use `[1.6.0,2-alpha)`, the first version that supports it.
 
 ```toml
 # neoforge.mods.toml
