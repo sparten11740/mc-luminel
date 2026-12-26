@@ -19,7 +19,7 @@ public final class SpotLight extends Light {
     public static final float MAX_ANGLE = atRunTime(90F);
     /** Stays below 8, past which render.HazeBlock would tell the lens as another light's. */
     private static final float MAX_LENS = 2F;
-    private static final float MAX_FAR_REACH = 96F;
+    private static final float MAX_SPOT_REACH = 96F;
     private static final Shine AIMED_DOWN = Shine.DEFAULT.aim(0, -1, 0);
 
     private final double x;
@@ -135,7 +135,7 @@ public final class SpotLight extends Light {
      * through 1. Must be finite. The haze leaves the {@link LightKey} unchanged.
      *
      * <p>The beam fades out as the light gets 40 to 48 blocks from the camera, even where the beam itself is nearer.
-     * One that {@linkplain #farReach reaches past 32} stays. Blocks stop it as they stop the light: without shadows,
+     * One that {@linkplain #reach reaches past 32} stays. Blocks stop it as they stop the light: without shadows,
      * set so or turned off by the player, it passes through walls. A light that asks for shadows and finds no room for
      * them shows no beam. All lights with shadows share that room: about 50 with a reach of 32 fit, more with a shorter
      * reach, fewer near slabs, stairs and other partial blocks.
@@ -175,23 +175,31 @@ public final class SpotLight extends Light {
         return new SpotLight(x, y, z, shine().intensity(intensity), innerAngle, outerAngle, mask, haze, lens);
     }
 
-    @Override
-    public SpotLight reach(float blocks) {
-        return new SpotLight(x, y, z, shine().reach(blocks), innerAngle, outerAngle, mask, haze, lens);
-    }
-
     /**
-     * Sets the distance in blocks as {@link #reach} does, but up to 96, for a floodlight over a large place. Whichever
-     * of the two you call last counts. The beam still dims with distance, so give it more strength with
-     * {@link #countsAs(float)}. Clamped to 0 through 96. Must be finite.
+     * Sets the distance in blocks, clamped to 0 through 96. Before Luminel 1.7 the limit was 32. At zero the light
+     * stays placed but cannot draw or stand in ({@link LightState#NOT_DRAWABLE}). Call this <em>after</em>
+     * {@link #standsInFor(int)} to override the reach set by the block level. Must be finite. The beam dims with
+     * distance. To light a large place, make it stronger with {@link #countsAs(float)}.
      *
      * <p>A wide beam reaches less far: all 96 blocks up to an outer angle of 32 degrees, 77 at 42 degrees, 64 at 55 and
      * 54 at 90. Past 32 blocks the light needs shadows, so that it can't shine through distant walls. It reaches 32 if
-     * its group or the player has shadows off, or if a shader pack or Veil draws it. It stays dark while Luminel has no
-     * room for its shadows.
+     * its group or the player has shadows off, or if a shader pack or Veil draws it. It is dark until its shadows are
+     * ready, also each time you raise its reach past 32, and while Luminel has no room for them
+     * ({@link LightState#WAITING_FOR_SHADOW}).
      */
+    @Override
+    public SpotLight reach(float blocks) {
+        return new SpotLight(x, y, z, shine().reach(blocks, MAX_SPOT_REACH), innerAngle, outerAngle, mask, haze, lens);
+    }
+
+    /**
+     * Sets the distance in blocks as {@link #reach} does.
+     *
+     * @deprecated Use {@link #reach}.
+     */
+    @Deprecated(since = "1.7.0")
     public SpotLight farReach(float blocks) {
-        return new SpotLight(x, y, z, shine().reach(blocks, MAX_FAR_REACH), innerAngle, outerAngle, mask, haze, lens);
+        return reach(blocks);
     }
 
     @Override

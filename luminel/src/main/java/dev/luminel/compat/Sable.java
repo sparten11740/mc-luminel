@@ -36,7 +36,10 @@ public final class Sable implements Ships {
     /** The companion versions Luminel reads ships through: from 1.6, whose names it calls, up to 2. */
     static final int COMPANION_MAJOR = 1;
     static final int COMPANION_FIRST_MINOR = 6;
-    /** How far from the camera ships are listed, in blocks: as far as shadows reach, 48, and the longest reach, 32. */
+    /**
+     * How far from the camera ships are listed, in blocks: as far as shadows reach, 48, and the longest reach of all
+     * but a far spot light, 32.
+     */
     public static final double NEAR_BLOCKS = 80;
     /** The most ships listed in a frame, the nearest. */
     public static final int MOST_NEAR = 8;

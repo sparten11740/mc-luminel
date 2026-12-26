@@ -13,7 +13,7 @@ final class MastLamp {
     /** Shines east from the top of the mast on each client tick. */
     void tick(double x, double y, double z) {
         light.set(List.of(
-            SpotLight.at(x, y, z).aim(1, -0.5, 0).cone(10, 22).farReach(96).countsAs(14),
+            SpotLight.at(x, y, z).aim(1, -0.5, 0).cone(10, 22).reach(96).countsAs(14),
             SpotLight.at(x, y, z).aim(1, -1.2, 0).cone(20, 45).reach(32).countsAs(150)));
     }
 

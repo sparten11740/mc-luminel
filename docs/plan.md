@@ -162,6 +162,8 @@ GPU calls behind `DepthGpu` and a short shader header.
 - A spot light reaching past 32 blocks that turns fast is cut off at its old cone's edge until its shadows are worked
   out anew, about a tenth of a second. Work out a wider cone while it turns. One that turns without room for its
   shadows has the whole texture packed again each time. Leave it out until some room goes free.
+- Suspected, not reproduced: a spot light reaching past 32 blocks gets no shadow from a Sable ship more than 80 blocks
+  from the camera, as none is listed there.
 - With improved transparency wide clear things before and behind a beam, as glass and a slime, dim it together, and
   so does rain too dense to see past to either side. A rain drop before a beam before something the game counts as
   clear but opaque, as a player, stays a dark streak on it.

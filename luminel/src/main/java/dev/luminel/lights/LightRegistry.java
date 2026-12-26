@@ -1009,7 +1009,7 @@ public final class LightRegistry implements LightEngine {
         return chosen;
     }
 
-    /** Notes whether the backend draws the shadows a spot light reaching past others needs ({@code farReach}). */
+    /** Notes whether the backend draws the shadows a spot light reaching past other lights needs. */
     public void drawsFar(boolean on) {
         selection.drawsFar = on;
     }

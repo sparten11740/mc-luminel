@@ -56,20 +56,27 @@ class LightValuesTest {
     }
 
     @Test
-    void aReachBeyondThirtyTwoBlocksIsCutToIt() {
+    void aPointOrSegmentLightReachesThirtyTwoBlocks() {
         assertEquals(Light.MAX_REACH, PointLight.at(0, 0, 0).reach(100).reach());
         assertEquals(32F, SegmentLight.between(0, 0, 0, 1, 0, 0).reach(Float.MAX_VALUE).reach());
         assertThrows(IllegalArgumentException.class, () -> PointLight.at(0, 0, 0).reach(Float.POSITIVE_INFINITY));
     }
 
     @Test
-    void aSpotLightReachesPastTheOthersOnlyWhenAskedByTheOtherName() {
-        SpotLight far = SpotLight.at(0, 0, 0).farReach(100);
+    void aSpotLightReachesNinetySixBlocks() {
+        SpotLight far = SpotLight.at(0, 0, 0).reach(100);
         assertEquals(96F, far.reach());
-        assertEquals(0F, far.farReach(-1).reach());
-        assertEquals(Light.MAX_REACH, far.reach(100).reach());
-        assertEquals(SpotLight.at(0, 0, 0).reach(20), SpotLight.at(0, 0, 0).farReach(20));
-        assertThrows(IllegalArgumentException.class, () -> far.farReach(Float.NaN));
+        assertEquals(far, far.reach(far.reach()));
+        assertEquals(0F, far.reach(-1).reach());
+        assertThrows(IllegalArgumentException.class, () -> far.reach(Float.NaN));
+    }
+
+    @Test
+    @SuppressWarnings("deprecation")
+    void theDeprecatedMethodSetsTheSameReach() {
+        SpotLight light = SpotLight.at(0, 0, 0);
+        assertEquals(light.reach(20), light.farReach(20));
+        assertEquals(light.reach(100), light.farReach(100));
     }
 
     @Test

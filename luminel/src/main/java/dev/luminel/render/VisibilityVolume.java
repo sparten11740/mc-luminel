@@ -315,7 +315,7 @@ final class VisibilityVolume {
     }
 
     /**
-     * Whether a light reaches farther than others may ({@link SpotLight#farReach}): its volume holds its cone alone,
+     * Whether a light reaches farther than others may ({@link SpotLight#reach}): its volume holds its cone alone,
      * read from a grid of its own, and it is dark wherever its shadows are not known.
      */
     static boolean far(DrawnLight light) {

@@ -24,7 +24,7 @@ function watched(node, steps) {
   return mustAll(node, `${steps}; ${reads.join("; ")}`).filter((step) => step.middle).map((step) => step.middle.luma);
 }
 
-const far = (at, aim, { cone = "12,28", reach = "far=96", count = 60, name = "far", more = "" } = {}) =>
+const far = (at, aim, { cone = "12,28", reach = "reach=96", count = 60, name = "far", more = "" } = {}) =>
   `luminel:light add ${name} ${pos(at)} color=ffffff aim=${aim} cone=${cone} ${reach} count=${count} ${more}`;
 
 /** A lamp in a closed room 60 blocks off, aimed at the camera, changes nothing, from beside it nor from afar. */
@@ -78,14 +78,14 @@ function turnsWithoutAFlash(node, { at, fill }) {
     { seen, settled, open: bright(node) });
 }
 
-/** Given a far reach as it shines, and an ordinary one again, a lamp never lights a place behind a wall. */
+/** Made to reach 96 blocks as it shines, and 32 again, a lamp never lights a place behind a wall. */
 function changesItsReach(node, { at, fill }) {
   const [a, b] = [[-8, 0, -10], [-8, 14, 10]];
   must(node, `luminel:light clear; ${fill(a, b, "stone")}; ${see(at(0, 8, 0), at(5, 0, 0))}`);
   const reaching = (reach) => far(at(-45.5, 6.5, 0.5), "1,-0.1,0", { reach, count: 200 });
   must(node, reaching("reach=32"));
   const settled = bright(node);
-  const seen = ["far=96", "reach=32", "far=96"].flatMap((reach) => watched(node, reaching(reach)));
+  const seen = ["reach=96", "reach=32", "reach=96"].flatMap((reach) => watched(node, reaching(reach)));
   must(node, fill(a, b, "air"));
   neverPastTheWall(node, "a lamp whose reach goes from 32 to 96 and back as it shines lights nothing behind a wall",
     { seen, settled, open: bright(node) });

@@ -203,8 +203,8 @@ A few choices make a big difference to how the lamp looks.
 - **Color.** Pass the full `0xRRGGBB` color. Darkening the orange to match the block's light level would dim it twice.
 - **Reach.** For a lamp that emits block light, `standsInFor(14)` matches the reach of level 14 and replaces the warm
   light that would otherwise wash out the orange. You can override the distance by calling `reach(...)` afterward.
-  For a block that emits no light, use `reach(...)` alone. Reach is measured in blocks, up to 32. Spot lights
-  can [reach farther](#lighting-a-large-place).
+  For a block that emits no light, use `reach(...)` alone. Reach is measured in blocks, up to 32. For a spot light
+  it goes [up to 96](#lighting-a-large-place).
 - **Falloff.** Luminel starts at 60% of the supplied color so overlapping lights have room to brighten. Halfway to
   the edge, only about a tenth of the strength remains. On a wall between two lamps, the nearer lamp sets the tone.
 - **Off.** Call `set(List.of())` to switch off the lamp. If you read the level straight from the block state,
@@ -715,7 +715,7 @@ has a beam of its own, that's the time to draw it, as `drawsOwnBeam` above does.
 
 ### Lighting a large place
 
-A stadium or a quarry needs lamps that shine farther than 32 blocks. `farReach` lets a spot light reach up to 96:
+A stadium or a quarry needs lamps that shine farther than 32 blocks. A spot light's `reach` goes up to 96:
 
 ```java
 /** A mast lamp: a narrow beam for the middle of the field and an ordinary one for the ground below. */
@@ -725,7 +725,7 @@ final class MastLamp {
     /** Shines east from the top of the mast on each client tick. */
     void tick(double x, double y, double z) {
         light.set(List.of(
-            SpotLight.at(x, y, z).aim(1, -0.5, 0).cone(10, 22).farReach(96).countsAs(14),
+            SpotLight.at(x, y, z).aim(1, -0.5, 0).cone(10, 22).reach(96).countsAs(14),
             SpotLight.at(x, y, z).aim(1, -1.2, 0).cone(20, 45).reach(32).countsAs(150)));
     }
 
@@ -757,11 +757,17 @@ is then `LightState.WAITING_FOR_SHADOW` for longer than a few seconds, and `/lum
 happens, use fewer lamps or narrower cones.
 
 With `group.shadows(false)`, with shadows turned off by the player, under a shader pack or while Veil draws the lights,
-the lamp reaches 32 blocks like any other. If a lamp turns quickly, its light is cut off at the side for a moment.
+the lamp reaches 32 blocks like any other.
 
-Masks, `haze`, `lens` and `farReach` are new in Luminel 1.6. Compile against `dev.luminel:luminel-api:1.6.0` to use
-them. On an older Luminel your mod would crash as it calls them. Raise your lower bound to 1.6.0, or keep them in a
-class you load only after `LuminelApi.atLeast(1, 6)`.
+If a lamp turns quickly, its light is cut off at the side for a moment. If you raise a lit lamp's reach past 32, it goes
+dark until its shadows are ready. To make a lamp pulse, change its intensity instead.
+
+Masks, `haze` and `lens` are new in Luminel 1.6. Compile against `dev.luminel:luminel-api:1.6.0` to use them. On an
+older Luminel your mod would crash as it calls them. Raise your lower bound to 1.6.0, or keep them in a class you load
+only after `LuminelApi.atLeast(1, 6)`.
+
+From Luminel 1.7 on, a spot light's `reach` can go past 32. On older versions it stops at 32 blocks. If that's too short
+for your lamp, raise your lower bound to 1.7.0.
 
 ## 5. Lights that move
 
@@ -1009,8 +1015,9 @@ block light passes through. Thin blocks such as fences, iron bars and chains cas
 *Each pillar blocks one lamp, leaving the other lamp's color in its shadow.*
 
 A new light can take a few frames to appear while Luminel prepares its shadow, especially at long reach.
-Shadows end 48 blocks from the camera. For lots of small, fast-moving lights, `group.shadows(false)` skips the wait
-and lets the light pass through walls.
+Shadows end 48 blocks from the camera, except those of spot lights that
+[reach past 32 blocks](#lighting-a-large-place). For lots of small, fast-moving lights, `group.shadows(false)` skips the
+wait and lets the light pass through walls.
 
 Outside shader packs, Luminel applies Minecraft's fog to lights and quads. Water, stained glass and ice catch a
 little light from either side on the nearest layer. Players can turn this off with `"translucents": false`.

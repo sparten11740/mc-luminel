@@ -18,7 +18,10 @@ import java.util.Optional;
  */
 @CheckReturnValue
 public abstract sealed class Light permits PointLight, SegmentLight, SpotLight {
-    /** Maximum reach in blocks. Later versions may raise it. */
+    /**
+     * Maximum reach in blocks of a point or segment light. Later versions may raise it. A
+     * {@linkplain SpotLight#reach spot light} can reach 96.
+     */
     public static final float MAX_REACH = atRunTime(32F);
     /** Initial RGB color, white. */
     public static final int DEFAULT_COLOR = atRunTime(0xFFFFFF);
@@ -49,7 +52,7 @@ public abstract sealed class Light permits PointLight, SegmentLight, SpotLight {
         return shine.intensity;
     }
 
-    /** Returns the reach in blocks from the nearest point of the light. */
+    /** Returns the reach set, in blocks from the nearest point of the light. */
     public float reach() {
         return shine.reach;
     }
@@ -68,9 +71,10 @@ public abstract sealed class Light permits PointLight, SegmentLight, SpotLight {
     public abstract Light intensity(float intensity);
 
     /**
-     * Sets the distance in blocks, clamped to 0 through {@link #MAX_REACH}. At zero the light stays placed but
-     * cannot draw or stand in ({@link LightState#NOT_DRAWABLE}). Call this <em>after</em> {@link #standsInFor(int)}
-     * to override the reach set by the block level.
+     * Sets the distance in blocks, clamped to 0 through {@link #MAX_REACH}, or through 96 for a
+     * {@linkplain SpotLight#reach spot light}. At zero the light stays placed but cannot draw or stand in
+     * ({@link LightState#NOT_DRAWABLE}). Call this <em>after</em> {@link #standsInFor(int)} to override the reach set
+     * by the block level.
      */
     public abstract Light reach(float blocks);
 
