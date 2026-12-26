@@ -1,19 +1,30 @@
 # Changelog
 
-## 1.6.1
+## 1.7.0 (2026-12-26)
 
 ### For players
 
-- **No more crash with some mods on Fabric 26.4 and 26.4.1.** When a mod drew something of its own in the world, such as
-  a waypoint, the game could crash as soon as there was a colored light around, even out of view. This only happened
-  with Improved Transparency off, which is the default. Every Luminel version for 26.4 had this problem.
-- **The loading screen no longer shows the note on compiling shaders twice** on Forge, and on NeoForge before 26.2.
+- Fixed a crash on **Fabric 26.4 and 26.4.1**. If another mod drew something in the world, like a waypoint, your game
+  could crash as soon as a colored light was nearby. You didn't even have to see it. Every Luminel release for 26.4
+  had this bug, but only with Improved Transparency off (the default).
+- On **26.3 and up** with Improved Transparency, rain no longer leaves dark streaks in spotlight beams, and the beams
+  no longer shine through players.
+- The loading screen used to tell you twice that Luminel was compiling shaders. Fixed on Forge and on NeoForge
+  before 26.2.
 
 ### For mod authors
 
-- **Fabric 26.4:** `renderPass()` in Fabric API's level render events now gives you an open pass, with or without
-  Luminel's lights. You don't need to change anything, unless you listen to `END_MAIN` in an event phase of your own
-  that runs after the default one. There, Luminel may have closed the pass already.
+- **`SpotLight.reach` now goes up to 96 blocks.** If you already pass more than the old limit of 32, your spotlights
+  will shine farther automatically. Pass 32 to keep the old range.
+- Wider cones don't reach as far. Spotlights still stop at 32 blocks with shadows off, under a shader pack or with
+  Veil. Point and segment lights always stop at 32.
+- Beyond 32 blocks, a lamp needs a lot of space for shadows. It stays dark until there's room. Check the guide
+  to see how many lamps fit.
+- On older versions of Luminel, passing more than 32 still gives you 32 blocks and no error. If your mod needs
+  the extra range, require Luminel 1.7.0 or later.
+- On **Fabric 26.4**, `renderPass()` in Fabric API's level render events now gives you an open pass with or without
+  Luminel's lights. You don't need to change anything unless you listen to `END_MAIN` in your own phase after the
+  default one. By then, Luminel may have closed the pass.
 
 ## 1.6.0 (2026-12-25)
 
@@ -51,9 +62,6 @@ Spotlights can now project images and shine much farther, and you can see their 
   in code. Create the mask by the end of client setup so Luminel can compile its shaders behind the loading screen.
 - **`SpotLight.haze(float)`** makes the beam visible in the air. Values range from 0 (clear) to 1 (dense fog).
 - **`SpotLight.lens(float)`** lets the beam start as wide as the lamp instead of at a point.
-- **`SpotLight.farReach(float)`** lets a spotlight reach up to 96 blocks. `reach` still stops at 32. Wide cones reach
-  less far, and these lamps need a lot of the space for shadows. Under a shader pack or with Veil they reach 32. The
-  guide says how many fit.
 - **`LuminelApi.status().spotMasks()` and `.haze()`** tell you whether Luminel is drawing masks and beams right now.
   You can use these checks to decide when to draw your own.
 - **Shader packs with Luminel support** draw neither masks nor beams. The same goes for the Veil backend. If a player
@@ -63,8 +71,7 @@ Spotlights can now project images and shine much farther, and you can see their 
   view makes a frame 0.13 ms longer. Eight make it 0.25 ms longer, and forty 0.8 ms. In a typical scene, eight masks add
   0.02 ms. In a scene with hundreds of lights, one mask in view adds 0.6 ms.
 - **The test kit's `Status`** now has `spotMasks(boolean)` and `haze(boolean)` so you can test your fallback.
-- **Mods built for 1.0 to 1.5 still work.** Raise your minimum to 1.6.0 only if you use masks, `haze`, `lens` or
-  `farReach`.
+- **Mods built for 1.0 to 1.5 still work.** Raise your minimum to 1.6.0 only if you use masks, `haze` or `lens`.
 
 ## 1.5.2 (2026-12-24)
 
