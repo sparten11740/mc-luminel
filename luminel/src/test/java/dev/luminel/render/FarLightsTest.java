@@ -3,6 +3,7 @@ package dev.luminel.render;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import dev.luminel.lights.DrawnLight;
@@ -150,6 +151,35 @@ class FarLightsTest {
     }
 
     @Test
+    void oneMadeToReachFartherAsItShinesWaitsForItsOwnVolume() {
+        ShipPlace place = new ShipPlace();
+        DrawnLight lamp = place.at(spot(0.5, 90.5, 0.5, new double[] {1, 0, 0}, 32, 0.5F), new Matrix4d());
+        frame(List.of(lamp), true);
+        assertFalse(dark(lamp) || volumes.waiting(lamp));
+        assertSame(lamp, place.at(spot(0.5, 90.5, 0.5, new double[] {1, 0, 0}, 96, 0.5F), new Matrix4d()));
+        volumes.frame(round, grids, null, List.of(lamp), CAMERA);
+        assertTrue(dark(lamp) && volumes.waiting(lamp), "no block of its cone read");
+        frame(List.of(lamp), true);
+        assertFalse(dark(lamp) || volumes.waiting(lamp));
+    }
+
+    @Test
+    void aMovingLightDoesNotKeepOneMadeToReachFartherDark() {
+        VisibilityVolumes oneAFrame = new VisibilityVolumes(() -> 0, Workers.inline(1));
+        DrawnLight ordinary = spot(0.5, 70.5, 0.5, new double[] {1, 0, 0}, 32, 0.5F);
+        ShipPlace place = new ShipPlace();
+        ShipPlace moving = new ShipPlace();
+        for (int at = 0; at < 8; at++) {
+            DrawnLight lamp = place.at(spot(0.5, 90.5, 0.5, new double[] {1, 0, 0}, at < 4 ? 32 : 96, 0.5F),
+                new Matrix4d());
+            frame(List.of(lamp), true);
+            DrawnLight moved = moving.at(ordinary, new Matrix4d().translation(at, 0, 0));
+            oneAFrame.frame(round, grids, null, List.of(lamp, moved), CAMERA);
+        }
+        assertFalse(dark(oneAFrame, place));
+    }
+
+    @Test
     void onlyAsManyGetAGridAsMayHaveRoom() {
         List<DrawnLight> lights = new ArrayList<>();
         for (int at = 0; at < 60; at++) {
@@ -255,10 +285,18 @@ class FarLightsTest {
     }
 
     private boolean dark(DrawnLight light) {
-        return entry(light).getFloat(WAITS_AT) > 0.5F;
+        return dark(volumes, light);
+    }
+
+    private static boolean dark(VisibilityVolumes volumes, DrawnLight light) {
+        return entry(volumes, light).getFloat(WAITS_AT) > 0.5F;
     }
 
     private ByteBuffer entry(DrawnLight light) {
+        return entry(volumes, light);
+    }
+
+    private static ByteBuffer entry(VisibilityVolumes volumes, DrawnLight light) {
         ByteBuffer into = ByteBuffer.allocate(VisibilityVolumes.ENTRY_BYTES).order(ByteOrder.LITTLE_ENDIAN);
         volumes.write(into, light);
         return into.flip();

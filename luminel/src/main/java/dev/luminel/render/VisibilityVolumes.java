@@ -322,7 +322,12 @@ public final class VisibilityVolumes implements LightBlocks.ShadowEntries {
          * first, of each a far light's last, and of those alike a ship's volume of a light in the world first.
          */
         int tier() {
-            return (shown != null ? 4 : 0) + (VisibilityVolume.far(light) ? 2 : 0) + (!inShip || owner.aboard ? 1 : 0);
+            return (lights() ? 4 : 0) + (VisibilityVolume.far(light) ? 2 : 0) + (!inShip || owner.aboard ? 1 : 0);
+        }
+
+        /** Whether its light shines by the volume shown: a far one only once that holds its cone alone. */
+        boolean lights() {
+            return shown != null && (!VisibilityVolume.far(light) || done.holdsConeAlone());
         }
 
         /** The volume to work into, the spare taken or one made anew. */
@@ -1110,15 +1115,15 @@ public final class VisibilityVolumes implements LightBlocks.ShadowEntries {
 
     /**
      * Whether a light of the frame last brought up to date shows nothing yet, as its entries tell the shader: it waits
-     * for its first volume, or a far one for room, or, aboard a ship, for its first ship volume. A renderer reports it
-     * as held back.
+     * for its first volume, or a far one for that of its own cone or for room, or, aboard a ship, for its first ship
+     * volume. A renderer reports it as held back.
      */
     public boolean waiting(DrawnLight light) {
         Held h = grid == null || !light.shadows() ? null : held.get(light);
         if (h == null) {
             return false;
         }
-        boolean worldWaits = !h.far && h.world.shown == null && !lacksRoom(light);
+        boolean worldWaits = !h.far && !h.world.lights() && !lacksRoom(light);
         boolean shipWaits = h.shipEntry >= 0 && h.aboard && h.ship.shown == null;
         return worldWaits || shipWaits;
     }
@@ -1145,7 +1150,7 @@ public final class VisibilityVolumes implements LightBlocks.ShadowEntries {
     /**
      * Writes a light's {@code LuminelShadow} (luminel:occlusion.glsl) for the frame last brought up to date. Two vec4s,
      * the least and most corner of its clear box in blocks from the camera's block, the least's w 1 while the light
-     * waits for its first volume and the most's w 1 for a far light; a light drawn without shadows has a box holding
+     * waits for its volume and the most's w 1 for a far light; a light drawn without shadows has a box holding
      * every place, one waiting a box holding none. Then an ivec4: the volume's place from the camera's block, ten bits
      * an axis less {@link #ORIGIN_BIAS}, {@link #COLORED} for a volume holding a color a cell and {@link #PARTIAL} for
      * one holding blocks filled in part; its size in cells, a byte an axis, slices a row in the top byte; its
@@ -1163,7 +1168,7 @@ public final class VisibilityVolumes implements LightBlocks.ShadowEntries {
             return;
         }
         Shown v = h.world.shown;
-        if (v == null || farLight && !h.world.done.holdsConeAlone()) {
+        if (!h.world.lights()) {
             empty(into, EVERYWHERE, -EVERYWHERE, true, farLight, shipEntry);
             return;
         }
