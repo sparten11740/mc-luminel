@@ -85,6 +85,16 @@ pending text update.
   Keep paths stable for caption edits. To replace an image, give it a new path and title.
   The workflow leaves unlisted images in place. Remove obsolete images manually on Modrinth.
 
+## Colored Lights for Simply Light on CurseForge
+
+The [resource pack for Simply Light](../light-packs/simply-light/README.md) has its own version, changelog and tag.
+It uses the `CURSEFORGE_TOKEN` above and the variable `SIMPLY_LIGHT_CURSEFORGE_PROJECT_ID`.
+
+Add a section headed `## <version> (YYYY-MM-DD)` to its [changelog](../light-packs/simply-light/CHANGELOG.md) and
+push to `main`. Then tag that commit, for example `git tag simply-light-v1.0.1`, and push the tag. The
+[workflow](../.github/workflows/simply-light.yml) zips the pack and uploads it. **Running it again uploads the file
+again.** The Minecraft versions are listed in the workflow.
+
 ## The API and test kit on Maven Central
 
 The [publish workflow](../.github/workflows/publish.yml) uploads two signed artifacts to the Central

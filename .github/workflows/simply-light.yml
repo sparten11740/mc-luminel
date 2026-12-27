@@ -1,0 +1,55 @@
+name: simply-light
+
+# A pushed tag simply-light-v<version>: zips the pack in light-packs/simply-light with both licenses and uploads it to
+# CurseForge with that version's notes from the pack's own CHANGELOG.md. Running a job again uploads the file again.
+on:
+  push:
+    tags: ['simply-light-v*']
+
+permissions:
+  contents: read
+
+concurrency:
+  group: simply-light-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  upload:
+    runs-on: ubuntu-latest
+    environment: release
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 24
+      - name: The light file is the one generate.mjs writes
+        run: |
+          node light-packs/simply-light/generate.mjs
+          git diff --exit-code
+      - name: Zip the pack and take the version's notes
+        id: pack
+        run: |
+          version="${GITHUB_REF_NAME#simply-light-v}"
+          mkdir dist
+          awk -v heading="## $version " 'index($0, heading) == 1 { found = 1; next } found && /^## / { exit } found' \
+            light-packs/simply-light/CHANGELOG.md > dist/release-notes.md
+          if ! grep -q '[^[:space:]]' dist/release-notes.md; then
+            echo "::error::light-packs/simply-light/CHANGELOG.md has no section headed ## $version"
+            exit 1
+          fi
+          zip="$PWD/dist/Colored Lights for Simply Light $version.zip"
+          (cd light-packs/simply-light/pack && zip -qrX "$zip" .)
+          zip -qjX "$zip" LICENSE-MIT LICENSE-APACHE
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+      - uses: sparten11740/mod-publish-actions/curseforge/upload@1010f78cc5234d79613ae41c76dfc7719b4a575a
+        with:
+          token: ${{ secrets.CURSEFORGE_TOKEN }}
+          project-id: ${{ vars.SIMPLY_LIGHT_CURSEFORGE_PROJECT_ID }}
+          file: dist/*.zip
+          display-name: Colored Lights for Simply Light ${{ steps.pack.outputs.version }}
+          game-versions: 1.21.1, 1.20.1
+          release-type: release
+          changelog-file: dist/release-notes.md
+          dependencies: luminel:required, simply-light:required
