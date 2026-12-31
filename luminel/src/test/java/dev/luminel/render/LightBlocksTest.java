@@ -564,6 +564,49 @@ class LightBlocksTest {
     }
 
     @Test
+    void aReachStaysItselfWithAFalloffInItsLowBits() {
+        for (float reach : new float[] {6F, 7.5F, 32F, 54F, 96F}) {
+            assertEquals(Float.floatToRawIntBits(reach), Float.floatToRawIntBits(LightBlocks.packedReach(reach, 1F)),
+                reach + " to the bit at a falloff of 1");
+        }
+        for (float reach : new float[] {0.1F, 4.3F, 32F, 95.9F}) {
+            for (float falloff : new float[] {1F, 0.5F, 0F}) {
+                assertEquals(reach, LightBlocks.packedReach(reach, falloff), reach / (1 << 15), "at " + falloff);
+            }
+        }
+    }
+
+    @Test
+    void theShaderReadsTheFalloffBackFromTheReach() throws IOException {
+        String lighting = lightingGlsl();
+        assertTrue(lighting.contains("    float tightness = LUMINEL_DISTANCE_FALLOFF\n"
+            + "        - float(floatBitsToInt(reach) & 255) * (LUMINEL_DISTANCE_FALLOFF / 255.0);\n"), "as read here");
+        assertTrue(lighting.contains("(reachSquared + tightness * distanceSquared)"), "and dimmed by here");
+        float[] falloffs = {1F, 0.75F, 0.5F, 0.25F, 0F};
+        double[] left = {0.1125, 0.168, 0.252, 0.376, 0.5625};
+        for (int at = 0; at < falloffs.length; at++) {
+            int gentler = Float.floatToRawIntBits(LightBlocks.packedReach(8F, falloffs[at])) & 255;
+            float tightness = LightBlocks.DISTANCE_FALLOFF - gentler * (LightBlocks.DISTANCE_FALLOFF / 255F);
+            assertEquals(left[at], 0.75 * 0.75 / (1 + tightness / 4), 0.002, "halfway to the reach at " + falloffs[at]);
+        }
+    }
+
+    @Test
+    void aShaderPackIsHandedTheSameReachAndFalloffAsOurShader() {
+        List<TestSpot> lamp = List.of(new TestSpot(CAMERA.x, CAMERA.y + 1, CAMERA.z, 0, -1, 0, 4.3F, 0.3F, 0.5F, 0F,
+            0F, 0.5F));
+        ByteBuffer block = buffer(LightBlocks.LIGHTS_BYTES);
+        blocks.writeLights(block, buffer(VisibilityVolumes.BLOCK_BYTES), NO_MASK, VIEW, CAMERA, lamp, AS_SET,
+            light -> OPEN_SKY, light -> -1, NO_SOURCES, new TiledLights(), new ScreenBounds());
+        ByteBuffer texture = buffer(ShaderPackLights.BYTES);
+        new ShaderPackLights().write(texture, VIEW, CAMERA, lamp, 0);
+        int written = Float.floatToRawIntBits(LightBlocks.packedReach(4.3F, 0.5F));
+        assertEquals(written, block.getInt(LightBlocks.REACH_AT), "our shader's");
+        assertEquals(written, texture.order(ByteOrder.LITTLE_ENDIAN)
+            .getInt(Integer.BYTES * (ShaderPackLights.LIGHTS_AT + ShaderPackLights.LIGHT_REACH)), "a pack's");
+    }
+
+    @Test
     void aLightStandingInIsMarkedWithItsFade() {
         Ship ship = new Ship(UUID.randomUUID(), 0, 0, 0, 1, 1, 1, new Matrix4d());
         List<Light> lights = List.of(

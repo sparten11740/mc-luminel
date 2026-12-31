@@ -18,9 +18,9 @@ import org.joml.Vector3d;
  * choice. It goes on being drawn where it was last placed while it fades out.
  *
  * <p>While it eases (its group and itself smooth) its color (each end's, for a segment whose color runs), intensity,
- * share of its blocks' light and count ease between the last two ticks' keyframes, so at most a tick behind; its ends,
- * cone, facing and reach are never eased, so a light moved is never swept across. Otherwise all of it is drawn as last
- * set from the next frame.
+ * share of its blocks' light, count and falloff ease between the last two ticks' keyframes, so at most a tick behind;
+ * its ends, cone, facing and reach are never eased, so a light moved is never swept across. Otherwise all of it is
+ * drawn as last set from the next frame.
  */
 final class PlacedLight implements DrawnLight {
     /**
@@ -80,6 +80,10 @@ final class PlacedLight implements DrawnLight {
     private float fromCount;
     private float toCount;
     private float count;
+    /** Its falloff at each keyframe and drawn, eased alike. */
+    private float fromFalloff;
+    private float toFalloff;
+    private float falloff;
     /** The colors and intensity drawn this frame, eased from the keyframe before to the latest. */
     private int color;
     private int endColor;
@@ -272,11 +276,13 @@ final class PlacedLight implements DrawnLight {
         fromIntensity = toIntensity;
         fromPart = toPart;
         fromCount = toCount;
+        fromFalloff = toFalloff;
         toColor = firstColor();
         toEndColor = secondColor();
         toIntensity = drawnIntensity(light);
         toPart = blockPart(light);
         toCount = drawnCount(light);
+        toFalloff = kind.falloff(light);
     }
 
     /** Whether its color and intensity ease between ticks: its group smooth and its light too. */
@@ -285,13 +291,14 @@ final class PlacedLight implements DrawnLight {
     }
 
     /**
-     * Whether its keyframes are both the colors, intensity, share and count as set, so a keyframe would change nothing.
+     * Whether its keyframes are both the colors, intensity, share, count and falloff as set, so a keyframe would change
+     * nothing.
      */
     boolean steady() {
         return fromColor == toColor && toColor == firstColor() && fromEndColor == toEndColor
             && toEndColor == secondColor() && fromIntensity == toIntensity && toIntensity == drawnIntensity(light)
             && fromPart == toPart && toPart == blockPart(light) && fromCount == toCount
-            && toCount == drawnCount(light);
+            && toCount == drawnCount(light) && fromFalloff == toFalloff && toFalloff == kind.falloff(light);
     }
 
     /**
@@ -308,11 +315,13 @@ final class PlacedLight implements DrawnLight {
         fromIntensity = gone.fromIntensity;
         fromPart = gone.fromPart;
         fromCount = gone.fromCount;
+        fromFalloff = gone.fromFalloff;
         toColor = gone.toColor;
         toEndColor = gone.toEndColor;
         toIntensity = gone.toIntensity;
         toPart = gone.toPart;
         toCount = gone.toCount;
+        toFalloff = gone.toFalloff;
         ease(partialTick);
         return !steady();
     }
@@ -324,6 +333,7 @@ final class PlacedLight implements DrawnLight {
         fromIntensity = toIntensity = intensity = drawnIntensity(light);
         fromPart = toPart = part = blockPart(light);
         fromCount = toCount = count = drawnCount(light);
+        fromFalloff = toFalloff = falloff = kind.falloff(light);
     }
 
     /**
@@ -356,6 +366,7 @@ final class PlacedLight implements DrawnLight {
         intensity = fromIntensity + (toIntensity - fromIntensity) * progress;
         part = fromPart + (toPart - fromPart) * progress;
         count = fromCount + (toCount - fromCount) * progress;
+        falloff = fromFalloff + (toFalloff - fromFalloff) * progress;
         color = eased(fromColor, toColor, progress);
         endColor = eased(fromEndColor, toEndColor, progress);
     }
@@ -626,6 +637,11 @@ final class PlacedLight implements DrawnLight {
     @Override
     public float reach() {
         return Math.min(light.reach(), drawnFar && group.shadows ? farthest : Light.MAX_REACH);
+    }
+
+    @Override
+    public float falloff() {
+        return falloff;
     }
 
     /** How far it lights for ranking: its reach, plus half the diagonal of a box it stands in for, as it recolors. */

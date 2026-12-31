@@ -207,8 +207,35 @@ A few choices make a big difference to how the lamp looks.
   it goes [up to 96](#lighting-a-large-place).
 - **Falloff.** Luminel starts at 60% of the supplied color so overlapping lights have room to brighten. Halfway to
   the edge, only about a tenth of the strength remains. On a wall between two lamps, the nearer lamp sets the tone.
+  You can [make it gentler](#brighter-far-from-the-lamp).
 - **Off.** Call `set(List.of())` to switch off the lamp. If you read the level straight from the block state,
   `standsInFor(0)` also gives you an unlit lamp.
+
+### Brighter far from the lamp
+
+A lamp in a big cave can wash out the rock beside it while the far end stays dark. Lower `falloff` on a point or spot
+light and more of its light gets there, as in `PointLight.at(x, y, z).reach(32).falloff(0.25F)`.
+
+| `falloff` | Light left halfway to the reach |
+| --- | --- |
+| 1, the default | 11% |
+| 0.75 | 17% |
+| 0.5 | 25% |
+| 0.25 | 38% |
+| 0 | 56% |
+
+At the lamp itself nothing changes, and the light still ends at its reach.
+
+If you made the lamp stronger with [`countsAs`](#merging-distant-lights), lower that too. `countsAs(9)` makes a lamp
+shine like nine. That lights up a wall halfway to the reach, but it washes out the rock beside the lamp. With
+`falloff(0)`, `countsAs(2)` makes the wall about as bright, and the rock keeps its color.
+
+Not every player sees this. A shader pack needs the `luminel.glsl` of Luminel 1.8 or later. Older ones draw the usual
+falloff, so a light with a lowered `countsAs` looks dimmer there. Veil makes the whole light brighter, also right beside
+the lamp.
+
+`falloff` is new in Luminel 1.8. To use it, compile against `dev.luminel:luminel-api:1.8.0` and
+[raise your lower bound](#what-happens-if-a-player-updates-luminel) to 1.8.0, or your mod crashes on older versions.
 
 ### Block entities you don't own
 
@@ -417,8 +444,8 @@ and each component of the facing direction to the nearest 1/64.
 A segment has the same key whichever end you start from. For a gradient, give the colors in the same order
 as the endpoints. To keep the gradient in place, reverse the colors when you reverse the endpoints.
 
-Color, intensity, reach, cone angle, stand-in settings, count and smoothing can all change without affecting the key.
-Iterating the map from `byPlace` visits the lights in the order you supplied them. If two lights share
+Color, intensity, reach, falloff, cone angle, stand-in settings, count and smoothing can all change without affecting
+the key. Iterating the map from `byPlace` visits the lights in the order you supplied them. If two lights share
 a place, they get distinct keys. `LightKey.at(light)` gives you the key of the first light at that place.
 Both contribute to brightness, so the group warns once about duplicates.
 
@@ -739,7 +766,8 @@ final class MastLamp {
 ![A field with stands at night, lit from six masts](images/far-lamps.jpg)
 *A field about 100 blocks wide with six of these masts.*
 
-Light gets weak over such distances, so raise `countsAs` until the ground looks right. Aim for the middle of the place
+Light gets weak over such distances, so raise `countsAs` until the ground looks right. If the ground near the lamp
+washes out, lower its [`falloff`](#brighter-far-from-the-lamp) and use less `countsAs`. Aim for the middle of the place
 and light the ground near the mast with an ordinary lamp. When many lamps switch on at once, the last ones follow after
 two or three seconds.
 

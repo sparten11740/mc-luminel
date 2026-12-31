@@ -88,8 +88,12 @@ public final class LightBlocks {
      * short of white; its strength for standing in is not scaled, so it replaces only part of its blocks' game light.
      */
     public static final float BRIGHTNESS = 0.6F;
-    /** How tightly a light's strength gathers about its source within its reach: the shader's falloff constant. */
+    /** How tightly a light's strength gathers about its source at a falloff of 1, the most: the shader's constant. */
     public static final float DISTANCE_FALLOFF = 16F;
+    /** The low bits of a written reach: how much gentler its light falls off, in 255ths ({@link #packedReach}). */
+    private static final int GENTLER_STEPS = 0xFF;
+    /** How many times dimmer a light is halfway to its reach at a falloff of 1 than at 0. */
+    static final double DIMMER_HALFWAY = 1 + DISTANCE_FALLOFF / 4;
     /** The cosine written for both cones of a light without one; the shader's {@code LUMINEL_OPEN_CONE}. */
     static final float OPEN_CONE_COSINE = -1F;
     /**
@@ -802,7 +806,7 @@ public final class LightBlocks {
      */
     private static void writeLight(ByteBuffer into, DrawnLight light, Matrix4fc modelView, Vector3f first,
         Vector3f second, Vector3f facing, int gameLightTexel) {
-        putVec4(into, first, light.reach());
+        putVec4(into, first, packedReach(light.reach(), light.falloff()));
         int color = light.color();
         if (light.colorsRun()) {
             int running = runningColors(color, light.endColor());
@@ -817,6 +821,17 @@ public final class LightBlocks {
             .putFloat(gameLightTexel + (light.ship() == null ? 0 : ABOARD_SHIP));
         modelView.transformDirection(facing.set(light.facingX(), light.facingY(), light.facingZ()));
         putVec4(into, facing, coneCosine(light, light.coneOuter()));
+    }
+
+    /**
+     * A light's reach as the shader's {@code luminelFalloff} reads it: its low 8 bits, at most 2^-15 of it, give way to
+     * how far below {@link #DISTANCE_FALLOFF} the light's falloff takes it, 0 for a falloff of 1. Equal steps of the
+     * falloff dim a light halfway to its reach by equal shares.
+     */
+    static float packedReach(float reach, float falloff) {
+        int gentler = (int) Math.round(
+            GENTLER_STEPS * (DIMMER_HALFWAY - Math.pow(DIMMER_HALFWAY, falloff)) / (DIMMER_HALFWAY - 1));
+        return Float.intBitsToFloat(Float.floatToRawIntBits(reach) & ~GENTLER_STEPS | gentler);
     }
 
     /** The cosine of the half-angle of one of a light's cones, or {@link #OPEN_CONE_COSINE} for a light without. */

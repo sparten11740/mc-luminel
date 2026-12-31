@@ -4,12 +4,13 @@ import java.util.Objects;
 
 /**
  * How a light shines, whatever its kind: color, intensity, reach, facing, standing in, its share of its blocks' light,
- * its stand-in box, smoothing and the lights it counts as, each checked as set, so every kind keeps the same rules.
+ * its stand-in box, smoothing, the lights it counts as and its falloff, each checked as set, so every kind keeps the
+ * same rules.
  */
 final class Shine {
     /** A new light's shine. */
     static final Shine DEFAULT = new Shine(Light.DEFAULT_COLOR, Light.DEFAULT_INTENSITY, Light.DEFAULT_REACH, 0, 0, 0,
-        false, 1F, true, null, 1F);
+        false, 1F, true, null, 1F, 1F);
     /** The bits of a color that count, 0xRRGGBB; an alpha above them is dropped. */
     private static final int RGB = 0xFFFFFF;
 
@@ -30,9 +31,11 @@ final class Shine {
     final BlockBox box;
     /** See {@link Light#countsAs(float)}. */
     final float count;
+    /** See {@link PointLight#falloff(float)}; 1 for a segment. */
+    final float falloff;
 
     private Shine(int color, float intensity, float reach, double facingX, double facingY, double facingZ,
-        boolean standsIn, float share, boolean smooth, BlockBox box, float count) {
+        boolean standsIn, float share, boolean smooth, BlockBox box, float count, float falloff) {
         this.color = color;
         this.intensity = intensity;
         this.reach = reach;
@@ -44,10 +47,12 @@ final class Shine {
         this.smooth = smooth;
         this.box = box;
         this.count = count;
+        this.falloff = falloff;
     }
 
     Shine color(int rgb) {
-        return new Shine(rgb(rgb), intensity, reach, facingX, facingY, facingZ, standsIn, share, smooth, box, count);
+        return new Shine(rgb(rgb), intensity, reach, facingX, facingY, facingZ, standsIn, share, smooth, box, count,
+            falloff);
     }
 
     /** A color as kept, 0xRRGGBB, whatever was above those bits dropped. */
@@ -57,7 +62,7 @@ final class Shine {
 
     Shine intensity(float value) {
         return new Shine(color, held(finite(value, "intensity"), 0F, 1F), reach, facingX, facingY, facingZ, standsIn,
-            share, smooth, box, count);
+            share, smooth, box, count, falloff);
     }
 
     Shine reach(float blocks) {
@@ -66,15 +71,16 @@ final class Shine {
 
     Shine reach(float blocks, float most) {
         return new Shine(color, intensity, held(finite(blocks, "reach"), 0F, most), facingX, facingY,
-            facingZ, standsIn, share, smooth, box, count);
+            facingZ, standsIn, share, smooth, box, count, falloff);
     }
 
     /** Facing the direction given, of any length; none faces every way. */
     Shine facing(double nx, double ny, double nz) {
         double[] way = unit(nx, ny, nz, "facing");
         return way == null
-            ? new Shine(color, intensity, reach, 0, 0, 0, standsIn, share, smooth, box, count)
-            : new Shine(color, intensity, reach, way[0], way[1], way[2], standsIn, share, smooth, box, count);
+            ? new Shine(color, intensity, reach, 0, 0, 0, standsIn, share, smooth, box, count, falloff)
+            : new Shine(color, intensity, reach, way[0], way[1], way[2], standsIn, share, smooth, box, count,
+                falloff);
     }
 
     /** A direction given, made unit length, or null for none, refused unless finite, {@code what} naming it. */
@@ -103,27 +109,32 @@ final class Shine {
 
     Shine standsIn(boolean stands) {
         return stands == standsIn ? this : new Shine(color, intensity, reach, facingX, facingY, facingZ, stands,
-            share, smooth, box, count);
+            share, smooth, box, count, falloff);
     }
 
     Shine smooth(boolean on) {
         return on == smooth ? this : new Shine(color, intensity, reach, facingX, facingY, facingZ, standsIn, share,
-            on, box, count);
+            on, box, count, falloff);
     }
 
     Shine share(float value) {
         return new Shine(color, intensity, reach, facingX, facingY, facingZ, standsIn,
-            held(finite(value, "share of its blocks' light"), 0F, 1F), smooth, box, count);
+            held(finite(value, "share of its blocks' light"), 0F, 1F), smooth, box, count, falloff);
     }
 
     Shine box(BlockBox given) {
         return Objects.equals(given, box) ? this : new Shine(color, intensity, reach, facingX, facingY,
-            facingZ, standsIn, share, smooth, given, count);
+            facingZ, standsIn, share, smooth, given, count, falloff);
     }
 
     Shine count(float lights) {
         return new Shine(color, intensity, reach, facingX, facingY, facingZ, standsIn, share, smooth, box,
-            held(finite(lights, "count"), 1F, Light.MAX_COUNT));
+            held(finite(lights, "count"), 1F, Light.MAX_COUNT), falloff);
+    }
+
+    Shine falloff(float value) {
+        return new Shine(color, intensity, reach, facingX, facingY, facingZ, standsIn, share, smooth, box, count,
+            held(finite(value, "falloff"), 0F, 1F));
     }
 
     /** A value as given, refused unless finite, {@code what} naming it. */
@@ -150,7 +161,7 @@ final class Shine {
             && Double.compare(facingX, shine.facingX) == 0 && Double.compare(facingY, shine.facingY) == 0
             && Double.compare(facingZ, shine.facingZ) == 0 && standsIn == shine.standsIn
             && Float.compare(share, shine.share) == 0 && smooth == shine.smooth && Objects.equals(box, shine.box)
-            && Float.compare(count, shine.count) == 0;
+            && Float.compare(count, shine.count) == 0 && Float.compare(falloff, shine.falloff) == 0;
     }
 
     @Override
@@ -165,7 +176,8 @@ final class Shine {
         hash = 31 * hash + Float.hashCode(share);
         hash = 31 * hash + Boolean.hashCode(smooth);
         hash = 31 * hash + Objects.hashCode(box);
-        return 31 * hash + Float.hashCode(count);
+        hash = 31 * hash + Float.hashCode(count);
+        return 31 * hash + Float.hashCode(falloff);
     }
 
     @Override
@@ -180,6 +192,7 @@ final class Shine {
         String facing = faces() ? ", facing " + facingX + " " + facingY + " " + facingZ : "";
         return colors + ", intensity " + intensity + ", reach " + reach + facing + (standsIn ? ", standing in" : "")
             + (share == 1F ? "" : ", share " + share) + (box == null ? "" : ", box " + box)
-            + (smooth ? "" : ", not smooth") + (count == 1F ? "" : ", counts as " + count);
+            + (smooth ? "" : ", not smooth") + (count == 1F ? "" : ", counts as " + count)
+            + (falloff == 1F ? "" : ", falloff " + falloff);
     }
 }

@@ -49,7 +49,7 @@ class ShaderPackLightsTest {
         assertEquals('N', pack.bytes.get(2));
         assertEquals('L', pack.bytes.get(3));
         assertEquals(ShaderPackLights.MAGIC, pack.word(0));
-        assertEquals(3, pack.word(1), "version 3, whose lights carry their second end's color");
+        assertEquals(4, pack.word(1), "version 4, whose lights carry their falloff");
         assertEquals(1, pack.word(2));
         assertEquals(32, pack.word(3));
         assertEquals(20, pack.word(4));

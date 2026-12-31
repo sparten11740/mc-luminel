@@ -4,7 +4,8 @@
 // so a pack's lights keep the falloff, nearest point, facing and cone they have here.
 //
 // A light is four vec4s in every version's uniform block:
-//   [0] xyz one end of its stretch; w its reach in blocks from the stretch's nearest point;
+//   [0] xyz one end of its stretch; w its reach in blocks from the stretch's nearest point, its falloff in the low
+//       bits (luminelFalloff);
 //   [1] xyz the other end (the first again for a point or spot light); w the cosine of a spot light's inner
 //       half-angle, else LUMINEL_OPEN_CONE, but for a segment whose color runs from one end to the other its other
 //       end's color (luminelColorAlong);
@@ -20,9 +21,9 @@
 // them only where its depth's bin holds it too (light_blocks.glsl).
 
 // <shared with luminel.glsl>
-// How tightly light gathers about its source within its reach, against the distance squared as a share of the reach
-// squared: 0 leaves only the smooth window; 16 leaves 11% of the strength halfway to the reach, so a wall takes its
-// nearest light's color rather than every light's in reach alike.
+// How tightly a light that sets no gentler falloff (luminelFalloff) gathers about its source within its reach, against
+// the distance squared as a share of the reach squared: 0 leaves only the smooth window; 16 leaves 11% of the strength
+// halfway to the reach, so a wall takes its nearest light's color rather than every light's in reach alike.
 const float LUMINEL_DISTANCE_FALLOFF = 16.0;
 // How far behind a facing light a surface fades out, in blocks: the wall a strip lies on is lit, the room behind not.
 const float LUMINEL_BEHIND_FADE = 0.5;
@@ -165,12 +166,14 @@ float luminelFacingShare(vec3 toLight, vec3 facing) {
 }
 
 // How much of a light's strength is left at a distance squared from its nearest point, 1 at the light to 0 at its
-// reach: (1 - s)^2 / (1 + LUMINEL_DISTANCE_FALLOFF * s), s the distance squared over the reach squared, written over
-// one denominator so it divides once.
+// reach: (1 - s)^2 / (1 + tightness * s), s the distance squared over the reach squared, written over one denominator
+// so it divides once. The tightness is LUMINEL_DISTANCE_FALLOFF less the 255ths of it in the reach's low 8 bits.
 float luminelFalloff(float distanceSquared, float reach) {
+    float tightness = LUMINEL_DISTANCE_FALLOFF
+        - float(floatBitsToInt(reach) & 255) * (LUMINEL_DISTANCE_FALLOFF / 255.0);
     float reachSquared = reach * reach;
     float left = max(reachSquared - distanceSquared, 0.0);
-    return left * left / (reachSquared * (reachSquared + LUMINEL_DISTANCE_FALLOFF * distanceSquared));
+    return left * left / (reachSquared * (reachSquared + tightness * distanceSquared));
 }
 
 // How squarely a surface faces a stretch of light, 0 to 1: the cosine between the normal and the bisector of the ways

@@ -75,8 +75,8 @@ GPU calls behind `DepthGpu` and a short shader header.
   every 1.21.1 shader keeps its blocks that way. The `quiet` check requires rows of ints or floats in
   uniform blocks, function bodies with declarations, no `while` loops and no conditionals inside sums.
   Tests preprocess each core shader under every set of defines and resolve calls.
-- Extend the [shader pack contract](shader-packs.md) by adding words so older includes keep reading
-  newer textures. Keep `luminel.glsl` available under CC0.
+- Extend the [shader pack contract](shader-packs.md) by adding words, or bits older includes can ignore,
+  so older includes keep reading newer textures. Keep `luminel.glsl` available under CC0.
 - For [light files](light-files.md) in format 1, report and skip unknown fields, count unknown IDs and
   keep a bad entry from disabling its neighbors.
 - Use `LuminelApi.drawAfterLights` for glowing geometry. Keep the choice of a second pass in the renderer.

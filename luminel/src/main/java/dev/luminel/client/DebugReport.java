@@ -125,15 +125,16 @@ public final class DebugReport {
     }
 
     /**
-     * A light's line: whose it is, what and where, the lights it counts as unless 1, whether it was drawn or why not,
-     * and its place key, colored.
+     * A light's line: whose it is, what and where, the lights it counts as and its falloff unless 1, whether it was
+     * drawn or why not, and its place key, colored.
      */
     private static MutableComponent lightLine(LuminelClient client, Inspection.LightRow row) {
         DrawnLight light = row.light();
         String colors = String.format(Locale.ROOT, "%06x", light.color())
             + (light.colorsRun() ? String.format(Locale.ROOT, " to %06x", light.endColor()) : "");
-        return line(client, row, "", String.format(Locale.ROOT, " %s, %s, reach %.1f%s, %.1f away, place %s",
-            where(light), colors, light.reach(), counted(light.countsAs()), row.distance(), row.place()));
+        return line(client, row, "", String.format(Locale.ROOT, " %s, %s, reach %.1f%s%s, %.1f away, place %s",
+            where(light), colors, light.reach(), counted(light.countsAs()), falloff(light), row.distance(),
+            row.place()));
     }
 
     /** A ranked light's line: its place and row, with its ranked reach, contribution and priority. */
@@ -144,14 +145,19 @@ public final class DebugReport {
             : String.format(Locale.ROOT, ", %s, ranked reach %.1f", box(light), ranked.rankedReach());
         String priority = ranked.priority() == LightPriority.NORMAL ? ""
             : ", priority " + ranked.priority().name().toLowerCase(Locale.ROOT);
-        return line(client, row, ranked.place() + ". ", String.format(Locale.ROOT, ", reach %.1f%s%s, %.1f away,"
-            + " contribution %.3g%s", light.reach(), counted(light.countsAs()), boxed, row.distance(),
+        return line(client, row, ranked.place() + ". ", String.format(Locale.ROOT, ", reach %.1f%s%s%s, %.1f away,"
+            + " contribution %.3g%s", light.reach(), counted(light.countsAs()), falloff(light), boxed, row.distance(),
             ranked.contribution(), priority));
     }
 
     /** The lights a light counts as, as a line shows them, or nothing for 1. */
     static String counted(float count) {
         return count == 1F ? "" : String.format(Locale.ROOT, ", counts as %.1f", count);
+    }
+
+    /** A light's falloff, as a line shows it, or nothing for 1. */
+    private static String falloff(DrawnLight light) {
+        return light.falloff() == 1F ? "" : String.format(Locale.ROOT, ", falloff %.2f", light.falloff());
     }
 
     /**

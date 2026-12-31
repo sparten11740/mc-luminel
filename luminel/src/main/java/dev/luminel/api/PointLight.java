@@ -86,6 +86,24 @@ public final class PointLight extends Light {
         return shine().facingZ;
     }
 
+    /**
+     * Sets how much the light dims on the way to its reach, from 0 (gentlest) to 1. Halfway to the reach, a falloff of
+     * 1 leaves 11% of the light, 0.5 leaves 25% and 0 leaves 56%. At the light itself and at its reach nothing changes,
+     * except that Veil makes the whole light brighter. If you raised {@link #countsAs(float)} to light the far end,
+     * lower it again, or the light looks washed out.
+     *
+     * <p>Initially 1. Clamped to 0 through 1. Must be finite. A lower falloff raises the light's ranking. Smoothing
+     * applies as for intensity. Changing it preserves the {@link LightKey}.
+     */
+    public PointLight falloff(float falloff) {
+        return new PointLight(x, y, z, shine().falloff(falloff));
+    }
+
+    /** Returns how much the light dims on the way to its reach, initially 1. */
+    public float falloff() {
+        return shine().falloff;
+    }
+
     @Override
     public PointLight standsIn(boolean standsIn) {
         return new PointLight(x, y, z, shine().standsIn(standsIn));

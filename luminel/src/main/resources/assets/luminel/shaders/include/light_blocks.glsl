@@ -43,7 +43,7 @@
 // The play tests' bit having a pixel on a light's own block shaded with the lights standing in, as before it skipped
 // them (depth_lights.glsl's ownSkipped).
 #define LUMINEL_OWN_SHADED 8192
-// The bit saying a light reaches farther than others may (api.SpotLight.farReach), so its shadows count everywhere.
+// The bit saying a light reaches farther than others may (api.SpotLight.reach), so its shadows count everywhere.
 #define LUMINEL_FAR_ENTRIES 16384
 // The bits past those hold the frame's light spacing (render.LightDetail): 1 where every pixel is shaded, else every
 // so many pixels of every so many rows, 2 to 4 (depth_lights.glsl's HALF_LIGHT).

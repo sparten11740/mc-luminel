@@ -16,12 +16,12 @@ import java.util.function.Predicate;
  * Each frame's choice of the lights a backend draws. Lights of no reach, which light nothing, and lights beyond the
  * view distance plus their reach, out from any box they stand in for, are left out; the rest are ranked those in
  * {@link Sight} first, then by group priority, then by what each adds to the picture (luminance times intensity, any
- * share of its blocks' light and the lights it counts as, times reach squared over square distance, the reach out from
- * any box it stands in for, by the light as set rather than as eased), those drawn last frame favored so lights near
- * the cap do not trade places. A light left out that outranks the worst chosen, unfavored, for {@link #DUE_TICKS} on
- * end is favored too, so a still scene ends with the same lights whatever came before. A light of a kind the backend
- * does not draw is never chosen, and is dropped at once when the backend changes, so a mod reading the status draws
- * its fallback for it.
+ * share of its blocks' light and the lights it counts as, more for a gentler falloff, times reach squared over square
+ * distance, the reach out from any box it stands in for, by the light as set rather than as eased), those drawn last
+ * frame favored so lights near the cap do not trade places. A light left out that outranks the worst chosen,
+ * unfavored, for {@link #DUE_TICKS} on end is favored too, so a still scene ends with the same lights whatever came
+ * before. A light of a kind the backend does not draw is never chosen, and is dropped at once when the backend
+ * changes, so a mod reading the status draws its fallback for it.
  *
  * <p>Lights fade in and out over {@link #FADE_TICKS}, and a newly chosen one takes a place only once one is free, so
  * the backend never draws more than it takes and no light pops in or out; only a flash starts at full strength. A light
@@ -37,6 +37,8 @@ final class Selection {
     static final float DUE_TICKS = 20F;
     /** The least square distance the ranking divides by, in square blocks, so a light at the camera ranks finitely. */
     private static final double NEAREST_SQUARED = 1;
+    /** How many times the usual falloff's light the gentlest counts as: about how much more it adds on a wall. */
+    private static final double GENTLEST_ADDS = 3;
     /** How much each channel of a color counts towards how bright it looks, as Rec. 709 weighs them. */
     private static final double RED_LUMINANCE = 0.2126;
     private static final double GREEN_LUMINANCE = 0.7152;
@@ -160,7 +162,8 @@ final class Selection {
         }
         light.look(view);
         light.merit = Math.max(luminance(set.color()), luminance(LightKind.of(set).endColor(set)))
-            * PlacedLight.drawnIntensity(set) * lit * lit / Math.max(light.distanceSquared, NEAREST_SQUARED);
+            * PlacedLight.drawnIntensity(set) * (GENTLEST_ADDS - (GENTLEST_ADDS - 1) * LightKind.of(set).falloff(set))
+            * lit * lit / Math.max(light.distanceSquared, NEAREST_SQUARED);
         light.contribution = light.merit * (light.drawn || due(light, frame) ? DRAWN_FAVOR : 1);
         light.gathered = candidates.size();
         candidates.add(light);

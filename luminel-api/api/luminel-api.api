@@ -1,4 +1,4 @@
-version 1.7.0
+version 1.8.0-alpha.1
 public abstract sealed class dev.luminel.api.AbstractLightGroup permits dev.luminel.api.LightGroup, dev.luminel.api.KeyedLightGroup, dev.luminel.api.HandleLightGroup {
   public boolean shadows();
   public boolean smooth();
@@ -246,6 +246,7 @@ public final class dev.luminel.api.PointLight extends dev.luminel.api.Light {
   public dev.luminel.api.PointLight color(int);
   public dev.luminel.api.PointLight countsAs(float);
   public dev.luminel.api.PointLight facing(double, double, double);
+  public dev.luminel.api.PointLight falloff(float);
   public dev.luminel.api.PointLight intensity(float);
   public dev.luminel.api.PointLight movedTo(double, double, double);
   public dev.luminel.api.PointLight reach(float);
@@ -260,6 +261,7 @@ public final class dev.luminel.api.PointLight extends dev.luminel.api.Light {
   public double x();
   public double y();
   public double z();
+  public float falloff();
   public int hashCode();
   public java.lang.String toString();
   public static dev.luminel.api.PointLight at(double, double, double);
@@ -321,6 +323,7 @@ public final class dev.luminel.api.SpotLight extends dev.luminel.api.Light {
   public dev.luminel.api.SpotLight color(int);
   public dev.luminel.api.SpotLight cone(float, float);
   public dev.luminel.api.SpotLight countsAs(float);
+  public dev.luminel.api.SpotLight falloff(float);
   public dev.luminel.api.SpotLight haze(float);
   public dev.luminel.api.SpotLight intensity(float);
   public dev.luminel.api.SpotLight lens(float);
@@ -338,6 +341,7 @@ public final class dev.luminel.api.SpotLight extends dev.luminel.api.Light {
   public double x();
   public double y();
   public double z();
+  public float falloff();
   public float haze();
   public float innerAngle();
   public float lens();

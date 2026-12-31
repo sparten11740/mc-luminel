@@ -173,6 +173,31 @@ class LightValuesTest {
     }
 
     @Test
+    void aPointAndASpotLightsFalloffIsClampedKeptByEveryChangeAndPartOfWhatItIs() {
+        PointLight lamp = PointLight.at(1, 2, 3);
+        SpotLight spot = SpotLight.at(1, 2, 3);
+        assertEquals(1F, lamp.falloff(), "a new light");
+        assertEquals(1F, spot.falloff());
+        assertEquals(1F, lamp.falloff(1.5F).falloff());
+        assertEquals(0F, spot.falloff(-1).falloff());
+        assertThrows(IllegalArgumentException.class, () -> lamp.falloff(Float.NaN));
+        assertThrows(IllegalArgumentException.class, () -> spot.falloff(Float.POSITIVE_INFINITY));
+        PointLight gentle = lamp.falloff(0.5F);
+        assertEquals(0.5F, gentle.movedTo(4, 5, 6).facing(1, 0, 0).facing(0, 0, 0).color(0xFF0000).intensity(0.5F)
+            .reach(8).standsIn(true).standInShare(0.5F).standInBox(BlockBox.of(4, 5, 6, 4, 5, 6)).countsAs(2)
+            .smooth(false).falloff());
+        assertEquals(0.5F, spot.falloff(0.5F).movedTo(4, 5, 6).aim(1, 0, 0).cone(10, 20).haze(0.3F).lens(0.5F)
+            .mask(null).color(0xFF0000).reach(8).standsIn(true).countsAs(2).smooth(false).falloff());
+        assertNotEquals(lamp, gentle);
+        assertNotEquals(lamp.hashCode(), gentle.hashCode());
+        assertEquals(gentle, PointLight.at(1, 2, 3).falloff(0.5F));
+        assertEquals(gentle.hashCode(), PointLight.at(1, 2, 3).falloff(0.5F).hashCode());
+        assertTrue(gentle.toString().endsWith(", falloff 0.5]"), gentle.toString());
+        assertFalse(lamp.toString().contains("falloff"), lamp.toString());
+        assertEquals(LightKey.at(lamp), LightKey.at(gentle));
+    }
+
+    @Test
     void aSpotLightIsBuiltFluentlyItsAimMadeUnitLength() {
         SpotLight searchlight = SpotLight.at(1, 2, 3).aim(3, 0, 4).cone(5, 12.5F).color(0xFFF4E0).reach(24);
         assertEquals(0.6, searchlight.aimX(), CLOSE);

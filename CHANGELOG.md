@@ -1,5 +1,26 @@
 # Changelog
 
+## 1.8.0 (unreleased)
+
+### For players
+
+- **The first start after the update can take a minute or more on NVIDIA cards,** as the shaders have changed. This
+  should only happen once.
+- **If you use Luminel for Shader Packs, update it too.** Otherwise some lights look too dim with Photon and MakeUp.
+
+### For mod authors
+
+- **`falloff` makes a point or spot light brighter far from the lamp.** So far, only 11% of the light was left halfway
+  to its reach. Lower `falloff` from 1 to get up to 56% there. The lamp itself doesn't get brighter, except with Veil,
+  and lights that don't use it look as before. If you raised `countsAs` to light the far end, lower it again, or your
+  light looks washed out.
+- Raise your minimum version to 1.8.0 only if you use it.
+
+### For shader pack authors
+
+- **Copy the new `luminel.glsl` to support `falloff`.** It also works with older versions of Luminel. If you keep your
+  old copy, every light has the usual falloff.
+
 ## 1.7.0 (2026-12-26)
 
 ### For players

@@ -1,9 +1,10 @@
 // The checks of a light's life on the picture: moved, faded, crossed with a mod's glow, a mod's textured glow over it,
-// eased between ticks, a segment set the other way round, and the shapes of segment and spot lights.
+// eased between ticks, a segment set the other way round, the shapes of segment and spot lights, and a light's falloff.
 import { must, send } from "../blockpilot.mjs";
 import {
-  addLight, apart, CAMERA_HEIGHT, change, EASED_WITHIN, FADE_BETWEEN, FADE_GONE_BY, FADE_SAMPLES, layPad, LIGHT_HEIGHT,
-  LIT, onPad, over, PART_WAY, photograph, pos, read, sampledTints, SETTLE, shownRgb, SPOT, STILL, SURFACE, tint,
+  addLight, apart, CAMERA_HEIGHT, change, CONTROL_OFF, EASED_WITHIN, FADE_BETWEEN, FADE_GONE_BY, FADE_SAMPLES, layPad,
+  LIGHT_HEIGHT, LIT, onPad, over, PART_WAY, photograph, pos, read, sampledTints, SETTLE, shownRgb, SPOT, STILL, SURFACE,
+  tint,
 } from "./pad.mjs";
 import { expect, INSIDE_PACK, loggedSince, logMark, packBlooms } from "./run.mjs";
 
@@ -81,6 +82,12 @@ const BESIDE_LIT = 15;
 // Under a pack whose bloom carries a pool past its edge, the most of the point light's tint beside that the spot light
 // may leave there: its pool's bloom.
 const SPOT_BLOOM_SHARE = 0.25;
+// The light dimming less on its way: its reach and its height over the pad, half of it, so that its control spot lies
+// past its reach, in blocks; and how many usual lights the gentlest is to read as there, held to them rather than to a
+// share of one's tint, as a pack's curve takes much of the light back.
+const GENTLE_REACH = 8;
+const GENTLE_HEIGHT = 4;
+const GENTLE_COUNT = 5;
 
 function checkMoves(node, start) {
   const center = layPad(node, start);
@@ -465,6 +472,24 @@ function checkSpot(node, start, status) {
       + `${blooms ? ` (its pool's bloom, below ${Math.round(besideBelow)})` : ""}; aimed sideways, under ${turned}`);
 }
 
+function checkFalloff(node, start) {
+  const center = layPad(node, start);
+  const spots = { under: center, past: onPad(center, 0, CONTROL_OFF) };
+  const lamp = addLight("gentle", over(center, GENTLE_HEIGHT), "red", GENTLE_REACH);
+  const before = read(node, "", spots);
+  const usual = read(node, lamp, spots);
+  const many = read(node, `${lamp} count=${GENTLE_COUNT}`, spots);
+  const gentle = read(node, `${lamp} count=1 falloff=0`, spots);
+  photograph(node, "falloff");
+  send(node, "?luminel:light remove gentle");
+  const [first, then] = [change(before, usual, "under", "r"), change(before, gentle, "under", "r")];
+  const [under, past] = [apart(gentle.under, many.under), apart(gentle.past, many.past)];
+  expect(then - first >= LIT && under < STILL && past < STILL,
+    `a light of the gentlest falloff lights the pad halfway to its reach as ${GENTLE_COUNT} usual ones, and no farther`,
+    `under it +${first}, of the gentlest falloff +${then}; off ${GENTLE_COUNT} lights by ${under.toFixed(1)}, past its `
+      + `reach by ${past.toFixed(1)}`);
+}
+
 /**
  * With the HUD on, as players play, the game's vignette blends over the frame its own way after a light and a mod's
  * glow are drawn: its quads drawn before translucents, and as overlay quads at the level's end under Fabulous.
@@ -522,4 +547,6 @@ export const CHECKS = [
     about: "a segment light lights a band along its whole length" },
   { name: "spot", needs: ["drawing", "spot-lights"], run: checkSpot,
     about: "a spot light lights the pad within its cone and nowhere else" },
+  { name: "falloff", needs: ["drawing"], run: checkFalloff,
+    about: "a light of a gentler falloff lights the pad more halfway to its reach and no farther" },
 ];

@@ -283,6 +283,8 @@ public final class PlayTestCommands {
                 + " same as color unless given")
             .option("reach", "how far the light reaches, in blocks; " + Light.DEFAULT_REACH + " unless given",
                 ArgType.NUMBER)
+            .option("falloff", "how much a point or spot light dims on the way to its reach, from 0 for the gentlest"
+                + " to 1; 1 unless given", ArgType.NUMBER)
             .option("intensity", "how bright, from 0 to 1; 1 unless given", ArgType.NUMBER)
             .option("facing", "the way it faces, nx,ny,nz, lighting nothing behind it", ArgType.POSITION)
             .option("standin", "on to have it stand in for the game light of the blocks it lies in, off not to; off"
@@ -949,10 +951,25 @@ public final class PlayTestCommands {
                 .standInShare((float) args.numberOption("share", before == null ? 1 : before.standInShare()))
                 .countsAs((float) args.numberOption("count", before == null ? 1 : before.countsAs()))
                 .standInBox(boxOf(args.option("box"), before));
-            return hazed(masked(facing(light, args, before), args, before), args, before);
+            return hazed(masked(fallingOff(facing(light, args, before), args, before), args, before), args, before);
         } catch (IllegalArgumentException e) {
             throw new CommandException("bad_light", e.getMessage());
         }
+    }
+
+    /** A point or spot light with the falloff a call gives, or {@code before}'s; any other as it is. */
+    private static Light fallingOff(Light light, Args args, Light before) throws CommandException {
+        double kept = 1;
+        if (before instanceof PointLight point) {
+            kept = point.falloff();
+        } else if (before instanceof SpotLight spot) {
+            kept = spot.falloff();
+        }
+        float falloff = (float) args.numberOption("falloff", kept);
+        if (light instanceof PointLight point) {
+            return point.falloff(falloff);
+        }
+        return light instanceof SpotLight spot ? spot.falloff(falloff) : light;
     }
 
     /** A spot light with the haze and the lens a call gives, or {@code before}'s; any other as it is. */

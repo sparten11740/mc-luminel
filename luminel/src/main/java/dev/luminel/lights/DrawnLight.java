@@ -82,6 +82,11 @@ public interface DrawnLight {
     /** How far it reaches from the nearest point of its stretch, in blocks. */
     float reach();
 
+    /** How much a point or spot light dims on the way to its reach, from 0, the gentlest, to 1; 1 for any other. */
+    default float falloff() {
+        return 1F;
+    }
+
     /** Whether it lights only what is before its facing. */
     boolean hasFacing();
 

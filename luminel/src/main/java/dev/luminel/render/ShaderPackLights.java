@@ -19,7 +19,7 @@ public final class ShaderPackLights {
     /** The header's first word: the bytes L, M, N, L, red to alpha. */
     public static final int MAGIC = 0x4C4E4D4C;
     /** The contract's version, which says what the texture holds; the layout only grows within one texture name. */
-    public static final int CONTRACT = 3;
+    public static final int CONTRACT = 4;
     /** Texels a row of the texture. */
     public static final int WIDTH = 256;
     /** Words the header takes, some kept for later versions. */
@@ -79,7 +79,7 @@ public final class ShaderPackLights {
 
     /** A light's first word of one end, x, y and z, from the light's first word. */
     public static final int LIGHT_FIRST = 0;
-    /** A light's word holding its reach. */
+    /** A light's word holding its reach, with its falloff in the low bits ({@link LightBlocks#packedReach}). */
     public static final int LIGHT_REACH = 3;
     /** A light's first word of its other end. */
     public static final int LIGHT_SECOND = 4;
@@ -182,7 +182,7 @@ public final class ShaderPackLights {
     private static void writeLight(Words words, int at, DrawnLight light, Vec3 camera) {
         words.putFloats(at + LIGHT_FIRST, (float) (light.x1() - camera.x), (float) (light.y1() - camera.y),
             (float) (light.z1() - camera.z));
-        words.putFloat(at + LIGHT_REACH, light.reach());
+        words.putFloat(at + LIGHT_REACH, LightBlocks.packedReach(light.reach(), light.falloff()));
         words.putFloats(at + LIGHT_SECOND, (float) (light.x2() - camera.x), (float) (light.y2() - camera.y),
             (float) (light.z2() - camera.z));
         words.putFloat(at + LIGHT_INTENSITY, light.intensity() * LightBlocks.BRIGHTNESS);

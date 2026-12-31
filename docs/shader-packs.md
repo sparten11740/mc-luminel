@@ -9,7 +9,7 @@ the finished image, an option players have to turn on themselves.
 
 ## Adding it to a pack
 
-These steps use version 3 of the shader pack contract and require GLSL 3.30 or later.
+These steps use version 4 of the shader pack contract and require GLSL 3.30 or later.
 
 1. Add this line to `shaders.properties`. Keep the sampler name exactly as written.
 
@@ -17,9 +17,9 @@ These steps use version 3 of the shader pack contract and require GLSL 3.30 or l
    customTexture.luminelLights = luminel:lights
    ```
 
-2. Copy [luminel.glsl](luminel.glsl) (CC0) to `shaders/lib/luminel.glsl`. You can also find the file in any
-   Luminel jar under `assets/luminel/shaderpack/`. Add `#include "/lib/luminel.glsl"` to each program that
-   lights surfaces, including translucent surfaces. The include declares `luminelLights` for you.
+2. Copy [luminel.glsl](luminel.glsl) (CC0) to `shaders/lib/luminel.glsl`. You can also find the file in the
+   jar of Luminel 1.8 or later under `assets/luminel/shaderpack/`. Add `#include "/lib/luminel.glsl"` to each program
+   that lights surfaces, including translucent surfaces. The include declares `luminelLights` for you.
 
 3. Add the light before multiplying by surface color. Replace `MY_BLOCKLIGHT_SCALE` with the scale your
    pack uses for a block light level of 15.
@@ -64,7 +64,7 @@ supports only some of the fields.
 | Word | Header field |
 | --- | --- |
 | 0 | Magic number `0x4C4E4D4C` |
-| 1 | Contract version (3) |
+| 1 | Contract version (4) |
 | 2 | Light count (up to 256) |
 | 3, 4 | First light word and words per light (20) |
 | 5, 6, 7 | First tile word, words per tile (9) and lights per tile (up to 32) |
@@ -78,7 +78,7 @@ Lights appear in rank order. These offsets start at the first word of each light
 | Offset | Light field |
 | --- | --- |
 | 0–2 | First end in camera-relative world coordinates, in blocks |
-| 3 | Reach in blocks |
+| 3 | Reach in blocks, with the falloff in the low 8 bits |
 | 4–6 | Second end, equal to the first for a point or spot |
 | 7 | Intensity multiplied by 0.6, the number of lights it counts as and, for a stand-in, its share |
 | 8–10 | Linear RGB at the first end |
@@ -89,6 +89,11 @@ Lights appear in rank order. These offsets start at the first word of each light
 
 A spot shines from the first end along the facing vector. For a segment, find the nearest point on the
 segment and interpolate the two colors linearly there. Other lights have the same color at both ends.
+
+You can use the reach as it is. The falloff changes it by less than a thousandth of a block. From contract version 4
+on, the word's low 8 bits hold the light's falloff as an integer `n`. The include's `luminelFalloff` uses
+`16.0 - float(n) * 16.0 / 255.0` where older includes always used 16. At `n = 0` the light has the default falloff.
+Before version 4 these bits belong to the reach, so set them to zero first if you copy that function.
 
 To find a tile, transform `playerPos` with the header's view transform, divide `xy` by `max(-z, 1e-4)` and
 locate the result in the grid bounds. Clamp to the edge. Each tile starts with a count followed by that
@@ -108,7 +113,7 @@ The scales match a torch-colored Luminel light to each pack's torchlight.
 
 ## Compatibility
 
-The version 3 include also reads versions 1 and 2. A version 2 include uses the first end's color for the
-whole segment. A version 1 include also draws spots without their cones. The contract supplies neither
-shadows nor a compile-time `#define LUMINEL`. Compatible additions keep the `luminel:lights` name.
-A breaking change will use a new texture name.
+The version 4 include also reads versions 1 to 3. A version 3 include draws every light with the default falloff.
+A version 2 include also uses the first end's color for the whole segment. A version 1 include also draws spots
+without their cones. The contract supplies neither shadows nor a compile-time `#define LUMINEL`. Compatible
+additions keep the `luminel:lights` name. A breaking change will use a new texture name.

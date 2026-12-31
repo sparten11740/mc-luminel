@@ -35,7 +35,7 @@ class LightKindsTest {
 
     @Test
     void aSpotLightIsDrawnAsAPointFacingItsAimInItsCone() {
-        group.add(SpotLight.at(1, 2, 3).aim(0, 0, -4).cone(15, 45));
+        group.add(SpotLight.at(1, 2, 3).aim(0, 0, -4).cone(15, 45).falloff(0.5F));
         DrawnLight drawn = TestEngine.frame(registry, 8, 0F).get(0);
         assertEquals(List.of(1.0, 2.0, 3.0), List.of(drawn.x1(), drawn.y1(), drawn.z1()));
         assertEquals(List.of(1.0, 2.0, 3.0), List.of(drawn.x2(), drawn.y2(), drawn.z2()), "a point's stretch");
@@ -44,13 +44,15 @@ class LightKindsTest {
         assertTrue(drawn.hasCone());
         assertEquals(Math.toRadians(15), drawn.coneInner(), CLOSE);
         assertEquals(Math.toRadians(45), drawn.coneOuter(), CLOSE);
+        assertEquals(0.5F, drawn.falloff());
     }
 
     @Test
     void pointsAndSegmentsShineAllRound() {
-        group.add(PointLight.at(1, 0, 0).facing(0, 1, 0));
+        group.add(PointLight.at(1, 0, 0).facing(0, 1, 0).falloff(0.5F));
         group.add(SegmentLight.between(2, 0, 0, 4, 0, 0));
         for (DrawnLight drawn : TestEngine.frame(registry, 8, 0F)) {
+            assertEquals(drawn.hasFacing() ? 0.5F : 1F, drawn.falloff(), "a segment has none of its own");
             assertFalse(drawn.hasCone());
             assertEquals(DrawnLight.OPEN_CONE, drawn.coneInner());
             assertEquals(DrawnLight.OPEN_CONE, drawn.coneOuter());

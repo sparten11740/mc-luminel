@@ -108,6 +108,11 @@ public class MovedLight implements DrawnLight {
     }
 
     @Override
+    public float falloff() {
+        return light.falloff();
+    }
+
+    @Override
     public boolean hasFacing() {
         return light.hasFacing();
     }

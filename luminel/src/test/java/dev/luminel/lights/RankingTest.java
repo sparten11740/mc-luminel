@@ -21,9 +21,9 @@ import org.junit.jupiter.api.Test;
 /**
  * Which lights are drawn when more are placed than a backend takes: those out of reach left out, those in sight first,
  * then priority, then what each adds to the picture (luminance times intensity, any share of its blocks' light and the
- * lights it counts as, times reach squared over distance squared, the reach out from any box it stands in for), a light
- * already drawn keeping its place against one a little better. The best few match a full sort, ties going to the light
- * placed first along x, y and z, then to the one gathered first.
+ * lights it counts as, more for a gentler falloff, times reach squared over distance squared, the reach out from any
+ * box it stands in for), a light already drawn keeping its place against one a little better. The best few match a full
+ * sort, ties going to the light placed first along x, y and z, then to the one gathered first.
  */
 class RankingTest {
     /** Sight of everything ahead of the camera, which looks along positive x from the origin. */
@@ -102,6 +102,17 @@ class RankingTest {
         owner.newHandleGroup().add(PointLight.at(6, 0, 0).reach(8));
         assertEquals(Set.of(10.0), xs(TestEngine.frame(registry, 1, 0F)),
             "four lights at 10 blocks add more than one at 6");
+    }
+
+    @Test
+    void theGentlestFalloffRanksAsThreeLights() {
+        owner.newHandleGroup().add(PointLight.at(10, 0, 0).reach(8).falloff(0F));
+        owner.newHandleGroup().add(PointLight.at(-10, 0, 0).reach(8).countsAs(2.9F));
+        assertEquals(Set.of(10.0), xs(TestEngine.frame(registry, 1, 0F)), "above 2.9 lights with the usual one");
+        LightRegistry more = TestEngine.freshRegistry();
+        owner.newHandleGroup().add(PointLight.at(10, 0, 0).reach(8).falloff(0F));
+        owner.newHandleGroup().add(PointLight.at(-10, 0, 0).reach(8).countsAs(3.1F));
+        assertEquals(Set.of(-10.0), xs(TestEngine.frame(more, 1, 0F)), "below 3.1");
     }
 
     @Test

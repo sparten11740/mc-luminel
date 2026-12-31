@@ -109,7 +109,7 @@ class HazeBlockTest {
     /** The richer shader draws a beam from a lens, told its radius in the fraction of the light's place. */
     @Test
     void aLensIsToldWithTheLightsPlace() throws IOException {
-        TestSpot lamp = new TestSpot(6, 0, -40, 1, 0, 0, 8, 0.2F, 0.4F, 0.5F, 0.3125F);
+        TestSpot lamp = new TestSpot(6, 0, -40, 1, 0, 0, 8, 0.2F, 0.4F, 0.5F, 0.3125F, 1F);
         assertEquals(new HazeBlock.Beams(1, 1), write(List.of(lamp, spot(-6, 20, 10, 15)), 1920, 1080, 4));
         assertEquals(HazeBlock.told(1, 0.3125F), block.getFloat(FIRST + QUAD + LIGHT));
         assertTrue(ShaderDeclarations.resource(HAZE).contains("LENS_PART = 8.0;"));

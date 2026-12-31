@@ -15,11 +15,11 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
 /**
- * Lights changing smoothly between ticks: the color, intensity, share and count last set in a tick are its keyframe,
- * each frame easing from the one before, or from a light not smooth set since, by its partial tick; place and reach are
- * never eased, the cap ranks lights as set, a group not smooth, or turned so, draws each light as set, as does a light
- * not smooth in a smooth group, and a light placed just as one taken away eases from that one's color as a set on it
- * would, unless it is not smooth.
+ * Lights changing smoothly between ticks: the color, intensity, share, count and falloff last set in a tick are its
+ * keyframe, each frame easing from the one before, or from a light not smooth set since, by its partial tick; place and
+ * reach are never eased, the cap ranks lights as set, a group not smooth, or turned so, draws each light as set, as
+ * does a light not smooth in a smooth group, and a light placed just as one taken away eases from that one's color as a
+ * set on it would, unless it is not smooth.
  */
 class SmoothTest {
     /** How close two intensities must be to count as the same. */
@@ -160,6 +160,17 @@ class SmoothTest {
             assertEquals(1F, drawn.intensity() / (drawn.blockPart() * drawn.countsAs()), CLOSE,
                 "its intensity eased alike, so the shader reads its own strength whole " + progress);
         }
+    }
+
+    @Test
+    void aFalloffEasesLikeIntensity() {
+        PointLight gentle = PointLight.at(1, 0, 0).color(RED).falloff(0F);
+        lamp.set(gentle);
+        registry.tick(true);
+        assertEquals(0.75F, frame(0.25F).falloff(), CLOSE, "a quarter of the way");
+        assertEquals(0F, frame(1F).falloff(), CLOSE, "there as the tick ends");
+        lamp.set(gentle.falloff(1F).smooth(false));
+        assertEquals(1F, frame(0F).falloff(), "at once for a light not smooth");
     }
 
     @Test

@@ -1,4 +1,4 @@
-// Luminel's lights in a shader pack: the include of Luminel's shader-pack contract, version 3, described in Luminel's
+// Luminel's lights in a shader pack: the include of Luminel's shader-pack contract, version 4, described in Luminel's
 // docs/shader-packs.md.
 //
 // License: CC0 1.0 Universal (creativecommons.org/publicdomain/zero/1.0). To the extent possible under law, Luminel's
@@ -22,12 +22,14 @@
 uniform sampler2D luminelLights;
 
 // The header's first word, the bytes L, M, N, L from red to alpha; the contract version this file is written for; the
-// oldest it reads, as the layout only grows (version 1's lights have no cones); and the first whose lights carry
-// their second end's color.
+// oldest it reads, as the layout only grows; and the first whose lights carry their cones, their second end's color
+// and their falloff.
 const uint LUMINEL_MAGIC = 0x4C4E4D4Cu;
-const uint LUMINEL_CONTRACT = 3u;
+const uint LUMINEL_CONTRACT = 4u;
 const uint LUMINEL_OLDEST_CONTRACT = 1u;
+const uint LUMINEL_CONES_CONTRACT = 2u;
 const uint LUMINEL_ENDS_CONTRACT = 3u;
+const uint LUMINEL_FALLOFF_CONTRACT = 4u;
 // Texels a row of the texture, each holding one word.
 const int LUMINEL_WIDTH = 256;
 // The header's words: the version, the light count, where the lights start and a light's words, where the tiles start,
@@ -45,9 +47,10 @@ const int LUMINEL_AT_COLUMNS = 8;
 const int LUMINEL_AT_ROWS = 9;
 const int LUMINEL_AT_GRID = 10;
 const int LUMINEL_AT_VIEW = 14;
-// A light's words from its first: one end, its reach, the other end, its intensity, its linear color, its fade, its
-// facing (zero facing every way), the cosines of a spot light's outer and inner half-angles (else LUMINEL_OPEN_CONE),
-// and its linear color at the other end, which a segment's may run to from the first.
+// A light's words from its first: one end, its reach, with its falloff in the low bits (luminelFalloff), the other end,
+// its intensity, its linear color, its fade, its facing (zero facing every way), the cosines of a spot light's outer
+// and inner half-angles (else LUMINEL_OPEN_CONE), and its linear color at the other end, which a segment's may run to
+// from the first.
 const int LUMINEL_LIGHT_FIRST = 0;
 const int LUMINEL_LIGHT_REACH = 3;
 const int LUMINEL_LIGHT_SECOND = 4;
@@ -70,9 +73,9 @@ const int LUMINEL_NUMBERS_A_WORD = 4;
 const float LUMINEL_NEAREST = 1e-4;
 
 // <shared with luminel.glsl>
-// How tightly light gathers about its source within its reach, against the distance squared as a share of the reach
-// squared: 0 leaves only the smooth window; 16 leaves 11% of the strength halfway to the reach, so a wall takes its
-// nearest light's color rather than every light's in reach alike.
+// How tightly a light that sets no gentler falloff (luminelFalloff) gathers about its source within its reach, against
+// the distance squared as a share of the reach squared: 0 leaves only the smooth window; 16 leaves 11% of the strength
+// halfway to the reach, so a wall takes its nearest light's color rather than every light's in reach alike.
 const float LUMINEL_DISTANCE_FALLOFF = 16.0;
 // How far behind a facing light a surface fades out, in blocks: the wall a strip lies on is lit, the room behind not.
 const float LUMINEL_BEHIND_FADE = 0.5;
@@ -108,12 +111,14 @@ float luminelFacingShare(vec3 toLight, vec3 facing) {
 }
 
 // How much of a light's strength is left at a distance squared from its nearest point, 1 at the light to 0 at its
-// reach: (1 - s)^2 / (1 + LUMINEL_DISTANCE_FALLOFF * s), s the distance squared over the reach squared, written over
-// one denominator so it divides once.
+// reach: (1 - s)^2 / (1 + tightness * s), s the distance squared over the reach squared, written over one denominator
+// so it divides once. The tightness is LUMINEL_DISTANCE_FALLOFF less the 255ths of it in the reach's low 8 bits.
 float luminelFalloff(float distanceSquared, float reach) {
+    float tightness = LUMINEL_DISTANCE_FALLOFF
+        - float(floatBitsToInt(reach) & 255) * (LUMINEL_DISTANCE_FALLOFF / 255.0);
     float reachSquared = reach * reach;
     float left = max(reachSquared - distanceSquared, 0.0);
-    return left * left / (reachSquared * (reachSquared + LUMINEL_DISTANCE_FALLOFF * distanceSquared));
+    return left * left / (reachSquared * (reachSquared + tightness * distanceSquared));
 }
 
 // How squarely a surface faces a stretch of light, 0 to 1: the cosine between the normal and the bisector of the ways
@@ -235,18 +240,22 @@ int luminelTile(vec3 playerPos) {
 }
 
 // The light one of Luminel's lights, its words from `at`, gives a surface at a camera-relative position facing that
-// way, in world axes: nothing beyond its reach or outside its cone, read no further than needed. hasCones says the
-// lights carry their cones, as from version 2, and hasEnds their second end's color, as from version 3: a segment
-// takes the color of its point nearest the position, mixed straight between its ends'.
-vec3 luminelLightAt(int at, bool hasCones, bool hasEnds, vec3 playerPos, vec3 worldNormal) {
-    vec4 first = vec4(luminelVec3(at + LUMINEL_LIGHT_FIRST), luminelFloat(at + LUMINEL_LIGHT_REACH));
+// way, in world axes: nothing beyond its reach or outside its cone, read no further than needed, and only what the
+// texture's contract version has. A segment takes the color of its point nearest the position, mixed straight between
+// its ends'. Before the version with falloffs a reach's low bits are its own, so luminelFalloff finds them cleared.
+vec3 luminelLightAt(int at, uint contract, vec3 playerPos, vec3 worldNormal) {
+    uint reach = luminelWord(at + LUMINEL_LIGHT_REACH);
+    if (contract < LUMINEL_FALLOFF_CONTRACT) {
+        reach &= ~0xFFu;
+    }
+    vec4 first = vec4(luminelVec3(at + LUMINEL_LIGHT_FIRST), uintBitsToFloat(reach));
     vec4 second = vec4(luminelVec3(at + LUMINEL_LIGHT_SECOND), LUMINEL_OPEN_CONE);
     vec3 toLight = luminelNearestOnStretch(playerPos, first.xyz, second.xyz) - playerPos;
     if (dot(toLight, toLight) >= first.w * first.w) {
         return vec3(0.0);
     }
     vec4 facing = vec4(luminelVec3(at + LUMINEL_LIGHT_FACING),
-        hasCones ? luminelFloat(at + LUMINEL_LIGHT_OUTER_CONE) : LUMINEL_OPEN_CONE);
+        contract >= LUMINEL_CONES_CONTRACT ? luminelFloat(at + LUMINEL_LIGHT_OUTER_CONE) : LUMINEL_OPEN_CONE);
     if (facing.w > LUMINEL_OPEN_CONE) {
         second.w = luminelFloat(at + LUMINEL_LIGHT_INNER_CONE);
     }
@@ -258,7 +267,7 @@ vec3 luminelLightAt(int at, bool hasCones, bool hasEnds, vec3 playerPos, vec3 wo
     vec3 linear = luminelVec3(at + LUMINEL_LIGHT_COLOR);
     vec3 along = second.xyz - first.xyz;
     float lengthSquared = dot(along, along);
-    if (hasEnds && lengthSquared > 0.0) {
+    if (contract >= LUMINEL_ENDS_CONTRACT && lengthSquared > 0.0) {
         linear = mix(linear, luminelVec3(at + LUMINEL_LIGHT_END_COLOR),
             luminelAlongStretch(first.xyz - playerPos, along, lengthSquared));
     }
@@ -275,16 +284,14 @@ vec3 luminelLight(vec3 playerPos, vec3 worldNormal) {
     int count = min(min(luminelInt(record), luminelInt(LUMINEL_AT_TILE_LIGHTS)), LUMINEL_MOST_LIGHTS_A_PIXEL);
     int lights = luminelInt(LUMINEL_AT_LIGHTS);
     int lightWords = luminelInt(LUMINEL_AT_LIGHT_WORDS);
-    bool hasCones = lightWords > LUMINEL_LIGHT_INNER_CONE;
-    bool hasEnds = luminelWord(LUMINEL_AT_CONTRACT) >= LUMINEL_ENDS_CONTRACT;
+    uint contract = luminelWord(LUMINEL_AT_CONTRACT);
     vec3 light = vec3(0.0);
     uint numbers = 0u;
     for (int listed = 0; listed < count; listed++) {
         if (listed % LUMINEL_NUMBERS_A_WORD == 0) {
             numbers = luminelWord(record + 1 + listed / LUMINEL_NUMBERS_A_WORD);
         }
-        light += luminelLightAt(lights + int(numbers & 0xFFu) * lightWords, hasCones, hasEnds, playerPos,
-            worldNormal);
+        light += luminelLightAt(lights + int(numbers & 0xFFu) * lightWords, contract, playerPos, worldNormal);
         numbers >>= 8u;
     }
     return light;

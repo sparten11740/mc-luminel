@@ -28,6 +28,11 @@ public enum LightKind {
             PointLight point = (PointLight) light;
             write(into, point.facingX(), point.facingY(), point.facingZ());
         }
+
+        @Override
+        float falloff(Light light) {
+            return ((PointLight) light).falloff();
+        }
     },
     SEGMENT(SegmentLight.class) {
         @Override
@@ -58,6 +63,11 @@ public enum LightKind {
         void facing(Light light, double[] into) {
             SpotLight spot = (SpotLight) light;
             write(into, spot.aimX(), spot.aimY(), spot.aimZ());
+        }
+
+        @Override
+        float falloff(Light light) {
+            return ((SpotLight) light).falloff();
         }
 
         @Override
@@ -109,6 +119,11 @@ public enum LightKind {
     /** The light's color at its second end, 0xRRGGBB: its one color but for a segment's that runs. */
     int endColor(Light light) {
         return light.color();
+    }
+
+    /** How much the light dims on the way to its reach, 0 to 1. */
+    float falloff(Light light) {
+        return 1F;
     }
 
     /** The angle from its facing within which the light shines at full strength, in radians, for a drawn light. */
